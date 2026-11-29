@@ -147,3 +147,15 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Poner "Sucursal / Sucursales": la navegación dice "Sucursales".
 - [ ] Como admin de un punto o como ventas no aparece "Marca"; como admin de la principal (no
       dueño) sí, y guarda.
+
+## Fase 14 · Dominios propios
+
+- [ ] En `/admin` → Dominios: dar de alta un dominio de prueba para una bodega; "Encender" sigue
+      apagado hasta marcar las tres casillas. Apagarlo pide confirmación.
+- [ ] Con un dominio real conectado (runbook §6): `/` muestra la tienda, `/p/{punto}` la del punto y
+      `/login` el login con logo y colores de la bodega.
+- [ ] En ese login: una cuenta de la bodega entra a su inicio; una cuenta ajena sale con "Esta
+      cuenta no pertenece a …" y no se le crea bodega propia.
+- [ ] Ya dentro, navegar por el panel en el dominio propio (ventas, catálogo, salir y volver a
+      entrar) sin errores de login de Google (dominio autorizado) ni de App Check.
+- [ ] En `runastock.app/login` cualquiera sigue entrando como siempre.

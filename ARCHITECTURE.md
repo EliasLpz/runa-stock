@@ -122,6 +122,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 13** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.theme` no lo escribe
   ningún cliente; lo pone `/api/workspace/theme` (dueño o admin de la principal), que también
   fusiona `settings.labels`. La tienda pública lo lee de la bodega con el Admin SDK.
+- **Fase 14** (`tests/firestore-rules/domains.test.ts`): `domains/{hostname}` lo lee y escribe
+  sólo el super admin, con forma validada y sin borrar. `src/proxy.ts` lo lee con el Admin SDK
+  (caché de 60 s) y reescribe el dominio propio a `/{slug}/…`; `/login` → `/{slug}/acceso`.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

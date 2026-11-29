@@ -1,3 +1,5 @@
 export { changeUserStatus, changeWorkspaceStatus } from "./api/admin-status";
 export { UserStatusAction } from "./ui/UserStatusAction";
 export { WorkspaceStatusActions } from "./ui/WorkspaceStatusActions";
+export { DomainChecklist, DomainStatusActions } from "./ui/DomainActions";
+export { DomainForm } from "./ui/DomainForm";

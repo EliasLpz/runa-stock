@@ -40,6 +40,18 @@ export type EnsuredAccount = {
  */
 const inFlightByUid = new Map<string, Promise<EnsuredAccount>>();
 
+/**
+ * Bodega del dominio propio desde el que se entra (Fase 14). Con ella puesta, el alta no crea una
+ * bodega propia en revisión: quien entra por `cdr.com/login` viene a trabajar en CDR, y si no es
+ * de ahí se le cierra la sesión (D-14.3). Es estado de módulo y no un parámetro porque
+ * `SessionProvider` y `LoginForm` comparten la misma llamada deduplicada.
+ */
+let loginScopeWorkspaceId: string | null = null;
+
+export function setLoginScope(workspaceId: string | null): void {
+  loginScopeWorkspaceId = workspaceId;
+}
+
 export function ensureAccount(user: User): Promise<EnsuredAccount> {
   const inFlight = inFlightByUid.get(user.uid);
   if (inFlight) return inFlight;
@@ -80,7 +92,7 @@ async function ensureAccountUncached(user: User): Promise<EnsuredAccount> {
       : profile.memberships;
 
   let hasOwnWorkspace = await workspaceExists(user.uid);
-  if (!hasOwnWorkspace && memberships.length === 0) {
+  if (!hasOwnWorkspace && memberships.length === 0 && loginScopeWorkspaceId === null) {
     const flags = await getFeatureFlags();
     await ensureWorkspace({
       uid: user.uid,

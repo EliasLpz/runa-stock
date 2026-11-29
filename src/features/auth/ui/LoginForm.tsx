@@ -5,7 +5,7 @@ import type { User } from "firebase/auth";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { readLastWorkspaceSlug } from "@/entities/session";
@@ -15,8 +15,9 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Separator } from "@/shared/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { signInWithEmail, signInWithGoogle, signUpWithEmail } from "../api/auth";
-import { ensureAccount, resolveHomeSlug } from "../api/ensure-account";
+import { signInWithEmail, signInWithGoogle, signOutUser, signUpWithEmail } from "../api/auth";
+import { ensureAccount, resolveHomeSlug, setLoginScope } from "../api/ensure-account";
+import { belongsToWorkspace } from "../model/scope";
 import { getAuthErrorMessage } from "../lib/error-messages";
 import {
   authCredentialsSchema,
@@ -200,14 +201,33 @@ function RegisterEmailForm({
 }
 
 /** Login con Google (popup, D-1.5) o correo y contraseña, con alta en la misma pantalla. */
-export function LoginForm() {
+/** Bodega del dominio propio (Fase 14): el login sólo deja entrar a su gente. */
+export type LoginScope = { workspaceId: string; slug: string; name: string };
+
+export function LoginForm({ scope = null }: { scope?: LoginScope | null }) {
   const router = useRouter();
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
+  const scopeId = scope?.workspaceId ?? null;
+
+  // En el login de un dominio el alta no crea bodega propia (D-14.3).
+  useEffect(() => {
+    setLoginScope(scopeId);
+    return () => setLoginScope(null);
+  }, [scopeId]);
 
   async function completeSignIn(user: User) {
     // Se resuelve aquí (y no esperando a la sesión) para redirigir con el slug correcto desde el
     // primer login. `SessionProvider` corre lo mismo y la llamada se deduplica.
     const account = await ensureAccount(user);
+    if (scope) {
+      if (!belongsToWorkspace(account, user.uid, scope.workspaceId)) {
+        await signOutUser();
+        toast.error(`Esta cuenta no pertenece a ${scope.name}`);
+        return;
+      }
+      router.push(`/${scope.slug}/inicio`);
+      return;
+    }
     router.push(`/${resolveHomeSlug(account, readLastWorkspaceSlug(user.uid))}/inicio`);
   }
 
@@ -286,7 +306,9 @@ export function LoginForm() {
       </Tabs>
 
       <p className="text-center text-xs text-muted-foreground">
-        Al entrar por primera vez se crea tu bodega. Queda en revisión hasta que la aprobemos.
+        {scope
+          ? `Entra con la cuenta a la que te invitaron a ${scope.name}.`
+          : "Al entrar por primera vez se crea tu bodega. Queda en revisión hasta que la aprobemos."}
       </p>
     </div>
   );

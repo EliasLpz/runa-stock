@@ -2,7 +2,7 @@
 
 import { FeatureFlagsPanel } from "@/features/feature-flags";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { AdminUsersTable, AdminWorkspacesTable } from "@/widgets/admin";
+import { AdminDomainsPanel, AdminUsersTable, AdminWorkspacesTable } from "@/widgets/admin";
 
 export function AdminConsole() {
   return (
@@ -17,6 +17,7 @@ export function AdminConsole() {
         <TabsList>
           <TabsTrigger value="workspaces">Bodegas</TabsTrigger>
           <TabsTrigger value="users">Cuentas</TabsTrigger>
+          <TabsTrigger value="domains">Dominios</TabsTrigger>
           <TabsTrigger value="flags">Módulos</TabsTrigger>
         </TabsList>
         <TabsContent value="workspaces">
@@ -24,6 +25,9 @@ export function AdminConsole() {
         </TabsContent>
         <TabsContent value="users">
           <AdminUsersTable />
+        </TabsContent>
+        <TabsContent value="domains">
+          <AdminDomainsPanel />
         </TabsContent>
         <TabsContent value="flags">
           <FeatureFlagsPanel />

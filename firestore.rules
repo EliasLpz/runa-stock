@@ -617,6 +617,29 @@ service cloud.firestore {
 
     // `publicListings` no se abre: la vitrina sólo la lee el servidor (Admin SDK).
 
+    // ------------------------------------------------------------------ domains (Fase 14)
+
+    // Dominio propio → bodega. Sólo el super admin lo ve y lo edita (el ruteo lo lee con el Admin
+    // SDK en `src/proxy.ts`). Se apaga con `status: 'disabled'`, no se borra.
+    match /domains/{hostname} {
+      allow read: if isPlatformAdmin();
+      allow create, update: if isPlatformAdmin()
+        && hostname.matches('^[a-z0-9][a-z0-9.-]*[a-z0-9]$')
+        && request.resource.data.keys().hasOnly([
+          'hostname', 'workspaceId', 'status', 'checklist', 'note', 'createdAt', 'updatedAt'])
+        && request.resource.data.hostname == hostname
+        && request.resource.data.workspaceId is string
+        && exists(workspacePath(request.resource.data.workspaceId))
+        && request.resource.data.status in ['pending', 'active', 'disabled']
+        && request.resource.data.checklist is map
+        && request.resource.data.checklist.keys().hasOnly(['appHosting', 'authDomain', 'recaptcha'])
+        && (request.resource.data.note == null
+          || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
+        && request.resource.data.updatedAt is int
+        && (resource == null || request.resource.data.workspaceId == resource.data.workspaceId);
+      allow delete: if false;
+    }
+
     // ------------------------------------------------------------------ appConfig
 
     // Banderas globales: lectura pública (no hay secretos; el alta necesita
