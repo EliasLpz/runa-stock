@@ -10,13 +10,14 @@ import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/shared/ui/drawer";
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/ui/responsive-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { createSale } from "../api/sales";
@@ -25,10 +26,11 @@ import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
 import { CartEditor } from "./CartEditor";
 
 /**
- * Venta rápida (D-7.3): cajón de mostrador con escáner. "Cobrado" es el total; "Paga con" sólo
+ * Venta rápida (D-7.3): cajón inferior en el teléfono y diálogo centrado en la computadora
+ * (`responsive-dialog`, patrón de Runa Forge), con escáner. "Cobrado" es el total; "Paga con" sólo
  * calcula el cambio y no se guarda. Cliente opcional. Avisa y no bloquea bajo referencia.
  */
-export function QuickSaleDrawer({
+export function QuickSaleDialog({
   open,
   onOpenChange,
 }: {
@@ -78,13 +80,13 @@ export function QuickSaleDrawer({
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
-      <DrawerContent>
-        <DrawerHeader>
-          <DrawerTitle>Venta rápida</DrawerTitle>
-          <DrawerDescription>{access.locationName}</DrawerDescription>
-        </DrawerHeader>
-        <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-2">
+    <Dialog open={open} onOpenChange={onOpenChange} repositionInputs={false}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Venta rápida</DialogTitle>
+          <DialogDescription>{access.locationName}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
           <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomerSelect customers={customers} value={customerId} onChange={setCustomerId} />
@@ -111,8 +113,8 @@ export function QuickSaleDrawer({
               </p>
             </div>
           )}
-        </div>
-        <DrawerFooter>
+        </DialogBody>
+        <DialogFooter className="sm:flex-col sm:justify-stretch">
           <Button
             size="lg"
             onClick={() => void charge()}
@@ -127,8 +129,8 @@ export function QuickSaleDrawer({
               Sin conexión: no se puede vender.
             </p>
           )}
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

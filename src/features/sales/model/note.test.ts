@@ -18,15 +18,17 @@ const sale = {
 
 describe("nota por WhatsApp", () => {
   it("lleva líneas, total y saldo", () => {
-    const text = saleNoteText(sale, "Charly");
-    expect(text).toContain("Nota V-0003 · Charly");
+    const text = saleNoteText(sale, "Bodega Norte");
+    expect(text).toContain("Nota V-0003 · Bodega Norte");
     expect(text).toContain("1 × Laptop (5CD1)");
     expect(text).toContain("Por pagar");
   });
 
   it("abre el chat del cliente", () => {
-    expect(saleWhatsAppHref(sale, "Charly")).toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
-    expect(saleWhatsAppHref({ ...sale, customerPhone: null }, "Charly")).toMatch(
+    expect(saleWhatsAppHref(sale, "Bodega Norte")).toMatch(
+      /^https:\/\/wa\.me\/525512345678\?text=/,
+    );
+    expect(saleWhatsAppHref({ ...sale, customerPhone: null }, "Bodega Norte")).toMatch(
       /^https:\/\/wa\.me\/\?text=/,
     );
   });

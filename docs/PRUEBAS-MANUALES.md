@@ -279,3 +279,12 @@ Errores:
 - [ ] Super admin: "Super admin" en el menú abre la consola con el menú lateral, como cualquier
       otro módulo. Entrar a `/admin` directo te manda a `/{tu-bodega}/admin`.
 - [ ] Con una cuenta que no es super admin, `/{slug}/admin` dice "Sólo super admin".
+
+Venta rápida y menú:
+
+- [ ] Teléfono: el botón flotante es un círculo con carrito y rayo; abre el cajón desde abajo y se
+      cierra deslizándolo.
+- [ ] Computadora: el botón dice "Venta rápida" y abre un diálogo centrado (Esc o la X lo cierran).
+- [ ] Menú lateral por secciones (Operación, Mercancía, Dinero, Personas, Ajustes, Ayuda,
+      Plataforma). Con un rol que no ve módulos de una sección, la sección desaparece con su título.
+- [ ] "Compras" ahora se llama "Órdenes de compra" en el menú y en el título de la pantalla.

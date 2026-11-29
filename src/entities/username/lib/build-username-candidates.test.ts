@@ -6,14 +6,14 @@ const SLUG_RULE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/; // espejo de `isValidSlug
 describe("buildUsernameCandidates", () => {
   it("usa el correo y desempata con el uid en minúsculas", () => {
     const candidates = buildUsernameCandidates({
-      email: "Charly.Lopez@gmail.com",
+      email: "Ana.Lopez@gmail.com",
       displayName: null,
       uid: "AbCdEfGh123",
     });
     expect(candidates).toEqual([
-      "charly-lopez",
-      "charly-lopez-abcd",
-      "charly-lopez-abcdefgh",
+      "ana-lopez",
+      "ana-lopez-abcd",
+      "ana-lopez-abcdefgh",
       "usuario-abcdefgh",
     ]);
   });

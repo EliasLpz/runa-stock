@@ -6,7 +6,7 @@ describe("perfil de usuario", () => {
     const profile = buildDefaultUserProfile({
       uid: "u1",
       email: "a@b.mx",
-      username: "charly",
+      username: "bodega-norte",
       displayName: null,
       now: 1,
     });

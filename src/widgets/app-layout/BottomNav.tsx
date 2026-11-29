@@ -73,11 +73,14 @@ export function BottomNav({ slug }: { slug: string }) {
               Más
             </button>
           </SheetTrigger>
-          <SheetContent side="bottom" className="pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+          >
             <SheetHeader>
               <SheetTitle>Módulos</SheetTitle>
             </SheetHeader>
-            <NavList slug={slug} onNavigate={() => setMoreOpen(false)} />
+            <NavList slug={slug} layoutId="more-active" onNavigate={() => setMoreOpen(false)} />
           </SheetContent>
         </Sheet>
       )}

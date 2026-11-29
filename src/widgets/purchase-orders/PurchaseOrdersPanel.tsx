@@ -47,7 +47,9 @@ export function PurchaseOrdersPanel() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Compras</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Órdenes de compra
+          </h1>
           <p className="text-sm text-muted-foreground">
             Cada compra, de una pieza suelta a un lote surtido, y su recepción.
           </p>

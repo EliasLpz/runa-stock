@@ -73,7 +73,7 @@ const sales = [
       [1, 30000],
     ]),
   ]),
-  sale("s2", "main", [line(1, 15000)], { soldBy: "u2", soldByName: "Charly" }),
+  sale("s2", "main", [line(1, 15000)], { soldBy: "u2", soldByName: "Bodega Norte" }),
   sale("s3", "tia", [line(1, 35000, [[1, 28000]])], { status: "cancelled" }),
 ];
 
@@ -126,7 +126,7 @@ describe("reportes", () => {
     const rows = salesBySeller(sales);
     expect(rows.map((row) => [row.sellerName, row.sales, row.totalCents])).toEqual([
       ["Mamá", 1, 105000],
-      ["Charly", 1, 15000],
+      ["Bodega Norte", 1, 15000],
     ]);
   });
 

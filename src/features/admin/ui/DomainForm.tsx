@@ -48,7 +48,7 @@ export function DomainForm({
         <Input
           id="domain-host"
           className="font-mono"
-          placeholder="cdr.com.mx"
+          placeholder="midominio.com"
           value={host}
           aria-invalid={host.trim() !== "" && (hostname === null || taken)}
           onChange={(event) => setHost(event.target.value)}

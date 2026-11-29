@@ -24,8 +24,22 @@ import {
 } from "lucide-react";
 import type { AppModule } from "@/entities/team";
 
+/** Secciones del menú lateral (patrón de Runa Forge): el orden aquí es el orden en pantalla. */
+export const NAV_GROUPS = [
+  { key: "operacion", title: "Operación" },
+  { key: "mercancia", title: "Mercancía" },
+  { key: "dinero", title: "Dinero" },
+  { key: "personas", title: "Personas" },
+  { key: "ajustes", title: "Ajustes" },
+  { key: "ayuda", title: "Ayuda" },
+  { key: "plataforma", title: "Plataforma" },
+] as const;
+
+export type NavGroupKey = (typeof NAV_GROUPS)[number]["key"];
+
 export type NavItem = {
   key: string;
+  group: NavGroupKey;
   label: string;
   icon: LucideIcon;
   /** Ruta dentro de la bodega (`/{slug}{path}`) o absoluta si `absolute`. */
@@ -46,12 +60,21 @@ export type NavItem = {
 
 /**
  * Navegación del panel. Cada fase agrega sus módulos aquí (catálogo en la 3, compras en la 4…),
- * con su bandera y su permiso por ubicación desde la Fase 2.
+ * con su bandera y su permiso por ubicación desde la Fase 2. Van en el orden de `NAV_GROUPS`: el
+ * menú inferior del teléfono toma los primeros como pestañas.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
+  {
+    key: "inicio",
+    group: "operacion",
+    label: "Inicio",
+    icon: House,
+    path: "/inicio",
+    module: "dashboard",
+  },
   {
     key: "ventas",
+    group: "operacion",
     label: "Ventas",
     icon: Receipt,
     path: "/ventas",
@@ -60,6 +83,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "cotizaciones",
+    group: "operacion",
     label: "Cotizaciones",
     icon: FileText,
     path: "/cotizaciones",
@@ -68,6 +92,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "tickets",
+    group: "operacion",
     label: "Tickets",
     icon: Ticket,
     path: "/tickets",
@@ -75,15 +100,8 @@ export const NAV_ITEMS: NavItem[] = [
     flag: "enableStorefronts",
   },
   {
-    key: "tienda",
-    label: "Tienda en línea",
-    icon: ShoppingBag,
-    path: "/tienda",
-    module: "settings",
-    flag: "enableStorefronts",
-  },
-  {
     key: "existencias",
+    group: "operacion",
     label: "Existencias",
     icon: PackageOpen,
     path: "/existencias",
@@ -92,15 +110,24 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "solicitudes",
+    group: "operacion",
     label: "Solicitudes",
     icon: Inbox,
     path: "/solicitudes",
     module: "requests",
     flag: "enableBranchRequests",
   },
-  { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
+  {
+    key: "catalogo",
+    group: "mercancia",
+    label: "Catálogo",
+    icon: Package,
+    path: "/catalogo",
+    module: "catalog",
+  },
   {
     key: "inventario",
+    group: "mercancia",
     label: "Inventario",
     icon: Warehouse,
     path: "/inventario",
@@ -108,6 +135,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "asignaciones",
+    group: "mercancia",
     label: "Asignaciones",
     icon: Send,
     path: "/asignaciones",
@@ -116,7 +144,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "compras",
-    label: "Compras",
+    group: "mercancia",
+    label: "Órdenes de compra",
     icon: ClipboardList,
     path: "/compras",
     module: "purchaseOrders",
@@ -124,6 +153,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "proveedores",
+    group: "mercancia",
     label: "Proveedores",
     icon: Truck,
     path: "/proveedores",
@@ -131,27 +161,67 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "cuentas",
+    group: "dinero",
     label: "Cuentas",
     icon: Wallet,
     path: "/cuentas",
     module: "ledger",
     flag: "enableBranchLedger",
   },
-  { key: "reportes", label: "Reportes", icon: ChartColumn, path: "/reportes", module: "reports" },
-  { key: "clientes", label: "Clientes", icon: Contact, path: "/clientes", module: "customers" },
-  { key: "puntos", label: "Puntos", icon: Store, path: "/puntos", module: "branches" },
-  { key: "equipo", label: "Equipo", icon: Users, path: "/equipo", module: "team" },
+  {
+    key: "reportes",
+    group: "dinero",
+    label: "Reportes",
+    icon: ChartColumn,
+    path: "/reportes",
+    module: "reports",
+  },
+  {
+    key: "clientes",
+    group: "personas",
+    label: "Clientes",
+    icon: Contact,
+    path: "/clientes",
+    module: "customers",
+  },
+  {
+    key: "puntos",
+    group: "personas",
+    label: "Puntos",
+    icon: Store,
+    path: "/puntos",
+    module: "branches",
+  },
+  {
+    key: "equipo",
+    group: "personas",
+    label: "Equipo",
+    icon: Users,
+    path: "/equipo",
+    module: "team",
+  },
+  {
+    key: "tienda",
+    group: "ajustes",
+    label: "Tienda en línea",
+    icon: ShoppingBag,
+    path: "/tienda",
+    module: "settings",
+    flag: "enableStorefronts",
+  },
   {
     key: "marca",
+    group: "ajustes",
     label: "Marca",
     icon: Palette,
     path: "/marca",
     module: "settings",
     mainOnly: true,
   },
-  { key: "guia", label: "Guía", icon: BookOpen, path: "/guia", absolute: true },
+  { key: "guia", group: "ayuda", label: "Guía", icon: BookOpen, path: "/guia", absolute: true },
   {
     key: "admin",
+    group: "plataforma",
     label: "Super admin",
     icon: ShieldCheck,
     path: "/admin",

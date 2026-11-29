@@ -80,7 +80,7 @@ export const GUIDE_MODULES: GuideModule[] = [
   },
   {
     slug: "compras",
-    title: "Compras y recepción",
+    title: "Órdenes de compra y recepción",
     who: "Admin de la principal (y operaciones para recibir)",
     summary:
       "Registra lo que compras, por pieza o en lote surtido, y recíbelo escaneando: así nace tu inventario con su costo real.",
