@@ -1,5 +1,12 @@
-export { parseSale, SALES_PAGE_SIZE, subscribeSale, subscribeSales } from "./api/sales";
-export { useSale, useSales } from "./lib/useSales";
+export {
+  parseSale,
+  SALES_PAGE_SIZE,
+  subscribeSale,
+  subscribeSaleCosts,
+  subscribeSales,
+  subscribeSalesForReport,
+} from "./api/sales";
+export { useReportSales, useSale, useSaleCosts, useSales } from "./lib/useSales";
 export {
   changeCents,
   formatSaleFolio,
@@ -12,6 +19,7 @@ export {
   SALE_STATUS_LABELS,
   SALE_STATUSES,
   saleBalanceCents,
+  saleCostSchema,
   saleInputSchema,
   saleSchema,
   saleTotalCents,
@@ -21,6 +29,7 @@ export type {
   PaymentMethod,
   Sale,
   SaleConsumption,
+  SaleCost,
   SaleInput,
   SaleLine,
   SaleLineInput,

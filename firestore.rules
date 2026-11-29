@@ -447,8 +447,22 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // `branchLedger` (cuenta corriente) queda cerrado hasta la Fase 9; la Fase 6 ya escribe
-      // los cargos desde el servidor.
+      // Cuenta corriente (Fase 9, §9.2): la ve admin y ventas de la principal y el admin del punto
+      // dueño. Libro inmutable y saldo denormalizado: sólo los escribe el servidor.
+      function canReadLedger(wid, branchId) {
+        return canUseWorkspace(wid)
+          && (roleAt(wid, 'main') in ['admin', 'ventas'] || roleAt(wid, branchId) == 'admin');
+      }
+
+      match /branchLedger/{entryId} {
+        allow read: if isPlatformAdmin() || canReadLedger(wid, resource.data.branchId);
+        allow write: if false;
+      }
+
+      match /branchBalances/{branchId} {
+        allow read: if isPlatformAdmin() || canReadLedger(wid, branchId);
+        allow write: if false;
+      }
 
       // `serialIndex/{serial}` y `counters/*` quedan cerrados: sólo servidor.
 

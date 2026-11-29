@@ -74,8 +74,8 @@ describe("Fase 6 · asignaciones a puntos", () => {
     await assertFails(setDoc(doc(owner, `${W}/branchPrices/x`), { priceCents: 1 }));
   });
 
-  it("la cuenta corriente sigue cerrada hasta la Fase 9", async () => {
-    await assertFails(getDoc(doc(asUser(env, WID), `${W}/branchLedger/l1`)));
+  it("la cuenta de un punto no la ve otro punto (Fase 9 la abre al dueño)", async () => {
+    await assertSucceeds(getDoc(doc(asUser(env, WID), `${W}/branchLedger/l1`)));
     await assertFails(getDoc(doc(asUser(env, "papas"), `${W}/branchLedger/l1`)));
   });
 });

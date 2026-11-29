@@ -3,12 +3,15 @@
 import { useSubscription } from "@/shared/hooks/useSubscription";
 import {
   subscribeLiveUnits,
+  subscribeMovementCostsSince,
   subscribeMovements,
+  subscribeMovementsSince,
   subscribeRepairs,
   subscribeStock,
   subscribeUnit,
   subscribeUnitCost,
   subscribeUnitsAt,
+  type MovementCost,
   type UnitCost,
 } from "../api/inventory";
 import type { Repair } from "../model/repair";
@@ -98,4 +101,28 @@ export function useRepairs(workspaceId: string | null, full: boolean) {
     "useRepairs",
   );
   return { repairs: data, isLoading, error };
+}
+
+const NO_COSTS: MovementCost[] = [];
+
+/** Movimientos desde `sinceMs` (reportes). */
+export function useMovementsSince(workspaceId: string | null, sinceMs: number) {
+  const { data, isLoading } = useSubscription(
+    workspaceId ? `workspaces/${workspaceId}/stockMovements?since=${sinceMs}` : null,
+    (onChange, onError) => subscribeMovementsSince(workspaceId ?? "", sinceMs, onChange, onError),
+    NO_MOVEMENTS,
+    "useMovementsSince",
+  );
+  return { movements: data, isLoading };
+}
+
+export function useMovementCostsSince(workspaceId: string | null, sinceMs: number) {
+  const { data } = useSubscription(
+    workspaceId ? `workspaces/${workspaceId}/movementCosts?since=${sinceMs}` : null,
+    (onChange, onError) =>
+      subscribeMovementCostsSince(workspaceId ?? "", sinceMs, onChange, onError),
+    NO_COSTS,
+    "useMovementCostsSince",
+  );
+  return data;
 }

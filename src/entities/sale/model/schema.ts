@@ -104,6 +104,17 @@ const optionalText = (max: number) =>
     .default(null)
     .transform((value) => (value ? value : null));
 
+/** Costo de lo vendido (`saleCosts/{saleId}`, sólo admin): base de la utilidad. */
+export const saleCostSchema = z.object({
+  id: z.string(),
+  locationId: z.string(),
+  totalCostCents: z.number().int(),
+  pending: z.boolean(),
+  createdAt: z.number(),
+  cancelledAt: z.number().nullable(),
+});
+export type SaleCost = z.infer<typeof saleCostSchema>;
+
 /** Lo que manda el cliente al vender. */
 export const saleLineInputSchema = z.object({
   productId: z.string().min(1).max(128),

@@ -51,10 +51,12 @@ export {
   subscribeUnitCost,
   subscribeUnitsAt,
 } from "./api/inventory";
-export type { UnitCost } from "./api/inventory";
+export type { MovementCost, UnitCost } from "./api/inventory";
 export {
   useLiveUnits,
+  useMovementCostsSince,
   useMovements,
+  useMovementsSince,
   useRepairs,
   useStock,
   useUnit,

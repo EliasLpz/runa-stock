@@ -188,9 +188,18 @@ export class FakeAdminFirestore {
       this.documents.delete(op.path);
       return;
     }
-    // Los centinelas de `FieldValue` se guardan tal cual: estas pruebas afirman sobre QUÉ
-    // documento se tocó, nunca sobre el valor que resultaría de un `increment`.
-    this.documents.set(op.path, { ...(this.documents.get(op.path) ?? {}), ...op.data });
+    // Los centinelas de `FieldValue` se guardan tal cual, salvo `increment` (saldos de la
+    // Fase 9), que se suma al valor actual para poder afirmar sobre el resultado.
+    const current = this.documents.get(op.path) ?? {};
+    const data: Record<string, unknown> = { ...op.data };
+    for (const [field, value] of Object.entries(data)) {
+      const sentinel = value as { constructor?: { name?: string }; operand?: unknown } | null;
+      if (sentinel?.constructor?.name === "NumericIncrementTransform") {
+        const base = typeof current[field] === "number" ? (current[field] as number) : 0;
+        data[field] = base + Number(sentinel.operand);
+      }
+    }
+    this.documents.set(op.path, { ...current, ...data });
   }
 }
 

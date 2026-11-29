@@ -1,8 +1,13 @@
 "use client";
 
 import { useSubscription } from "@/shared/hooks/useSubscription";
-import { subscribeSale, subscribeSales } from "../api/sales";
-import type { Sale } from "../model/schema";
+import {
+  subscribeSale,
+  subscribeSaleCosts,
+  subscribeSales,
+  subscribeSalesForReport,
+} from "../api/sales";
+import type { Sale, SaleCost } from "../model/schema";
 
 const NONE: Sale[] = [];
 
@@ -28,4 +33,34 @@ export function useSale(workspaceId: string | null, saleId: string) {
     "useSale",
   );
   return { sale: data, isLoading, error };
+}
+
+const NO_COSTS: SaleCost[] = [];
+
+/** Ventas para reportes (sin tope). `locationId` null = todas (admin de la principal). */
+export function useReportSales(
+  workspaceId: string | null,
+  locationId: string | null,
+  sinceMs: number,
+) {
+  const { data, isLoading } = useSubscription(
+    workspaceId
+      ? `workspaces/${workspaceId}/sales?report=${locationId ?? "*"}&since=${sinceMs}`
+      : null,
+    (onChange, onError) =>
+      subscribeSalesForReport(workspaceId ?? "", locationId, sinceMs, onChange, onError),
+    NONE,
+    "useReportSales",
+  );
+  return { sales: data, isLoading };
+}
+
+export function useSaleCosts(workspaceId: string | null, sinceMs: number) {
+  const { data } = useSubscription(
+    workspaceId ? `workspaces/${workspaceId}/saleCosts?since=${sinceMs}` : null,
+    (onChange, onError) => subscribeSaleCosts(workspaceId ?? "", sinceMs, onChange, onError),
+    NO_COSTS,
+    "useSaleCosts",
+  );
+  return data;
 }

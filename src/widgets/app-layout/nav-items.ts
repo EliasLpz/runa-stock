@@ -1,5 +1,6 @@
 import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
+  ChartColumn,
   ClipboardList,
   Contact,
   House,
@@ -12,6 +13,7 @@ import {
   Warehouse,
   Truck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { AppModule } from "@/entities/team";
@@ -85,6 +87,15 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/proveedores",
     module: "suppliers",
   },
+  {
+    key: "cuentas",
+    label: "Cuentas",
+    icon: Wallet,
+    path: "/cuentas",
+    module: "ledger",
+    flag: "enableBranchLedger",
+  },
+  { key: "reportes", label: "Reportes", icon: ChartColumn, path: "/reportes", module: "reports" },
   { key: "clientes", label: "Clientes", icon: Contact, path: "/clientes", module: "customers" },
   { key: "puntos", label: "Puntos", icon: Store, path: "/puntos", module: "branches" },
   { key: "equipo", label: "Equipo", icon: Users, path: "/equipo", module: "team" },

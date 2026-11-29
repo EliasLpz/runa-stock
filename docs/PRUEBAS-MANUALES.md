@@ -93,3 +93,15 @@ el debug token en `.env.local` para `npm run dev`.
       ventas no aparece el botón.
 - [ ] Descargar la nota PDF y mandarla por WhatsApp al teléfono del cliente.
 - [ ] Sin conexión: el botón de cobrar se deshabilita.
+
+## Fase 9 · Cuenta corriente y reportes
+
+- [ ] Asignar a crédito a un punto: en "Cuentas" aparece debiendo el precio a punto; devolver
+      piezas baja el saldo.
+- [ ] Asignar en consignación: no carga hasta que el punto vende; cancelar esa venta lo revierte.
+- [ ] Registrar un pago parcial (con método) y un ajuste a favor (pide motivo): el saldo y la
+      antigüedad se mueven; el estado de cuenta muestra el saldo corrido y exporta a CSV.
+- [ ] Como admin del punto: ve sólo su cuenta, sin botones de pago ni ajuste; ventas del punto no
+      ve "Cuentas".
+- [ ] Reportes: ganancia del punto, de la bodega (con costo sólo para el admin), inventario por
+      ubicación, merma por proveedor y ventas por vendedor; cambiar el periodo y bajar cada CSV.

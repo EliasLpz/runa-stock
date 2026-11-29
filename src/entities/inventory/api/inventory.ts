@@ -176,3 +176,51 @@ export function subscribeRepairs(
     onError,
   );
 }
+
+/** Movimientos desde `sinceMs` (reportes de la principal: merma por proveedor). */
+export function subscribeMovementsSince(
+  workspaceId: string,
+  sinceMs: number,
+  onChange: (movements: StockMovement[]) => void,
+  onError: OnError,
+): () => void {
+  return onSnapshot(
+    query(col(workspaceId, "stockMovements"), where("at", ">=", sinceMs), orderBy("at", "desc")),
+    (snapshot) => onChange(parseAll(snapshot.docs, parseMovement)),
+    onError,
+  );
+}
+
+export type MovementCost = {
+  id: string;
+  type: string;
+  productId: string;
+  costCents: number;
+  at: number;
+};
+
+/** Costo de bajas y pérdidas desde `sinceMs` (sólo admin de la principal). */
+export function subscribeMovementCostsSince(
+  workspaceId: string,
+  sinceMs: number,
+  onChange: (costs: MovementCost[]) => void,
+  onError: OnError,
+): () => void {
+  return onSnapshot(
+    query(col(workspaceId, "movementCosts"), where("at", ">=", sinceMs)),
+    (snapshot) =>
+      onChange(
+        snapshot.docs.map((document) => {
+          const data = document.data();
+          return {
+            id: document.id,
+            type: String(data.type ?? ""),
+            productId: String(data.productId ?? ""),
+            costCents: typeof data.costCents === "number" ? data.costCents : 0,
+            at: typeof data.at === "number" ? data.at : 0,
+          };
+        }),
+      ),
+    onError,
+  );
+}

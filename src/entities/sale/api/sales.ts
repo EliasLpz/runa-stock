@@ -9,7 +9,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
-import { saleSchema, type Sale } from "../model/schema";
+import { saleCostSchema, saleSchema, type Sale, type SaleCost } from "../model/schema";
 
 /** Tope de la lista de ventas por ubicación (los reportes de la Fase 9 agregan aparte). */
 export const SALES_PAGE_SIZE = 300;
@@ -59,6 +59,60 @@ export function subscribeSale(
   return onSnapshot(
     doc(salesRef(workspaceId), saleId),
     (snapshot) => onChange(parseSale(snapshot.id, snapshot.data())),
+    onError,
+  );
+}
+
+/**
+ * Ventas para reportes, sin tope: de una ubicación o de todas (`locationId` null, sólo el admin
+ * de la principal), desde `sinceMs`.
+ */
+export function subscribeSalesForReport(
+  workspaceId: string,
+  locationId: string | null,
+  sinceMs: number,
+  onChange: (sales: Sale[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  const base = salesRef(workspaceId);
+  return onSnapshot(
+    locationId
+      ? query(
+          base,
+          where("locationId", "==", locationId),
+          where("createdAt", ">=", sinceMs),
+          orderBy("createdAt", "desc"),
+        )
+      : query(base, where("createdAt", ">=", sinceMs), orderBy("createdAt", "desc")),
+    (snapshot) =>
+      onChange(
+        snapshot.docs
+          .map((document) => parseSale(document.id, document.data()))
+          .filter((sale): sale is Sale => sale !== null),
+      ),
+    onError,
+  );
+}
+
+/** Costo de lo vendido desde `sinceMs` (sólo admin de la principal). */
+export function subscribeSaleCosts(
+  workspaceId: string,
+  sinceMs: number,
+  onChange: (costs: SaleCost[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    query(
+      collection(firestore, "workspaces", workspaceId, "saleCosts"),
+      where("createdAt", ">=", sinceMs),
+    ),
+    (snapshot) =>
+      onChange(
+        snapshot.docs.flatMap((document) => {
+          const parsed = saleCostSchema.safeParse({ ...document.data(), id: document.id });
+          return parsed.success ? [parsed.data] : [];
+        }),
+      ),
     onError,
   );
 }

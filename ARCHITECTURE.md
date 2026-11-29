@@ -104,11 +104,13 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 6** (`tests/firestore-rules/transfers.test.ts`): `transfers` los lee la gente de la
   principal o del punto destino (`toLocationId`); `branchPrices` (último precio por punto) sólo
   `canPriceCatalog`. `branches.defaultMarkupPct` editable por el admin de la principal. Todo
-  `write: false`: lo escribe `/api/transfers/*` en transacción. `branchLedger` cerrado hasta la
-  Fase 9 (el servidor ya escribe sus asientos).
+  `write: false`: lo escribe `/api/transfers/*` en transacción.
 - **Fase 7** (`tests/firestore-rules/sales.test.ts`): `sales` las lee quien vende en su
   `locationId` (admin o ventas) y el admin de la principal; `saleCosts` (costo de lo vendido) sólo
   el admin de la principal. Todo `write: false`: lo escribe `/api/sales/*` en transacción.
+- **Fase 9** (`tests/firestore-rules/ledger.test.ts`): `branchLedger` y `branchBalances` los lee
+  el admin o ventas de la principal y el admin del punto dueño (`canReadLedger`). Todo
+  `write: false`: lo escriben `/api/ledger/*`, `/api/transfers/*` y `/api/sales/*` en transacción.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
   admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP
