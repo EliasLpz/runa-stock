@@ -1,11 +1,210 @@
 rules_version = '2';
 
-// Fase 0: todo cerrado. La plantilla de "modo prueba" de la consola (allow read, write para
-// cualquiera hasta el 28-dic-2026) se reemplaza aquí. Las reglas reales llegan en la Fase 1
-// (identidad, workspaces, suspensión) y la Fase 2 (matriz de roles por ubicación).
-// El Admin SDK no pasa por estas reglas: las rutas /api siguen funcionando.
+// Runa Stock · reglas de Firestore.
+//
+// Todo lo que no se abre explícitamente aquí está cerrado (`match /{document=**}` al final).
+// El Admin SDK no pasa por estas reglas: lo que mueve inventario o dinero, y todo cambio de estado
+// de bodegas y cuentas, va por rutas `/api/*` que validan con `authorizeRequest`.
+//
+// Fase 1: identidad (users, usernames), bodega raíz (workspaces/{wid}), banderas globales.
+// Las subcolecciones de una bodega siguen cerradas hasta la Fase 2 (puntos y miembros).
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------ helpers de identidad
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function myUser() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    // Cuenta con perfil y no suspendida (D-1.3). Una cuenta suspendida sólo puede leer su propio
+    // perfil (para ver el aviso); todo lo demás le queda cerrado.
+    function isActiveUser() {
+      return isAuthenticated()
+        && exists(userPath(request.auth.uid))
+        && myUser().status == 'active';
+    }
+
+    // Super admin (Elias). El rol sólo lo pone el servidor (`/api/account/bootstrap`).
+    function isPlatformAdmin() {
+      return isActiveUser() && 'admin' in myUser().roles;
+    }
+
+    // ------------------------------------------------------------------ helpers de bodega
+
+    function workspacePath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid);
+    }
+
+    // wid == uid del dueño (D-1.1).
+    function isOwner(wid) {
+      return isSelf(wid);
+    }
+
+    function isWorkspaceActive(wid) {
+      return exists(workspacePath(wid)) && get(workspacePath(wid)).data.status == 'active';
+    }
+
+    // D-9: sin documento de banderas, o con el flag encendido, una bodega nace en revisión.
+    function requiresWorkspaceApproval() {
+      let flagsPath = /databases/$(database)/documents/appConfig/featureFlags;
+      return !exists(flagsPath)
+        || get(flagsPath).data.get('requireWorkspaceApproval', true) != false;
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.matches('^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$');
+    }
+
+    // Primer segmento de la URL del panel: no puede tapar una ruta de la app. Espejo corto de
+    // `RESERVED_USERNAMES` (entities/username); el cliente ya los descarta.
+    function isReservedSlug(slug) {
+      return slug in ['admin', 'api', 'login', 'logout', 'registro', 'reset-password', 'legal',
+        'privacidad', 'terminos', 'tienda', 'store', 'inicio', 'runa-stock', 'www'];
+    }
+
+    function isNullableString(value, maxSize) {
+      return value == null || (value is string && value.size() <= maxSize);
+    }
+
+    // ------------------------------------------------------------------ users/{uid}
+
+    match /users/{uid} {
+      allow get: if isSelf(uid) || isPlatformAdmin();
+      allow list: if isPlatformAdmin();
+
+      // Alta acotada: sin roles, `active`, sin aceptación legal ni membresías, con el username
+      // ya reservado a su nombre en `usernames/`.
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'username', 'displayName', 'roles', 'status', 'legalAcceptedAt',
+          'legalAcceptedVersion', 'memberships', 'createdAt', 'suspendedAt', 'suspendedReason'])
+        && request.resource.data.keys().hasAll(['uid', 'username', 'roles', 'status', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.get('email', null)
+        && isNullableString(request.resource.data.get('displayName', null), 120)
+        && request.resource.data.roles == []
+        && request.resource.data.status == 'active'
+        && request.resource.data.get('memberships', []) == []
+        && request.resource.data.get('legalAcceptedAt', null) == null
+        && request.resource.data.get('legalAcceptedVersion', null) == null
+        && request.resource.data.get('suspendedAt', null) == null
+        && request.resource.data.get('suspendedReason', null) == null
+        && request.resource.data.createdAt is int
+        && isValidSlug(request.resource.data.username)
+        && get(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+          .data.ownerId == uid;
+
+      // El dueño sólo cambia su nombre visible y su aceptación legal. Roles, estado, username y
+      // membresías son del servidor.
+      allow update: if isSelf(uid)
+        && isActiveUser()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'legalAcceptedAt', 'legalAcceptedVersion'])
+        && isNullableString(request.resource.data.get('displayName', null), 120)
+        && (request.resource.data.get('legalAcceptedAt', null) == null
+          || request.resource.data.legalAcceptedAt is int)
+        && isNullableString(request.resource.data.get('legalAcceptedVersion', null), 40);
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ usernames/{slug}
+
+    // Namespace único de slugs. Lectura pública por id (resolver `/{slug}`), sin listado.
+    // Sólo se reserva antes de tener perfil: una cuenta con `users/{uid}` ya no acapara más.
+    match /usernames/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && !exists(userPath(request.auth.uid))
+        && isValidSlug(slug)
+        && !isReservedSlug(slug)
+        && request.resource.data.keys().hasOnly(['username', 'ownerId', 'createdAt'])
+        && request.resource.data.username == slug
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------ workspaces/{wid}
+
+    match /workspaces/{wid} {
+      // El dueño lee su bodega en cualquier estado (para ver "en revisión" o "suspendida"),
+      // siempre que su cuenta esté activa. Los miembros llegan en la Fase 2.
+      allow get: if isPlatformAdmin() || (isOwner(wid) && isActiveUser());
+      allow list: if isPlatformAdmin();
+
+      // Alta de la bodega propia: `pending` mientras el super admin exija aprobación (D-9),
+      // sin sellos de aprobación ni suspensión.
+      allow create: if isOwner(wid)
+        && isActiveUser()
+        && request.resource.data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'name', 'username', 'status', 'settings', 'createdAt',
+          'approvedAt', 'approvedBy', 'suspendedAt', 'suspendedBy', 'suspendedReason'])
+        && request.resource.data.workspaceId == wid
+        && request.resource.data.ownerId == wid
+        && request.resource.data.username == myUser().username
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.settings is map
+        && request.resource.data.createdAt is int
+        && request.resource.data.status == (requiresWorkspaceApproval() ? 'pending' : 'active')
+        && request.resource.data.get('approvedAt', null) == null
+        && request.resource.data.get('approvedBy', null) == null
+        && request.resource.data.get('suspendedAt', null) == null
+        && request.resource.data.get('suspendedBy', null) == null
+        && request.resource.data.get('suspendedReason', null) == null;
+
+      // El dueño de una bodega ACTIVA edita nombre y ajustes. Estado y sellos son del servidor.
+      allow update: if isOwner(wid)
+        && isActiveUser()
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'settings', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.settings is map;
+
+      allow delete: if false;
+
+      // Subcolecciones: cerradas hasta la Fase 2.
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // ------------------------------------------------------------------ appConfig
+
+    // Banderas globales: lectura pública (no hay secretos; el alta necesita
+    // `requireWorkspaceApproval`), escritura sólo del super admin y sólo booleanos conocidos.
+    match /appConfig/featureFlags {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'requireWorkspaceApproval', 'enablePurchaseOrders', 'enableAssignments', 'enableSales',
+          'enableQuotations', 'enableBranchLedger', 'enableBranchRequests', 'enableStorefronts'])
+        && request.resource.data.values().hasOnly([true, false]);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ todo lo demás
+
     match /{document=**} {
       allow read, write: if false;
     }

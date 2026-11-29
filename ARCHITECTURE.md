@@ -59,15 +59,38 @@ Todo cuelga de `workspaces/{wid}` exactamente un nivel abajo; la ubicación es u
   de cotización, configuración. Usa `createWorkspaceSubcollectionApi` (sin contadores de plan).
 - **Servidor** (`/api/*`, Admin SDK, transacción): todo lo que mueve inventario o dinero. Esas
   colecciones (`stock`, `stockMovements`, `branchLedger`, `unitCosts`, `sales`) quedan
-  `allow write: if false` en reglas. Las rutas autentican con `verifyRequestUser` (ID token en
-  `Authorization: Bearer`) y se prueban en `tests/server-routes/`.
+  `allow write: if false` en reglas. Las rutas autentican con `authorizeRequest` (ID token en
+  `Authorization: Bearer`, rechaza cuentas suspendidas) y se prueban en `tests/server-routes/`.
 
 ## 5. Reglas (estado actual)
 
-Fase 0: `firestore.rules` y `storage.rules` cerrados por completo (`allow read, write: if false`),
-probado en `tests/firestore-rules/closed.test.ts` y `tests/storage-rules/closed.test.ts`. Las
-reglas reales empiezan en la Fase 1 (identidad, workspaces, suspensión) y la Fase 2 (matriz de
-roles por ubicación, §9.2 del plan).
+Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con `if false`).
+
+- **Fase 1** (`tests/firestore-rules/identity.test.ts`, `workspaces.test.ts`):
+  - `users/{uid}`: cada quien lee el suyo (aunque esté suspendido, para ver el aviso); el super
+    admin lee y lista. Alta sin roles y `active`, con el username reservado a su nombre. El dueño
+    sólo edita `displayName` y la aceptación legal. Roles y estado: sólo servidor.
+  - `usernames/{slug}`: lectura pública por id, sin listado; sólo se reserva antes de tener perfil.
+  - `workspaces/{wid}`: el dueño activo lee su bodega en cualquier estado; la crea `pending` (o
+    `active` si `requireWorkspaceApproval` está apagado); edita nombre y ajustes sólo si está
+    `active`. Estado y sellos: sólo servidor. Subcolecciones cerradas hasta la Fase 2.
+  - `appConfig/featureFlags`: lectura pública; escritura del super admin, sólo booleanos conocidos.
+- `storage.rules` sigue cerrado (`tests/storage-rules/closed.test.ts`).
+- Fase 2: matriz de roles por ubicación (§9.2 del plan).
+
+### Identidad y alta de cuenta
+
+`SessionProvider` corre `ensureAccount` (`features/auth`) en cada inicio de sesión: reserva el
+username, crea `users/{uid}` y `workspaces/{uid}`, y llama a `POST /api/account/bootstrap`, que
+sólo para `INITIAL_ADMIN_EMAIL` con correo verificado pone `roles: ['admin']` y aprueba su bodega.
+`authorizeRequest` (`shared/lib/verifyRequestUser.ts`) responde 403 a una cuenta suspendida en toda
+ruta `/api`. Aprobar, suspender y reactivar bodegas o cuentas va por
+`/api/admin/workspaces/{wid}/status` y `/api/admin/users/{uid}/status` (sólo super admin); el estado
+de la bodega se copia a `members/{uid}.workspaceStatus` en el mismo batch (D-1.4).
+
+El panel de una bodega vive en `/{slug}/…` (`app/[slug]/(private)`): `AuthGuard` → `WorkspaceGate`
+(resuelve el slug, muestra "en revisión", "suspendida" o "sin acceso") → `AppLayout`. El super admin
+tiene `/admin`.
 
 ## 6. Lecturas y caché
 

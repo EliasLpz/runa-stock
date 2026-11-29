@@ -1,0 +1,183 @@
+"use client";
+
+import { Ban, Clock, SearchX, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { LogoutButton } from "@/features/auth";
+import {
+  useCurrentUserId,
+  useCurrentWorkspaceStore,
+  useSessionStore,
+  writeLastWorkspaceSlug,
+} from "@/entities/session";
+import { isPlatformAdmin, useUserProfile } from "@/entities/user";
+import { resolveUsernameOwner } from "@/entities/username";
+import { useWorkspace } from "@/entities/workspace";
+import { isPermissionDeniedError } from "@/shared/lib/firestore-errors";
+import { logger } from "@/shared/lib/logger";
+import { Button } from "@/shared/ui/button";
+import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
+import { StatusScreen } from "@/shared/ui/status-screen";
+
+type Resolution = { slug: string; workspaceId: string | null };
+
+/**
+ * Resuelve la bodega de la URL (`/{slug}/…`) y decide si se puede operar:
+ *
+ * - cuenta suspendida → aviso, nada más (las reglas ya no le dejan leer nada).
+ * - bodega `pending` → "Tu bodega está en revisión" (D-9).
+ * - bodega `suspended` → "Bodega suspendida".
+ * - sin acceso o inexistente → aviso con enlace a la propia bodega.
+ *
+ * El super admin pasa a cualquier bodega para revisarla. Igual que `AuthGuard`, esto es
+ * experiencia: la seguridad son `firestore.rules` y las rutas `/api`.
+ */
+export function WorkspaceGate({ slug, children }: { slug: string; children: React.ReactNode }) {
+  const uid = useCurrentUserId();
+  const ownUsername = useSessionStore((state) => state.username);
+  const { profile, isLoading: isProfileLoading } = useUserProfile(uid);
+  const setCurrentWorkspace = useCurrentWorkspaceStore((state) => state.setCurrentWorkspace);
+  const [resolution, setResolution] = useState<Resolution | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    resolveUsernameOwner(slug)
+      .then((workspaceId) => {
+        if (!cancelled) setResolution({ slug, workspaceId });
+      })
+      .catch((error: unknown) => {
+        logger.firestoreError("WorkspaceGate.resolveUsernameOwner", error, {
+          path: `usernames/${slug}`,
+        });
+        if (!cancelled) setResolution({ slug, workspaceId: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const current = resolution?.slug === slug ? resolution : null;
+  const accountActive = profile?.status === "active";
+  const { workspace, isLoading, error } = useWorkspace(
+    accountActive && current?.workspaceId ? current.workspaceId : null,
+  );
+  const canOperate =
+    workspace !== null && (workspace.status === "active" || isPlatformAdmin(profile));
+  // Los hijos leen `useCurrentWorkspaceId()`: no se montan hasta que el store ya apunta aquí.
+  const isPublished = useCurrentWorkspaceStore(
+    (state) => state.workspaceId === workspace?.workspaceId && state.slug === slug,
+  );
+
+  useEffect(() => {
+    if (!canOperate || !workspace) return;
+    setCurrentWorkspace({ workspaceId: workspace.workspaceId, slug });
+    writeLastWorkspaceSlug(uid, slug);
+    return () => setCurrentWorkspace(null);
+  }, [canOperate, workspace, slug, uid, setCurrentWorkspace]);
+
+  if (isProfileLoading) return <FullScreenLoader />;
+
+  if (profile?.status === "suspended") {
+    return (
+      <StatusScreen
+        icon={ShieldAlert}
+        tone="destructive"
+        title="Cuenta suspendida"
+        description={
+          <>
+            Tu cuenta está suspendida y no puede usar Runa Stock por ahora.
+            {profile.suspendedReason && (
+              <span className="mt-2 block">Motivo: {profile.suspendedReason}</span>
+            )}
+            <span className="mt-2 block">Si crees que es un error, contáctanos.</span>
+          </>
+        }
+      >
+        <LogoutButton />
+      </StatusScreen>
+    );
+  }
+
+  if (!current || isLoading) return <FullScreenLoader label="Abriendo bodega…" />;
+
+  const ownHref = ownUsername && ownUsername !== slug ? `/${ownUsername}/inicio` : null;
+  const goHome = ownHref && (
+    <Button asChild variant="outline">
+      <Link href={ownHref}>Ir a mi bodega</Link>
+    </Button>
+  );
+
+  if (!current.workspaceId || (!workspace && !error)) {
+    return (
+      <StatusScreen
+        icon={SearchX}
+        title="Esta bodega no existe"
+        description={`No encontramos ninguna bodega en /${slug}.`}
+      >
+        {goHome}
+        <LogoutButton />
+      </StatusScreen>
+    );
+  }
+
+  if (error || !workspace) {
+    return (
+      <StatusScreen
+        icon={ShieldAlert}
+        title="Sin acceso a esta bodega"
+        description={
+          isPermissionDeniedError(error)
+            ? "Tu cuenta no tiene acceso a esta bodega. Pide a su dueño que te invite."
+            : "No pudimos abrir la bodega. Revisa tu conexión e inténtalo de nuevo."
+        }
+      >
+        {goHome}
+        <LogoutButton />
+      </StatusScreen>
+    );
+  }
+
+  if (!canOperate && workspace.status === "pending") {
+    return (
+      <StatusScreen
+        icon={Clock}
+        tone="warning"
+        title="Tu bodega está en revisión"
+        description={
+          <>
+            Creamos <strong className="text-foreground">{workspace.name}</strong>. Antes de que
+            puedas operar, la tenemos que aprobar. Te avisaremos por fuera en cuanto esté lista; no
+            necesitas hacer nada más.
+          </>
+        }
+      >
+        <LogoutButton />
+      </StatusScreen>
+    );
+  }
+
+  if (!canOperate) {
+    return (
+      <StatusScreen
+        icon={Ban}
+        tone="destructive"
+        title="Bodega suspendida"
+        description={
+          <>
+            <strong className="text-foreground">{workspace.name}</strong> está suspendida. Tu
+            información sigue guardada y vuelve a estar disponible en cuanto se reactive.
+            {workspace.suspendedReason && (
+              <span className="mt-2 block">Motivo: {workspace.suspendedReason}</span>
+            )}
+          </>
+        }
+      >
+        {goHome}
+        <LogoutButton />
+      </StatusScreen>
+    );
+  }
+
+  if (!isPublished) return <FullScreenLoader label="Abriendo bodega…" />;
+  return children;
+}

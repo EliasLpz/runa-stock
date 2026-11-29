@@ -62,8 +62,9 @@ Referencia completa: `.skills/fsd-architecture.md`.
 - Requiere conexión (D-4): sin cola offline de escrituras. Aviso claro de "sin conexión" que
   deshabilita venta y recepción (`useNetworkStatus`).
 - Toda variable de entorno nueva va **en el mismo commit** a `.env.example` y a `apphosting.yaml`.
-- Hoy (Fase 0) `firestore.rules` y `storage.rules` están **cerrados** (`if false`). Cada fase que
-  abre una ruta la acompaña de su prueba en `tests/firestore-rules` o `tests/storage-rules`.
+- Todo lo que `firestore.rules` no abre explícitamente está cerrado; `storage.rules` sigue cerrado
+  (`if false`). Cada fase que abre una ruta la acompaña de su prueba en `tests/firestore-rules` o
+  `tests/storage-rules`. Estado vigente en `ARCHITECTURE.md` §5.
 
 ## 5. Comandos
 

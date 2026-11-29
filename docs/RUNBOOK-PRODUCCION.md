@@ -26,7 +26,16 @@ y sólo después pasar a **enforce**. Cada dominio propio de bodega va en la cla
 
 ## 5. Super admin
 
-_(Pendiente: Fase 1.)_ `INITIAL_ADMIN_EMAIL`, aprobación de bodegas `pending`, suspensión.
+1. En la consola de App Hosting (o `apphosting.yaml`), `INITIAL_ADMIN_EMAIL` con tu correo, sólo
+   RUNTIME. En local va en `.env.local`.
+2. Firebase Console → Authentication → Sign-in method: activar **Google** y **Correo/contraseña**.
+   En Settings → Authorized domains, agregar el dominio de App Hosting.
+3. Entrar con ese correo (Google, o correo/contraseña **ya verificado**). El primer login crea tu
+   perfil y tu bodega, y `POST /api/account/bootstrap` te da el rol `admin` y aprueba tu bodega.
+4. En `/admin` → Bodegas: las nuevas aparecen "En revisión". Aprobar, suspender (con motivo) o
+   reactivar. Suspender no borra nada y corta el acceso en reglas y en `/api`.
+5. `/admin` → Módulos: `requireWorkspaceApproval` apagado deja que las bodegas nuevas nazcan
+   activas. Déjalo encendido mientras no se abra el alta al público.
 
 ## 6. Dominios propios
 

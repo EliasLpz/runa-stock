@@ -1,17 +1,88 @@
-/**
- * Banderas globales de `appConfig/featureFlags` (las edita el super admin). Fase 0 sólo deja el
- * contrato para `assertFeatureEnabled`; el panel y los overrides por bodega (`featureOverrides`)
- * llegan en la Fase 15.
- *
- * `requireWorkspaceApproval` (D-9): una bodega nueva nace `pending` hasta que el super admin la
- * aprueba. Encendida por default.
- */
-export type FeatureFlags = {
-  requireWorkspaceApproval: boolean;
-};
+import { z } from "zod";
 
-export type FeatureFlagKey = keyof FeatureFlags;
+/**
+ * Banderas globales de `appConfig/featureFlags` (las edita el super admin desde `/admin`). Los
+ * overrides por bodega (`featureOverrides`) llegan en la Fase 15.
+ *
+ * - `requireWorkspaceApproval` (D-9): una bodega nueva nace `pending` hasta que el super admin la
+ *   aprueba. `firestore.rules` lee este mismo campo al validar el alta.
+ * - El resto apaga módulos completos del dominio en toda la plataforma (p. ej. durante un
+ *   incidente). Nacen encendidos: un módulo que todavía no existe no se ve por no existir, no por
+ *   su bandera.
+ */
+export const FEATURE_FLAG_KEYS = [
+  "requireWorkspaceApproval",
+  "enablePurchaseOrders",
+  "enableAssignments",
+  "enableSales",
+  "enableQuotations",
+  "enableBranchLedger",
+  "enableBranchRequests",
+  "enableStorefronts",
+] as const;
+export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
+
+export const featureFlagsSchema = z.object(
+  Object.fromEntries(FEATURE_FLAG_KEYS.map((key) => [key, z.boolean()])) as Record<
+    FeatureFlagKey,
+    z.ZodBoolean
+  >,
+);
+export type FeatureFlags = Record<FeatureFlagKey, boolean>;
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   requireWorkspaceApproval: true,
+  enablePurchaseOrders: true,
+  enableAssignments: true,
+  enableSales: true,
+  enableQuotations: true,
+  enableBranchLedger: true,
+  enableBranchRequests: true,
+  enableStorefronts: true,
 };
+
+export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; description: string }> = {
+  requireWorkspaceApproval: {
+    label: "Aprobar bodegas nuevas",
+    description:
+      "Una bodega recién creada nace en revisión y no opera hasta que la apruebes. Apágalo sólo si quieres abrir el alta al público.",
+  },
+  enablePurchaseOrders: {
+    label: "Órdenes de compra y recepción",
+    description: "Compras por pieza o caja surtida, recepción con escáner y prorrateo (Fase 4).",
+  },
+  enableAssignments: {
+    label: "Asignaciones a puntos",
+    description: "Mandar mercancía a los puntos con su precio y modo de pago (Fase 6).",
+  },
+  enableSales: {
+    label: "Ventas",
+    description: "Venta rápida y normal en bodega y puntos (Fase 7).",
+  },
+  enableQuotations: {
+    label: "Cotizaciones",
+    description: "Presupuestos y cotizaciones con PDF y WhatsApp (Fase 8).",
+  },
+  enableBranchLedger: {
+    label: "Cuenta corriente y reportes",
+    description: "Deuda de cada punto, abonos, estados de cuenta y reportes (Fase 9).",
+  },
+  enableBranchRequests: {
+    label: "Solicitudes de punto",
+    description: "Los puntos piden mercancía viendo disponibilidad sin precios (Fase 11).",
+  },
+  enableStorefronts: {
+    label: "Tiendas públicas y tickets",
+    description: "Tienda pública por ubicación y tickets de pedido (Fase 12).",
+  },
+};
+
+/** Lee el documento crudo con los defaults debajo: un campo ausente vale su default, y un campo
+ * que no es booleano se ignora en vez de romper la pantalla. */
+export function parseFeatureFlags(data: Record<string, unknown> | undefined): FeatureFlags {
+  const flags = { ...DEFAULT_FEATURE_FLAGS };
+  for (const key of FEATURE_FLAG_KEYS) {
+    if (typeof data?.[key] === "boolean") flags[key] = data[key] as boolean;
+  }
+  return flags;
+}

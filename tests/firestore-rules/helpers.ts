@@ -26,9 +26,52 @@ function asModularFirestore(compatFirestore: unknown): Firestore {
   return compatFirestore as Firestore;
 }
 
-/** Sesión de cliente autenticada como `uid`, sujeta a las reglas reales. */
-export function asUser(env: RulesTestEnvironment, uid: string): Firestore {
-  return asModularFirestore(env.authenticatedContext(uid).firestore());
+/** Sesión de cliente autenticada como `uid`, sujeta a las reglas reales. `claims` simula lo que
+ * trae el ID token (p. ej. `email`, que la regla de alta de `users` compara). */
+export function asUser(
+  env: RulesTestEnvironment,
+  uid: string,
+  claims: Record<string, unknown> = {},
+): Firestore {
+  return asModularFirestore(env.authenticatedContext(uid, claims).firestore());
+}
+
+/** Perfil `users/{uid}` como lo deja el alta (sin roles, activo). */
+export function userDoc(uid: string, overrides: Record<string, unknown> = {}) {
+  return {
+    uid,
+    email: null,
+    username: uid,
+    displayName: null,
+    roles: [],
+    status: "active",
+    legalAcceptedAt: null,
+    legalAcceptedVersion: null,
+    memberships: [],
+    createdAt: 1,
+    suspendedAt: null,
+    suspendedReason: null,
+    ...overrides,
+  };
+}
+
+/** Bodega raíz `workspaces/{wid}` como la deja el alta. */
+export function workspaceDoc(wid: string, overrides: Record<string, unknown> = {}) {
+  return {
+    workspaceId: wid,
+    ownerId: wid,
+    name: `Bodega ${wid}`,
+    username: wid,
+    status: "pending",
+    settings: {},
+    createdAt: 1,
+    approvedAt: null,
+    approvedBy: null,
+    suspendedAt: null,
+    suspendedBy: null,
+    suspendedReason: null,
+    ...overrides,
+  };
 }
 
 /** Sesión sin autenticar: tienda pública, visitante. */

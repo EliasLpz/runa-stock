@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { APP_VERSION } from "@/shared/lib/app-version";
+import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
 
 /**
- * Placeholder de la Fase 0: sólo marca y versión. La entrada real (login, selector de bodega)
- * llega en la Fase 1 y la landing en la Fase 16.
+ * Placeholder hasta la landing de la Fase 16: marca, versión y entrada a `/login`.
  */
 export default function Home() {
   return (
@@ -21,6 +22,9 @@ export default function Home() {
         Inventario para bodegas y sus puntos de venta: compras, asignaciones, ventas y cuenta
         corriente.
       </p>
+      <Button asChild size="lg">
+        <Link href="/login">Entrar</Link>
+      </Button>
       <Badge variant="outline" className="font-mono">
         v{APP_VERSION}
       </Badge>
