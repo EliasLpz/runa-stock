@@ -23,7 +23,7 @@ import { useLedgerAccess } from "@/entities/team";
 import { useNow } from "@/shared/hooks/useNow";
 import { exportToCsv, type CsvColumn } from "@/shared/lib/exportToCsv";
 import { formatCents } from "@/shared/lib/format";
-import { inRange, periodRange, type Period } from "@/shared/lib/periods";
+import { inRange, monthBuckets, periodLabel, periodRange, type Period } from "@/shared/lib/periods";
 import { Button } from "@/shared/ui/button";
 import { PeriodSelect } from "@/shared/ui/period-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
@@ -32,6 +32,7 @@ import { ProfitabilityTab } from "./ProfitabilityTab";
 import {
   branchProfit,
   inventoryByLocation,
+  monthlyBreakdown,
   salesBySeller,
   shrinkBySupplier,
   warehouseProfit,
@@ -75,6 +76,7 @@ export function ReportsPanel() {
   const access = useLedgerAccess();
   const now = useNow();
   const [period, setPeriod] = useState<Period>("month");
+  const [tab, setTab] = useState<string | null>(null);
   const range = periodRange(period, now);
   const ready = now > 0;
   const admin = access.seesCosts;
@@ -128,16 +130,29 @@ export function ReportsPanel() {
     products.find((product) => product.id === productId)?.supplierId ?? null;
   const shrinkRows = admin ? shrinkBySupplier(movements, movementCosts, supplierOf) : [];
 
+  // Mes a mes: "Todo" arranca en la primera venta, no en 1970.
+  const firstSale = sales.reduce((min, sale) => Math.min(min, sale.createdAt), range.to);
+  const months = monthBuckets({
+    from: period === "all" ? Math.max(range.from, firstSale) : range.from,
+    to: range.to,
+  });
+  const monthRows = monthlyBreakdown(sales, costs, repairs, months, admin);
+  const topMonthCents = Math.max(1, ...monthRows.map((row) => row.revenueCents));
+
   // La rentabilidad lee toda la bodega con costos: sólo el admin de la principal (la ruta lo exige).
   const profitability = admin;
   const tabs = [
+    months.length > 0 && { value: "months", label: "Mes a mes" },
     admin && { value: "warehouse", label: "Ganancia de la bodega" },
     (admin || own) && { value: "branches", label: own ? "Mi ganancia" : "Ganancia de puntos" },
     { value: "sellers", label: "Ventas por vendedor" },
     mainReader && { value: "inventory", label: "Inventario" },
     admin && { value: "shrink", label: "Merma" },
     profitability && { value: "profitability", label: "Rentabilidad" },
-  ].filter((tab): tab is { value: string; label: string } => Boolean(tab));
+  ].filter((item): item is { value: string; label: string } => Boolean(item));
+  // Controladas: "Mes a mes" aparece y desaparece con el periodo. Si la elegida ya no está, la
+  // primera (que con un año o un rango es justo "Mes a mes").
+  const activeTab = tabs.some((item) => item.value === tab) ? tab! : tabs[0]?.value;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -149,14 +164,108 @@ export function ReportsPanel() {
         <PeriodSelect value={period} onChange={setPeriod} />
       </div>
 
-      <Tabs defaultValue={tabs[0]?.value}>
+      <Tabs value={activeTab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {tab.label}
+          {tabs.map((item) => (
+            <TabsTrigger key={item.value} value={item.value}>
+              {item.label}
             </TabsTrigger>
           ))}
         </TabsList>
+
+        {months.length > 0 && (
+          <TabsContent value="months" className="flex flex-col gap-3">
+            <p className="text-xs text-muted-foreground">
+              {periodLabel(period)}, mes por mes.{" "}
+              {admin
+                ? "Ingreso y ganancia de la bodega, como en su pestaña."
+                : "Ventas cerradas y lo que se cobró."}
+            </p>
+            <CsvButton
+              name="mes-a-mes"
+              rows={monthRows.map((row) => ({
+                mes: row.label,
+                ventas: row.sales,
+                ingresos: pesos(row.revenueCents),
+                ...(admin
+                  ? {
+                      costo: pesos(row.costCents),
+                      reparaciones: pesos(row.repairsCents),
+                      ganancia: pesos(row.profitCents),
+                    }
+                  : {}),
+              }))}
+              columns={[
+                { key: "mes", label: "Mes" },
+                { key: "ventas", label: "Ventas" },
+                { key: "ingresos", label: admin ? "Ingresos" : "Cobrado" },
+                ...(admin
+                  ? [
+                      { key: "costo" as const, label: "Costo" },
+                      { key: "reparaciones" as const, label: "Reparaciones" },
+                      { key: "ganancia" as const, label: "Ganancia" },
+                    ]
+                  : []),
+              ]}
+            />
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mes</TableHead>
+                  <TableHead className="text-right">Ventas</TableHead>
+                  <TableHead className="text-right">{admin ? "Ingresos" : "Cobrado"}</TableHead>
+                  {admin && <TableHead className="text-right">Costo</TableHead>}
+                  {admin && <TableHead className="text-right">Reparaciones</TableHead>}
+                  {admin && <TableHead className="text-right">Ganancia</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {monthRows.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="text-foreground capitalize">
+                      <span className="flex flex-col gap-1">
+                        {row.label}
+                        <span className="h-1 w-full max-w-40 overflow-hidden rounded-full bg-muted">
+                          <span
+                            className="block h-full rounded-full bg-primary"
+                            style={{ width: `${(row.revenueCents / topMonthCents) * 100}%` }}
+                          />
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell label="Ventas" className="text-right font-mono">
+                      {row.sales}
+                    </TableCell>
+                    <TableCell
+                      label={admin ? "Ingresos" : "Cobrado"}
+                      className="text-right font-mono text-foreground"
+                    >
+                      {formatCents(row.revenueCents)}
+                    </TableCell>
+                    {admin && (
+                      <TableCell label="Costo" className="text-right font-mono">
+                        {formatCents(row.costCents)}
+                      </TableCell>
+                    )}
+                    {admin && (
+                      <TableCell label="Reparaciones" className="text-right font-mono">
+                        {formatCents(row.repairsCents)}
+                      </TableCell>
+                    )}
+                    {admin && (
+                      <TableCell
+                        label="Ganancia"
+                        className={`text-right font-mono ${row.profitCents < 0 ? "text-destructive" : "text-foreground"}`}
+                      >
+                        {formatCents(row.profitCents)}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TabsContent>
+        )}
 
         {warehouse && (
           <TabsContent value="warehouse" className="flex flex-col gap-3">

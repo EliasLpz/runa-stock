@@ -315,3 +315,11 @@ Clientes y proveedores:
       (no se aplica solo).
 - [ ] Proveedor: persona de contacto, teléfono, correo y dirección. La dirección abre el mapa.
 - [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de clientes y proveedores).
+
+Reportes:
+
+- [ ] Reportes y estado de cuenta de un punto: además de los atajos, "Un mes…" (eliges el mes),
+      "Un año…" (eliges el año) y "Entre fechas…" (desde y hasta, los dos días cuentan).
+- [ ] Con un año o un rango de más de un mes aparece la pestaña "Mes a mes" (y se abre sola): como
+      dueño, ingresos, costo, reparaciones y ganancia por mes; como ventas o admin de punto,
+      cuántas ventas y cuánto se cobró. El año en curso llega hasta hoy. CSV incluido.

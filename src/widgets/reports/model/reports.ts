@@ -250,3 +250,54 @@ export function salesBySeller(sales: Sale[]): SellerRow[] {
   }
   return [...rows.values()].sort((a, b) => b.totalCents - a.totalCents);
 }
+
+export type MonthRow = {
+  key: string;
+  label: string;
+  sales: number;
+  /** Con costos: ingreso de la bodega (como en su ganancia). Sin costos: lo cobrado. */
+  revenueCents: number;
+  costCents: number;
+  repairsCents: number;
+  profitCents: number;
+};
+
+/**
+ * Desglose mes a mes del periodo (Ajustes 2: "si veo un año, que salga mes por mes"). Con costos
+ * repite la ganancia de la bodega por mes; sin ellos, cuántas ventas y cuánto se cobró.
+ */
+export function monthlyBreakdown(
+  sales: Sale[],
+  costs: SaleCost[],
+  repairs: Repair[],
+  buckets: Array<{ key: string; label: string; from: number; to: number }>,
+  withCosts: boolean,
+): MonthRow[] {
+  return buckets.map((bucket) => {
+    const inBucket = sales.filter(
+      (sale) => sale.createdAt >= bucket.from && sale.createdAt < bucket.to,
+    );
+    if (withCosts) {
+      const profit = warehouseProfit(inBucket, costs, repairs, bucket);
+      return {
+        key: bucket.key,
+        label: bucket.label,
+        sales: profit.rows.reduce((sum, row) => sum + row.sales, 0),
+        revenueCents: profit.revenueCents,
+        costCents: profit.costCents,
+        repairsCents: profit.repairsCents,
+        profitCents: profit.profitCents,
+      };
+    }
+    const done = completed(inBucket);
+    return {
+      key: bucket.key,
+      label: bucket.label,
+      sales: done.length,
+      revenueCents: done.reduce((sum, sale) => sum + sale.totalCents, 0),
+      costCents: 0,
+      repairsCents: 0,
+      profitCents: 0,
+    };
+  });
+}

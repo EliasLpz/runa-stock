@@ -4,6 +4,7 @@ import type { Sale, SaleCost } from "@/entities/sale";
 import {
   branchProfit,
   inventoryByLocation,
+  monthlyBreakdown,
   salesBySeller,
   shrinkBySupplier,
   warehouseProfit,
@@ -170,5 +171,48 @@ describe("reportes", () => {
       shrinkPct: 30,
     });
     expect(rows[1]).toMatchObject({ supplierId: null, shrinkPct: 0 });
+  });
+
+  it("mes a mes: cada venta en su mes, con o sin costos", () => {
+    const buckets = [
+      { key: "a", label: "octubre 2026", from: 0, to: 100 },
+      { key: "b", label: "noviembre 2026", from: 100, to: 200 },
+    ];
+    const dated = [
+      sale("s1", "main", [line(1, 15000)], { createdAt: 10 }),
+      sale("s2", "main", [line(2, 15000)], { createdAt: 150 }),
+      sale("s3", "main", [line(1, 15000)], { createdAt: 160, status: "cancelled" }),
+    ];
+    const costs: SaleCost[] = [
+      {
+        id: "s1",
+        locationId: "main",
+        totalCostCents: 5000,
+        pending: false,
+        createdAt: 10,
+        cancelledAt: null,
+      },
+      {
+        id: "s2",
+        locationId: "main",
+        totalCostCents: 9000,
+        pending: false,
+        createdAt: 150,
+        cancelledAt: null,
+      },
+    ];
+    const repairs = [{ returnedAt: 120, costCents: 1000 }] as Repair[];
+
+    const withCosts = monthlyBreakdown(dated, costs, repairs, buckets, true);
+    expect(withCosts.map((row) => [row.sales, row.revenueCents, row.profitCents])).toEqual([
+      [1, 15000, 10000],
+      [1, 30000, 30000 - 9000 - 1000],
+    ]);
+
+    const plain = monthlyBreakdown(dated, [], [], buckets, false);
+    expect(plain.map((row) => [row.sales, row.revenueCents, row.costCents])).toEqual([
+      [1, 15000, 0],
+      [1, 30000, 0],
+    ]);
   });
 });
