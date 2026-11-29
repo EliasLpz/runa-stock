@@ -21,6 +21,7 @@ import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { OrderProfitCard } from "./OrderProfitCard";
 
 /** Una orden: encabezado, fotos, líneas con avance y, para el admin, costos y prorrateo. */
 export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
@@ -125,6 +126,10 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           <p className="text-sm whitespace-pre-line text-muted-foreground">{order.notes}</p>
         )}
       </div>
+
+      {access.seesCosts && order.status !== "draft" && (
+        <OrderProfitCard workspaceId={workspaceId} orderId={order.id} />
+      )}
 
       {order.photos.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">

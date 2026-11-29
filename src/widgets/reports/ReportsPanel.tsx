@@ -28,6 +28,7 @@ import { Button } from "@/shared/ui/button";
 import { PeriodSelect } from "@/shared/ui/period-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { ProfitabilityTab } from "./ProfitabilityTab";
 import {
   branchProfit,
   inventoryByLocation,
@@ -127,12 +128,15 @@ export function ReportsPanel() {
     products.find((product) => product.id === productId)?.supplierId ?? null;
   const shrinkRows = admin ? shrinkBySupplier(movements, movementCosts, supplierOf) : [];
 
+  // La rentabilidad lee toda la bodega con costos: sólo el admin de la principal (la ruta lo exige).
+  const profitability = admin;
   const tabs = [
     admin && { value: "warehouse", label: "Ganancia de la bodega" },
     (admin || own) && { value: "branches", label: own ? "Mi ganancia" : "Ganancia de puntos" },
     { value: "sellers", label: "Ventas por vendedor" },
     mainReader && { value: "inventory", label: "Inventario" },
     admin && { value: "shrink", label: "Merma" },
+    profitability && { value: "profitability", label: "Rentabilidad" },
   ].filter((tab): tab is { value: string; label: string } => Boolean(tab));
 
   return (
@@ -473,6 +477,11 @@ export function ReportsPanel() {
                 </TableBody>
               </Table>
             )}
+          </TabsContent>
+        )}
+        {profitability && (
+          <TabsContent value="profitability" className="flex flex-col gap-3">
+            <ProfitabilityTab workspaceId={workspaceId} />
           </TabsContent>
         )}
       </Tabs>

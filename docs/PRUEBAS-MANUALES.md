@@ -159,3 +159,16 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Ya dentro, navegar por el panel en el dominio propio (ventas, catálogo, salir y volver a
       entrar) sin errores de login de Google (dominio autorizado) ni de App Check.
 - [ ] En `runastock.app/login` cualquiera sigue entrando como siempre.
+
+## Fase 10 · Rentabilidad
+
+- [ ] Recibir una caja surtida con una pieza de merma y una orden de piezas sueltas. En Reportes →
+      Rentabilidad: la orden sale "Abierta", con lo pagado, nada recuperado y la proyección a
+      precio directo; la caja se despliega aparte y su % merma cuadra.
+- [ ] Vender en la principal (con descuento) y asignar + vender en un punto: lo recuperado sube por
+      el precio cobrado (principal) y por el precio a punto (punto), no por lo que cobró el punto.
+- [ ] Registrar una reparación con costo: la orden muestra "reparaciones" y el resultado baja.
+- [ ] El detalle de la orden de compra muestra la tarjeta de rentabilidad (sólo el admin).
+- [ ] Un producto con precio directo menor al costo promedio sale con "sube el precio"; nada cambia
+      solo. Proveedores ordenados del que más deja al que menos.
+- [ ] Como ventas u operaciones no aparece la pestaña.
