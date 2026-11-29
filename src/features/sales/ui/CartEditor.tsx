@@ -1,0 +1,279 @@
+"use client";
+
+import { AlertTriangle, Camera, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { CONDITION_LABELS } from "@/entities/inventory";
+import { normalizeBarcode } from "@/entities/product";
+import {
+  CameraScanner,
+  readScannerMode,
+  ScannerInput,
+  writeScannerMode,
+  type ScannerMode,
+} from "@/features/scanner";
+import { formatCents } from "@/shared/lib/format";
+import { matchesSearch } from "@/shared/lib/text";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import {
+  addProduct,
+  addScanned,
+  availableQty,
+  availableUnits,
+  belowReference,
+  cartLinePrice,
+  cartLineQty,
+  lineAvailable,
+  type AddResult,
+  type CartLine,
+  type SellContext,
+} from "../model/cart";
+
+/**
+ * Carrito con escáner (pistola por omisión, botón de cámara, D-3) y búsqueda por nombre. Avisa,
+ * sin bloquear, cuando un precio queda bajo su referencia.
+ */
+export function CartEditor({
+  context,
+  lines,
+  onChange,
+  atMain,
+}: {
+  context: SellContext;
+  lines: CartLine[];
+  onChange: (lines: CartLine[]) => void;
+  atMain: boolean;
+}) {
+  const scannerRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+  const [mode, setMode] = useState<ScannerMode>(() =>
+    typeof window === "undefined" ? "gun" : readScannerMode(),
+  );
+  const refLabel = atMain ? "precio directo" : "precio a punto";
+
+  function apply(result: AddResult) {
+    if (result.error) toast.error(result.error);
+    else onChange(result.lines);
+  }
+
+  function handleScan(raw: string) {
+    apply(addScanned(lines, context, normalizeBarcode(raw) ?? raw.trim()));
+    scannerRef.current?.focus();
+  }
+
+  function changeMode(next: ScannerMode) {
+    setMode(next);
+    writeScannerMode(next);
+  }
+
+  function patch(key: string, fields: Partial<CartLine>) {
+    onChange(lines.map((line) => (line.key === key ? { ...line, ...fields } : line)));
+  }
+
+  const sellableIds = new Set([
+    ...context.stock.map((row) => row.productId),
+    ...context.units.map((unit) => unit.productId),
+  ]);
+  const results = search.trim()
+    ? Object.values(context.productsById)
+        .filter((product) => product && sellableIds.has(product.id))
+        .filter((product) => matchesSearch(search, [product?.name, ...(product?.barcodes ?? [])]))
+        .slice(0, 6)
+    : [];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2">
+        <ScannerInput
+          ref={scannerRef}
+          className="flex-1"
+          onScan={handleScan}
+          placeholder="Escanea código o serie"
+          aria-label="Escanear código o serie"
+        />
+        <Button
+          type="button"
+          variant={mode === "camera" ? "default" : "outline"}
+          className="h-12"
+          onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
+        >
+          <Camera />
+          <span className="max-sm:sr-only">
+            {mode === "camera" ? "Usar pistola" : "Usar cámara"}
+          </span>
+        </Button>
+      </div>
+      {mode === "camera" && (
+        <CameraScanner
+          onScan={handleScan}
+          onClose={() => changeMode("gun")}
+          onDenied={(message) => {
+            toast.error(message);
+            changeMode("gun");
+          }}
+        />
+      )}
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar por nombre"
+          className="pl-9"
+          aria-label="Buscar producto"
+        />
+      </div>
+      {results.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {results.map((product) =>
+            product ? (
+              <Button
+                key={product.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  apply(addProduct(lines, context, product.id));
+                  setSearch("");
+                }}
+              >
+                <Plus />
+                {product.name}
+              </Button>
+            ) : null,
+          )}
+        </div>
+      )}
+
+      {lines.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          Escanea o busca lo que se lleva.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {lines.map((line) => {
+            const available = lineAvailable(context, line);
+            const qty = cartLineQty(line, available);
+            const price = cartLinePrice(line);
+            const units = availableUnits(context, line.productId, line.condition);
+            const stockQty = availableQty(context, line.productId, line.condition);
+            return (
+              <li
+                key={line.key}
+                className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium text-foreground">{line.productName}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {CONDITION_LABELS[line.condition]} · hay{" "}
+                      <span className="font-mono">{available}</span>
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Quitar"
+                    onClick={() =>
+                      onChange(lines.filter((candidate) => candidate.key !== line.key))
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+                {line.serialized && (
+                  <div className="flex flex-wrap gap-2">
+                    {units.map((unit) => (
+                      <label
+                        key={unit.id}
+                        className="flex items-center gap-2 rounded-lg border border-border px-2 py-1 text-sm"
+                      >
+                        <Checkbox
+                          checked={line.unitIds.includes(unit.id)}
+                          onCheckedChange={(checked) =>
+                            patch(line.key, {
+                              unitIds:
+                                checked === true
+                                  ? [...line.unitIds, unit.id]
+                                  : line.unitIds.filter((id) => id !== unit.id),
+                            })
+                          }
+                        />
+                        <span className="font-mono">{unit.serial}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <div className="grid grid-cols-[auto_1fr_auto] items-end gap-2">
+                  {line.serialized ? (
+                    <span className="pb-2 font-mono text-sm text-foreground">
+                      {line.unitIds.length} pza
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        aria-label="Una menos"
+                        onClick={() =>
+                          patch(line.key, { qty: String(Math.max(1, (Number(line.qty) || 1) - 1)) })
+                        }
+                      >
+                        <Minus />
+                      </Button>
+                      <Input
+                        inputMode="numeric"
+                        className="w-14 text-center font-mono"
+                        aria-label={`Piezas de ${line.productName}`}
+                        aria-invalid={qty === null}
+                        value={line.qty}
+                        onChange={(event) => patch(line.key, { qty: event.target.value })}
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        aria-label="Una más"
+                        disabled={(Number(line.qty) || 0) >= stockQty}
+                        onClick={() =>
+                          patch(line.key, { qty: String((Number(line.qty) || 0) + 1) })
+                        }
+                      >
+                        <Plus />
+                      </Button>
+                    </div>
+                  )}
+                  <Input
+                    inputMode="decimal"
+                    className="font-mono"
+                    placeholder="0.00"
+                    aria-label={`Precio de ${line.productName}`}
+                    aria-invalid={price === null}
+                    value={line.price}
+                    onChange={(event) => patch(line.key, { price: event.target.value })}
+                  />
+                  <span className="pb-2 text-right font-mono text-foreground">
+                    {formatCents((qty ?? 0) * (price ?? 0))}
+                  </span>
+                </div>
+                {belowReference(line) && line.refPriceCents !== null && (
+                  <p className="flex items-center gap-1 text-xs text-destructive">
+                    <AlertTriangle className="size-3.5" aria-hidden />
+                    Por debajo del {refLabel} ({formatCents(line.refPriceCents)}). Puedes seguir.
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

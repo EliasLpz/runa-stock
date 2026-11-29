@@ -209,6 +209,18 @@ export class LayerBook {
     }
   }
 
+  /** Devuelve a sus capas lo que salió con `consume` (cancelar una venta). */
+  restore(portions: Portion[], now: number): void {
+    for (const portion of portions) {
+      const source = this.require(portion.layerId);
+      this.patch(portion.layerId, {
+        qtyRemaining: num(source.qtyRemaining) + portion.qty,
+        costRemainingCents: num(source.costRemainingCents) + portion.costCents,
+        updatedAt: now,
+      });
+    }
+  }
+
   /** Suma (o resta) centavos a capas con piezas, repartidos por las piezas que les quedan. */
   addCost(layerIds: string[], cents: number, now: number): number {
     const live = layerIds.filter((id) => num(this.docs.get(id)?.qtyRemaining) > 0);

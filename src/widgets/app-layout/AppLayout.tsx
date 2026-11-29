@@ -1,6 +1,7 @@
 "use client";
 
 import { LegalAcceptanceGate } from "@/features/legal-acceptance";
+import { QuickSaleButton } from "@/features/sales";
 import { useCurrentUserId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { BottomNav } from "./BottomNav";
 import { LocationProvider } from "./LocationProvider";
@@ -21,6 +22,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <Topbar />
           <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
           <BottomNav slug={slug} />
+          <QuickSaleButton />
         </div>
       </div>
     </LocationProvider>

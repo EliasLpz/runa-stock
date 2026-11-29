@@ -5,6 +5,7 @@ import {
   House,
   Package,
   PackageOpen,
+  Receipt,
   Send,
   ShieldCheck,
   Store,
@@ -37,6 +38,14 @@ export type NavItem = {
  */
 export const NAV_ITEMS: NavItem[] = [
   { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
+  {
+    key: "ventas",
+    label: "Ventas",
+    icon: Receipt,
+    path: "/ventas",
+    module: "sales",
+    flag: "enableSales",
+  },
   {
     key: "existencias",
     label: "Existencias",

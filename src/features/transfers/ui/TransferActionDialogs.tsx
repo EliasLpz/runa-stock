@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import type { Product } from "@/entities/product";
-import { lineOutstanding, type Transfer } from "@/entities/transfer";
+import { lineOpenUnitIds, lineOutstanding, type Transfer } from "@/entities/transfer";
 import { ScannerInput } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -212,7 +212,7 @@ export function ReturnTransferDialog({
           {lines.map((line) => {
             const pendingUnits = line.unitIds
               .map((id, index) => ({ id, serial: line.serials[index] }))
-              .filter((unit) => !line.returnedUnitIds.includes(unit.id));
+              .filter((unit) => lineOpenUnitIds(line).includes(unit.id));
             return (
               <li
                 key={line.lineId}

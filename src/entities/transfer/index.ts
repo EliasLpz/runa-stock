@@ -9,6 +9,7 @@ export {
   ASSIGNABLE_CONDITIONS,
   branchPriceDocId,
   formatTransferFolio,
+  lineOpenUnitIds,
   lineOutstanding,
   MAX_PRICE_CENTS,
   MAX_TRANSFER_LINES,

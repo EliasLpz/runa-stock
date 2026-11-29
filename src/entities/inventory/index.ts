@@ -16,6 +16,7 @@ export {
   stockDocId,
   stockSchema,
   unitSchema,
+  SOLD_LOCATION_ID,
   WRITTEN_OFF_LOCATION_ID,
 } from "./model/schema";
 export type {

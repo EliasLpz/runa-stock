@@ -1,0 +1,134 @@
+"use client";
+
+import { Loader2, Receipt } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { changeCents, type PaymentMethod } from "@/entities/sale";
+import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
+import { formatCents } from "@/shared/lib/format";
+import { parsePesosInput } from "@/shared/lib/money";
+import { Button } from "@/shared/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/shared/ui/drawer";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { createSale } from "../api/sales";
+import { useSellData } from "../lib/useSellData";
+import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
+import { CartEditor } from "./CartEditor";
+import { CustomerSelect, MethodSelect } from "./SaleFields";
+
+/**
+ * Venta rápida (D-7.3): cajón de mostrador con escáner. "Cobrado" es el total; "Paga con" sólo
+ * calcula el cambio y no se guarda. Cliente opcional. Avisa y no bloquea bajo referencia.
+ */
+export function QuickSaleDrawer({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { isOffline } = useNetworkStatus();
+  const { workspaceId, access, context, customers } = useSellData(open);
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [paysWith, setPaysWith] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const payload = cartToLines(lines, context);
+  const total = cartTotalCents(lines, context);
+  const paysWithCents = parsePesosInput(paysWith);
+  const change =
+    paysWithCents !== null && !Number.isNaN(paysWithCents)
+      ? changeCents(total, paysWithCents)
+      : null;
+
+  async function charge() {
+    if (!payload || !access.locationId) return;
+    setBusy(true);
+    try {
+      const result = await createSale(workspaceId, {
+        locationId: access.locationId,
+        origin: "quick",
+        customerId,
+        lines: payload,
+        paidCents: total,
+        method,
+        notes: null,
+      });
+      toast.success(`${result.folio} cobrada · ${formatCents(total)}`);
+      for (const warning of result.warnings) toast.warning(warning);
+      setLines([]);
+      setCustomerId(null);
+      setPaysWith("");
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo cobrar");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Venta rápida</DrawerTitle>
+          <DrawerDescription>{access.locationName}</DrawerDescription>
+        </DrawerHeader>
+        <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-2">
+          <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomerSelect customers={customers} value={customerId} onChange={setCustomerId} />
+            <MethodSelect value={method} onChange={setMethod} />
+          </div>
+          {method === "cash" && (
+            <div className="grid grid-cols-2 items-end gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="quick-pays-with">Paga con</Label>
+                <Input
+                  id="quick-pays-with"
+                  inputMode="decimal"
+                  className="font-mono"
+                  placeholder="0.00"
+                  value={paysWith}
+                  onChange={(event) => setPaysWith(event.target.value)}
+                />
+              </div>
+              <p className="pb-2 text-sm text-muted-foreground">
+                Cambio{" "}
+                <span className="font-mono text-lg text-foreground">
+                  {change === null ? "—" : formatCents(change)}
+                </span>
+              </p>
+            </div>
+          )}
+        </div>
+        <DrawerFooter>
+          <Button
+            size="lg"
+            onClick={() => void charge()}
+            disabled={busy || isOffline || !payload}
+            className="font-mono"
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <Receipt />}
+            Cobrar {formatCents(total)}
+          </Button>
+          {isOffline && (
+            <p className="text-center text-xs text-destructive">
+              Sin conexión: no se puede vender.
+            </p>
+          )}
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  );
+}

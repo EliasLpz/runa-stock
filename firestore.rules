@@ -432,6 +432,21 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Ventas (Fase 7): las ve quien vende en esa ubicación y el admin de la principal. Las
+      // escribe `/api/sales` en transacción (descuenta stock y carga la consignación).
+      match /sales/{saleId} {
+        allow read: if isPlatformAdmin()
+          || isMainAdmin(wid)
+          || canSellAt(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      // Costo de lo vendido (para la utilidad, Fase 10): sólo el admin de la principal.
+      match /saleCosts/{saleId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
       // `branchLedger` (cuenta corriente) queda cerrado hasta la Fase 9; la Fase 6 ya escribe
       // los cargos desde el servidor.
 

@@ -71,6 +71,9 @@ export function isTransitLocation(locationId: string): boolean {
   return locationId.startsWith(TRANSIT_LOCATION_PREFIX);
 }
 
+/** Lo vendido (Fase 7): la unidad guarda `lastLocationId` y `saleId`. */
+export const SOLD_LOCATION_ID = "sold";
+
 /** Ubicación donde hay inventario que se puede mover a mano (principal o punto). */
 export function isStockLocation(locationId: string): boolean {
   return (
@@ -78,7 +81,7 @@ export function isStockLocation(locationId: string): boolean {
     !isRepairLocation(locationId) &&
     !isTransitLocation(locationId) &&
     locationId !== WRITTEN_OFF_LOCATION_ID &&
-    locationId !== "sold"
+    locationId !== SOLD_LOCATION_ID
   );
 }
 
@@ -108,6 +111,8 @@ export const unitSchema = z.object({
   repairId: z.string().nullable().optional(),
   writeOffReason: z.string().nullable().optional(),
   writtenOffAt: z.number().nullable().optional(),
+  saleId: z.string().nullable().optional(),
+  transferId: z.string().nullable().optional(),
 });
 export type Unit = z.infer<typeof unitSchema>;
 
@@ -121,6 +126,8 @@ export const MOVEMENT_TYPES = [
   "transfer_send",
   "transfer_receive",
   "transfer_return",
+  "sale",
+  "sale_cancel",
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
@@ -139,6 +146,7 @@ export const movementSchema = z.object({
   reason: z.string().nullable().optional(),
   repairId: z.string().nullable().optional(),
   transferId: z.string().nullable().optional(),
+  saleId: z.string().nullable().optional(),
   purchaseOrderId: z.string().nullable().optional(),
   lineId: z.string().nullable().optional(),
   actorUid: z.string(),
@@ -157,4 +165,6 @@ export const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
   transfer_send: "Asignación enviada",
   transfer_receive: "Asignación recibida",
   transfer_return: "Devolución de punto",
+  sale: "Venta",
+  sale_cancel: "Venta cancelada",
 };

@@ -29,6 +29,8 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import {
   branchPriceDocId,
   formatTransferFolio,
+  lineOpenUnitIds,
+  lineOutstanding,
   transferTotalCents,
   type TransferInput,
   type TransferLine,
@@ -289,6 +291,8 @@ export async function saveTransfer(
         branchPriceCents: line.branchPriceCents,
         returnedQty: 0,
         returnedUnitIds: [],
+        soldQty: 0,
+        soldUnitIds: [],
       };
     });
 
@@ -570,7 +574,7 @@ export async function returnTransfer(
         const line = lines.find((candidate) => candidate.lineId === request.lineId);
         if (!line) throw new InventoryError(404, "Una línea de la devolución no existe");
         if (line.unitIds.length > 0) {
-          const pending = line.unitIds.filter((id) => !line.returnedUnitIds.includes(id));
+          const pending = lineOpenUnitIds(line);
           if (request.unitIds.length === 0 || request.unitIds.some((id) => !pending.includes(id))) {
             throw new InventoryError(
               409,
@@ -579,7 +583,7 @@ export async function returnTransfer(
           }
           return { line, qty: request.unitIds.length, unitIds: request.unitIds };
         }
-        const outstanding = line.qty - line.returnedQty;
+        const outstanding = lineOutstanding(line);
         if (!Number.isInteger(request.qty) || request.qty < 1 || request.qty > outstanding) {
           throw new InventoryError(
             409,

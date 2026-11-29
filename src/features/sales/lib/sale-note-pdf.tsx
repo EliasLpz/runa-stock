@@ -1,0 +1,99 @@
+import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { CONDITION_LABELS } from "@/entities/inventory";
+import { PAYMENT_METHOD_LABELS, saleBalanceCents, type Sale } from "@/entities/sale";
+import { formatCents } from "@/shared/lib/format";
+
+/**
+ * Nota de venta (Fase 7): folio, cliente, líneas, total, lo pagado y lo que falta. Se genera en el
+ * navegador; el módulo se carga con `import()` sólo al descargar.
+ */
+const styles = StyleSheet.create({
+  page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
+  header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
+  title: { fontSize: 18, fontFamily: "Helvetica-Bold" },
+  muted: { color: "#555555" },
+  mono: { fontFamily: "Courier" },
+  table: { borderTopWidth: 1, borderColor: "#999999", marginTop: 8 },
+  row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#cccccc", paddingVertical: 4 },
+  head: { fontFamily: "Helvetica-Bold" },
+  product: { flex: 5, paddingRight: 4 },
+  qty: { flex: 1, textAlign: "right" },
+  price: { flex: 2, textAlign: "right" },
+  subtotal: { flex: 2, textAlign: "right" },
+  totals: { alignItems: "flex-end", marginTop: 8, gap: 2 },
+  total: { fontSize: 12, fontFamily: "Helvetica-Bold" },
+});
+
+function date(ms: number) {
+  return new Date(ms).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" });
+}
+
+function SaleNoteDocument({ sale, business }: { sale: Sale; business: string }) {
+  const balance = saleBalanceCents(sale);
+  return (
+    <Document title={`Nota ${sale.folio}`}>
+      <Page size="LETTER" style={styles.page}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.title}>Nota de venta</Text>
+            <Text style={styles.muted}>
+              {business} · {sale.locationName}
+            </Text>
+          </View>
+          <View>
+            <Text style={[styles.mono, { fontSize: 14 }]}>{sale.folio}</Text>
+            <Text style={styles.muted}>{date(sale.createdAt)}</Text>
+          </View>
+        </View>
+        <Text>Cliente: {sale.customerName ?? "Mostrador"}</Text>
+        <Text style={styles.muted}>Atendió: {sale.soldByName ?? "—"}</Text>
+        {sale.status === "cancelled" ? <Text style={styles.head}>CANCELADA</Text> : null}
+
+        <View style={styles.table}>
+          <View style={[styles.row, styles.head]}>
+            <Text style={styles.product}>Producto</Text>
+            <Text style={styles.qty}>Piezas</Text>
+            <Text style={styles.price}>Precio</Text>
+            <Text style={styles.subtotal}>Importe</Text>
+          </View>
+          {sale.lines.map((line) => (
+            <View key={line.lineId} style={styles.row} wrap={false}>
+              <View style={styles.product}>
+                <Text>{line.productName}</Text>
+                <Text style={styles.muted}>
+                  {CONDITION_LABELS[line.condition]}
+                  {line.serials.length > 0 ? ` · ${line.serials.join(", ")}` : ""}
+                </Text>
+              </View>
+              <Text style={[styles.qty, styles.mono]}>{line.qty}</Text>
+              <Text style={[styles.price, styles.mono]}>{formatCents(line.unitPriceCents)}</Text>
+              <Text style={[styles.subtotal, styles.mono]}>
+                {formatCents(line.qty * line.unitPriceCents)}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.totals}>
+          <Text style={styles.total}>Total {formatCents(sale.totalCents)}</Text>
+          {sale.payments.map((payment, index) => (
+            <Text key={index} style={styles.muted}>
+              Pagó {formatCents(payment.amountCents)} · {PAYMENT_METHOD_LABELS[payment.method]}
+            </Text>
+          ))}
+          {balance > 0 ? <Text>Por pagar {formatCents(balance)}</Text> : null}
+        </View>
+        {sale.notes ? <Text style={[styles.muted, { marginTop: 16 }]}>{sale.notes}</Text> : null}
+      </Page>
+    </Document>
+  );
+}
+
+export async function downloadSaleNote(sale: Sale, business: string): Promise<void> {
+  const blob = await pdf(<SaleNoteDocument sale={sale} business={business} />).toBlob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `nota-${sale.folio}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

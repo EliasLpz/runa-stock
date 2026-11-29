@@ -2,7 +2,7 @@ import "server-only";
 
 /** Punto de entrada **sólo de servidor** del inventario (FIX-2018). */
 export { InventoryError } from "./model/errors";
-export { layerDocId, LayerBook, queryLayerIds, splitByQty } from "./server/layers";
+export { layerDocId, LayerBook, queryLayerIds, splitByQty, type Portion } from "./server/layers";
 export {
   assertAvailable,
   loadQuantityProduct,
@@ -12,6 +12,7 @@ export {
   reclassifyPieces,
   unitKey,
   writeMovement,
+  writeMovementCost,
   writeOffPieces,
   type Actor,
   type PieceTarget,

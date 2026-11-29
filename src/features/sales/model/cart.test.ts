@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { StockEntry, Unit } from "@/entities/inventory";
+import {
+  addProduct,
+  addScanned,
+  belowReference,
+  cartToLines,
+  cartTotalCents,
+  type SellContext,
+} from "./cart";
+
+function unit(id: string, serial: string): Unit {
+  return {
+    id,
+    productId: "laptop",
+    serial,
+    condition: "good",
+    locationId: "tia",
+    purchaseOrderId: null,
+    lineId: null,
+    status: "in_stock",
+    receivedAt: 1,
+  };
+}
+
+const stock: StockEntry[] = [
+  { id: "cable__good__tia", productId: "cable", condition: "good", locationId: "tia", qty: 2 },
+  {
+    id: "cable__minor__tia",
+    productId: "cable",
+    condition: "detail",
+    locationId: "tia",
+    qty: 1,
+  },
+];
+
+const context: SellContext = {
+  productsById: {
+    cable: {
+      id: "cable",
+      name: "Cable",
+      serialized: false,
+      barcodes: ["750100"],
+      publicPriceCents: 35000,
+    },
+    laptop: {
+      id: "laptop",
+      name: "Laptop",
+      serialized: true,
+      barcodes: ["750200"],
+      publicPriceCents: 900000,
+    },
+  },
+  stock,
+  units: [unit("u1", "5CD1"), unit("u2", "5CD2")],
+  price: (productId) =>
+    productId === "cable"
+      ? { suggestedCents: 35000, refCents: 28000 }
+      : { suggestedCents: 900000, refCents: 600000 },
+};
+
+describe("carrito", () => {
+  it("escanear suma piezas y pasa a la siguiente condición al agotarse", () => {
+    let lines = addScanned([], context, "750100").lines;
+    lines = addScanned(lines, context, "750100").lines;
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ qty: "2", price: "350.00", refPriceCents: 28000 });
+    lines = addScanned(lines, context, "750100").lines;
+    expect(lines.map((line) => line.condition)).toEqual(["good", "detail"]);
+    const done = addProduct(lines, context, "cable");
+    expect(done.error).toBe("No queda “Cable” aquí");
+  });
+
+  it("series por serie o por código del producto, sin repetir", () => {
+    let lines = addScanned([], context, "5CD2").lines;
+    lines = addScanned(lines, context, "750200").lines;
+    expect(lines[0].unitIds).toEqual(["u2", "u1"]);
+    expect(addScanned(lines, context, "5CD1").error).toBe("La serie 5CD1 ya está en la venta");
+    expect(addScanned(lines, context, "nada").error).toBe("No encontré nada con “nada” aquí");
+  });
+
+  it("total, líneas para la ruta y aviso bajo referencia", () => {
+    const lines = addScanned(addScanned([], context, "750100").lines, context, "5CD1").lines;
+    expect(cartTotalCents(lines, context)).toBe(935000);
+    expect(cartToLines(lines, context)).toEqual([
+      { productId: "cable", condition: "good", qty: 1, unitIds: [], unitPriceCents: 35000 },
+      { productId: "laptop", condition: "good", qty: 1, unitIds: ["u1"], unitPriceCents: 900000 },
+    ]);
+    expect(belowReference({ ...lines[0], price: "200" })).toBe(true);
+    expect(cartToLines([{ ...lines[0], qty: "9" }], context)).toBeNull();
+  });
+});

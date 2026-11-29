@@ -36,6 +36,9 @@ export const transferLineSchema = z.object({
   branchPriceCents: z.number().int(),
   returnedQty: z.number().int(),
   returnedUnitIds: z.array(z.string()),
+  /** Lo que el punto ya vendió de esta línea (Fase 7; consignación FIFO, D-7.5). */
+  soldQty: z.number().int().default(0),
+  soldUnitIds: z.array(z.string()).default([]),
 });
 export type TransferLine = z.infer<typeof transferLineSchema>;
 
@@ -106,9 +109,20 @@ export function transferTotalCents(lines: Array<Pick<TransferLine, "qty" | "bran
   return lines.reduce((sum, line) => sum + line.qty * line.branchPriceCents, 0);
 }
 
-/** Piezas de la línea que siguen asignadas (no devueltas). */
-export function lineOutstanding(line: Pick<TransferLine, "qty" | "returnedQty">): number {
-  return line.qty - line.returnedQty;
+/** Piezas de la línea que siguen en el punto o en camino (ni devueltas ni vendidas). */
+export function lineOutstanding(
+  line: Pick<TransferLine, "qty" | "returnedQty"> & { soldQty?: number },
+): number {
+  return line.qty - line.returnedQty - (line.soldQty ?? 0);
+}
+
+/** Series de la línea que siguen asignadas (ni devueltas ni vendidas). */
+export function lineOpenUnitIds(
+  line: Pick<TransferLine, "unitIds" | "returnedUnitIds"> & { soldUnitIds?: string[] },
+): string[] {
+  return line.unitIds.filter(
+    (id) => !line.returnedUnitIds.includes(id) && !(line.soldUnitIds ?? []).includes(id),
+  );
 }
 
 /**

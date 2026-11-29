@@ -33,7 +33,9 @@ export type MovementFields = {
     | "write_off"
     | "transfer_send"
     | "transfer_receive"
-    | "transfer_return";
+    | "transfer_return"
+    | "sale"
+    | "sale_cancel";
   productId: string;
   unitIds: string[];
   qty: number;
@@ -44,6 +46,7 @@ export type MovementFields = {
   reason?: string | null;
   repairId?: string | null;
   transferId?: string | null;
+  saleId?: string | null;
 };
 
 /** Escribe un movimiento del libro (sin costos: lo lee toda la principal). Devuelve su id. */
@@ -60,6 +63,7 @@ export function writeMovement(
     reason: fields.reason ?? null,
     repairId: fields.repairId ?? null,
     transferId: fields.transferId ?? null,
+    saleId: fields.saleId ?? null,
     purchaseOrderId: null,
     lineId: null,
     actorUid: actor.actorUid,

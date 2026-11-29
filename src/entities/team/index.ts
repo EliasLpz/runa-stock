@@ -12,3 +12,4 @@ export { useCatalogAccess } from "./lib/useCatalogAccess";
 export { useInventoryAccess } from "./lib/useInventoryAccess";
 export { usePurchaseAccess } from "./lib/usePurchaseAccess";
 export { useTransferAccess } from "./lib/useTransferAccess";
+export { useSaleAccess } from "./lib/useSaleAccess";

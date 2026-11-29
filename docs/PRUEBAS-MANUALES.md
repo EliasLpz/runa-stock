@@ -77,3 +77,19 @@ el debug token en `.env.local` para `npm run dev`.
       ya recibida: regresan a la principal con su condición.
 - [ ] Descargar la remisión PDF (folio, líneas, precios, forma de pago y firmas).
 - [ ] Ventas de la principal asigna pero no ve costos; operaciones de la principal no asigna.
+
+## Fase 7 · Ventas
+
+- [ ] En la principal, botón "Vender": escanear un código suma piezas; escanear una serie la
+      agrega; "Usar cámara" funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
+- [ ] Bajar un precio por debajo del directo: avisa en pantalla y deja cobrar; bajo costo, el
+      aviso llega al cobrar.
+- [ ] Venta normal con cliente, dos líneas y pago parcial: queda "Debe $…"; abonar el resto desde
+      el detalle.
+- [ ] En un punto con piezas en consignación de dos asignaciones: vender más de las que trae la
+      primera; en el detalle de cada asignación aparecen las "vendidas".
+- [ ] Ventas del punto no ve ventas de otro punto ni de la principal; operaciones no ve "Vender".
+- [ ] Cancelar una venta como admin (pide motivo): las piezas regresan y queda "Cancelada"; como
+      ventas no aparece el botón.
+- [ ] Descargar la nota PDF y mandarla por WhatsApp al teléfono del cliente.
+- [ ] Sin conexión: el botón de cobrar se deshabilita.

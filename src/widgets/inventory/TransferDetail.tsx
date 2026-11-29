@@ -165,6 +165,7 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
               <span className="text-xs text-muted-foreground">
                 {CONDITION_LABELS[line.condition]}
                 {line.returnedQty > 0 && ` · ${line.returnedQty} devuelta(s)`}
+                {line.soldQty > 0 && ` · ${line.soldQty} vendida(s)`}
               </span>
               {line.serials.length > 0 && (
                 <span className="truncate font-mono text-xs text-muted-foreground">
