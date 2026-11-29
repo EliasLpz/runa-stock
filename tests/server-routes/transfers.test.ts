@@ -25,6 +25,7 @@ const { POST: saveTransfer } = await import("@/app/api/transfers/route");
 const { POST: receiveTransfer } = await import("@/app/api/transfers/[transferId]/receive/route");
 const { POST: returnTransfer } = await import("@/app/api/transfers/[transferId]/return/route");
 const { POST: cancelTransfer } = await import("@/app/api/transfers/[transferId]/cancel/route");
+const { GET: availability } = await import("@/app/api/inventory/availability/route");
 
 let firestore: FakeAdminFirestore;
 
@@ -351,5 +352,84 @@ describe("recibir y devolver", () => {
     expect(
       (await doReturn("papasops", body.transferId, [{ lineId: cableLine.lineId, qty: 1 }])).status,
     ).toBe(403);
+  });
+});
+
+describe("solicitudes de punto (Fase 11)", () => {
+  function seedRequest(id: string, extra: Record<string, unknown> = {}) {
+    firestore.seed(`${W}/branchRequests/${id}`, {
+      branchId: "tia",
+      branchName: "Tía",
+      type: "restock",
+      lines: [{ productId: "cable", productName: "Cable", condition: "good", qty: 3 }],
+      text: null,
+      status: "open",
+      answer: null,
+      transferId: null,
+      createdBy: "tiaops",
+      createdAt: 1,
+      ...extra,
+    });
+  }
+
+  function getAvailability(uid: string, workspaceId = WID) {
+    return availability(
+      authedRequest(`http://localhost/api/inventory/availability?workspaceId=${workspaceId}`, {
+        uid,
+        method: "GET",
+      }),
+    );
+  }
+
+  it("el punto ve qué hay en la principal, sin costos ni precios; otra bodega no", async () => {
+    await seedStock();
+    const response = await getAvailability("tiaops");
+    expect(response.status).toBe(200);
+    const { items } = await response.json();
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ productId: "cable", condition: "good", qty: 5 }),
+        expect.objectContaining({ productId: "laptop", condition: "good", qty: 1 }),
+      ]),
+    );
+    expect(JSON.stringify(items)).not.toMatch(/Cents/);
+    expect((await getAvailability("hector")).status).toBe(403);
+  });
+
+  it("surtir con asignación marca la solicitud como surtida al enviar, no en borrador", async () => {
+    const { unitId } = await seedStock();
+    seedRequest("r1");
+    const draft = await saveTransfer(
+      post("/api/transfers", "vendedor", {
+        transfer: transferBody(unitId, { requestId: "r1" }),
+        send: false,
+      }),
+    );
+    expect(draft.status).toBe(201);
+    const { transferId } = await draft.json();
+    expect(firestore.raw(`${W}/branchRequests/r1`)?.status).toBe("open");
+    expect(firestore.raw(`${W}/transfers/${transferId}`)?.requestId).toBe("r1");
+    const sent = await send("vendedor", transferBody(unitId), transferId);
+    expect(sent.response.status).toBe(200);
+    expect(firestore.raw(`${W}/branchRequests/r1`)).toMatchObject({
+      status: "fulfilled",
+      transferId,
+    });
+  });
+
+  it("no surte una solicitud de otro punto, ya surtida o que se dijo que no", async () => {
+    const { unitId } = await seedStock();
+    seedRequest("otro", { branchId: "papas" });
+    seedRequest("no", { status: "declined", answer: "No hay" });
+    seedRequest("ya", { status: "fulfilled", transferId: "t-viejo" });
+    seedRequest("pregunta", { type: "ask", lines: [], text: "¿Hay fundas?" });
+    for (const requestId of ["otro", "no", "ya", "pregunta"]) {
+      const { response } = await send("primo", transferBody(unitId, { requestId }));
+      expect(response.status).toBeGreaterThanOrEqual(400);
+    }
+    expect((await send("primo", transferBody(unitId, { requestId: "nada" }))).response.status).toBe(
+      404,
+    );
+    expect(stockQty("cable__good__main")).toBe(5);
   });
 });

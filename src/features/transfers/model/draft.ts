@@ -71,7 +71,7 @@ export function buildDraftLines(
   entries: Array<{
     productId: string;
     condition: Condition;
-    preset?: { qty: number; unitIds: string[]; priceCents: number };
+    preset?: { qty: number; unitIds: string[]; priceCents: number | null };
   }>,
   context: SeedContext,
 ): DraftLine[] {
@@ -102,8 +102,12 @@ export function buildDraftLines(
       unitOptions,
       unitIds: entry.preset?.unitIds ?? (serialized ? unitOptions.map((unit) => unit.id) : []),
       qty: entry.preset ? String(entry.preset.qty) : available > 0 ? String(available) : "",
-      price: entry.preset ? centsToInput(entry.preset.priceCents) : "",
-      priceTouched: entry.preset !== undefined,
+      // Sin precio en el preset (una solicitud del punto) se usa el sugerido para el punto.
+      price:
+        entry.preset && entry.preset.priceCents !== null
+          ? centsToInput(entry.preset.priceCents)
+          : "",
+      priceTouched: entry.preset !== undefined && entry.preset.priceCents !== null,
     };
   });
 }

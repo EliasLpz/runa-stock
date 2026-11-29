@@ -52,6 +52,8 @@ export type TransferDialogProps = {
   initialBranchId?: string | null;
   initialPaymentMode?: PaymentMode | null;
   initialNotes?: string | null;
+  /** Solicitud del punto que atiende (Fase 11): al enviarla queda surtida. */
+  requestId?: string | null;
   onSaved?: (transferId: string) => void;
 };
 
@@ -71,6 +73,7 @@ export function TransferDialog({
   initialBranchId = null,
   initialPaymentMode = null,
   initialNotes = null,
+  requestId = null,
   onSaved,
 }: TransferDialogProps) {
   const { isOffline } = useNetworkStatus();
@@ -126,6 +129,7 @@ export function TransferDialog({
           paymentMode: mode,
           notes: notes.trim() || null,
           lines: payload,
+          requestId,
         },
       });
       toast.success(

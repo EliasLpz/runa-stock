@@ -98,6 +98,8 @@ export const transferInputSchema = z.object({
     .default(null)
     .transform((value) => (value ? value : null)),
   lines: z.array(transferLineInputSchema).min(1).max(MAX_TRANSFER_LINES),
+  /** Solicitud del punto que atiende (Fase 11, D-11.3): al enviarse queda surtida. */
+  requestId: z.string().min(1).max(128).nullable().default(null),
 });
 export type TransferInput = z.infer<typeof transferInputSchema>;
 

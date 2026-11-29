@@ -125,6 +125,11 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 14** (`tests/firestore-rules/domains.test.ts`): `domains/{hostname}` lo lee y escribe
   sólo el super admin, con forma validada y sin borrar. `src/proxy.ts` lo lee con el Admin SDK
   (caché de 60 s) y reescribe el dominio propio a `/{slug}/…`; `/login` → `/{slug}/acceso`.
+- **Fase 11** (`tests/firestore-rules/branch-requests.test.ts`): `branchRequests` las lee la gente
+  de la principal o del punto (`branchId`). Las crea la gente del punto para su punto, a su nombre,
+  `open` y sin respuesta ni asignación ligada. Admin o ventas de la principal las contestan o dicen
+  que no (`answered`/`declined`, sólo esos campos, mientras sigan abiertas). `fulfilled` y
+  `transferId` sólo los pone `/api/transfers` al enviar la asignación que la surte. Sin borrar.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

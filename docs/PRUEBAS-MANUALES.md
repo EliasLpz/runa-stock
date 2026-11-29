@@ -172,3 +172,18 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Un producto con precio directo menor al costo promedio sale con "sube el precio"; nada cambia
       solo. Proveedores ordenados del que más deja al que menos.
 - [ ] Como ventas u operaciones no aparece la pestaña.
+
+## Fase 11 · Solicitudes de punto
+
+- [ ] Como gente de un punto: Solicitudes → Pedir. La lista muestra lo que hay en la principal sólo
+      con cantidades (sin precios ni costos). Pedir 2 productos y mandarlo; queda "Pendiente".
+- [ ] Mandar una pregunta ("¿Llegan fundas?"); sin texto no deja.
+- [ ] En la principal, "Solicitudes" muestra el número de pendientes (en el teléfono, un punto en el
+      ícono o en "Más").
+- [ ] Contestar la pregunta: el punto ve la respuesta y el estado "Contestada".
+- [ ] "Surtir con asignación" en el pedido: abre la asignación con el punto y las cantidades ya
+      puestas y el precio sugerido. Guardar como borrador no la cierra; al enviarla, la solicitud
+      queda "Surtida" con "Ver asignación" (en el punto abre la que viene en camino).
+- [ ] "No se surte" con un motivo: queda cerrada y ya no ofrece acciones.
+- [ ] Como operaciones de la principal se ve la bandeja pero sin botones; otro punto no ve las
+      solicitudes ajenas.

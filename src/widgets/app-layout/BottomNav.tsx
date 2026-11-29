@@ -31,6 +31,8 @@ export function BottomNav({ slug }: { slug: string }) {
       return pathname === href || pathname.startsWith(`${href}/`);
     });
 
+  const moreBadge = overflow && allItems.slice(MAX_TABS - 1).some((item) => item.badge);
+
   return (
     <nav
       aria-label="Principal"
@@ -47,8 +49,14 @@ export function BottomNav({ slug }: { slug: string }) {
             aria-current={active ? "page" : undefined}
             className={cn(TAB_CLASS, active && "text-primary-text")}
           >
-            <Icon className="size-5" aria-hidden />
+            <span className="relative">
+              <Icon className="size-5" aria-hidden />
+              {item.badge ? (
+                <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary" />
+              ) : null}
+            </span>
             {item.label}
+            {item.badge ? <span className="sr-only"> ({item.badge} pendientes)</span> : null}
           </Link>
         );
       })}
@@ -56,7 +64,12 @@ export function BottomNav({ slug }: { slug: string }) {
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger asChild>
             <button type="button" className={cn(TAB_CLASS, moreActive && "text-primary-text")}>
-              <Menu className="size-5" aria-hidden />
+              <span className="relative">
+                <Menu className="size-5" aria-hidden />
+                {moreBadge && (
+                  <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary" />
+                )}
+              </span>
               Más
             </button>
           </SheetTrigger>

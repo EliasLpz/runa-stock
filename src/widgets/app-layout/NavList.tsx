@@ -29,6 +29,12 @@ export function NavList({ slug, onNavigate }: { slug: string; onNavigate?: () =>
           >
             <Icon className="size-4 shrink-0" aria-hidden />
             <span className="truncate">{item.label}</span>
+            {item.badge ? (
+              <span className="ml-auto rounded-full bg-primary px-1.5 font-mono text-[11px] leading-5 text-primary-foreground">
+                {item.badge > 99 ? "99+" : item.badge}
+                <span className="sr-only"> pendientes</span>
+              </span>
+            ) : null}
           </Link>
         );
       })}

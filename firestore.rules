@@ -501,6 +501,53 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Solicitudes del punto (Fase 11, D-11.1): las crea la gente del punto (sólo para el suyo);
+      // las ve el punto y toda la principal; contestan admin o ventas de la principal. Surtirla
+      // (`fulfilled` + `transferId`) lo escribe el servidor al enviar la asignación (D-11.3).
+      match /branchRequests/{requestId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.branchId);
+        allow create: if request.resource.data.branchId is string
+          && request.resource.data.branchId != 'main'
+          && canAccessLocation(wid, request.resource.data.branchId)
+          && request.resource.data.keys().hasOnly(['branchId', 'branchName', 'type', 'lines',
+            'text', 'status', 'answer', 'answeredByName', 'answeredAt', 'transferId', 'createdBy',
+            'createdByName', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['branchId', 'branchName', 'type', 'lines',
+            'text', 'status', 'createdBy', 'createdAt'])
+          && request.resource.data.type in ['restock', 'ask']
+          && request.resource.data.status == 'open'
+          && request.resource.data.lines is list
+          && request.resource.data.lines.size() <= 30
+          && (request.resource.data.type == 'ask' || request.resource.data.lines.size() >= 1)
+          && isNullableString(request.resource.data.text, 1000)
+          && (request.resource.data.type == 'restock'
+            || (request.resource.data.text is string && request.resource.data.text.size() >= 3))
+          && request.resource.data.branchName is string
+          && request.resource.data.branchName.size() <= 120
+          && request.resource.data.get('answer', null) == null
+          && request.resource.data.get('answeredByName', null) == null
+          && request.resource.data.get('answeredAt', null) == null
+          && request.resource.data.get('transferId', null) == null
+          && request.resource.data.createdBy == request.auth.uid
+          && isNullableString(request.resource.data.get('createdByName', null), 120)
+          && request.resource.data.createdAt == request.time;
+        allow update: if canUseWorkspace(wid)
+          && roleAt(wid, 'main') in ['admin', 'ventas']
+          && resource.data.status in ['open', 'answered']
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'answer', 'answeredByName', 'answeredAt', 'updatedAt'])
+          && request.resource.data.status in ['answered', 'declined']
+          && request.resource.data.answer is string
+          && request.resource.data.answer.size() >= 1
+          && request.resource.data.answer.size() <= 1000
+          && isNullableString(request.resource.data.answeredByName, 120)
+          && request.resource.data.answeredAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
       // Cuenta corriente (Fase 9, §9.2): la ve admin y ventas de la principal y el admin del punto
       // dueño. Libro inmutable y saldo denormalizado: sólo los escribe el servidor.
       function canReadLedger(wid, branchId) {

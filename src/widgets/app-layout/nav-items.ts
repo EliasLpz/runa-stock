@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Contact,
   FileText,
+  Inbox,
   House,
   Package,
   PackageOpen,
@@ -38,6 +39,8 @@ export type NavItem = {
   branchOnly?: boolean;
   /** Sólo en la bodega principal (lo de toda la bodega, como la marca). */
   mainOnly?: boolean;
+  /** Pendientes que pide atención (lo llena `useNavItems`). */
+  badge?: number;
 };
 
 /**
@@ -85,6 +88,14 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/existencias",
     module: "locationInventory",
     branchOnly: true,
+  },
+  {
+    key: "solicitudes",
+    label: "Solicitudes",
+    icon: Inbox,
+    path: "/solicitudes",
+    module: "requests",
+    flag: "enableBranchRequests",
   },
   { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
   {

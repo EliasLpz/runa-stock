@@ -243,6 +243,32 @@ export async function saveTransfer(
       throw new InventoryError(409, `“${text(branch.name) ?? "El punto"}” no está activo`);
     }
 
+    // Solicitud que atiende (D-11.3): del mismo punto, de reposición y todavía sin surtir.
+    const requestId = transfer.requestId ?? text(current?.requestId);
+    const requestRef = requestId
+      ? db
+          .collection("workspaces")
+          .doc(input.workspaceId)
+          .collection("branchRequests")
+          .doc(requestId)
+      : null;
+    if (requestRef) {
+      const request = (await transaction.get(requestRef)).data();
+      if (!request) throw new InventoryError(404, "La solicitud no existe");
+      if (request.branchId !== transfer.toLocationId) {
+        throw new InventoryError(400, "La solicitud es de otro punto");
+      }
+      if (request.type !== "restock") {
+        throw new InventoryError(400, "Sólo una solicitud de reposición se surte con asignación");
+      }
+      if (request.status === "fulfilled" && request.transferId !== transferId) {
+        throw new InventoryError(409, "Esa solicitud ya se surtió con otra asignación");
+      }
+      if (request.status === "declined") {
+        throw new InventoryError(409, "Esa solicitud ya se marcó como que no se surte");
+      }
+    }
+
     const products = await readMany(
       transaction,
       transfer.lines.map((line) => line.productId),
@@ -400,7 +426,16 @@ export async function saveTransfer(
       }
     }
 
+    if (requestRef && input.send) {
+      transaction.update(requestRef, {
+        status: "fulfilled",
+        transferId,
+        updatedAt: now,
+      });
+    }
+
     transaction.set(t.transfer(transferId), {
+      requestId: requestId ?? null,
       folio,
       toLocationId: transfer.toLocationId,
       toLocationName: text(branch.name) ?? "Punto",
