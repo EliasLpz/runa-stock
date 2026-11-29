@@ -82,26 +82,31 @@ export const GUIDE_MODULES: GuideModule[] = [
   {
     slug: "compras",
     title: "Órdenes de compra y recepción",
-    who: "Admin de la principal (y operaciones para recibir)",
+    who: "Admin de la principal (y operaciones para contar y clasificar)",
     summary:
-      "Registra lo que compras, por pieza o en lote surtido, y recíbelo escaneando: así nace tu inventario con su costo real.",
+      "Registra lo que compras, por pieza o en lote surtido. Al llegar se cuenta; lo que vas probando se clasifica y entra al inventario con su costo real.",
     steps: [
       {
         title: "Crea la orden",
         body: "Por pieza (producto, cantidad y costo) o un lote surtido con su total: mercancía variada que compras junta a un solo precio y que puede venir en caja, bolsa, tarima o emplayada. Anota lo que pagaste de verdad, aunque no cuadre con las líneas.",
       },
       {
-        title: "Recibe",
-        body: "Entra a Recibir, elige la línea y escanea. En un lote surtido eliges qué pieza salió y su condición (buena, con detalle, reparable, merma o para piezas).",
+        title: "Cuenta lo que llegó",
+        body: 'En "Contar y revisar", escanea cada pieza o busca el producto (si no existe, dalo de alta ahí mismo). Lo contado queda por revisar: todavía no está en el inventario, así que un error se corrige con − y +.',
       },
       {
-        title: "Prorratea el lote",
-        body: "Al prorratear un lote surtido su costo se reparte entre las piezas por su precio público; la merma queda en $0.",
+        title: "Clasifica a tu ritmo",
+        body: 'Cuando pruebes, toca "Clasificar" y reparte entre bueno, con detalle, reparable, merma o para piezas (lo que va por unidad pide su serie). Eso entra al inventario y ya se vende; lo demás espera, aunque tardes semanas.',
+      },
+      {
+        title: "Prorratea y cierra",
+        body: "Con todo el lote clasificado, al prorratear su costo se reparte entre las piezas por su precio público; la merma queda en $0. La orden se cierra cuando no queda nada por revisar.",
       },
     ],
     tips: [
+      "¿Clasificaste algo mal? Mientras la orden siga abierta, regrésalo a por revisar con la flecha de su etiqueta.",
+      "Lo que está por revisar se ve arriba del Inventario para no olvidarlo.",
       "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Entrada de inventario.",
-      "Una pieza por unidad pide su número de serie al recibirla.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
     screenshot: { name: "compra-lote", alt: "Orden de compra con un lote surtido recibido" },

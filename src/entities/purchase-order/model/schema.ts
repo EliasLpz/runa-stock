@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONDITIONS } from "@/entities/inventory/model/schema";
 
 /**
  * Orden de compra (D-4.1): una compra, de una pieza suelta o de un lote surtido. Líneas `item`
@@ -32,6 +33,25 @@ export const MAX_ORDER_PHOTOS = 6;
 
 const centsField = z.number().int().nonnegative();
 
+/**
+ * Ajustes 4 (contar primero, revisar a tu ritmo): lo contado al llegar queda "por revisar" dentro
+ * de la orden, fuera del inventario. Clasificarlo (bueno, con detalle…) lo mete al inventario y ya
+ * se vende; mientras la orden siga abierta, lo contado se corrige libremente.
+ */
+export const pendingCountSchema = z.object({
+  productId: z.string(),
+  qty: z.number().int().nonnegative(),
+});
+export type PendingCount = z.infer<typeof pendingCountSchema>;
+
+/** Resumen sin costos de lo ya clasificado (para verlo y deshacerlo desde la orden). */
+export const classifiedCountSchema = z.object({
+  productId: z.string(),
+  condition: z.enum(CONDITIONS),
+  qty: z.number().int().nonnegative(),
+});
+export type ClassifiedCount = z.infer<typeof classifiedCountSchema>;
+
 /** Línea tal como vive en `purchaseOrders` (con costos). */
 export const lineSchema = z.object({
   lineId: z.string().min(1),
@@ -41,9 +61,13 @@ export const lineSchema = z.object({
   qty: z.number().int().positive().nullable(),
   unitCostCents: centsField.nullable(),
   bundleTotalCents: centsField.nullable(),
+  /** Piezas ya clasificadas (en el inventario). */
   receivedQty: z.number().int().nonnegative(),
   allocation: z.enum(BUNDLE_ALLOCATION).nullable(),
   allocatedAt: z.number().nullable(),
+  /** Contadas y sin clasificar: no están en el inventario. */
+  pending: z.array(pendingCountSchema).default([]),
+  classified: z.array(classifiedCountSchema).default([]),
 });
 export type PurchaseOrderLine = z.infer<typeof lineSchema>;
 
@@ -120,6 +144,15 @@ export function paidDifferenceCents(order: {
 }): number {
   const lines = order.lines.reduce((sum, line) => sum + lineCostCents(line), 0);
   return (order.totalPaidCents ?? 0) - lines;
+}
+
+/** Piezas por revisar de una línea (o de toda la orden). */
+export function pendingQty(line: { pending?: PendingCount[] }): number {
+  return (line.pending ?? []).reduce((sum, entry) => sum + entry.qty, 0);
+}
+
+export function orderPendingQty(order: { lines: Array<{ pending?: PendingCount[] }> }): number {
+  return order.lines.reduce((sum, line) => sum + pendingQty(line), 0);
 }
 
 /** Folio legible por bodega: OC-0001. */

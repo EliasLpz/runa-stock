@@ -32,6 +32,7 @@ import {
   type ScannerMode,
 } from "@/features/scanner";
 import { InventoryEntryDialog } from "@/features/receiving";
+import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
@@ -258,6 +259,8 @@ export function InventoryPanel() {
           {entryButton}
         </div>
       </div>
+
+      <PendingReviewBanner />
 
       <div className="flex flex-col gap-3">
         <div className="flex gap-2">

@@ -193,11 +193,12 @@ export function shrinkBySupplier(
     return row;
   };
   for (const movement of movements) {
-    if (movement.type === "receive") {
+    if (movement.type === "receive" || movement.type === "receive_undo") {
       const row = rowOf(movement.productId);
-      row.receivedQty += movement.qty;
+      const sign = movement.type === "receive" ? 1 : -1;
+      row.receivedQty += sign * movement.qty;
       if (movement.condition && SCRAP.includes(movement.condition)) {
-        row.scrapReceivedQty += movement.qty;
+        row.scrapReceivedQty += sign * movement.qty;
       }
     } else if (movement.type === "write_off") {
       const row = rowOf(movement.productId);

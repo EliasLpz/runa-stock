@@ -12,14 +12,18 @@ export {
   lineInputSchema,
   MAX_LINES,
   MAX_ORDER_PHOTOS,
+  orderPendingQty,
   paidDifferenceCents,
+  pendingQty,
   PURCHASE_ORDER_STATUS_LABELS,
   PURCHASE_ORDER_STATUSES,
   purchaseOrderInputSchema,
   purchaseOrderSchema,
 } from "./model/schema";
 export type {
+  ClassifiedCount,
   LineInput,
+  PendingCount,
   LineKind,
   PurchaseOrder,
   PurchaseOrderInput,

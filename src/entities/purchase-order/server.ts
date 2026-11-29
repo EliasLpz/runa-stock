@@ -16,6 +16,8 @@ import {
   paidDifferenceCents,
   type LineInput,
   type PurchaseOrderInput,
+  type ClassifiedCount,
+  type PendingCount,
   type PurchaseOrderLine,
 } from "./model/schema";
 
@@ -115,6 +117,9 @@ function buildLine(
   previous: PurchaseOrderLine | undefined,
 ): PurchaseOrderLine {
   if (input.kind === "item") {
+    // Lo contado sigue a la línea: si se corrige el producto (sólo sin piezas clasificadas), lo
+    // contado pasa al producto nuevo.
+    const counted = pendingTotal(previous?.pending);
     return {
       lineId: previous?.lineId ?? newLineId(),
       kind: "item",
@@ -126,6 +131,8 @@ function buildLine(
       receivedQty: previous?.receivedQty ?? 0,
       allocation: null,
       allocatedAt: null,
+      pending: counted > 0 ? [{ productId: input.productId, qty: counted }] : [],
+      classified: previous?.classified ?? [],
     };
   }
   const totalChanged =
@@ -142,7 +149,13 @@ function buildLine(
     // Cambiar el total de un lote ya prorrateado lo reabre: hay que volver a prorratear.
     allocation: totalChanged ? "open" : (previous?.allocation ?? "open"),
     allocatedAt: previous?.allocatedAt ?? null,
+    pending: previous?.pending ?? [],
+    classified: previous?.classified ?? [],
   };
+}
+
+function pendingTotal(pending: PendingCount[] | undefined): number {
+  return (pending ?? []).reduce((sum, entry) => sum + entry.qty, 0);
 }
 
 function orderWarnings(order: { totalPaidCents: number; lines: PurchaseOrderLine[] }): string[] {
@@ -272,77 +285,171 @@ export type ReceiveResult = {
   warnings: string[];
 };
 
+/** Una pieza (o un grupo de piezas iguales) que entra al inventario desde una línea. */
+type ReceivePiece = { condition: ReceiveCondition; qty: number; serial: string | null };
+
+type OrderContext = {
+  order: Data;
+  lines: PurchaseOrderLine[];
+  lineIndex: number;
+  line: PurchaseOrderLine;
+  productId: string;
+  product: Data;
+};
+
+/** Lee la orden, la línea y el producto, y valida que la pieza pertenezca a esa línea. */
+async function readOrderContext(
+  transaction: Transaction,
+  r: ReturnType<typeof refs>,
+  input: { orderId: string; lineId: string; productId: string | null },
+): Promise<OrderContext> {
+  const orderSnapshot = await transaction.get(r.order(input.orderId));
+  const order = orderSnapshot.data();
+  if (!orderSnapshot.exists || !order) throw new InventoryError(404, "La orden no existe");
+  if (order.status === "closed") throw new InventoryError(409, "La orden ya está cerrada");
+  const lines = asLines(order.lines).map((line) => ({
+    ...line,
+    pending: line.pending ?? [],
+    classified: line.classified ?? [],
+  }));
+  const lineIndex = lines.findIndex((line) => line.lineId === input.lineId);
+  if (lineIndex < 0) throw new InventoryError(404, "La línea no existe");
+  const line = lines[lineIndex];
+
+  const productId = line.kind === "item" ? line.productId : input.productId;
+  if (!productId) throw new InventoryError(400, "Escanea o elige el producto de la pieza");
+  if (line.kind === "item" && input.productId && input.productId !== line.productId) {
+    throw new InventoryError(409, `Esa pieza no es de la línea “${line.label}”`);
+  }
+  const productSnapshot = await transaction.get(r.product(productId));
+  const product = productSnapshot.data();
+  if (!productSnapshot.exists || !product) throw new InventoryError(404, "El producto no existe");
+  if (product.archivedAt) {
+    throw new InventoryError(409, `“${productName(product)}” está archivado`);
+  }
+  return { order, lines, lineIndex, line, productId, product };
+}
+
+function addCount<T extends { qty: number }>(
+  list: T[],
+  match: (entry: T) => boolean,
+  make: () => T,
+  delta: number,
+): T[] {
+  const found = list.some(match);
+  const next = found
+    ? list.map((entry) => (match(entry) ? { ...entry, qty: entry.qty + delta } : entry))
+    : delta > 0
+      ? [...list, { ...make(), qty: delta }]
+      : list;
+  return next.filter((entry) => entry.qty > 0);
+}
+
 /**
- * Recibe una pieza serializada (con su serie, única por bodega) o N piezas iguales de un producto
- * por cantidad, en la bodega principal. En una transacción: movimiento `receive`, `stock`,
- * `units`/`unitCosts` o la capa de costo, avance de la línea y espejo de la orden. Una línea
- * `item` conoce su costo desde ya (y alimenta el costo promedio); una `bundle` queda pendiente
- * hasta prorratear, y recibir en un lote ya prorrateado lo reabre (D-4.3).
+ * Mete piezas de una línea al inventario de la principal, en la transacción que se le pase:
+ * movimiento `receive`, `stock`, `units`/`unitCosts` o la capa de costo, costo promedio y avance de
+ * la línea. Una línea `item` conoce su costo desde ya; una `bundle` queda pendiente hasta
+ * prorratear, y recibir en un lote ya prorrateado lo reabre (D-4.3). Con `fromPending`, las piezas
+ * salen de lo contado ("por revisar") de la línea. Todas las lecturas van antes de escribir.
  */
-export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Promise<ReceiveResult> {
-  const r = refs(db, input.workspaceId);
-  return db.runTransaction(async (transaction) => {
-    const orderSnapshot = await transaction.get(r.order(input.orderId));
-    const order = orderSnapshot.data();
-    if (!orderSnapshot.exists || !order) throw new InventoryError(404, "La orden no existe");
-    if (order.status === "closed") throw new InventoryError(409, "La orden ya está cerrada");
-    const lines = asLines(order.lines);
-    const lineIndex = lines.findIndex((line) => line.lineId === input.lineId);
-    if (lineIndex < 0) throw new InventoryError(404, "La línea no existe");
-    const line = lines[lineIndex];
-
-    const productId = line.kind === "item" ? line.productId : input.productId;
-    if (!productId) throw new InventoryError(400, "Escanea o elige el producto de la pieza");
-    if (line.kind === "item" && input.productId && input.productId !== line.productId) {
-      throw new InventoryError(409, `Esa pieza no es de la línea “${line.label}”`);
-    }
-    const productSnapshot = await transaction.get(r.product(productId));
-    const product = productSnapshot.data();
-    if (!productSnapshot.exists || !product) throw new InventoryError(404, "El producto no existe");
-    if (product.archivedAt) {
-      throw new InventoryError(409, `“${productName(product)}” está archivado`);
-    }
-
-    const serialized = product.serialized === true;
-    const qty = serialized ? 1 : input.qty;
-    if (!Number.isInteger(qty) || qty < 1 || qty > 10_000) {
+async function receivePieces(
+  transaction: Transaction,
+  r: ReturnType<typeof refs>,
+  context: OrderContext,
+  input: {
+    orderId: string;
+    pieces: ReceivePiece[];
+    fromPending: boolean;
+    actorUid: string;
+    actorName: string | null;
+  },
+): Promise<{ unitIds: string[]; received: number; warnings: string[] }> {
+  const { order, lines, lineIndex, line, productId, product } = context;
+  const serialized = product.serialized === true;
+  const pieces: Array<ReceivePiece & { serial: string | null }> = [];
+  for (const piece of input.pieces) {
+    if (!Number.isInteger(piece.qty) || piece.qty < 1 || piece.qty > 10_000) {
       throw new InventoryError(400, "Cantidad inválida");
     }
-    const serial = serialized ? normalizeSerial(input.serial ?? "") : null;
-    if (serialized && !serial) {
+    if (serialized) {
+      const serial = normalizeSerial(piece.serial ?? "");
+      if (!serial) {
+        throw new InventoryError(
+          400,
+          "Este producto se rastrea por unidad: captura su número de serie",
+        );
+      }
+      pieces.push({ condition: piece.condition, qty: 1, serial });
+    } else {
+      pieces.push({ ...piece, serial: null });
+    }
+  }
+  if (pieces.length === 0) throw new InventoryError(400, "No hay piezas que meter");
+  const serials = pieces.flatMap((piece) => (piece.serial ? [piece.serial] : []));
+  if (new Set(serials).size !== serials.length) {
+    throw new InventoryError(409, "Hay una serie repetida en lo que mandas");
+  }
+  const total = pieces.reduce((sum, piece) => sum + piece.qty, 0);
+  if (input.fromPending) {
+    const available = line.pending.find((entry) => entry.productId === productId)?.qty ?? 0;
+    if (total > available) {
       throw new InventoryError(
-        400,
-        "Este producto se rastrea por unidad: captura su número de serie",
+        409,
+        `Sólo hay ${available} por revisar de “${productName(product)}”: cuenta las que falten`,
       );
     }
+  }
 
-    const condition: Condition = input.condition;
-    const stockRef = r.stock(stockDocId(productId, condition, MAIN_LOCATION_ID));
-    const stockSnapshot = await transaction.get(stockRef);
-    const serialSnapshot = serial ? await transaction.get(r.serial(serial)) : null;
-    const layerId = `${input.orderId}__${line.lineId}__${productId}__${condition}`;
-    const layerSnapshot = serialized ? null : await transaction.get(r.layer(layerId));
-    const knownCost = line.kind === "item" ? (line.unitCostCents ?? 0) : null;
-    const costSnapshot =
-      knownCost !== null && condition !== "scrap"
-        ? await transaction.get(r.productCost(productId))
-        : null;
-
-    if (serialSnapshot?.exists) {
+  // --- lecturas
+  const conditions = [...new Set(pieces.map((piece) => piece.condition))];
+  const stockRefs = Object.fromEntries(
+    conditions.map((condition) => [
+      condition,
+      r.stock(stockDocId(productId, condition, MAIN_LOCATION_ID)),
+    ]),
+  ) as Record<string, DocumentReference>;
+  const stockQty: Record<string, number> = {};
+  for (const condition of conditions) {
+    stockQty[condition] = Number((await transaction.get(stockRefs[condition])).data()?.qty ?? 0);
+  }
+  const layerId = (condition: Condition) =>
+    `${input.orderId}__${line.lineId}__${productId}__${condition}`;
+  const layers: Record<string, Data> = {};
+  if (!serialized) {
+    for (const condition of conditions) {
+      layers[condition] = (await transaction.get(r.layer(layerId(condition)))).data() ?? {};
+    }
+  }
+  for (const serial of serials) {
+    const snapshot = await transaction.get(r.serial(serial));
+    if (snapshot.exists) {
       throw new InventoryError(409, `La serie ${serial} ya está registrada en la bodega`, {
-        unitId: serialSnapshot.data()?.unitId,
+        unitId: snapshot.data()?.unitId,
       });
     }
+  }
+  const knownCost = line.kind === "item" ? (line.unitCostCents ?? 0) : null;
+  const costedQty = pieces
+    .filter((piece) => piece.condition !== "scrap")
+    .reduce((sum, piece) => sum + piece.qty, 0);
+  const costSnapshot =
+    knownCost !== null && costedQty > 0 ? await transaction.get(r.productCost(productId)) : null;
 
-    // --- escrituras
-    const now = Date.now();
-    let unitId: string | null = null;
-    if (serialized && serial) {
+  // --- escrituras
+  const now = Date.now();
+  const unitIds: string[] = [];
+  const unitsByCondition: Record<string, string[]> = {};
+  const qtyByCondition: Record<string, number> = {};
+  for (const piece of pieces) {
+    const condition: Condition = piece.condition;
+    qtyByCondition[condition] = (qtyByCondition[condition] ?? 0) + piece.qty;
+    if (piece.serial) {
       const unitRef = r.newUnit();
-      unitId = unitRef.id;
+      unitIds.push(unitRef.id);
+      (unitsByCondition[condition] ??= []).push(unitRef.id);
       transaction.set(unitRef, {
         productId,
-        serial,
+        serial: piece.serial,
         condition,
         locationId: MAIN_LOCATION_ID,
         purchaseOrderId: input.orderId,
@@ -351,7 +458,7 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
         receivedAt: now,
         receivedBy: input.actorUid,
       });
-      transaction.set(r.unitCost(unitId), {
+      transaction.set(r.unitCost(unitRef.id), {
         productId,
         purchaseOrderId: input.orderId,
         lineId: line.lineId,
@@ -361,11 +468,15 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
         costed: knownCost !== null && condition !== "scrap",
         updatedAt: now,
       });
-      transaction.set(r.serial(serial), { unitId, productId, createdAt: now });
-    } else {
-      const layer = layerSnapshot?.data() ?? {};
+      transaction.set(r.serial(piece.serial), { unitId: unitRef.id, productId, createdAt: now });
+    }
+  }
+  for (const condition of conditions) {
+    const qty = qtyByCondition[condition] ?? 0;
+    if (!serialized) {
+      const layer = layers[condition] ?? {};
       const addedCost = knownCost === null ? 0 : knownCost * qty;
-      transaction.set(r.layer(layerId), {
+      transaction.set(r.layer(layerId(condition)), {
         productId,
         purchaseOrderId: input.orderId,
         lineId: line.lineId,
@@ -384,31 +495,17 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
         updatedAt: now,
       });
     }
-
-    transaction.set(stockRef, {
+    transaction.set(stockRefs[condition], {
       productId,
       condition,
       locationId: MAIN_LOCATION_ID,
-      qty: Number(stockSnapshot.data()?.qty ?? 0) + qty,
+      qty: stockQty[condition] + qty,
       updatedAt: now,
     });
-
-    if (costSnapshot && knownCost !== null) {
-      const cost = costSnapshot.data() ?? {};
-      const costedQty = Number(cost.costedQty ?? 0) + qty;
-      const costedTotalCents = Number(cost.costedTotalCents ?? 0) + knownCost * qty;
-      transaction.set(r.productCost(productId), {
-        avgCostCents: Math.round(costedTotalCents / costedQty),
-        costedQty,
-        costedTotalCents,
-        updatedAt: now,
-      });
-    }
-
     transaction.set(r.newMovement(), {
       type: "receive",
       productId,
-      unitIds: unitId ? [unitId] : [],
+      unitIds: unitsByCondition[condition] ?? [],
       qty,
       from: order.supplierId ? `supplier:${String(order.supplierId)}` : "purchase",
       to: MAIN_LOCATION_ID,
@@ -419,37 +516,356 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
       actorName: input.actorName,
       at: now,
     });
+  }
 
-    const nextLines = lines.map((existing, index) =>
-      index === lineIndex
-        ? {
-            ...existing,
-            receivedQty: existing.receivedQty + qty,
-            allocation: existing.kind === "bundle" ? "open" : existing.allocation,
-          }
-        : existing,
+  if (costSnapshot && knownCost !== null) {
+    const cost = costSnapshot.data() ?? {};
+    const nextQty = Number(cost.costedQty ?? 0) + costedQty;
+    const nextTotal = Number(cost.costedTotalCents ?? 0) + knownCost * costedQty;
+    transaction.set(r.productCost(productId), {
+      avgCostCents: Math.round(nextTotal / nextQty),
+      costedQty: nextQty,
+      costedTotalCents: nextTotal,
+      updatedAt: now,
+    });
+  }
+
+  let classified = line.classified;
+  for (const condition of conditions) {
+    classified = addCount<ClassifiedCount>(
+      classified,
+      (entry) => entry.productId === productId && entry.condition === condition,
+      () => ({ productId, condition, qty: 0 }),
+      qtyByCondition[condition] ?? 0,
     );
+  }
+  const pending = input.fromPending
+    ? addCount<PendingCount>(
+        line.pending,
+        (entry) => entry.productId === productId,
+        () => ({ productId, qty: 0 }),
+        -total,
+      )
+    : line.pending;
+  const nextLines = lines.map((existing, index) =>
+    index === lineIndex
+      ? {
+          ...existing,
+          receivedQty: existing.receivedQty + total,
+          allocation: existing.kind === "bundle" ? ("open" as const) : existing.allocation,
+          pending,
+          classified,
+        }
+      : existing,
+  );
+  writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
+    ...order,
+    status: order.status === "draft" ? "receiving" : order.status,
+    lines: nextLines,
+    updatedAt: now,
+  });
+
+  if (product.hasStock !== true) {
+    // Bloquea cambiar `serialized` desde el cliente (firestore.rules lo lee).
+    transaction.update(r.product(productId), { hasStock: true });
+  }
+
+  const receivedQty = line.receivedQty + total;
+  const warnings: string[] = [];
+  if (line.kind === "item" && line.qty !== null && receivedQty > line.qty) {
+    warnings.push(`Llevas ${receivedQty} de ${line.qty} piezas de “${line.label}”.`);
+  }
+  if (line.kind === "bundle" && line.allocation === "allocated") {
+    warnings.push("El lote ya estaba prorrateado: vuelve a prorratearlo para repartir el costo.");
+  }
+  return { unitIds, received: total, warnings };
+}
+
+/**
+ * Recibe una pieza serializada (con su serie, única por bodega) o N piezas iguales de un producto
+ * por cantidad, directo al inventario (sin pasar por "por revisar"). Lo usan la entrada de prueba y
+ * las integraciones; la pantalla de la orden cuenta y clasifica.
+ */
+export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Promise<ReceiveResult> {
+  const r = refs(db, input.workspaceId);
+  return db.runTransaction(async (transaction) => {
+    const context = await readOrderContext(transaction, r, input);
+    const result = await receivePieces(transaction, r, context, {
+      orderId: input.orderId,
+      pieces: [{ condition: input.condition, qty: input.qty, serial: input.serial }],
+      fromPending: false,
+      actorUid: input.actorUid,
+      actorName: input.actorName,
+    });
+    return {
+      unitId: result.unitIds[0] ?? null,
+      receivedQty: context.line.receivedQty + result.received,
+      lineQty: context.line.qty,
+      warnings: result.warnings,
+    };
+  });
+}
+
+// ------------------------------------------------------------ contar y clasificar (Ajustes 4)
+
+/**
+ * Fija cuántas piezas de un producto se contaron en una línea ("por revisar"). No toca el
+ * inventario, así que corregirlo no deja rastro que deshacer. Un lote surtido admite cualquier
+ * producto (también los que se rastrean por unidad: la serie se pide al clasificar).
+ */
+export async function setPendingCount(
+  db: Firestore,
+  input: {
+    workspaceId: string;
+    orderId: string;
+    lineId: string;
+    productId: string;
+    /** Total por revisar; o `delta` para sumar o restar (cada escaneo suma uno). */
+    qty?: number;
+    delta?: number;
+  },
+): Promise<{ pending: number }> {
+  const value = input.delta ?? input.qty;
+  if (value === undefined || !Number.isInteger(value) || Math.abs(value) > 100_000) {
+    throw new InventoryError(400, "Cantidad inválida");
+  }
+  const r = refs(db, input.workspaceId);
+  return db.runTransaction(async (transaction) => {
+    const context = await readOrderContext(transaction, r, input);
+    const { order, lines, lineIndex, line, productId } = context;
+    const current = line.pending.find((entry) => entry.productId === productId)?.qty ?? 0;
+    const qty = Math.max(0, input.delta !== undefined ? current + input.delta : value);
+    const exists = line.pending.some((entry) => entry.productId === productId);
+    const ordered = (
+      exists
+        ? line.pending.map((entry) => (entry.productId === productId ? { ...entry, qty } : entry))
+        : [...line.pending, { productId, qty }]
+    ).filter((entry) => entry.qty > 0);
+    const now = Date.now();
     writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
       ...order,
       status: order.status === "draft" ? "receiving" : order.status,
-      lines: nextLines,
+      lines: lines.map((existing, index) =>
+        index === lineIndex ? { ...existing, pending: ordered } : existing,
+      ),
       updatedAt: now,
     });
+    return { pending: qty };
+  });
+}
 
-    if (product.hasStock !== true) {
-      // Bloquea cambiar `serialized` desde el cliente (firestore.rules lo lee).
-      transaction.update(r.product(productId), { hasStock: true });
+/**
+ * Clasifica piezas contadas: salen de "por revisar" y entran al inventario con su condición (las
+ * de por unidad, con su serie). Lo clasificado ya se vende aunque la orden siga abierta.
+ */
+export async function classifyPending(
+  db: Firestore,
+  input: {
+    workspaceId: string;
+    orderId: string;
+    lineId: string;
+    productId: string;
+    groups: Array<{ condition: ReceiveCondition; qty: number }>;
+    units: Array<{ condition: ReceiveCondition; serial: string }>;
+    actorUid: string;
+    actorName: string | null;
+  },
+): Promise<{ unitIds: string[]; classified: number; warnings: string[] }> {
+  const r = refs(db, input.workspaceId);
+  return db.runTransaction(async (transaction) => {
+    const context = await readOrderContext(transaction, r, input);
+    const serialized = context.product.serialized === true;
+    if (serialized && input.groups.length > 0) {
+      throw new InventoryError(400, "Este producto se rastrea por unidad: captura cada serie");
     }
+    if (!serialized && input.units.length > 0) {
+      throw new InventoryError(400, "Este producto no lleva serie: clasifícalo por cantidad");
+    }
+    const result = await receivePieces(transaction, r, context, {
+      orderId: input.orderId,
+      pieces: serialized
+        ? input.units.map((unit) => ({ condition: unit.condition, qty: 1, serial: unit.serial }))
+        : input.groups
+            .filter((group) => group.qty > 0)
+            .map((group) => ({ ...group, serial: null })),
+      fromPending: true,
+      actorUid: input.actorUid,
+      actorName: input.actorName,
+    });
+    return { unitIds: result.unitIds, classified: result.received, warnings: result.warnings };
+  });
+}
 
-    const receivedQty = line.receivedQty + qty;
-    const warnings: string[] = [];
-    if (line.kind === "item" && line.qty !== null && receivedQty > line.qty) {
-      warnings.push(`Llevas ${receivedQty} de ${line.qty} piezas de “${line.label}”.`);
+/**
+ * Regresa a "por revisar" piezas clasificadas por error, mientras la orden siga abierta y las
+ * piezas sigan intactas en la principal (sin vender, asignar ni mover). Revierte stock, capa o
+ * unidad, costo promedio y el avance de la línea, y deja un movimiento `receive_undo`.
+ */
+export async function unclassifyPieces(
+  db: Firestore,
+  input: {
+    workspaceId: string;
+    orderId: string;
+    lineId: string;
+    productId: string;
+    condition: ReceiveCondition;
+    qty: number;
+    actorUid: string;
+    actorName: string | null;
+  },
+): Promise<{ returned: number }> {
+  if (!Number.isInteger(input.qty) || input.qty < 1 || input.qty > 10_000) {
+    throw new InventoryError(400, "Cantidad inválida");
+  }
+  const r = refs(db, input.workspaceId);
+  // Las unidades candidatas se buscan fuera de la transacción y se releen dentro.
+  const unitQuery = await r
+    .units()
+    .where("purchaseOrderId", "==", input.orderId)
+    .where("lineId", "==", input.lineId)
+    .get();
+  return db.runTransaction(async (transaction) => {
+    const context = await readOrderContext(transaction, r, input);
+    const { order, lines, lineIndex, line, productId, product } = context;
+    const condition: Condition = input.condition;
+    const classifiedQty =
+      line.classified.find(
+        (entry) => entry.productId === productId && entry.condition === condition,
+      )?.qty ?? 0;
+    if (input.qty > classifiedQty) {
+      throw new InventoryError(409, `Sólo hay ${classifiedQty} clasificadas así`);
     }
     if (line.kind === "bundle" && line.allocation === "allocated") {
-      warnings.push("El lote ya estaba prorrateado: vuelve a prorratearlo para repartir el costo.");
+      throw new InventoryError(
+        409,
+        "El lote ya se prorrateó: corrige esa pieza desde el inventario (reclasificar o baja)",
+      );
     }
-    return { unitId, receivedQty, lineQty: line.qty, warnings };
+    const serialized = product.serialized === true;
+    const stockRef = r.stock(stockDocId(productId, condition, MAIN_LOCATION_ID));
+    const stock = Number((await transaction.get(stockRef)).data()?.qty ?? 0);
+    const knownCost = line.kind === "item" ? (line.unitCostCents ?? 0) : null;
+    const counts = knownCost !== null && condition !== "scrap";
+    const costSnapshot = counts ? await transaction.get(r.productCost(productId)) : null;
+
+    const units: Array<{ id: string; serial: string }> = [];
+    let layer: Data | null = null;
+    const layerRef = r.layer(`${input.orderId}__${line.lineId}__${productId}__${condition}`);
+    if (serialized) {
+      for (const document of unitQuery.docs) {
+        if (units.length >= input.qty) break;
+        const snapshot = await transaction.get(r.unit(document.id));
+        const data = snapshot.data();
+        if (
+          data &&
+          data.productId === productId &&
+          data.condition === condition &&
+          data.status === "in_stock" &&
+          data.locationId === MAIN_LOCATION_ID
+        ) {
+          units.push({ id: document.id, serial: String(data.serial ?? "") });
+        }
+      }
+      if (units.length < input.qty) {
+        throw new InventoryError(
+          409,
+          "Algunas de esas piezas ya se vendieron, asignaron o movieron: corrígelas desde el inventario",
+        );
+      }
+    } else {
+      layer = (await transaction.get(layerRef)).data() ?? null;
+      const remaining = Number(layer?.qtyRemaining ?? 0);
+      if (!layer || remaining < input.qty || Number(layer.qtyReceived ?? 0) < input.qty) {
+        throw new InventoryError(
+          409,
+          "Algunas de esas piezas ya se vendieron, asignaron o movieron: corrígelas desde el inventario",
+        );
+      }
+    }
+    if (stock < input.qty) {
+      throw new InventoryError(409, "No hay suficientes piezas así en la principal");
+    }
+
+    // --- escrituras
+    const now = Date.now();
+    for (const unit of units) {
+      transaction.delete(r.unit(unit.id));
+      transaction.delete(r.unitCost(unit.id));
+      if (unit.serial) transaction.delete(r.serial(unit.serial));
+    }
+    if (layer) {
+      const unitCostCents = knownCost ?? 0;
+      const removedCost = knownCost === null ? 0 : unitCostCents * input.qty;
+      const qtyReceived = Number(layer.qtyReceived ?? 0) - input.qty;
+      if (qtyReceived <= 0) {
+        transaction.delete(layerRef);
+      } else {
+        transaction.set(layerRef, {
+          ...layer,
+          qtyReceived,
+          qtyRemaining: Number(layer.qtyRemaining ?? 0) - input.qty,
+          totalCostCents: Math.max(0, Number(layer.totalCostCents ?? 0) - removedCost),
+          costRemainingCents: Math.max(0, Number(layer.costRemainingCents ?? 0) - removedCost),
+          costedQty: Math.max(0, Number(layer.costedQty ?? 0) - (counts ? input.qty : 0)),
+          updatedAt: now,
+        });
+      }
+    }
+    transaction.set(stockRef, {
+      productId,
+      condition,
+      locationId: MAIN_LOCATION_ID,
+      qty: stock - input.qty,
+      updatedAt: now,
+    });
+    if (costSnapshot && knownCost !== null) {
+      const cost = costSnapshot.data() ?? {};
+      const nextQty = Math.max(0, Number(cost.costedQty ?? 0) - input.qty);
+      const nextTotal = Math.max(0, Number(cost.costedTotalCents ?? 0) - knownCost * input.qty);
+      transaction.set(r.productCost(productId), {
+        avgCostCents: nextQty > 0 ? Math.round(nextTotal / nextQty) : 0,
+        costedQty: nextQty,
+        costedTotalCents: nextTotal,
+        updatedAt: now,
+      });
+    }
+    transaction.set(r.newMovement(), {
+      type: "receive_undo",
+      productId,
+      unitIds: units.map((unit) => unit.id),
+      qty: input.qty,
+      from: MAIN_LOCATION_ID,
+      to: "purchase",
+      condition,
+      purchaseOrderId: input.orderId,
+      lineId: line.lineId,
+      actorUid: input.actorUid,
+      actorName: input.actorName,
+      at: now,
+    });
+    const nextLine = {
+      ...line,
+      receivedQty: Math.max(0, line.receivedQty - input.qty),
+      allocation: line.kind === "bundle" ? ("open" as const) : line.allocation,
+      classified: addCount<ClassifiedCount>(
+        line.classified,
+        (entry) => entry.productId === productId && entry.condition === condition,
+        () => ({ productId, condition, qty: 0 }),
+        -input.qty,
+      ),
+      pending: addCount<PendingCount>(
+        line.pending,
+        (entry) => entry.productId === productId,
+        () => ({ productId, qty: 0 }),
+        input.qty,
+      ),
+    };
+    writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
+      ...order,
+      lines: lines.map((existing, index) => (index === lineIndex ? nextLine : existing)),
+      updatedAt: now,
+    });
+    return { returned: input.qty };
   });
 }
 
@@ -515,6 +931,13 @@ export async function closeBundle(
     const line = lines[lineIndex];
     if (!line) throw new InventoryError(404, "La línea no existe");
     if (line.kind !== "bundle") throw new InventoryError(409, "Sólo se prorratean lotes surtidos");
+    const toReview = pendingTotal(line.pending);
+    if (toReview > 0) {
+      throw new InventoryError(
+        409,
+        `Quedan ${toReview} pieza(s) del lote por revisar: clasifícalas antes de prorratear`,
+      );
+    }
 
     const units: Array<{ id: string; data: Data; cost: Data }> = [];
     for (const document of unitQuery.docs) {
@@ -728,7 +1151,7 @@ export async function closeBundle(
   });
 }
 
-/** Cierra la orden: exige todos los lotes prorrateados. El costo promedio ya se actualizó en cada
+/** Cierra la orden: exige nada por revisar y todos los lotes prorrateados. El costo promedio ya se actualizó en cada
  * recepción y prorrateo, así que cerrar sólo congela la orden. */
 export async function closePurchaseOrder(
   db: Firestore,
@@ -741,6 +1164,13 @@ export async function closePurchaseOrder(
     if (!snapshot.exists || !order) throw new InventoryError(404, "La orden no existe");
     if (order.status === "closed") throw new InventoryError(409, "La orden ya está cerrada");
     const lines = asLines(order.lines);
+    const toReview = lines.reduce((sum, line) => sum + pendingTotal(line.pending), 0);
+    if (toReview > 0) {
+      throw new InventoryError(
+        409,
+        `Faltan ${toReview} pieza(s) por revisar: clasifícalas o quítalas del conteo antes de cerrar`,
+      );
+    }
     const pending = lines.filter(
       (line) => line.kind === "bundle" && line.allocation !== "allocated",
     );

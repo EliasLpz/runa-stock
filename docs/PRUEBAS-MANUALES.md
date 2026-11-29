@@ -445,3 +445,14 @@ Directorio y contactos:
       la aclaración de que no es la dirección física. Los espacios se vuelven guiones.
 - [ ] Un usuario con rol de ventas (en la principal o en un punto) ve Ajustes → Tienda en línea y
       la guarda; no ve Marca ni Documentos PDF. Operaciones no ve Ajustes.
+- [ ] Órdenes de compra, "Contar y revisar": en un lote surtido se cuentan productos de todo tipo
+      (escaneando, buscando o dando de alta uno nuevo), también los de por unidad. Lo contado sale
+      "por revisar", NO aparece en el inventario y se corrige con − y +.
+- [ ] "Clasificar": por cantidad se reparte entre condiciones; por unidad pide cada serie. Lo
+      clasificado aparece en el inventario y se puede vender aunque la orden siga abierta.
+- [ ] La flecha de una etiqueta ("2 Bueno ↺") regresa piezas a por revisar si siguen en la
+      principal sin vender; si ya se vendieron o asignaron, lo avisa.
+- [ ] No se puede prorratear un lote ni cerrar la orden con piezas por revisar. El Inventario
+      muestra arriba cuántas hay por revisar y en qué orden.
+- [ ] La tabla de órdenes trae "Contar y revisar", editar y cerrar sin entrar al detalle, y una
+      columna "Por revisar".

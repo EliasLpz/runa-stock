@@ -118,6 +118,8 @@ export type Unit = z.infer<typeof unitSchema>;
 
 export const MOVEMENT_TYPES = [
   "receive",
+  /** Ajustes 4: piezas clasificadas por error que regresan a "por revisar" en su orden. */
+  "receive_undo",
   "cost_adjust",
   "reclassify",
   "repair_send",
@@ -157,6 +159,7 @@ export type StockMovement = z.infer<typeof movementSchema>;
 
 export const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
   receive: "Recepción",
+  receive_undo: "Regresó a por revisar",
   cost_adjust: "Ajuste de costo",
   reclassify: "Reclasificación",
   repair_send: "A reparación",

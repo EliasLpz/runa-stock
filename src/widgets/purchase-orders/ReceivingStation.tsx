@@ -1,17 +1,28 @@
 "use client";
 
-import { ArrowLeft, Boxes, Camera, CheckCircle2, Loader2, Package, WifiOff } from "lucide-react";
+import {
+  ArrowLeft,
+  Boxes,
+  Camera,
+  ClipboardCheck,
+  Loader2,
+  Minus,
+  Package,
+  Plus,
+  Undo2,
+  WifiOff,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, ConditionPicker, type ReceiveCondition } from "@/entities/inventory";
+import { CONDITION_LABELS, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
-import { usePurchaseOrder, type PurchaseOrder } from "@/entities/purchase-order";
+import { pendingQty, usePurchaseOrder, type PurchaseOrder } from "@/entities/purchase-order";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSuppliers } from "@/entities/supplier";
 import { useCatalogAccess, usePurchaseAccess } from "@/entities/team";
 import { ProductFormDialog } from "@/features/products";
-import { receivePiece } from "@/features/receiving";
+import { ClassifyDialog, countPending, unclassifyPieces } from "@/features/receiving";
 import {
   CameraScanner,
   prefersPhysicalKeyboard,
@@ -22,28 +33,116 @@ import {
 } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { Combobox } from "@/shared/ui/combobox";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Combobox } from "@/shared/ui/combobox";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/ui/responsive-dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
 
-type LogEntry = { id: number; text: string };
+type Line = PurchaseOrder["lines"][number];
 
-function lineTitle(
-  line: PurchaseOrder["lines"][number],
-  productsById: Record<string, Product>,
-): string {
+function lineTitle(line: Line, productsById: Record<string, Product>): string {
   const product = line.productId ? productsById[line.productId] : undefined;
   return product ? productDisplayName(product) : line.label;
 }
 
+/** Productos de la línea: lo contado y lo clasificado, en el orden en que aparecieron. */
+function lineRows(line: Line) {
+  const ids: string[] = [];
+  const add = (id: string | null) => {
+    if (id && !ids.includes(id)) ids.push(id);
+  };
+  if (line.kind === "item") add(line.productId);
+  line.pending.forEach((entry) => add(entry.productId));
+  line.classified.forEach((entry) => add(entry.productId));
+  return ids.map((productId) => ({
+    productId,
+    pending: line.pending.find((entry) => entry.productId === productId)?.qty ?? 0,
+    classified: line.classified.filter((entry) => entry.productId === productId),
+  }));
+}
+
+/** Por revisar, editable: guarda al salir del campo o con Enter; − y + guardan al momento. */
+function CountCell({
+  value,
+  disabled,
+  label,
+  onCommit,
+}: {
+  value: number;
+  disabled: boolean;
+  label: string;
+  onCommit: (next: { qty: number } | { delta: number }) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const next = Number.parseInt(draft, 10);
+    setDraft(null);
+    if (!Number.isNaN(next) && next !== value) onCommit({ qty: next });
+  };
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        type="button"
+        size="icon"
+        variant="outline"
+        className="size-8"
+        aria-label={`Una menos de ${label}`}
+        disabled={disabled || value === 0}
+        onClick={() => onCommit({ delta: -1 })}
+      >
+        <Minus />
+      </Button>
+      <Input
+        inputMode="numeric"
+        aria-label={`Por revisar de ${label}`}
+        className="h-8 w-16 text-center font-mono"
+        disabled={disabled}
+        value={draft ?? String(value)}
+        onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+        }}
+      />
+      <Button
+        type="button"
+        size="icon"
+        variant="outline"
+        className="size-8"
+        aria-label={`Una más de ${label}`}
+        disabled={disabled}
+        onClick={() => onCommit({ delta: 1 })}
+      >
+        <Plus />
+      </Button>
+    </div>
+  );
+}
+
+type UndoTarget = { productId: string; condition: ReceiveCondition; qty: number };
+
 /**
- * Recepción con escaneo continuo (D-4.5), pensada para una mano en el teléfono y para escritorio.
- * Pistola por defecto; "Usar cámara" se recuerda por dispositivo. En un lote surtido cada código
- * agrega una pieza; si el código no existe se da de alta el producto con el código precargado. Un
- * producto por unidad pide su serie (que también se puede escanear). Sin conexión no se recibe
- * (D-4).
+ * Recepción en dos pasos (Ajustes 4, "contar primero, revisar a tu ritmo"). Contar: cada escaneo
+ * (pistola por defecto, cámara si se pide) suma una pieza "por revisar", que todavía no está en el
+ * inventario y se corrige con − y +. Clasificar: cuando se prueba, se reparte entre bueno, con
+ * detalle, reparable, merma o para piezas (las de por unidad, con su serie) y entra al inventario.
+ * Lo clasificado por error se regresa a por revisar mientras la orden siga abierta. Sin conexión
+ * no se cuenta (D-4).
  */
 export function ReceivingStation({ orderId }: { orderId: string }) {
   const workspaceId = useCurrentWorkspaceId();
@@ -57,16 +156,15 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const productsById = useMemo(
     () => Object.fromEntries(products.map((product) => [product.id, product])),
     [products],
-  );
+  ) as Record<string, Product>;
 
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
-  const [condition, setCondition] = useState<ReceiveCondition>("good");
-  const [qty, setQty] = useState("1");
-  const [pendingProductId, setPendingProductId] = useState<string | null>(null);
-  /** Alta rápida: por un código que no existe o por un nombre buscado en "Pieza sin código". */
+  /** Alta rápida: por un código que no existe o por un nombre buscado. */
   const [quickCreate, setQuickCreate] = useState<{ code?: string; name?: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [classifying, setClassifying] = useState<string | null>(null);
+  const [undo, setUndo] = useState<UndoTarget | null>(null);
+  const [undoQty, setUndoQty] = useState("1");
+  const [busy, setBusy] = useState(0);
   const [mode, setMode] = useState<ScannerMode>(() =>
     typeof window === "undefined" ? "gun" : readScannerMode(),
   );
@@ -82,24 +180,13 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   }
 
   const line =
-    order.lines.find((candidate) => candidate.lineId === selectedLineId) ??
-    order.lines.find(
-      (candidate) =>
-        candidate.kind === "bundle" ||
-        candidate.qty === null ||
-        candidate.receivedQty < candidate.qty,
-    ) ??
-    order.lines[0];
+    order.lines.find((candidate) => candidate.lineId === selectedLineId) ?? order.lines[0];
   const lineProduct = line?.productId ? productsById[line.productId] : undefined;
-  const pendingProduct =
-    line?.kind === "item"
-      ? lineProduct
-      : pendingProductId
-        ? productsById[pendingProductId]
-        : undefined;
-  const awaitingSerial = pendingProduct?.serialized === true;
   const closed = order.status === "closed";
-  const disabled = closed || isOffline || busy || !access.canReceive;
+  const disabled = closed || isOffline || !access.canReceive;
+  const rows = line ? lineRows(line) : [];
+  const classifyingProduct = classifying ? productsById[classifying] : undefined;
+  const classifyingPending = rows.find((row) => row.productId === classifying)?.pending ?? 0;
 
   function refocus() {
     // Con la cámara no se enfoca: en el teléfono abriría el teclado encima de la vista.
@@ -113,46 +200,26 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
     refocus();
   }
 
-  async function receive(product: Product, serial: string | null) {
+  async function count(productId: string, change: { qty: number } | { delta: number }) {
     if (!line || !order) return;
-    const pieces = product.serialized ? 1 : Math.max(1, Number.parseInt(qty, 10) || 1);
-    setBusy(true);
+    setBusy((value) => value + 1);
     try {
-      const result = await receivePiece({
+      await countPending({
         workspaceId,
         orderId: order.id,
         lineId: line.lineId,
-        productId: product.id,
-        condition,
-        qty: pieces,
-        serial,
+        productId,
+        ...change,
       });
-      const text = `${productDisplayName(product)}${pieces > 1 ? ` × ${pieces}` : ""}${
-        serial ? ` · ${serial}` : ""
-      } · ${CONDITION_LABELS[condition]}`;
-      setLog((current) => [{ id: Date.now(), text }, ...current].slice(0, 12));
-      result.warnings.forEach((warning) => toast.warning(warning));
-      if (line.kind === "bundle") setPendingProductId(null);
-      setQty("1");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo recibir la pieza");
+      toast.error(error instanceof Error ? error.message : "No se pudo contar");
     } finally {
-      setBusy(false);
-      refocus();
+      setBusy((value) => value - 1);
     }
   }
 
   function handleScan(code: string) {
     if (!line || disabled) return;
-    if (awaitingSerial && pendingProduct) {
-      // Escanear el código del producto otra vez no es una serie: se ignora.
-      if (pendingProduct.barcodes.includes(code)) {
-        toast.message("Ahora escanea el número de serie de la pieza");
-        return;
-      }
-      void receive(pendingProduct, code);
-      return;
-    }
     const match = products.find((product) => product.barcodes.includes(code));
     if (line.kind === "item") {
       if (!lineProduct) return;
@@ -161,7 +228,8 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
         refocus();
         return;
       }
-      void receive(lineProduct, null);
+      void count(lineProduct.id, { delta: 1 });
+      refocus();
       return;
     }
     if (!match) {
@@ -173,15 +241,34 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
       toast.error(`“${match.name}” está archivado`);
       return;
     }
-    if (match.serialized) {
-      setPendingProductId(match.id);
-      refocus();
-      return;
+    void count(match.id, { delta: 1 });
+    refocus();
+  }
+
+  async function confirmUndo() {
+    if (!undo || !line || !order) return;
+    const qty = Math.min(undo.qty, Math.max(1, Number.parseInt(undoQty, 10) || 1));
+    setBusy((value) => value + 1);
+    try {
+      await unclassifyPieces({
+        workspaceId,
+        orderId: order.id,
+        lineId: line.lineId,
+        productId: undo.productId,
+        condition: undo.condition,
+        qty,
+      });
+      toast.success(`${qty} pieza(s) de regreso a por revisar`);
+      setUndo(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo deshacer");
+    } finally {
+      setBusy((value) => value - 1);
     }
-    void receive(match, null);
   }
 
   const activeProducts = products.filter((product) => !product.archivedAt);
+  const totalPending = order.lines.reduce((sum, candidate) => sum + pendingQty(candidate), 0);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
@@ -192,72 +279,118 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
             <span className="font-mono">{order.folio}</span>
           </Link>
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={mode === "camera" ? "default" : "outline"}
-          onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
-        >
-          <Camera />
-          {mode === "camera" ? "Usar pistola" : "Usar cámara"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {busy > 0 && (
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Guardando" />
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "camera" ? "default" : "outline"}
+            onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
+          >
+            <Camera />
+            {mode === "camera" ? "Usar pistola" : "Usar cámara"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">Contar y revisar</h1>
+        <p className="text-sm text-muted-foreground">
+          Primero cuenta lo que llegó: queda <strong className="font-medium">por revisar</strong> y
+          todavía no está en el inventario, así que corregirlo es sólo cambiar el número. Después, a
+          tu ritmo, clasifica lo que pruebes: eso entra al inventario y ya se vende.
+          {totalPending > 0 && (
+            <>
+              {" "}
+              Hay <span className="font-mono text-foreground">{totalPending}</span> por revisar en
+              la orden.
+            </>
+          )}
+        </p>
       </div>
 
       {closed && (
         <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          La orden está cerrada: ya no se reciben piezas.
+          La orden está cerrada: ya no se cuenta ni se clasifica.
         </p>
       )}
       {isOffline && (
         <p className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm text-foreground">
           <WifiOff className="size-4" aria-hidden />
-          Sin conexión: la recepción se pausa hasta que vuelva el internet.
+          Sin conexión: se pausa hasta que vuelva el internet.
         </p>
       )}
 
-      <div role="tablist" aria-label="Líneas" className="flex gap-2 overflow-x-auto pb-1">
-        {order.lines.map((candidate) => {
-          const selected = candidate.lineId === line?.lineId;
-          return (
-            <button
-              key={candidate.lineId}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                setSelectedLineId(candidate.lineId);
-                setPendingProductId(null);
-                refocus();
-              }}
-              className={cn(
-                "flex min-w-44 shrink-0 flex-col gap-1 rounded-xl border p-3 text-left",
-                selected ? "border-primary bg-card" : "border-border bg-muted/40",
-              )}
-            >
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {candidate.kind === "bundle" ? (
-                  <Boxes className="size-3.5" aria-hidden />
-                ) : (
-                  <Package className="size-3.5" aria-hidden />
+      {order.lines.length > 1 && (
+        <div role="tablist" aria-label="Líneas" className="flex gap-2 overflow-x-auto pb-1">
+          {order.lines.map((candidate) => {
+            const selected = candidate.lineId === line?.lineId;
+            const toReview = pendingQty(candidate);
+            const counted = candidate.receivedQty + toReview;
+            return (
+              <button
+                key={candidate.lineId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  setSelectedLineId(candidate.lineId);
+                  refocus();
+                }}
+                className={cn(
+                  "flex min-w-44 shrink-0 flex-col gap-1 rounded-xl border p-3 text-left",
+                  selected ? "border-primary bg-card" : "border-border bg-muted/40",
                 )}
-                {candidate.kind === "bundle" ? "Lote" : "Piezas"}
-              </span>
-              <span className="truncate text-sm font-medium text-foreground">
-                {lineTitle(candidate, productsById)}
-              </span>
-              <span className="font-mono text-lg text-foreground">
-                {candidate.receivedQty}
-                {candidate.qty !== null && (
-                  <span className="text-sm text-muted-foreground"> / {candidate.qty}</span>
+              >
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {candidate.kind === "bundle" ? (
+                    <Boxes className="size-3.5" aria-hidden />
+                  ) : (
+                    <Package className="size-3.5" aria-hidden />
+                  )}
+                  {candidate.kind === "bundle" ? "Lote surtido" : "Piezas"}
+                </span>
+                <span className="truncate text-sm font-medium text-foreground">
+                  {lineTitle(candidate, productsById)}
+                </span>
+                <span className="font-mono text-sm text-foreground">
+                  {counted}
+                  {candidate.qty !== null && (
+                    <span className="text-muted-foreground"> / {candidate.qty}</span>
+                  )}{" "}
+                  <span className="font-sans text-xs text-muted-foreground">contadas</span>
+                </span>
+                {toReview > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    <span className="font-mono">{toReview}</span> por revisar
+                  </span>
                 )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {line && (
-        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
+          <header className="flex flex-col gap-0.5">
+            <h2 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              {line.kind === "bundle" ? (
+                <Boxes className="size-4" aria-hidden />
+              ) : (
+                <Package className="size-4" aria-hidden />
+              )}
+              {lineTitle(line, productsById)}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {line.kind === "bundle"
+                ? "Lote surtido: escanea cada pieza o agrega los productos sin código; trae lo que sea, también de los que se rastrean por unidad (la serie se pide al clasificar)."
+                : `Esperadas: ${line.qty ?? "—"}. Cada escaneo suma una.`}
+            </p>
+          </header>
+
           {mode === "camera" && !disabled && (
             <CameraScanner
               onScan={handleScan}
@@ -272,34 +405,29 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
             ref={scannerRef}
             onScan={handleScan}
             disabled={disabled}
-            placeholder={
-              awaitingSerial
-                ? `Número de serie de ${pendingProduct?.name ?? "la pieza"}`
-                : line.kind === "bundle"
-                  ? "Escanea el código de la pieza"
-                  : "Escanea el código (o la serie)"
-            }
-            aria-label={awaitingSerial ? "Número de serie" : "Código de barras"}
+            placeholder="Escanea para contar una pieza"
+            aria-label="Código de barras"
           />
 
           {line.kind === "bundle" && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="receive-product">Pieza sin código</Label>
+              <Label htmlFor="count-product">Producto sin código</Label>
               <Combobox
-                id="receive-product"
-                value={pendingProductId}
+                id="count-product"
+                value={null}
                 onChange={(value) => {
-                  setPendingProductId(value);
+                  if (value) void count(value, { delta: 1 });
                   refocus();
                 }}
                 disabled={disabled}
-                placeholder="Elige el producto del catálogo"
-                searchPlaceholder="Nombre, marca o modelo"
+                placeholder="Busca y agrégalo al conteo"
+                searchPlaceholder="Nombre, marca, modelo o código"
                 emptyText="Ningún producto con eso"
                 options={activeProducts.map((product) => ({
                   value: product.id,
                   label: productDisplayName(product),
-                  description: product.category,
+                  description: product.serialized ? "Por unidad" : product.category,
+                  keywords: product.barcodes,
                 }))}
                 create={
                   catalog.canEdit
@@ -310,62 +438,126 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
             </div>
           )}
 
-          <ConditionPicker
-            value={condition}
-            onChange={(next) => {
-              setCondition(next);
-              refocus();
-            }}
-          />
-
-          {pendingProduct && !pendingProduct.serialized && (
-            <div className="flex items-end gap-3">
-              <div className="flex w-28 flex-col gap-1.5">
-                <Label htmlFor="receive-qty">Piezas</Label>
-                <Input
-                  id="receive-qty"
-                  inputMode="numeric"
-                  className="h-12 font-mono text-base"
-                  value={qty}
-                  onChange={(event) => setQty(event.target.value.replace(/\D/g, ""))}
-                />
-              </div>
-              <Button
-                type="button"
-                size="lg"
-                className="h-12 flex-1"
-                disabled={disabled}
-                onClick={() => void receive(pendingProduct, null)}
-              >
-                {busy ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-                Recibir {productDisplayName(pendingProduct)}
-              </Button>
-            </div>
-          )}
-          {awaitingSerial && (
-            <p className="text-sm text-muted-foreground">
-              {pendingProduct?.name} se rastrea por unidad: escanea o escribe su serie y Enter.
+          {rows.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+              Todavía no cuentas nada en este lote.
             </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+              {rows.map((row) => {
+                const product = productsById[row.productId];
+                const name = product ? productDisplayName(product) : "Producto";
+                return (
+                  <li key={row.productId} className="flex flex-col gap-2 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium text-foreground">{name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {product?.serialized ? "Por unidad" : "Por cantidad"} · Por revisar
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <CountCell
+                          key={row.pending}
+                          value={row.pending}
+                          label={name}
+                          disabled={disabled}
+                          onCommit={(change) => void count(row.productId, change)}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={disabled || row.pending === 0 || !product}
+                          onClick={() => setClassifying(row.productId)}
+                        >
+                          <ClipboardCheck />
+                          Clasificar
+                        </Button>
+                      </div>
+                    </div>
+                    {row.classified.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">En inventario:</span>
+                        {row.classified.map((entry) => (
+                          <Badge key={entry.condition} variant="secondary" className="gap-1 pr-0.5">
+                            <span className="font-mono">{entry.qty}</span>
+                            {CONDITION_LABELS[entry.condition]}
+                            {!disabled && entry.condition !== "in_repair" && (
+                              <button
+                                type="button"
+                                className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                                aria-label={`Regresar ${CONDITION_LABELS[entry.condition]} a por revisar`}
+                                onClick={() => {
+                                  setUndoQty(String(entry.qty));
+                                  setUndo({
+                                    productId: row.productId,
+                                    condition: entry.condition as ReceiveCondition,
+                                    qty: entry.qty,
+                                  });
+                                }}
+                              >
+                                <Undo2 className="size-3" />
+                              </button>
+                            )}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </section>
       )}
 
-      {log.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-foreground">Recibido en esta sesión</h2>
-          <ul className="flex flex-col gap-1">
-            {log.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-foreground"
-              >
-                <CheckCircle2 className="size-4 shrink-0 text-primary-text" aria-hidden />
-                <span className="truncate">{entry.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {classifyingProduct && line && (
+        <ClassifyDialog
+          key={`${classifying}-${classifyingPending}`}
+          workspaceId={workspaceId}
+          orderId={order.id}
+          lineId={line.lineId}
+          product={classifyingProduct}
+          pending={classifyingPending}
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setClassifying(null);
+              refocus();
+            }
+          }}
+        />
       )}
+
+      <Dialog open={undo !== null} onOpenChange={(open) => !open && setUndo(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Regresar a por revisar</DialogTitle>
+            <DialogDescription>
+              Salen del inventario y vuelven a contarse como por revisar. Sólo se puede con piezas
+              que siguen en la bodega principal, sin vender ni asignar.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="flex flex-col gap-1.5">
+            <Label htmlFor="undo-qty">
+              Piezas ({undo ? CONDITION_LABELS[undo.condition] : ""}, hasta {undo?.qty})
+            </Label>
+            <Input
+              id="undo-qty"
+              inputMode="numeric"
+              className="w-24 font-mono"
+              value={undoQty}
+              onChange={(event) => setUndoQty(event.target.value.replace(/\D/g, ""))}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" onClick={confirmUndo} disabled={busy > 0}>
+              <Undo2 />
+              Regresar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {quickCreate && (
         <ProductFormDialog
@@ -387,8 +579,8 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
           }}
           onSaved={(productId) => {
             setQuickCreate(null);
-            setPendingProductId(productId);
-            toast.message("Producto dado de alta: elige condición y recibe");
+            void count(productId, { delta: 1 });
+            toast.message("Producto dado de alta y contado");
             refocus();
           }}
         />

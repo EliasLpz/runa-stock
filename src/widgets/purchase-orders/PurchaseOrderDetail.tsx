@@ -6,6 +6,7 @@ import { productDisplayName, useProducts } from "@/entities/product";
 import {
   lineCostCents,
   paidDifferenceCents,
+  pendingQty,
   PURCHASE_ORDER_STATUS_LABELS,
   usePurchaseOrder,
 } from "@/entities/purchase-order";
@@ -63,7 +64,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <Button asChild size="sm">
               <Link href={`/${slug}/compras/${order.id}/recibir`}>
                 <ScanLine />
-                Recibir
+                Contar y revisar
               </Link>
             </Button>
           )}
@@ -147,6 +148,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
       <ul className="flex flex-col gap-2">
         {order.lines.map((line) => {
           const product = line.productId ? productsById[line.productId] : undefined;
+          const toReview = pendingQty(line);
           const complete =
             line.kind === "item" && line.qty !== null && line.receivedQty >= line.qty;
           return (
@@ -184,10 +186,21 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <span className="font-mono text-sm text-foreground">
-                  {line.receivedQty}
-                  {line.qty !== null ? ` / ${line.qty}` : " recibidas"}
+                <span className="text-sm text-muted-foreground">
+                  <span className="font-mono text-foreground">{line.receivedQty}</span> en
+                  inventario
+                  {line.qty !== null && (
+                    <>
+                      {" "}
+                      de <span className="font-mono text-foreground">{line.qty}</span>
+                    </>
+                  )}
                 </span>
+                {toReview > 0 && (
+                  <Badge variant="secondary">
+                    <span className="font-mono">{toReview}</span> por revisar
+                  </Badge>
+                )}
                 {complete && <Badge variant="outline">Completa</Badge>}
                 {line.kind === "bundle" && (
                   <Badge variant={line.allocation === "allocated" ? "outline" : "secondary"}>
@@ -198,6 +211,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   open &&
                   access.canManage &&
                   line.receivedQty > 0 &&
+                  toReview === 0 &&
                   line.allocation !== "allocated" && (
                     <CloseBundleButton
                       workspaceId={workspaceId}
