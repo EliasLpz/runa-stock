@@ -34,7 +34,7 @@ export function SaleForm({
   ticketId?: string | null;
 }) {
   const { isOffline } = useNetworkStatus();
-  const { workspaceId, access, context, customers } = useSellData(true);
+  const { workspaceId, access, context, customers, isLoading } = useSellData(true);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -129,7 +129,13 @@ export function SaleForm({
             )}
           </span>
           {linkable && (
-            <Button type="button" variant="outline" size="sm" onClick={loadTicket}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadTicket}
+              disabled={isLoading}
+            >
               Cargar sus productos
             </Button>
           )}

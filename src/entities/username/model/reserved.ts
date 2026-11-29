@@ -24,6 +24,8 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   "settings",
   "ajustes",
   "soporte",
+  "guia",
+  "ayuda",
   "demo",
   "runa",
   "runa-stock",

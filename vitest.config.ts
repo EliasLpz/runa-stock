@@ -11,7 +11,11 @@ export default defineConfig({
     // pero el Admin SDK las ignora por diseño, así que la autorización de las rutas `/api/*` sólo
     // existe en su código. Vive aquí y no en `vitest.rules.config.ts` porque NO necesita emulador
     // y tiene que correr en cada fase.
-    include: ["src/**/*.test.{ts,tsx}", "tests/server-routes/**/*.test.ts"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      "tests/server-routes/**/*.test.ts",
+      "tests/audit/**/*.test.ts",
+    ],
     setupFiles: ["./vitest.setup.ts"],
   },
   resolve: {

@@ -19,6 +19,7 @@ describe("ruteo por dominio propio", () => {
     expect(rewriteForDomain("/admin", "cdr")).toBeNull();
     expect(rewriteForDomain("/legal/terminos", "cdr")).toBeNull();
     expect(rewriteForDomain("/reset-password", "cdr")).toBeNull();
+    expect(rewriteForDomain("/guia/ventas", "cdr")).toBeNull();
     expect(rewriteForDomain("/favicon.ico", "cdr")).toBeNull();
     // Un slug que empieza igual que otro no se confunde.
     expect(rewriteForDomain("/cdrx", "cdr")).toBe("/cdr/cdrx");

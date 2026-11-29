@@ -372,7 +372,10 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // `barcodeIndex/{code}` (D-3.3) queda cerrado: lo lee y escribe sólo el servidor.
+      // `barcodeIndex/{code}` (D-3.3): lo lee y escribe sólo el servidor (unicidad del código).
+      match /barcodeIndex/{code} {
+        allow read, write: if false;
+      }
 
       // ---------------------------------------------------------------- compras e inventario (Fase 4)
 
@@ -565,7 +568,13 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // `serialIndex/{serial}` y `counters/*` quedan cerrados: sólo servidor.
+      // Índice de series y folios consecutivos: sólo el servidor, dentro de sus transacciones.
+      match /serialIndex/{serial} {
+        allow read, write: if false;
+      }
+      match /counters/{counterId} {
+        allow read, write: if false;
+      }
 
       // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {
@@ -662,7 +671,10 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // `publicListings` no se abre: la vitrina sólo la lee el servidor (Admin SDK).
+    // Vitrina de la tienda pública: la arma y la lee sólo el servidor (Admin SDK, D-12.6).
+    match /publicListings/{listingId} {
+      allow read, write: if false;
+    }
 
     // ------------------------------------------------------------------ domains (Fase 14)
 

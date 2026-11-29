@@ -8,7 +8,7 @@
  */
 
 /** Rutas globales que nunca se reescriben. */
-const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/reset-password"];
+const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/guia", "/reset-password"];
 
 /** Archivos sueltos (`/favicon.ico`, `/manifest.webmanifest`, imágenes de `public/`). */
 const FILE = /\/[^/]+\.[a-z0-9]{2,12}$/i;

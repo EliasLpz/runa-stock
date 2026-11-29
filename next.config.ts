@@ -17,13 +17,19 @@ import type { NextConfig } from "next";
  */
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
+/** Emuladores locales (Fase 16, `npm run test:e2e:emulators`): sólo fuera de producción. */
+const EMULATOR_ORIGINS =
+  !IS_PRODUCTION && process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true"
+    ? " http://127.0.0.1:9099 http://127.0.0.1:8080 http://127.0.0.1:9199"
+    : "";
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${IS_PRODUCTION ? "" : " 'unsafe-eval'"} https://apis.google.com https://www.gstatic.com https://www.google.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self' data: https://*.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com",
+  `connect-src 'self' data: https://*.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com${EMULATOR_ORIGINS}`,
   "frame-src 'self' blob: https://accounts.google.com https://www.google.com https://runa-stock.firebaseapp.com https://*.firebaseapp.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

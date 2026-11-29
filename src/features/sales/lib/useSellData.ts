@@ -20,7 +20,7 @@ export function useSellData(enabled: boolean) {
   const on = enabled && access.canSell && access.locationId !== null;
   const wid = on ? workspaceId : null;
   const loc = access.locationId ?? "main";
-  const { products } = useProducts(wid);
+  const { products, isLoading: loadingProducts } = useProducts(wid);
   const { stock, isLoading: loadingStock } = useStock(wid, loc);
   const { units } = useUnitsAt(wid, loc);
   const { customers } = useCustomers(wid, on ? { locationId: loc } : null);
@@ -69,7 +69,7 @@ export function useSellData(enabled: boolean) {
     access,
     context,
     customers: customers.filter((customer) => !customer.archivedAt),
-    isLoading: loadingStock,
+    isLoading: loadingStock || loadingProducts,
   };
 }
 

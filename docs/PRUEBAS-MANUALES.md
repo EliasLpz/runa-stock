@@ -197,3 +197,16 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Apagar "Tiendas públicas" a la bodega: `/{bodega}` da 404; regresarla a "Como la global" la
       vuelve a mostrar.
 - [ ] Apagar una bandera global y encenderla sólo para una bodega: esa bodega la ve y las demás no.
+
+## Fase 16 · Cierre V1
+
+- [ ] Poner `SEED_PASSWORD` en `.env.local` y correr `npm run seed:demo`: entrar como
+      `seed-demo@example.com` y recorrer la Bodega Demo (dos puntos, caja surtida con merma,
+      ventas, deuda del Punto Centro). Correrlo otra vez la rehace sin duplicar.
+- [ ] `npm run test:e2e:emulators` en tu máquina: los tres specs en verde.
+- [ ] `npm run seed:e2e && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
+      con el token de depuración cuando esté en enforce).
+- [ ] La landing (`/`) y la guía (`/guia`): textos, enlaces y que se vea bien en el teléfono.
+- [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Llenar los
+      `[CONFIRMAR]` de `src/shared/lib/legal-content.ts` antes del release.
+- [ ] App Check según el runbook §4: una semana en monitor y luego enforce.

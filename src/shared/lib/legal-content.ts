@@ -14,7 +14,9 @@ export type LegalSection = {
  * las cuentas a volver a aceptar.
  */
 export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
-export const LEGAL_TERMS_VERSION = "2026-12-01.1";
+/** Versión con la que sale la V1 (Fase 16): suma la tienda pública, los dominios propios, la baja
+ * y la jurisdicción. */
+export const LEGAL_TERMS_VERSION = "2026-12-01.2";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -52,7 +54,32 @@ export const TERMS_SECTIONS: LegalSection[] = [
     ],
   },
   {
-    title: "6. Cambios a estos términos",
+    title: "6. Tienda en línea, tickets y dominio propio",
+    body: [
+      "Si abres una tienda en línea, tú decides qué publicas y a qué precio, y respondes ante tus clientes por lo que vendes y entregas. Runa Stock no cobra ni procesa pagos: un pedido de la tienda es un ticket para que tú lo atiendas.",
+      "Si conectas un dominio propio, debe ser tuyo o tener permiso de su titular. El responsable puede desconectarlo si se usa para engañar o para algo ilícito.",
+    ],
+  },
+  {
+    title: "7. Uso aceptable",
+    body: [
+      "No se permite usar Runa Stock para mercancía ilícita, para suplantar a otro negocio, ni para intentar entrar a bodegas ajenas o saturar el servicio. Hacerlo es motivo de suspensión inmediata.",
+    ],
+  },
+  {
+    title: "8. Baja y conservación",
+    body: [
+      "Puedes pedir la baja de tu bodega en cualquier momento. Antes se te entrega una copia de tu información si la pides; después se borra en un plazo de [CONFIRMAR: días] salvo lo que la ley obligue a conservar.",
+    ],
+  },
+  {
+    title: "9. Ley aplicable",
+    body: [
+      "Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Cualquier controversia se atiende ante los tribunales de [CONFIRMAR: ciudad y estado], salvo que la ley de protección al consumidor disponga otra cosa.",
+    ],
+  },
+  {
+    title: "10. Cambios a estos términos",
     body: [
       "Si cambia algo de fondo, se te pedirá aceptar la nueva versión al entrar. Sin aceptarla no se puede seguir usando el panel.",
     ],
@@ -86,9 +113,34 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ],
   },
   {
-    title: "5. Tus derechos",
+    title: "5. Clientes de tu tienda",
     body: [
-      "Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO) escribiendo a [CONFIRMAR: correo]. Se responde en un plazo máximo de 20 días hábiles.",
+      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+    ],
+  },
+  {
+    title: "6. Cookies y almacenamiento del navegador",
+    body: [
+      "Se guarda en tu navegador lo necesario para mantener tu sesión abierta y recordar la ubicación en la que trabajas. No se usan cookies de publicidad ni de rastreo.",
+      "Para frenar el abuso, la plataforma puede usar Google reCAPTCHA (App Check), que recibe datos técnicos del navegador según la política de privacidad de Google.",
+    ],
+  },
+  {
+    title: "7. Dónde se guardan y por cuánto tiempo",
+    body: [
+      "La información se guarda en servidores de Google que pueden estar fuera de México. Se conserva mientras tu bodega esté activa o suspendida y se borra al darla de baja, salvo lo que la ley obligue a conservar [CONFIRMAR: plazo].",
+    ],
+  },
+  {
+    title: "8. Tus derechos",
+    body: [
+      "Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO), o revocar tu consentimiento, escribiendo a [CONFIRMAR: correo]. Se responde en un plazo máximo de 20 días hábiles.",
+    ],
+  },
+  {
+    title: "9. Cambios a este aviso",
+    body: [
+      "Si este aviso cambia de fondo se te pedirá aceptarlo de nuevo al entrar, con la fecha de la última actualización arriba.",
     ],
   },
 ];

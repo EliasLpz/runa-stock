@@ -1,0 +1,313 @@
+/**
+ * Guía de uso de Runa Stock (Fase 16): una página por módulo, en el lenguaje de quien lo usa.
+ * Fuente única de `/guia` y `/guia/{modulo}`. Si un módulo cambia de forma de trabajar, se
+ * actualiza aquí en el mismo cambio.
+ */
+export type GuideStep = { title: string; body: string };
+
+export type GuideModule = {
+  slug: string;
+  title: string;
+  /** Quién lo usa, en una línea. */
+  who: string;
+  summary: string;
+  steps: GuideStep[];
+  tips: string[];
+};
+
+export const GUIDE_MODULES: GuideModule[] = [
+  {
+    slug: "primeros-pasos",
+    title: "Primeros pasos",
+    who: "El dueño de la bodega",
+    summary:
+      "Crea tu cuenta, espera la aprobación de tu bodega y deja lista la base: tus puntos, tu gente y tu catálogo.",
+    steps: [
+      {
+        title: "Crea tu cuenta",
+        body: "Entra con Google o con correo y contraseña. Al entrar por primera vez se crea tu bodega, en revisión hasta que la aprueben.",
+      },
+      {
+        title: "Elige dónde trabajas",
+        body: "Arriba está la ubicación activa: la bodega principal o uno de tus puntos. Casi todo (inventario, ventas, tickets) trabaja sobre la ubicación que tengas elegida.",
+      },
+      {
+        title: "Da de alta tus puntos y tu gente",
+        body: "En Puntos registras cada lugar que revende, con su forma de pago por defecto. En Equipo invitas a cada persona por correo y le das un rol por ubicación: admin, ventas u operaciones.",
+      },
+      {
+        title: "Sigue con el catálogo y tu primera compra",
+        body: "Con el catálogo y una orden de compra recibida ya tienes inventario para asignar y vender.",
+      },
+    ],
+    tips: [
+      "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
+      "Una persona puede estar en varios puntos, con un rol distinto en cada uno.",
+    ],
+  },
+  {
+    slug: "catalogo",
+    title: "Catálogo y proveedores",
+    who: "Admin y operaciones de la principal",
+    summary:
+      "Cada producto una sola vez, con su precio público, su precio directo y sus códigos de barras.",
+    steps: [
+      {
+        title: "Da de alta el producto",
+        body: 'Nombre, marca, categoría, fotos y precio público. Marca "por unidad" si cada pieza tiene serie o IMEI (laptops, celulares); si no, se maneja por cantidad.',
+      },
+      {
+        title: "Ponle su precio directo",
+        body: "Es lo que cobras en la bodega principal. El precio a cada punto se decide al asignar.",
+      },
+      {
+        title: "Liga sus códigos",
+        body: "Escanea con la pistola (o con la cámara) los códigos de barras del producto. Un código sólo puede ser de un producto.",
+      },
+      {
+        title: "Registra a tus proveedores",
+        body: "Los de mercancía y los técnicos de reparación. Sirven para las compras y el ranking de rentabilidad.",
+      },
+    ],
+    tips: [
+      "Archivar oculta un producto sin borrar su historia; se puede reactivar.",
+      "Una vez que un producto tiene existencias ya no cambia entre por unidad y por cantidad.",
+    ],
+  },
+  {
+    slug: "compras",
+    title: "Compras y recepción",
+    who: "Admin de la principal (y operaciones para recibir)",
+    summary:
+      "Registra lo que compras, por pieza o en caja surtida, y recíbelo escaneando: así nace tu inventario con su costo real.",
+    steps: [
+      {
+        title: "Crea la orden",
+        body: "Por pieza (producto, cantidad y costo) o una caja surtida con su total. Anota lo que pagaste de verdad, aunque no cuadre con las líneas.",
+      },
+      {
+        title: "Recibe",
+        body: "Entra a Recibir, elige la línea y escanea. En una caja surtida eliges qué pieza salió y su condición (buena, con detalle, reparable, merma o para piezas).",
+      },
+      {
+        title: "Cierra la caja",
+        body: "Al cerrar una caja surtida su costo se reparte entre las piezas por su precio público; la merma queda en $0.",
+      },
+    ],
+    tips: [
+      "Una pieza por unidad pide su serie o IMEI al recibirla.",
+      "Las fotos de la nota o la factura se guardan en la orden.",
+    ],
+  },
+  {
+    slug: "inventario",
+    title: "Inventario, merma y reparaciones",
+    who: "Gente de la principal",
+    summary:
+      "Todo lo que hay en la bodega y en los puntos, en qué estado está y qué pasó con cada pieza.",
+    steps: [
+      {
+        title: "Busca o escanea",
+        body: "Ve existencias por producto, ubicación y condición, o escanea una serie para ver su historia completa.",
+      },
+      {
+        title: "Reclasifica",
+        body: "Si una pieza se dañó o se arregló, cámbiale la condición. Queda registrado quién y cuándo.",
+      },
+      {
+        title: "Manda a reparar",
+        body: "Elige al técnico; al regresar registras lo que cobró y la pieza vuelve con su nuevo costo.",
+      },
+      {
+        title: "Da de baja",
+        body: "Lo perdido o lo que ya no sirve sale con motivo. Nada se borra: queda en los movimientos.",
+      },
+    ],
+    tips: ["Desde aquí seleccionas filas para asignarlas a un punto."],
+  },
+  {
+    slug: "asignaciones",
+    title: "Asignaciones a puntos",
+    who: "Admin y ventas de la principal",
+    summary:
+      "Manda mercancía a un punto con su precio a punto y su forma de pago: crédito, consignación o pago por adelantado.",
+    steps: [
+      {
+        title: "Selecciona en el inventario",
+        body: 'Marca lo que va y toca "Asignar a punto". Elige el punto, la forma de pago y el precio a punto (se sugiere el último o el margen del punto).',
+      },
+      {
+        title: "Envía o guarda borrador",
+        body: "Al enviar, las piezas quedan en camino y, a crédito o por adelantado, nace el cargo en la cuenta del punto.",
+      },
+      {
+        title: "El punto la recibe",
+        body: "En Existencias, el punto revisa y recibe. Si algo no venía, lo rechaza y regresa a la bodega.",
+      },
+      {
+        title: "Devoluciones",
+        body: "Lo que no se vendió se devuelve con motivo: regresa a la principal y revierte su cargo.",
+      },
+    ],
+    tips: [
+      "Avisa si un precio a punto queda por debajo del costo, pero te deja seguir.",
+      "Cada asignación tiene su remisión en PDF para imprimir o mandar.",
+    ],
+  },
+  {
+    slug: "ventas",
+    title: "Ventas",
+    who: "Admin y ventas de cada ubicación",
+    summary:
+      "Venta rápida con la pistola o el teléfono, o venta normal con cliente, cobro parcial y nota.",
+    steps: [
+      {
+        title: "Venta rápida",
+        body: 'El botón Vender abre la caja: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio.',
+      },
+      {
+        title: "Venta normal",
+        body: "En Ventas → Nueva eliges al cliente, puedes cobrar sólo una parte y dejar el resto por cobrar.",
+      },
+      {
+        title: "Cobros y cancelaciones",
+        body: "Desde el detalle de la venta registras abonos o la cancelas; el inventario regresa solo.",
+      },
+    ],
+    tips: [
+      "Vender por debajo del costo avisa y no bloquea.",
+      "En un punto, lo que vendes de consignación se le carga al punto en ese momento.",
+    ],
+  },
+  {
+    slug: "cotizaciones",
+    title: "Cotizaciones",
+    who: "Admin y ventas de cada ubicación",
+    summary:
+      "Presupuestos con productos y conceptos libres, en PDF o por WhatsApp, que se vuelven venta cuando el cliente acepta.",
+    steps: [
+      {
+        title: "Arma la cotización",
+        body: "Productos del catálogo, conceptos libres (mano de obra, envío), descuento y vigencia.",
+      },
+      {
+        title: "Mándala",
+        body: "Descarga el PDF o compártela por WhatsApp.",
+      },
+      {
+        title: "Apruébala y conviértela",
+        body: "Con anticipos registrados; al convertirla en venta se descuentan las piezas. Si no alcanzan, avisa.",
+      },
+    ],
+    tips: [],
+  },
+  {
+    slug: "cuentas",
+    title: "Cuenta corriente de los puntos",
+    who: "Admin de la principal (el punto ve la suya)",
+    summary: "Cuánto te debe cada punto, desde cuándo, y sus pagos.",
+    steps: [
+      {
+        title: "Revisa quién te debe",
+        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar.",
+      },
+      {
+        title: "Registra un pago",
+        body: "Entra al punto y toca Registrar pago con el monto y el método. Si deja saldo a favor, avisa.",
+      },
+      {
+        title: "Ajustes",
+        body: "Para corregir algo, un ajuste con motivo. El libro no se edita: todo queda a la vista.",
+      },
+    ],
+    tips: ["Exporta el estado de cuenta a CSV para mandarlo al punto."],
+  },
+  {
+    slug: "reportes",
+    title: "Reportes y rentabilidad",
+    who: "Admin de la principal",
+    summary:
+      "Ventas, utilidad, deuda y, en Rentabilidad, cuánto te ha dejado cada compra, cada caja y cada producto.",
+    steps: [
+      {
+        title: "Elige el periodo",
+        body: "Hoy, semana, mes o un rango. Todo se puede exportar.",
+      },
+      {
+        title: "Rentabilidad por compra",
+        body: "Lo pagado, lo recuperado, lo que falta y la proyección si vendes lo que queda a precio directo.",
+      },
+      {
+        title: "Por producto y proveedor",
+        body: "Margen real de lo vendido y sugerencias de subir precio (sólo avisan, no cambian nada). Proveedores ordenados del que más deja al que menos.",
+      },
+    ],
+    tips: [],
+  },
+  {
+    slug: "solicitudes",
+    title: "Solicitudes de los puntos",
+    who: "La gente de cada punto y la bodega",
+    summary:
+      "El punto pide mercancía viendo lo que hay en la bodega (sin precios) o pregunta algo; la bodega contesta o lo surte.",
+    steps: [
+      {
+        title: "Pide desde el punto",
+        body: "Solicitudes → Pedir. Elige productos y cantidades de lo que hay en la principal, o manda una pregunta.",
+      },
+      {
+        title: "La bodega contesta o surte",
+        body: 'En la principal, Solicitudes muestra las pendientes. Contesta, di que no con un motivo, o toca "Surtir con asignación": abre la asignación ya llena.',
+      },
+    ],
+    tips: ["Al enviar la asignación, la solicitud queda Surtida sola."],
+  },
+  {
+    slug: "tienda",
+    title: "Tienda en línea y tickets",
+    who: "Cada ubicación con su tienda",
+    summary:
+      "Una tienda pública por ubicación donde tus clientes piden sin cuenta; los pedidos llegan como tickets.",
+    steps: [
+      {
+        title: "Abre tu tienda",
+        body: "En Tienda en línea eliges qué se publica, a qué precio, tu WhatsApp y un mensaje. Cada punto puede tener la suya con su propia dirección.",
+      },
+      {
+        title: "Atiende los tickets",
+        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El cliente ve cómo va en su página de seguimiento.",
+      },
+      {
+        title: "Entrega y vende",
+        body: 'Al entregarlo, "Entregar y registrar venta" abre la venta con sus productos ya cargados.',
+      },
+    ],
+    tips: ["La tienda sólo muestra cantidades disponibles, nunca costos."],
+  },
+  {
+    slug: "marca",
+    title: "Marca y dominio propio",
+    who: "Admin de la principal",
+    summary:
+      "Tus colores, tu logo y cómo llamas a tus puntos; y, si quieres, tu tienda en tu propio dominio.",
+    steps: [
+      {
+        title: "Pon tus colores y logo",
+        body: "En Marca eliges color principal, secundario y de acento, con vista previa en claro y oscuro. Avisa si un color se lee mal.",
+      },
+      {
+        title: "Nombra a tus puntos",
+        body: "Si les dices sucursales, tiendas o franquicias, el panel los llama así.",
+      },
+      {
+        title: "Dominio propio",
+        body: "Pídelo al administrador de la plataforma: tu tienda y tu login quedan en tu dominio con tu marca.",
+      },
+    ],
+    tips: [],
+  },
+];
+
+export function guideModule(slug: string): GuideModule | null {
+  return GUIDE_MODULES.find((entry) => entry.slug === slug) ?? null;
+}

@@ -1,13 +1,27 @@
 /**
- * Siembra de datos, único punto de entrada (patrón de Runa Forge, Fase 73).
+ * Siembra de datos, único punto de entrada (patrón de Runa Forge, Fase 73; Fase 16).
  *
- * Fase 0: **stub**. Los perfiles reales (`demo`: bodega ficticia con puntos, catálogo y compras;
- * `e2e`: las cuentas de los specs) se escriben en la Fase 16. El script ya existe para que
- * `npm run seed:demo` / `seed:e2e` tengan a dónde apuntar desde el primer día.
+ * - `demo`: "Bodega Demo" (`seed-demo`) con dos puntos, compras por pieza y una caja surtida con
+ *   merma, asignaciones a crédito y a consignación, ventas en los tres lugares, un abono y deuda.
+ * - `e2e`: "Bodega E2E" (`seed-e2e`) con lo que esperan los specs de `e2e/`.
+ *
+ * Todo es ficticio (correos `@example.com`). Se escribe con el Admin SDK y con las mismas
+ * funciones de servidor que usan las rutas. Volver a correrlo borra **sólo** la bodega que sembró
+ * ese perfil (lleva `seedProfile`) y la vuelve a crear; si encuentra una bodega con ese id que no
+ * sembró, aborta.
+ *
+ * Requiere `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, credenciales de Admin (las de `.env.local`) o los
+ * emuladores (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`), y `SEED_PASSWORD` (la
+ * contraseña de todas las cuentas sembradas, mínimo 8 caracteres).
  *
  * Un perfil no reconocido aborta en vez de caer a un default: un dedazo no debe sembrar la
  * cuenta equivocada.
  */
+import { getAdminAuth, getAdminFirestore } from "@/shared/api/firebase-admin";
+import { LEGAL_TERMS_VERSION } from "@/shared/lib/legal-content";
+import { resetSeedWorkspace } from "./seed/accounts";
+import { E2E, seedDemo, seedE2e } from "./seed/profiles";
+
 const PROFILES = ["demo", "e2e"] as const;
 
 type Profile = (typeof PROFILES)[number];
@@ -16,18 +30,43 @@ function isProfile(value: string | undefined): value is Profile {
   return PROFILES.includes(value as Profile);
 }
 
-function main(): void {
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+async function main(): Promise<void> {
   const requested = process.argv[2];
   if (!isProfile(requested)) {
-    console.error(
+    fail(
       requested
         ? `Perfil desconocido: "${requested}". Usa uno de: ${PROFILES.join(" | ")}.`
         : `Falta el perfil. Usa uno de: ${PROFILES.join(" | ")}.`,
     );
-    process.exit(1);
   }
+  const password = process.env.SEED_PASSWORD ?? "";
+  if (password.length < 8) fail("Falta SEED_PASSWORD (mínimo 8 caracteres) en .env.local.");
 
-  console.log(`seed:${requested} todavía no siembra nada: se escribe en la Fase 16.`);
+  const db = getAdminFirestore();
+  const auth = getAdminAuth();
+  if (!db || !auth) fail("Sin NEXT_PUBLIC_FIREBASE_PROJECT_ID no hay a dónde sembrar.");
+  const target = process.env.FIRESTORE_EMULATOR_HOST
+    ? `emulador ${process.env.FIRESTORE_EMULATOR_HOST}`
+    : `proyecto ${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}`;
+  console.log(`seed:${requested} → ${target}`);
+
+  const options = { db, auth, password, legalVersion: LEGAL_TERMS_VERSION };
+  if (requested === "demo") {
+    await resetSeedWorkspace(db, "seed-demo", "demo");
+    await seedDemo(options);
+    console.log("Listo: /seed-demo · dueña seed-demo@example.com (más centro, norte y ventas).");
+  } else {
+    await resetSeedWorkspace(db, E2E.workspace.id, "e2e");
+    await seedE2e(options);
+    console.log(`Listo: /${E2E.workspace.id} · ${E2E.workspace.owner.email} y su punto.`);
+  }
 }
 
-main();
+main()
+  .then(() => process.exit(0))
+  .catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));

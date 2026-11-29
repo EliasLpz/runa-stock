@@ -1,5 +1,6 @@
 import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
+  BookOpen,
   ChartColumn,
   ClipboardList,
   Contact,
@@ -148,6 +149,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: "settings",
     mainOnly: true,
   },
+  { key: "guia", label: "Guía", icon: BookOpen, path: "/guia", absolute: true },
   {
     key: "admin",
     label: "Super admin",

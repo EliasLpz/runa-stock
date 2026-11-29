@@ -1,0 +1,257 @@
+import type { Firestore } from "firebase-admin/firestore";
+import { recordBranchPayment } from "@/entities/ledger/server";
+import { purchaseOrderInputSchema } from "@/entities/purchase-order/model/schema";
+import { createPurchaseOrder, receiveIntoOrder } from "@/entities/purchase-order/server";
+import { saleInputSchema } from "@/entities/sale/model/schema";
+import { createSale } from "@/entities/sale/server";
+import { storefrontInputSchema } from "@/entities/storefront/model/schema";
+import { saveStorefront } from "@/entities/storefront/server";
+import { transferInputSchema } from "@/entities/transfer/model/schema";
+import { receiveTransfer, saveTransfer } from "@/entities/transfer/server";
+
+/**
+ * Lo que mueve inventario y dinero se siembra con **las mismas funciones de servidor** que usan las
+ * rutas `/api/*` (capas de costo, series, cargos, saldos): así lo sembrado es exactamente lo que
+ * dejaría la app, y no una copia a mano que se desfasa.
+ */
+export type SeedContext = {
+  db: Firestore;
+  workspaceId: string;
+  actorUid: string;
+  actorName: string;
+};
+
+export type SeedProduct = {
+  id: string;
+  name: string;
+  brand: string | null;
+  category: string | null;
+  serialized: boolean;
+  publicPriceCents: number | null;
+  directPriceCents: number | null;
+};
+
+export async function writeCatalog(
+  ctx: SeedContext,
+  products: SeedProduct[],
+  suppliers: Array<{ id: string; name: string }>,
+) {
+  const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
+  const now = Date.now();
+  for (const supplier of suppliers) {
+    await root.collection("suppliers").doc(supplier.id).set({
+      name: supplier.name,
+      type: "vendor",
+      contact: null,
+      notes: null,
+      createdAt: now,
+      updatedAt: null,
+      archivedAt: null,
+    });
+  }
+  for (const product of products) {
+    await root.collection("products").doc(product.id).set({
+      name: product.name,
+      brand: product.brand,
+      model: null,
+      category: product.category,
+      barcodes: [],
+      supplierId: null,
+      images: [],
+      publicPriceCents: product.publicPriceCents,
+      serialized: product.serialized,
+      notes: null,
+      createdAt: now,
+      createdBy: ctx.actorUid,
+      updatedAt: null,
+      archivedAt: null,
+    });
+    if (product.directPriceCents !== null) {
+      await root.collection("productPricing").doc(product.id).set({
+        directPriceCents: product.directPriceCents,
+        updatedAt: now,
+        updatedBy: ctx.actorUid,
+      });
+    }
+  }
+}
+
+export async function purchase(
+  ctx: SeedContext,
+  order: {
+    supplierId: string | null;
+    daysAgo: number;
+    totalPaidCents: number;
+    notes?: string;
+    lines: Array<
+      | { kind: "item"; productId: string; qty: number; unitCostCents: number }
+      | { kind: "bundle"; label: string; bundleTotalCents: number }
+    >;
+  },
+) {
+  const parsed = purchaseOrderInputSchema.parse({
+    supplierId: order.supplierId,
+    purchasedAt: Date.now() - order.daysAgo * 86_400_000,
+    totalPaidCents: order.totalPaidCents,
+    notes: order.notes ?? "",
+    lines: order.lines,
+  });
+  const { orderId } = await createPurchaseOrder(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    order: parsed,
+    actorUid: ctx.actorUid,
+  });
+  const saved = await ctx.db
+    .collection("workspaces")
+    .doc(ctx.workspaceId)
+    .collection("purchaseOrders")
+    .doc(orderId)
+    .get();
+  const lineIds = (saved.data()?.lines as Array<{ lineId: string }>).map((line) => line.lineId);
+  return { orderId, lineIds };
+}
+
+/** Recibe piezas por cantidad, o una pieza con serie. Devuelve la unidad creada (serializados). */
+export async function receive(
+  ctx: SeedContext,
+  input: {
+    orderId: string;
+    lineId: string;
+    productId?: string;
+    condition?: "good" | "detail" | "repairable" | "scrap" | "parts";
+    qty?: number;
+    serial?: string;
+  },
+): Promise<string | null> {
+  const result = await receiveIntoOrder(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    orderId: input.orderId,
+    lineId: input.lineId,
+    productId: input.productId ?? null,
+    condition: input.condition ?? "good",
+    qty: input.serial ? 1 : (input.qty ?? 1),
+    serial: input.serial ?? null,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+  return result.unitId;
+}
+
+/** Asigna a un punto, la envía y, si se pide, el punto la recibe. */
+export async function assign(
+  ctx: SeedContext,
+  input: {
+    branchId: string;
+    paymentMode: "credit" | "consignment" | "prepaid";
+    lines: Array<{ productId: string; qty: number; branchPriceCents: number; unitIds?: string[] }>;
+    receiveAtBranch: boolean;
+  },
+) {
+  const transfer = transferInputSchema.parse({
+    toLocationId: input.branchId,
+    paymentMode: input.paymentMode,
+    lines: input.lines.map((line) => ({ condition: "good", ...line })),
+  });
+  const { transferId } = await saveTransfer(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    transferId: null,
+    transfer,
+    send: true,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+  if (input.receiveAtBranch) {
+    await receiveTransfer(ctx.db, {
+      workspaceId: ctx.workspaceId,
+      transferId,
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+  }
+  return transferId;
+}
+
+export async function sell(
+  ctx: SeedContext,
+  input: {
+    locationId: string;
+    lines: Array<{ productId: string; qty: number; unitPriceCents: number; unitIds?: string[] }>;
+    paidCents?: number;
+    method?: "cash" | "card" | "transfer";
+  },
+) {
+  const total = input.lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+  const sale = saleInputSchema.parse({
+    locationId: input.locationId,
+    origin: "normal",
+    lines: input.lines.map((line) => ({ condition: "good", unitIds: [], ...line })),
+    paidCents: input.paidCents ?? total,
+    method: input.method ?? "cash",
+  });
+  return createSale(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    sale,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+}
+
+export async function pay(ctx: SeedContext, branchId: string, amountCents: number) {
+  return recordBranchPayment(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    branchId,
+    amountCents,
+    method: "cash",
+    note: "Abono de la siembra",
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+}
+
+export async function openStore(
+  ctx: SeedContext,
+  input: {
+    locationId: string;
+    title: string;
+    branchSlug?: string | null;
+    whatsapp?: string | null;
+  },
+) {
+  const storefront = storefrontInputSchema.parse({
+    locationId: input.locationId,
+    title: input.title,
+    branchSlug: input.branchSlug ?? null,
+    isOpen: true,
+    whatsapp: input.whatsapp ?? null,
+    message: "Pedidos de prueba: nada de esto es real.",
+    publishMode: "all",
+    items: {},
+  });
+  return saveStorefront(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    storefront,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+}
+
+export async function writeCustomers(
+  ctx: SeedContext,
+  customers: Array<{ id: string; name: string; phone: string | null; locationId: string }>,
+) {
+  const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
+  const now = Date.now();
+  for (const customer of customers) {
+    await root.collection("customers").doc(customer.id).set({
+      name: customer.name,
+      phone: customer.phone,
+      email: null,
+      notes: null,
+      locationId: customer.locationId,
+      createdAt: now,
+      createdBy: ctx.actorUid,
+      updatedAt: null,
+      archivedAt: null,
+    });
+  }
+}

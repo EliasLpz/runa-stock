@@ -4,19 +4,21 @@ import {
   browserLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
+  connectAuthEmulator,
   getAuth,
   indexedDBLocalPersistence,
   initializeAuth,
   type Auth,
 } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   type Firestore,
   getFirestore,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from "firebase/firestore";
-import { type FirebaseStorage, getStorage } from "firebase/storage";
+import { connectStorageEmulator, type FirebaseStorage, getStorage } from "firebase/storage";
 import { logger } from "@/shared/lib/logger";
 
 declare global {
@@ -111,6 +113,26 @@ export const firestore: Firestore = getFirestoreInstance();
 
 export const storage: FirebaseStorage = getStorage(firebaseApp);
 
+/**
+ * Emuladores locales (Fase 16): `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true` sólo para los e2e o el
+ * desarrollo sin tocar el proyecto real (`npm run test:e2e:emulators`). Únicamente en localhost,
+ * así que un build de producción con la variable puesta por error no se conecta a nada. El
+ * servidor (Admin SDK) usa los suyos con `FIRESTORE_EMULATOR_HOST` y
+ * `FIREBASE_AUTH_EMULATOR_HOST`.
+ */
+function connectEmulatorsIfEnabled(): void {
+  if (typeof window === "undefined") return;
+  if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS !== "true") return;
+  if (!isLocalHost(window.location.hostname)) return;
+  try {
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(firestore, "127.0.0.1", 8080);
+    connectStorageEmulator(storage, "127.0.0.1", 9199);
+  } catch (error) {
+    logger.ignored("firebase/config.connectEmulators", error, "emuladores ya conectados");
+  }
+}
+
 /** `localhost` y `127.0.0.1` son el mismo entorno de desarrollo, y Playwright puede entrar por
  * cualquiera de los dos según `NEXT_PUBLIC_APP_URL`. */
 function isLocalHost(hostname: string): boolean {
@@ -183,4 +205,5 @@ function initializeAppCheckIfEnabled(): void {
   }
 }
 
+connectEmulatorsIfEnabled();
 initializeAppCheckIfEnabled();

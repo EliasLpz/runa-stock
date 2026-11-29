@@ -133,6 +133,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 15** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.featureOverrides` no
   lo escribe ningún cliente (ni el super admin); lo pone `/api/admin/workspaces/{wid}/features`. Las
   rutas lo resuelven encima de `appConfig/featureFlags` (D-15.1).
+- **Fase 16** (auditoría): `barcodeIndex`, `serialIndex`, `counters` y `publicListings` con `match`
+  explícito `if false`. `tests/audit/rules-coverage.test.ts` exige que cada colección usada en
+  `src/` tenga su `match` y su prueba.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

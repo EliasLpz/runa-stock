@@ -84,6 +84,9 @@ describe("Fase 4 · compras e inventario", () => {
     await assertFails(setDoc(doc(db, `${W}/units/u2`), { locationId: "main" }));
     await assertFails(setDoc(doc(db, `${W}/stockMovements/m2`), { type: "receive" }));
     await assertFails(setDoc(doc(db, `${W}/serialIndex/ABC`), { unitId: "u1" }));
+    // Folios consecutivos (Fase 16, auditoría): ni el dueño los lee ni los mueve.
+    await assertFails(getDoc(doc(db, `${W}/counters/purchaseOrders`)));
+    await assertFails(setDoc(doc(db, `${W}/counters/purchaseOrders`), { next: 1 }));
   });
 
   it("el stock se lee por ubicación", async () => {

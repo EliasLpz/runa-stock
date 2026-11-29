@@ -18,6 +18,9 @@ runConfig:
 # su valor, o fijarlas en la consola de App Hosting con BUILD + RUNTIME.
 # FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY NO van aquí: en App Hosting el Admin SDK usa la
 # identidad del backend.
+# SEED_PASSWORD y NEXT_PUBLIC_USE_FIREBASE_EMULATORS (Fase 16) tampoco: son de la siembra y los e2e
+# locales. El cliente ignora los emuladores fuera de localhost y la CSP sólo los abre fuera de
+# producción.
 env:
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
     value: runa-stock.firebaseapp.com
