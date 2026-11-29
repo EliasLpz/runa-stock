@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   duplicateProductInput,
+  MAX_PRODUCT_IMAGES,
   productInputSchema,
   type Product,
   type ProductInput,
@@ -29,16 +30,16 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Switch } from "@/shared/ui/switch";
+import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveProduct } from "../api/save-product";
 import { urlsToGallery, type GalleryItem } from "../model/gallery";
 import { BarcodeListField } from "./BarcodeListField";
-import { ImageGalleryField } from "./ImageGalleryField";
 
 const NO_SUPPLIER = "__none__";
 
 export type ProductFormMode =
-  | { kind: "create" }
+  | { kind: "create"; barcodes?: string[] }
   | { kind: "edit"; product: Product; directPriceCents: number | null }
   | { kind: "duplicate"; source: Product; directPriceCents: number | null };
 
@@ -49,7 +50,13 @@ type ProductFormDialogProps = {
   canSetDirectPrice: boolean;
   suppliers: Supplier[];
   categories: string[];
-  trigger: React.ReactNode;
+  /**
+   * Sin `trigger`, el diálogo se controla con `open`/`onOpenChange` (alta rápida): quien lo usa lo
+   * monta con `key` al abrirlo, así el formulario nace con los valores de `mode`.
+   */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onSaved?: (productId: string) => void;
 };
 
@@ -65,7 +72,8 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
       directPrice: "",
       serialized: false,
       notes: "",
-      barcodes: [],
+      // Alta rápida desde la recepción: el código escaneado llega precargado.
+      barcodes: mode.barcodes ?? [],
     };
   }
   if (mode.kind === "duplicate") {
@@ -109,10 +117,17 @@ export function ProductFormDialog({
   suppliers,
   categories,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
   onSaved,
 }: ProductFormDialogProps) {
   const uid = useCurrentUserId();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const editing = mode.kind === "edit" ? mode.product : null;
   const {
@@ -126,12 +141,14 @@ export function ProductFormDialog({
     defaultValues: defaultsFor(mode),
   });
 
+  function prepare() {
+    reset(defaultsFor(mode));
+    // Duplicar no copia las fotos: viven en la carpeta del original.
+    setGallery(editing ? urlsToGallery(editing.images) : []);
+  }
+
   function handleOpenChange(next: boolean) {
-    if (next) {
-      reset(defaultsFor(mode));
-      // Duplicar no copia las fotos: viven en la carpeta del original.
-      setGallery(editing ? urlsToGallery(editing.images) : []);
-    }
+    if (next) prepare();
     setOpen(next);
   }
 
@@ -169,7 +186,7 @@ export function ProductFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{TITLES[mode.kind]}</DialogTitle>
@@ -180,7 +197,7 @@ export function ProductFormDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-          <ImageGalleryField value={gallery} onChange={setGallery} />
+          <ImageGalleryField value={gallery} onChange={setGallery} max={MAX_PRODUCT_IMAGES} />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="product-name">Nombre</Label>

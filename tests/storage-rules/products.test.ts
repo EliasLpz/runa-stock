@@ -29,7 +29,7 @@ function member(access: Record<string, string>) {
   };
 }
 
-describe("Fase 3 · Storage de productos", () => {
+describe("Fases 3 y 4 · Storage de productos y órdenes de compra", () => {
   let env: RulesTestEnvironment;
 
   function storageAs(uid: string): FirebaseStorage {
@@ -97,6 +97,22 @@ describe("Fase 3 · Storage de productos", () => {
         contentType: "image/png",
       }),
     );
+  });
+
+  it("fotos de la orden de compra: sube el admin, operaciones sólo ve", async () => {
+    const order = `workspaces/${WID}/purchaseOrders/o1`;
+    await assertSucceeds(
+      uploadBytes(ref(storageAs(WID), `${order}/caja.png`), PNG_BYTES, {
+        contentType: "image/png",
+      }),
+    );
+    await assertSucceeds(getBytes(ref(storageAs("ops"), `${order}/caja.png`)));
+    await assertFails(
+      uploadBytes(ref(storageAs("ops"), `${order}/otra.png`), PNG_BYTES, {
+        contentType: "image/png",
+      }),
+    );
+    await assertFails(getBytes(ref(storageAs("mama"), `${order}/caja.png`)));
   });
 
   it("sólo imágenes de hasta 2 MB", async () => {

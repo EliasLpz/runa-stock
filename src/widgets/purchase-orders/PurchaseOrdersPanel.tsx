@@ -1,0 +1,131 @@
+"use client";
+
+import { ClipboardList, Plus } from "lucide-react";
+import Link from "next/link";
+import { useMemo } from "react";
+import { useProducts } from "@/entities/product";
+import {
+  PURCHASE_ORDER_STATUS_LABELS,
+  usePurchaseOrders,
+  type PurchaseOrder,
+} from "@/entities/purchase-order";
+import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
+import { useSuppliers } from "@/entities/supplier";
+import { usePurchaseAccess } from "@/entities/team";
+import { PurchaseOrderFormDialog } from "@/features/purchase-orders";
+import { formatCents } from "@/shared/lib/format";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+
+function progress(order: PurchaseOrder): string {
+  const received = order.lines.reduce((sum, line) => sum + line.receivedQty, 0);
+  const expected = order.lines.reduce((sum, line) => sum + (line.qty ?? 0), 0);
+  const boxes = order.lines.filter((line) => line.kind === "bundle").length;
+  return boxes > 0 && expected === 0
+    ? `${received} piezas`
+    : `${received}${expected > 0 ? ` / ${expected}` : ""}${boxes > 0 ? ` + ${boxes} caja${boxes > 1 ? "s" : ""}` : ""}`;
+}
+
+const STATUS_VARIANT = { draft: "secondary", receiving: "default", closed: "outline" } as const;
+
+/** Órdenes de compra con estado y avance de recepción. */
+export function PurchaseOrdersPanel() {
+  const workspaceId = useCurrentWorkspaceId();
+  const slug = useCurrentWorkspaceSlug();
+  const access = usePurchaseAccess();
+  const { orders, isLoading, error } = usePurchaseOrders(workspaceId, access.seesCosts);
+  const { suppliers } = useSuppliers(workspaceId);
+  const { products } = useProducts(access.canManage ? workspaceId : null);
+  const supplierNames = useMemo(
+    () => Object.fromEntries(suppliers.map((supplier) => [supplier.id, supplier.name])),
+    [suppliers],
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Compras</h1>
+          <p className="text-sm text-muted-foreground">
+            Cada compra, de una laptop suelta a una caja surtida, y su recepción.
+          </p>
+        </div>
+        {access.canManage && (
+          <PurchaseOrderFormDialog
+            workspaceId={workspaceId}
+            products={products}
+            suppliers={suppliers}
+            trigger={
+              <Button>
+                <Plus />
+                Nueva orden
+              </Button>
+            }
+          />
+        )}
+      </div>
+
+      {isLoading && <Skeleton className="h-40 w-full" />}
+      {error && <p className="text-sm text-destructive">No se pudieron cargar las órdenes.</p>}
+      {!isLoading && !error && orders.length === 0 && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center">
+          <ClipboardList className="size-6 text-muted-foreground" aria-hidden />
+          <p className="text-sm text-muted-foreground">
+            Todavía no hay órdenes de compra.
+            {access.canManage ? " Registra la primera compra para empezar a recibir." : ""}
+          </p>
+        </div>
+      )}
+
+      {orders.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Folio</TableHead>
+              <TableHead>Proveedor</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="text-right">Recibido</TableHead>
+              {access.seesCosts && <TableHead className="text-right">Pagado</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orders.map((order) => (
+              <TableRow key={order.id}>
+                <TableCell>
+                  <Link
+                    href={`/${slug}/compras/${order.id}`}
+                    className="font-mono font-medium text-foreground hover:underline"
+                  >
+                    {order.folio}
+                  </Link>
+                </TableCell>
+                <TableCell label="Proveedor" className="text-muted-foreground">
+                  {(order.supplierId && supplierNames[order.supplierId]) || "—"}
+                </TableCell>
+                <TableCell label="Fecha" className="font-mono text-muted-foreground">
+                  {new Date(order.purchasedAt).toLocaleDateString("es-MX")}
+                </TableCell>
+                <TableCell label="Estado">
+                  <Badge variant={STATUS_VARIANT[order.status]}>
+                    {PURCHASE_ORDER_STATUS_LABELS[order.status]}
+                  </Badge>
+                </TableCell>
+                <TableCell label="Recibido" className="text-right font-mono">
+                  {progress(order)}
+                </TableCell>
+                {access.seesCosts && (
+                  <TableCell label="Pagado" className="text-right font-mono">
+                    {formatCents(order.totalPaidCents ?? 0)}
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}

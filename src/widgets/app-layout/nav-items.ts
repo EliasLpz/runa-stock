@@ -1,4 +1,6 @@
+import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
+  ClipboardList,
   Contact,
   House,
   Package,
@@ -20,6 +22,8 @@ export type NavItem = {
   platformAdminOnly?: boolean;
   /** Módulo de la matriz §9.2 que decide si se ve en la ubicación activa. */
   module?: AppModule;
+  /** Bandera global que apaga el módulo (Fase 15 suma los overrides por bodega). */
+  flag?: FeatureFlagKey;
 };
 
 /**
@@ -29,6 +33,14 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
   { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
+  {
+    key: "compras",
+    label: "Compras",
+    icon: ClipboardList,
+    path: "/compras",
+    module: "purchaseOrders",
+    flag: "enablePurchaseOrders",
+  },
   {
     key: "proveedores",
     label: "Proveedores",

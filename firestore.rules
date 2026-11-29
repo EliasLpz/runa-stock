@@ -9,6 +9,7 @@ rules_version = '2';
 // Fase 1: identidad (users, usernames), bodega raíz (workspaces/{wid}), banderas globales.
 // Fase 2: puntos, miembros con acceso por ubicación (`access`) e invitaciones.
 // Fase 3: catálogo (proveedores, productos, precio directo, costos) y clientes por ubicación.
+// Fase 4: órdenes de compra e inventario. Todo lo escribe /api/inventory/* (D-4.4).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -298,9 +299,13 @@ service cloud.firestore {
           && request.resource.data.createdAt is int
           && request.resource.data.get('createdBy', null) == request.auth.uid
           && request.resource.data.get('archivedAt', null) == null;
+        // `hasStock` lo pone el servidor al recibir la primera pieza; desde ahí `serialized` ya no
+        // cambia (las unidades o capas existentes dependen de él).
         allow update: if canEditCatalog(wid)
           && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['barcodes', 'createdAt', 'createdBy'])
+            .hasAny(['barcodes', 'createdAt', 'createdBy', 'hasStock'])
+          && (resource.data.get('hasStock', false) != true
+            || request.resource.data.serialized == resource.data.serialized)
           && isValidProduct();
         allow delete: if false;
       }
@@ -345,6 +350,51 @@ service cloud.firestore {
 
       // `barcodeIndex/{code}` (D-3.3) queda cerrado: lo lee y escribe sólo el servidor.
 
+      // ---------------------------------------------------------------- compras e inventario (Fase 4)
+
+      // La orden completa (con lo pagado y el costo de cada línea) sólo la ve el admin de la
+      // principal; operaciones ve el espejo sin costos que el servidor mantiene en la misma
+      // transacción. Ninguna se escribe desde el cliente.
+      match /purchaseOrders/{orderId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /purchaseOrderViews/{orderId} {
+        allow read: if isPlatformAdmin() || canEditCatalog(wid);
+        allow write: if false;
+      }
+
+      // Existencias y unidades: las ve quien tiene acceso a la ubicación donde están.
+      match /stock/{stockId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      match /units/{unitId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      // Costos por pieza y capas de costo: sólo el admin de la principal.
+      match /unitCosts/{unitId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /stockCostLayers/{layerId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Libro de movimientos (inmutable): lo ve la gente de la principal.
+      match /stockMovements/{movementId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow write: if false;
+      }
+
+      // `serialIndex/{serial}` y `counters/*` quedan cerrados: sólo servidor.
+
       // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {
         allow read, write: if false;
@@ -379,7 +429,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'brand', 'model', 'category', 'barcodes', 'supplierId', 'images',
           'publicPriceCents', 'serialized', 'notes', 'createdAt', 'createdBy', 'updatedAt',
-          'archivedAt'])
+          'archivedAt', 'hasStock'])
         && data.keys().hasAll(['name', 'barcodes', 'images', 'serialized', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1

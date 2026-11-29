@@ -128,3 +128,11 @@ export async function syncMembershipCache(
   if (entry) next.push({ workspaceId, ...entry, status: "active" });
   await userRef.update({ memberships: next });
 }
+
+/** Nombre congelado del actor para movimientos y bitácoras: nombre visible, si no el correo. */
+export async function loadActorName(db: Firestore, uid: string): Promise<string | null> {
+  const data = (await db.collection("users").doc(uid).get()).data();
+  if (typeof data?.displayName === "string" && data.displayName) return data.displayName;
+  if (typeof data?.email === "string" && data.email) return data.email;
+  return null;
+}

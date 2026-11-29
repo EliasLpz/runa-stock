@@ -5,6 +5,7 @@ rules_version = '2';
 // Fase 3: fotos de producto en `workspaces/{wid}/products/{productId}/{archivo}` (D-3.5). Los
 // permisos salen de Firestore (`firestore.get`), con la misma lógica que `firestore.rules`:
 // bodega activa, cuenta activa y rol en la bodega principal.
+// Fase 4: fotos de la orden de compra en `workspaces/{wid}/purchaseOrders/{orderId}/{archivo}`.
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -59,6 +60,14 @@ service firebase.storage {
             && memberDoc(wid).access.get('main', null) in ['admin', 'operaciones']));
     }
 
+    // Dueño o admin de la bodega principal (gemelo de `isMainAdmin`).
+    function isMainAdmin(wid) {
+      return canUseWorkspace(wid)
+        && (request.auth.uid == wid
+          || (!('main' in memberDoc(wid).suspendedLocations)
+            && memberDoc(wid).access.get('main', null) == 'admin'));
+    }
+
     // Imagen ≤ 2 MB en un formato que el navegador comprime (PNG, JPEG, WEBP).
     function isValidImage() {
       return request.resource.size <= 2 * 1024 * 1024
@@ -70,6 +79,14 @@ service firebase.storage {
       allow create: if canEditCatalog(wid) && isValidImage();
       allow update: if false;
       allow delete: if canEditCatalog(wid);
+    }
+
+    // La orden la sube el admin (lleva costos); operaciones ve las fotos para reconocer la caja.
+    match /workspaces/{wid}/purchaseOrders/{orderId}/{fileName} {
+      allow read: if isPlatformAdmin() || canEditCatalog(wid);
+      allow create: if isMainAdmin(wid) && isValidImage();
+      allow update: if false;
+      allow delete: if isMainAdmin(wid);
     }
 
     match /{allPaths=**} {

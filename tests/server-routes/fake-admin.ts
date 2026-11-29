@@ -301,9 +301,8 @@ export class FakeTransaction {
   }
 
   set(ref: FakeDocRef, data: FakeDocData, options?: { merge?: boolean }): void {
-    if (options && options.merge !== true) {
-      throw new Error("FakeAdminFirestore: sólo se soporta set(..., { merge: true })");
-    }
+    // Un `set` sin merge reemplaza el documento: se registra como borrado + escritura.
+    if (!options?.merge) this.ops.push({ kind: "delete", path: ref.path });
     this.ops.push({ kind: "set", path: ref.path, data });
   }
 

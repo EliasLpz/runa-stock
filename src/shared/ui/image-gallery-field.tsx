@@ -3,21 +3,24 @@
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { MAX_PRODUCT_IMAGES } from "@/entities/product";
 import { compressImage, ImageCompressError } from "@/shared/lib/image-compress";
-import type { GalleryItem } from "../model/gallery";
+import type { GalleryItem } from "@/shared/lib/gallery";
 
 /**
- * Galería del formulario (D-3.5): hasta 6 fotos. Cada foto se comprime al elegirla (canvas, 1600
+ * Galería de un formulario (D-3.5): hasta `max` fotos. Cada foto se comprime al elegirla (canvas, 1600
  * px, WebP/JPEG) para que quien sube desde el teléfono se entere en el momento si algo falla. La
  * primera es la portada.
  */
 export function ImageGalleryField({
   value,
   onChange,
+  max = 6,
+  hint = "la primera es la portada. ",
 }: {
   value: GalleryItem[];
   onChange: (items: GalleryItem[]) => void;
+  max?: number;
+  hint?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
@@ -30,9 +33,9 @@ export function ImageGalleryField({
 
   async function addFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    const room = MAX_PRODUCT_IMAGES - value.length;
+    const room = max - value.length;
     const picked = Array.from(files).slice(0, Math.max(room, 0));
-    if (files.length > room) toast.warning(`Sólo caben ${MAX_PRODUCT_IMAGES} fotos por producto`);
+    if (files.length > room) toast.warning(`Sólo caben ${max} fotos`);
     setProcessing(true);
     const added: GalleryItem[] = [];
     for (const file of picked) {
@@ -85,7 +88,7 @@ export function ImageGalleryField({
             </button>
           </li>
         ))}
-        {value.length < MAX_PRODUCT_IMAGES && (
+        {value.length < max && (
           <li>
             <button
               type="button"
@@ -112,7 +115,7 @@ export function ImageGalleryField({
         onChange={(event) => void addFiles(event.target.files)}
       />
       <p className="text-xs text-muted-foreground">
-        Hasta {MAX_PRODUCT_IMAGES} fotos; la primera es la portada. Se comprimen antes de subir.
+        Hasta {max} fotos; {hint}Se comprimen antes de subir.
       </p>
     </div>
   );

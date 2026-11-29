@@ -90,7 +90,14 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     sólo servidor (Fase 4).
   - `customers`: por `locationId` de alta (`canSellAt`); el admin de la principal ve todos.
   - `barcodeIndex/{code}`: cerrado; lo mantiene `POST /api/catalog/barcodes` en transacción.
-- `storage.rules` (`tests/storage-rules/`): sólo `workspaces/{wid}/products/{productId}/*` abierto
+- **Fase 4** (`tests/firestore-rules/inventory.test.ts`): `purchaseOrders` (sólo admin de la
+  principal), `purchaseOrderViews` (espejo sin costos, admin u operaciones de la principal),
+  `stock` y `units` (por `locationId`), `unitCosts` y `stockCostLayers` (admin de la principal),
+  `stockMovements` (gente de la principal). Todo `write: false`: lo escribe `/api/inventory/*` en
+  transacción. `serialIndex` y `counters` cerrados. `products.hasStock` (servidor) congela
+  `serialized`.
+- `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
+  admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP
   ≤ 2 MB, sin sobrescribir). Los permisos se leen de Firestore con `firestore.get`. Todo lo demás
   cerrado (`closed.test.ts`).
