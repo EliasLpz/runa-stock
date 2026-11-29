@@ -119,7 +119,12 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   sólo el servidor). `workspaces/{wid}/tickets`: alta anónima validada (`isValidNewTicket`: forma,
   tienda abierta, bodega activa); lectura de la ubicación y de toda la principal; cambio de estado
   por quien vende ahí o el admin de la principal, sin tocar terminales ni lo que liga el servidor.
-- `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
+- **Fase 13** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.theme` no lo escribe
+  ningún cliente; lo pone `/api/workspace/theme` (dueño o admin de la principal), que también
+  fusiona `settings.labels`. La tienda pública lo lee de la bodega con el Admin SDK.
+- `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
+  admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
+  `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
   admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP
   ≤ 2 MB, sin sobrescribir). Los permisos se leen de Firestore con `firestore.get`. Todo lo demás

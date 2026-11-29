@@ -134,3 +134,16 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Otro ticket → "A cotización": abre la cotización con sus líneas; al guardarla queda ligada.
 - [ ] Tienda de un punto con su dirección (`/{bodega}/p/{dirección}`); su gente sólo ve sus
       tickets y la principal ve todos. Operaciones ve el tablero pero no mueve.
+
+## Fase 13 · Marca por bodega
+
+- [ ] Como dueño, en "Marca": elegir un principal, secundario y acento; la vista previa en claro y
+      oscuro cambia al momento. Con un amarillo claro de principal aparecen los avisos y aun así
+      deja guardar.
+- [ ] Guardar: el panel entero (botones, enlaces, foco, gráficas de Reportes, diálogos) toma los
+      colores, en claro y en oscuro. Quitar los colores regresa al verde de Runa Stock.
+- [ ] Subir un logo y elegir "Siempre oscuro": `/{bodega}` y el seguimiento de un pedido salen en
+      oscuro con el logo y los colores; la tienda de un punto también.
+- [ ] Poner "Sucursal / Sucursales": la navegación dice "Sucursales".
+- [ ] Como admin de un punto o como ventas no aparece "Marca"; como admin de la principal (no
+      dueño) sí, y guarda.

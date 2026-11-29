@@ -13,7 +13,7 @@ import {
  * usan (productos en la 3, órdenes de compra en la 4, theming en la 13), cada una con su prueba. */
 describe("Storage cerrado fuera de las rutas abiertas", () => {
   let env: RulesTestEnvironment;
-  const OBJECT = "workspaces/w1/branding/logo.png";
+  const OBJECT = "workspaces/w1/otros/archivo.png";
 
   beforeAll(async () => {
     env = await createStorageRulesTestEnv();

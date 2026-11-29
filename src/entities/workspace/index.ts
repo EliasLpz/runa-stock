@@ -19,3 +19,23 @@ export {
   workspaceSchema,
 } from "./model/schema";
 export type { Workspace, WorkspaceStatus, WorkspaceStatusAction } from "./model/schema";
+export {
+  branchLabels,
+  COLOR_SCHEME_LABELS,
+  COLOR_SCHEMES,
+  DEFAULT_THEME,
+  parseTheme,
+  themeCss,
+  themeVars,
+  themeWarnings,
+  workspaceLabelsSchema,
+  workspaceThemeSchema,
+} from "./model/theme";
+export type {
+  ColorScheme,
+  ThemeVars,
+  ThemeWarning,
+  WorkspaceLabels,
+  WorkspaceTheme,
+} from "./model/theme";
+export { BrandFrame, BrandStyle } from "./ui/BrandFrame";

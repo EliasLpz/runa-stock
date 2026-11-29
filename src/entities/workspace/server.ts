@@ -1,17 +1,70 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import { z } from "zod";
 import {
   nextWorkspaceStatus,
   WORKSPACE_STATUSES,
   type WorkspaceStatus,
   type WorkspaceStatusAction,
 } from "./model/schema";
+import { workspaceLabelsSchema, workspaceThemeSchema } from "./model/theme";
 
 /**
  * Punto de entrada **sólo de servidor** (FIX-2018): nada de aquí importa el SDK de cliente.
  */
 export { nextWorkspaceStatus, WORKSPACE_STATUS_ACTIONS, WORKSPACE_STATUSES } from "./model/schema";
 export type { WorkspaceStatus, WorkspaceStatusAction } from "./model/schema";
+export { parseTheme } from "./model/theme";
+export type { WorkspaceTheme } from "./model/theme";
+
+/** Lo que manda la pantalla de marca (D-13.1, D-13.4). */
+export const brandInputSchema = z.object({
+  theme: workspaceThemeSchema,
+  labels: workspaceLabelsSchema,
+});
+export type BrandInput = z.infer<typeof brandInputSchema>;
+
+/**
+ * El logo tiene que ser un archivo de la propia bodega en Storage
+ * (`workspaces/{wid}/branding/…`): la tienda pública no carga imágenes de cualquier sitio.
+ */
+export function isOwnBrandingUrl(workspaceId: string, url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const local = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) return false;
+    const path = decodeURIComponent(parsed.pathname);
+    return path.includes(`/o/workspaces/${workspaceId}/branding/`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Guarda la marca y cómo se llaman los puntos. `settings.labels` se fusiona sin tocar el resto de
+ * `settings`. La tienda la lee directo de la bodega al pintarse (D-13.5): no hay copia que se
+ * desfase.
+ */
+export async function saveWorkspaceBrand(
+  db: Firestore,
+  input: { workspaceId: string; brand: BrandInput; actorName: string | null; now?: number },
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const { theme, labels } = input.brand;
+  if (theme.logoUrl && !isOwnBrandingUrl(input.workspaceId, theme.logoUrl)) {
+    return { ok: false, status: 400, error: "El logo tiene que subirse desde esta pantalla" };
+  }
+  const ref = db.collection("workspaces").doc(input.workspaceId);
+  const snapshot = await ref.get();
+  if (!snapshot.exists) return { ok: false, status: 404, error: "La bodega no existe" };
+  const settings = (snapshot.data()?.settings ?? {}) as Record<string, unknown>;
+  await ref.update({
+    theme,
+    settings: { ...settings, labels },
+    themeUpdatedAt: input.now ?? Date.now(),
+    themeUpdatedByName: input.actorName,
+  });
+  return { ok: true };
+}
 
 /** Firestore admite 500 escrituras por batch; se deja margen. */
 const BATCH_LIMIT = 450;

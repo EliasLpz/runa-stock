@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { storefrontId, storefrontSchema } from "@/entities/storefront/model/schema";
 import { loadTrackedTicket } from "@/entities/storefront/server";
 import { ticketSchema } from "@/entities/ticket/model/schema";
+import { parseTheme } from "@/entities/workspace/model/theme";
+import { BrandFrame } from "@/entities/workspace/ui/BrandFrame";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
 import { TicketTracking } from "@/widgets/storefront";
@@ -34,15 +36,18 @@ async function Tracking({ params }: { params: Promise<{ slug: string; ticketId: 
     ...(await db.collection("storefronts").doc(sfId).get()).data(),
     id: sfId,
   });
+  const theme = parseTheme((await db.collection("workspaces").doc(owner).get()).data()?.theme);
   return (
-    <TicketTracking
-      ticketId={ticketId}
-      status={ticket.data.status}
-      storeTitle={storefront.success ? storefront.data.title : "Tienda"}
-      whatsapp={storefront.success ? storefront.data.whatsapp : null}
-      lines={ticket.data.lines}
-      totalCents={ticket.data.totalCents}
-    />
+    <BrandFrame theme={theme}>
+      <TicketTracking
+        ticketId={ticketId}
+        status={ticket.data.status}
+        storeTitle={storefront.success ? storefront.data.title : "Tienda"}
+        whatsapp={storefront.success ? storefront.data.whatsapp : null}
+        lines={ticket.data.lines}
+        totalCents={ticket.data.totalCents}
+      />
+    </BrandFrame>
   );
 }
 

@@ -6,6 +6,7 @@ rules_version = '2';
 // permisos salen de Firestore (`firestore.get`), con la misma lógica que `firestore.rules`:
 // bodega activa, cuenta activa y rol en la bodega principal.
 // Fase 4: fotos de la orden de compra en `workspaces/{wid}/purchaseOrders/{orderId}/{archivo}`.
+// Fase 13: logo de la bodega en `workspaces/{wid}/branding/{archivo}`.
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -84,6 +85,15 @@ service firebase.storage {
     // La orden la sube el admin (lleva costos); operaciones ve las fotos para reconocer la caja.
     match /workspaces/{wid}/purchaseOrders/{orderId}/{fileName} {
       allow read: if isPlatformAdmin() || canEditCatalog(wid);
+      allow create: if isMainAdmin(wid) && isValidImage();
+      allow update: if false;
+      allow delete: if isMainAdmin(wid);
+    }
+
+    // Logo de la bodega (Fase 13): lo sube el admin de la principal; la gente de la bodega lo ve.
+    // La tienda pública lo carga con la URL de descarga (lleva su token), no por estas reglas.
+    match /workspaces/{wid}/branding/{fileName} {
+      allow read: if isPlatformAdmin() || canUseWorkspace(wid);
       allow create: if isMainAdmin(wid) && isValidImage();
       allow update: if false;
       allow delete: if isMainAdmin(wid);

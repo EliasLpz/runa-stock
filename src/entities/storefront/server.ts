@@ -2,6 +2,7 @@ import "server-only";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { InventoryError, num, productLabel, text, type Actor } from "@/entities/inventory/server";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
   isListed,
   listingId,
@@ -176,6 +177,8 @@ export type PublicStore = {
   storefront: Storefront;
   businessName: string;
   locationName: string;
+  /** Marca de la bodega (D-13.5): los puntos la heredan. */
+  theme: WorkspaceTheme;
 };
 
 /**
@@ -216,7 +219,12 @@ export async function resolvePublicStore(
     }
   }
   if (!storefront) return null;
-  return { storefront, businessName: text(workspace.name) ?? "Tienda", locationName };
+  return {
+    storefront,
+    businessName: text(workspace.name) ?? "Tienda",
+    locationName,
+    theme: parseTheme(workspace.theme),
+  };
 }
 
 /** El ticket para su página de seguimiento (el id largo hace de llave). */

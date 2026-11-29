@@ -12,7 +12,7 @@ import {
 } from "@/entities/session";
 import { isPlatformAdmin, useUserProfile } from "@/entities/user";
 import { resolveUsernameOwner } from "@/entities/username";
-import { useWorkspace } from "@/entities/workspace";
+import { BrandStyle, useWorkspace } from "@/entities/workspace";
 import { isPermissionDeniedError } from "@/shared/lib/firestore-errors";
 import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
@@ -186,5 +186,11 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   }
 
   if (!isPublished) return <FullScreenLoader label="Abriendo bodega…" />;
-  return children;
+  return (
+    <>
+      {/* Marca de la bodega (Fase 13) sobre los tokens del panel. */}
+      <BrandStyle theme={workspace.theme} />
+      {children}
+    </>
+  );
 }

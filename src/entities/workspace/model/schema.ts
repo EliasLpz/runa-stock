@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { workspaceThemeSchema } from "./theme";
 
 /**
  * Estados de una bodega (D-1.3). `pending`: recién creada, espera aprobación del super admin
@@ -24,6 +25,8 @@ export const workspaceSchema = z.object({
   username: z.string().min(1),
   status: z.enum(WORKSPACE_STATUSES),
   settings: z.record(z.unknown()),
+  /** Marca (Fase 13). La pone `POST /api/workspace/theme`; no existe hasta la primera vez. */
+  theme: workspaceThemeSchema.optional(),
   createdAt: z.number(),
   /** Último cambio del dueño (nombre, ajustes). Lo que cambia el servidor lleva su propio sello. */
   updatedAt: z.number().optional(),

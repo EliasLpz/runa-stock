@@ -44,6 +44,7 @@ export async function loadPublicStore(
       isOpen: storefront.isOpen,
       whatsapp: storefront.whatsapp,
       message: storefront.message,
+      theme: found.theme,
     },
     listings: listings.map((listing) => ({
       id: listing.id,

@@ -10,6 +10,7 @@ import {
   Receipt,
   Send,
   ShieldCheck,
+  Palette,
   ShoppingBag,
   Store,
   Ticket,
@@ -35,6 +36,8 @@ export type NavItem = {
   flag?: FeatureFlagKey;
   /** Sólo en un punto (en la principal lo cubre otro módulo). */
   branchOnly?: boolean;
+  /** Sólo en la bodega principal (lo de toda la bodega, como la marca). */
+  mainOnly?: boolean;
 };
 
 /**
@@ -126,6 +129,14 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "clientes", label: "Clientes", icon: Contact, path: "/clientes", module: "customers" },
   { key: "puntos", label: "Puntos", icon: Store, path: "/puntos", module: "branches" },
   { key: "equipo", label: "Equipo", icon: Users, path: "/equipo", module: "team" },
+  {
+    key: "marca",
+    label: "Marca",
+    icon: Palette,
+    path: "/marca",
+    module: "settings",
+    mainOnly: true,
+  },
   {
     key: "admin",
     label: "Super admin",

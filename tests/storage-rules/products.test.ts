@@ -29,7 +29,7 @@ function member(access: Record<string, string>) {
   };
 }
 
-describe("Fases 3 y 4 · Storage de productos y órdenes de compra", () => {
+describe("Fases 3, 4 y 13 · Storage de productos, órdenes de compra y logo", () => {
   let env: RulesTestEnvironment;
 
   function storageAs(uid: string): FirebaseStorage {
@@ -113,6 +113,27 @@ describe("Fases 3 y 4 · Storage de productos y órdenes de compra", () => {
       }),
     );
     await assertFails(getBytes(ref(storageAs("mama"), `${order}/caja.png`)));
+  });
+
+  it("logo de la bodega (Fase 13): sube el admin de la principal, la bodega lo ve", async () => {
+    const branding = `workspaces/${WID}/branding`;
+    await assertSucceeds(
+      uploadBytes(ref(storageAs(WID), `${branding}/logo.png`), PNG_BYTES, {
+        contentType: "image/png",
+      }),
+    );
+    await assertSucceeds(getBytes(ref(storageAs("mama"), `${branding}/logo.png`)));
+    await assertFails(
+      uploadBytes(ref(storageAs("ops"), `${branding}/otro.png`), PNG_BYTES, {
+        contentType: "image/png",
+      }),
+    );
+    await assertFails(getBytes(ref(storageAs("extrano"), `${branding}/logo.png`)));
+    await assertFails(
+      uploadBytes(ref(storageAs(WID), `${branding}/logo.pdf`), PNG_BYTES, {
+        contentType: "application/pdf",
+      }),
+    );
   });
 
   it("sólo imágenes de hasta 2 MB", async () => {

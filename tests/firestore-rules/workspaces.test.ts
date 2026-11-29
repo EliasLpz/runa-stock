@@ -107,6 +107,10 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertFails(updateDoc(doc(db, "workspaces/charly"), { status: "pending" }));
       await assertFails(updateDoc(doc(db, "workspaces/charly"), { suspendedReason: "nada" }));
       await assertFails(updateDoc(doc(db, "workspaces/charly"), { name: "" }));
+      // La marca (Fase 13) sólo la escribe `/api/workspace/theme`, que valida el logo.
+      await assertFails(
+        updateDoc(doc(db, "workspaces/charly"), { theme: { primary: "#ff0000" }, updatedAt: 3 }),
+      );
     });
 
     it("el dueño de una bodega suspendida la ve pero no la reactiva", async () => {
