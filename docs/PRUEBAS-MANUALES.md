@@ -430,3 +430,12 @@ Directorio y contactos:
 - [ ] Equipo → Invitar con muchos puntos: buscar ubicación, "Sólo con acceso", "A todos los
       puntos" con un rol y "Quitar todo". El selector de ubicación del topbar se busca a partir de
       8 ubicaciones.
+
+### Ajustes 4
+
+- [ ] Asignación enviada: desde la bodega principal no aparecen Recibir, Rechazar ni Devolver
+      (sale "En camino. La recibe o rechaza…"); con la sesión del punto sí. La API responde 403 a
+      un admin o ventas de la principal.
+- [ ] Remisión, cotización y nota en PDF con logo de Marca: salen con el logo y sin error de CORS
+      en la consola (el logo ya no se lee de Storage desde el navegador sino por
+      `/api/workspace/logo`, y el WebP se convierte a PNG). No hace falta `gsutil cors set`.

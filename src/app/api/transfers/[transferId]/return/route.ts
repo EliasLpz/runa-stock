@@ -31,7 +31,7 @@ export async function POST(
   const guard = await guardInventory(request, body.data.workspaceId, [], {
     flag: "enableAssignments",
     deniedMessage: "No puedes devolver esta asignación",
-    authorize: canHandleTransfer(body.data.workspaceId, transferId, ["admin", "ventas"]),
+    authorize: canHandleTransfer(body.data.workspaceId, transferId),
   });
   if (!guard.ok) return guard.response;
   try {

@@ -150,11 +150,11 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "El punto la recibe",
-        body: "En Existencias, el punto revisa y recibe. Si algo no venía, lo rechaza y regresa a la bodega.",
+        body: "En Existencias, el punto revisa y recibe. Si algo no venía, lo rechaza y regresa a la bodega. Sólo el punto puede recibir o rechazar: la bodega no da por recibido lo que manda.",
       },
       {
         title: "Devoluciones",
-        body: "Lo que no se vendió se devuelve con motivo: regresa a la principal y revierte su cargo.",
+        body: "El punto devuelve lo que no vendió, con motivo: regresa a la principal y revierte su cargo.",
       },
     ],
     tips: [

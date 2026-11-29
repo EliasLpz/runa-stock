@@ -70,10 +70,10 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
   }
 
   const mine = !access.atMain && access.locationId === transfer.toLocationId;
-  const canReceive = transfer.status === "sent" && (mine || access.atMain) && access.canReceive;
+  const canReceive = transfer.status === "sent" && mine && access.canReceive;
   const canReturn =
     (transfer.status === "sent" || transfer.status === "received") &&
-    (mine || access.atMain) &&
+    mine &&
     access.canReturn &&
     transfer.lines.some((line) => lineOutstanding(line) > 0);
   const open = (next: "edit" | "receive" | "return") => {
@@ -153,6 +153,13 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
           <RemisionButton transfer={transfer} from="Bodega principal" />
         )}
       </div>
+
+      {transfer.status === "sent" && !mine && (
+        <p className="text-sm text-muted-foreground">
+          En camino. La recibe o rechaza {transfer.toLocationName} desde su sesión; la bodega no
+          puede darla por recibida.
+        </p>
+      )}
 
       <ul className="flex flex-col gap-2">
         {transfer.lines.map((line) => (

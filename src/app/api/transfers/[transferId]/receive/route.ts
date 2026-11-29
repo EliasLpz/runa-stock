@@ -6,7 +6,7 @@ import { canHandleTransfer } from "../../_lib/access";
 
 const bodySchema = z.object({ workspaceId: z.string().min(1) });
 
-/** El punto destino recibe la asignación (admin u operaciones del punto, o admin de la principal). */
+/** El punto destino recibe la asignación (sólo su admin u operaciones). */
 export async function POST(
   request: Request,
   context: RouteContext<"/api/transfers/[transferId]/receive">,
@@ -17,7 +17,7 @@ export async function POST(
   const guard = await guardInventory(request, body.data.workspaceId, [], {
     flag: "enableAssignments",
     deniedMessage: "Sólo admin u operaciones del punto reciben esta asignación",
-    authorize: canHandleTransfer(body.data.workspaceId, transferId, ["admin"]),
+    authorize: canHandleTransfer(body.data.workspaceId, transferId),
   });
   if (!guard.ok) return guard.response;
   try {

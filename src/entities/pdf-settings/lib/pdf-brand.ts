@@ -1,5 +1,5 @@
 import { doc, getDoc } from "firebase/firestore";
-import { firestore } from "@/shared/api/firebase";
+import { auth, firestore } from "@/shared/api/firebase";
 import { parseTheme } from "@/entities/workspace/model/theme";
 import { getPdfSettings } from "../api/pdf-settings";
 import { pdfContactLine } from "../model/schema";
@@ -17,22 +17,57 @@ export type PdfBrand = {
   accentHex: string | null;
 };
 
-/**
- * La imagen remota pasa a data URL antes de dársela a react-pdf: si Storage no deja leerla desde
- * el navegador (CORS) o tarda, el documento sale igual, sin logo, en vez de no salir.
- */
-async function toDataUrl(url: string): Promise<string | null> {
+function readAsDataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** react-pdf sólo pinta PNG y JPG: lo demás (el logo se guarda en WebP) se redibuja como PNG. */
+async function toPngDataUrl(blob: Blob): Promise<string | null> {
+  const url = URL.createObjectURL(blob);
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context || canvas.width === 0) return null;
+    context.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * El logo llega por `/api/workspace/logo` (mismo origen: Storage no necesita CORS) y pasa a data
+ * URL antes de dárselo a react-pdf. Si no se puede leer o tarda, el documento sale sin logo en vez
+ * de no salir.
+ */
+async function loadLogo(workspaceId: string): Promise<string | null> {
+  try {
+    const user = auth.currentUser;
+    if (!user) return null;
+    const response = await fetch(
+      `/api/workspace/logo?workspaceId=${encodeURIComponent(workspaceId)}`,
+      {
+        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
     if (!response.ok) return null;
     const blob = await response.blob();
-    if (!/^image\/(png|jpe?g)$/.test(blob.type)) return null;
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
+    if (/^image\/(png|jpe?g)$/.test(blob.type)) return readAsDataUrl(blob);
+    if (blob.type.startsWith("image/")) return toPngDataUrl(blob);
+    return null;
   } catch {
     return null;
   }
@@ -45,8 +80,7 @@ export async function loadPdfBrand(workspaceId: string): Promise<PdfBrand> {
     getDoc(doc(firestore, "workspaces", workspaceId)).catch(() => null),
   ]);
   const theme = parseTheme(workspace?.data()?.theme);
-  const logo =
-    settings?.showLogo !== false && theme.logoUrl ? await toDataUrl(theme.logoUrl) : null;
+  const logo = settings?.showLogo !== false && theme.logoUrl ? await loadLogo(workspaceId) : null;
   return {
     businessName: settings?.businessName || null,
     contactLine: settings ? pdfContactLine(settings) : null,

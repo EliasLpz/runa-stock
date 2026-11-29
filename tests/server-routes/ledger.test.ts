@@ -153,7 +153,7 @@ async function consign(lines: unknown[], paymentMode = "consignment") {
   );
   const { transferId } = await response.json();
   await receiveTransfer(
-    post(`/api/transfers/${transferId}/receive`, "primo", {}),
+    post(`/api/transfers/${transferId}/receive`, "tiaops", {}),
     params({ transferId }),
   );
   return transferId as string;
@@ -166,7 +166,7 @@ function cancel(uid: string, saleId: string, reason = "Se equivocó de pieza") {
 beforeEach(() => {
   firestore = new FakeAdminFirestore();
   state.firestore = firestore;
-  for (const uid of [WID, "hector", "primo", "ops", "vendedor", "tiaventas", "papasventas"]) {
+  for (const uid of [WID, "hector", "primo", "ops", "vendedor", "tiaventas", "papasventas", "tiaops"]) {
     firestore.seed(`users/${uid}`, { roles: [], status: "active", displayName: uid });
   }
   firestore.seed(W, { status: "active", name: "Charly", ownerId: WID });
@@ -175,6 +175,7 @@ beforeEach(() => {
   firestore.seed(`${W}/members/ops`, member({ main: "operaciones" }));
   firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
   firestore.seed(`${W}/members/tiaventas`, member({ tia: "ventas" }));
+  firestore.seed(`${W}/members/tiaops`, member({ tia: "operaciones" }));
   firestore.seed(`${W}/members/papasventas`, member({ papas: "ventas" }));
   for (const [id, name] of [
     ["tia", "Tía"],
@@ -211,7 +212,7 @@ describe("saldo del punto", () => {
     expect(balance()).toBe(84000);
     const lines = transferLines(transferId);
     await returnTransfer(
-      post(`/api/transfers/${transferId}/return`, "primo", {
+      post(`/api/transfers/${transferId}/return`, "tiaops", {
         lines: [{ lineId: lines[0].lineId, qty: 1 }],
         reason: null,
       }),

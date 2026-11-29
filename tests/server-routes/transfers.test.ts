@@ -280,10 +280,11 @@ describe("enviar", () => {
 });
 
 describe("recibir y devolver", () => {
-  it("lo recibe el punto destino, no otro punto", async () => {
+  it("lo recibe el punto destino, no otro punto ni la principal", async () => {
     const { unitId } = await seedStock();
     const { body } = await send("primo", transferBody(unitId));
     expect((await doReceive("papasops", body.transferId)).status).toBe(403);
+    expect((await doReceive("primo", body.transferId)).status).toBe(403);
     expect((await doReceive("vendedor", body.transferId)).status).toBe(403);
     expect((await doReceive("tiaops", body.transferId)).status).toBe(200);
     expect(stockQty("cable__good__tia")).toBe(3);
@@ -321,17 +322,24 @@ describe("recibir y devolver", () => {
       { lineId: cableLine.lineId, qty: 3 },
     ]);
     expect(tooMany.status).toBe(409);
-    await doReturn("vendedor", body.transferId, [{ lineId: cableLine.lineId, qty: 2 }]);
+    const fromMain = await doReturn("vendedor", body.transferId, [
+      { lineId: cableLine.lineId, qty: 2 },
+    ]);
+    expect(fromMain.status).toBe(403);
+    await doReturn("tiaops", body.transferId, [{ lineId: cableLine.lineId, qty: 2 }]);
     expect(firestore.raw(`${W}/transfers/${body.transferId}`)?.status).toBe("returned");
     expect(stockQty("cable__good__main")).toBe(5);
     const balance = ledger().reduce((sum, entry) => sum + Number(entry.amountCents), 0);
     expect(balance).toBe(0);
   });
 
-  it("rechazar lo que viene en camino lo regresa a la principal", async () => {
+  it("rechazar lo que viene en camino lo regresa a la principal (sólo el punto)", async () => {
     const { unitId } = await seedStock();
     const { body } = await send("primo", transferBody(unitId, { paymentMode: "consignment" }));
     const [cableLine] = transferLines(body.transferId);
+    expect(
+      (await doReturn("primo", body.transferId, [{ lineId: cableLine.lineId, qty: 3 }])).status,
+    ).toBe(403);
     const response = await doReturn("tiaops", body.transferId, [
       { lineId: cableLine.lineId, qty: 3 },
     ]);
