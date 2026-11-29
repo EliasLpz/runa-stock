@@ -84,6 +84,20 @@ export function subscribeLiveUnits(
   );
 }
 
+/** Unidades en una ubicación (lo que un punto puede leer: su `locationId`). */
+export function subscribeUnitsAt(
+  workspaceId: string,
+  locationId: string,
+  onChange: (units: Unit[]) => void,
+  onError: OnError,
+): () => void {
+  return onSnapshot(
+    query(col(workspaceId, "units"), where("locationId", "==", locationId)),
+    (snapshot) => onChange(parseAll(snapshot.docs, parseUnit)),
+    onError,
+  );
+}
+
 export function subscribeUnit(
   workspaceId: string,
   unitId: string,

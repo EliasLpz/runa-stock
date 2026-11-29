@@ -26,7 +26,14 @@ export type PieceTarget =
 export type Actor = { actorUid: string; actorName: string | null };
 
 export type MovementFields = {
-  type: "reclassify" | "repair_send" | "repair_return" | "write_off";
+  type:
+    | "reclassify"
+    | "repair_send"
+    | "repair_return"
+    | "write_off"
+    | "transfer_send"
+    | "transfer_receive"
+    | "transfer_return";
   productId: string;
   unitIds: string[];
   qty: number;
@@ -36,6 +43,7 @@ export type MovementFields = {
   condition: Condition | null;
   reason?: string | null;
   repairId?: string | null;
+  transferId?: string | null;
 };
 
 /** Escribe un movimiento del libro (sin costos: lo lee toda la principal). Devuelve su id. */
@@ -51,6 +59,7 @@ export function writeMovement(
     ...fields,
     reason: fields.reason ?? null,
     repairId: fields.repairId ?? null,
+    transferId: fields.transferId ?? null,
     purchaseOrderId: null,
     lineId: null,
     actorUid: actor.actorUid,

@@ -28,6 +28,8 @@ export const branchSchema = z.object({
   phone: z.string().max(30).nullable(),
   status: z.enum(BRANCH_STATUSES),
   defaultPaymentMode: z.enum(PAYMENT_MODES),
+  /** Margen sobre el precio directo para sugerir el precio a punto (D-6.4). `null` = sin margen. */
+  defaultMarkupPct: z.number().int().min(0).max(1000).nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number().nullable().optional(),
   archivedAt: z.number().nullable(),
@@ -40,6 +42,12 @@ export const branchInputSchema = z.object({
   contactName: z.string().trim().max(80, "Máximo 80 caracteres"),
   phone: z.string().trim().max(30, "Máximo 30 caracteres"),
   defaultPaymentMode: z.enum(PAYMENT_MODES),
+  /** Texto del formulario: vacío = sin margen; entero de 0 a 1000. */
+  defaultMarkupPct: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,4})?$/, "Un entero, sin %")
+    .refine((value) => value === "" || Number(value) <= 1000, "Máximo 1000 %"),
 });
 export type BranchInput = z.infer<typeof branchInputSchema>;
 

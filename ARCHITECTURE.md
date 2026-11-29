@@ -101,6 +101,11 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   lo que cobró el técnico) sólo admin de la principal; `repairViews` (espejo sin costo) admin u
   operaciones; `movementCosts` (costo de bajas y pérdidas) sólo admin. Todo `write: false`: lo
   escriben `/api/inventory/{reclassify,write-off,repairs}` en transacción.
+- **Fase 6** (`tests/firestore-rules/transfers.test.ts`): `transfers` los lee la gente de la
+  principal o del punto destino (`toLocationId`); `branchPrices` (último precio por punto) sólo
+  `canPriceCatalog`. `branches.defaultMarkupPct` editable por el admin de la principal. Todo
+  `write: false`: lo escribe `/api/transfers/*` en transacción. `branchLedger` cerrado hasta la
+  Fase 9 (el servidor ya escribe sus asientos).
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
   admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP

@@ -8,6 +8,7 @@ import {
   subscribeStock,
   subscribeUnit,
   subscribeUnitCost,
+  subscribeUnitsAt,
   type UnitCost,
 } from "../api/inventory";
 import type { Repair } from "../model/repair";
@@ -35,6 +36,16 @@ export function useLiveUnits(workspaceId: string | null) {
     (onChange, onError) => subscribeLiveUnits(workspaceId ?? "", onChange, onError),
     NO_UNITS,
     "useLiveUnits",
+  );
+  return { units: data, isLoading, error };
+}
+
+export function useUnitsAt(workspaceId: string | null, locationId: string) {
+  const { data, isLoading, error } = useSubscription(
+    workspaceId ? `workspaces/${workspaceId}/units?at=${locationId}` : null,
+    (onChange, onError) => subscribeUnitsAt(workspaceId ?? "", locationId, onChange, onError),
+    NO_UNITS,
+    "useUnitsAt",
   );
   return { units: data, isLoading, error };
 }

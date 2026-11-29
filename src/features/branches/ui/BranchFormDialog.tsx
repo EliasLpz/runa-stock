@@ -52,6 +52,10 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
       contactName: branch?.contactName ?? "",
       phone: branch?.phone ?? "",
       defaultPaymentMode: branch?.defaultPaymentMode ?? "consignment",
+      defaultMarkupPct:
+        branch?.defaultMarkupPct === null || branch?.defaultMarkupPct === undefined
+          ? ""
+          : String(branch.defaultMarkupPct),
     },
   });
 
@@ -134,6 +138,24 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
             <p className="text-xs text-muted-foreground">
               Es el valor por defecto de cada asignación; se puede cambiar en cada una.
             </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="branch-markup">Margen sobre precio directo (%)</Label>
+            <Input
+              id="branch-markup"
+              inputMode="numeric"
+              className="font-mono"
+              placeholder="Ej. 10"
+              aria-invalid={!!errors.defaultMarkupPct}
+              {...register("defaultMarkupPct")}
+            />
+            {errors.defaultMarkupPct ? (
+              <p className="text-xs text-destructive">{errors.defaultMarkupPct.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Para sugerir el precio a punto cuando todavía no le has asignado ese producto.
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

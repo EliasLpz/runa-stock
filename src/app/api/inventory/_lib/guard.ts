@@ -9,6 +9,7 @@ import {
   type WorkspaceActor,
 } from "@/entities/member/server";
 import { InventoryError } from "@/entities/inventory/server";
+import type { LocationRole } from "@/entities/location";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -23,15 +24,20 @@ export type InventoryContext = {
 };
 
 /**
- * Guardia común de las rutas de compras e inventario: sesión válida, bandera (por omisión
- * `enablePurchaseOrders`; `null` para el inventario, que no se apaga), bodega activa y rol en la bodega principal dentro de `roles`
- * (`admin` para lo que lleva costos; `admin`/`operaciones` para recibir).
+ * Guardia común de las rutas de compras, inventario y asignaciones: sesión válida, bandera (por
+ * omisión `enablePurchaseOrders`; `null` para el inventario, que no se apaga), bodega activa y rol
+ * en la bodega principal dentro de `roles` (o lo que diga `authorize`).
  */
 export async function guardInventory(
   request: Request,
   workspaceId: string,
-  roles: Array<"admin" | "operaciones">,
-  options: { flag?: FeatureFlagKey | null; deniedMessage?: string } = {},
+  roles: LocationRole[],
+  options: {
+    flag?: FeatureFlagKey | null;
+    deniedMessage?: string;
+    /** Reemplaza la revisión de rol en la principal (p. ej. el punto destino de una asignación). */
+    authorize?: (actor: WorkspaceActor, db: Firestore) => Promise<boolean>;
+  } = {},
 ): Promise<{ ok: true; context: InventoryContext } | { ok: false; response: NextResponse }> {
   const auth = await authorizeRequest(request);
   if (!auth.ok) return auth;
@@ -53,7 +59,10 @@ export async function guardInventory(
     };
   }
   const role = roleAtLocation(actor, "main");
-  if (!role || !(roles as string[]).includes(role)) {
+  const allowed = options.authorize
+    ? await options.authorize(actor, db)
+    : role !== null && roles.includes(role);
+  if (!allowed) {
     return {
       ok: false,
       response: NextResponse.json(

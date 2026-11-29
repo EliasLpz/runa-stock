@@ -60,11 +60,23 @@ export function repairSupplierId(locationId: string): string | null {
   return isRepairLocation(locationId) ? locationId.slice(REPAIR_LOCATION_PREFIX.length) : null;
 }
 
+/** En camino a un punto (Fase 6, D-6.3): `transit:{transferId}`. */
+export const TRANSIT_LOCATION_PREFIX = "transit:";
+
+export function transitLocationId(transferId: string): string {
+  return `${TRANSIT_LOCATION_PREFIX}${transferId}`;
+}
+
+export function isTransitLocation(locationId: string): boolean {
+  return locationId.startsWith(TRANSIT_LOCATION_PREFIX);
+}
+
 /** Ubicación donde hay inventario que se puede mover a mano (principal o punto). */
 export function isStockLocation(locationId: string): boolean {
   return (
     locationId.length > 0 &&
     !isRepairLocation(locationId) &&
+    !isTransitLocation(locationId) &&
     locationId !== WRITTEN_OFF_LOCATION_ID &&
     locationId !== "sold"
   );
@@ -106,6 +118,9 @@ export const MOVEMENT_TYPES = [
   "repair_send",
   "repair_return",
   "write_off",
+  "transfer_send",
+  "transfer_receive",
+  "transfer_return",
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
@@ -123,6 +138,7 @@ export const movementSchema = z.object({
   fromCondition: z.enum(CONDITIONS).nullable().optional(),
   reason: z.string().nullable().optional(),
   repairId: z.string().nullable().optional(),
+  transferId: z.string().nullable().optional(),
   purchaseOrderId: z.string().nullable().optional(),
   lineId: z.string().nullable().optional(),
   actorUid: z.string(),
@@ -138,4 +154,7 @@ export const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
   repair_send: "A reparación",
   repair_return: "Vuelta de reparación",
   write_off: "Baja",
+  transfer_send: "Asignación enviada",
+  transfer_receive: "Asignación recibida",
+  transfer_return: "Devolución de punto",
 };

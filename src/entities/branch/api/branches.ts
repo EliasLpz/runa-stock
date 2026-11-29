@@ -57,6 +57,10 @@ export function subscribeBranch(
   );
 }
 
+function markupOrNull(value: string): number | null {
+  return value.trim() === "" ? null : Number(value.trim());
+}
+
 export async function createBranch(workspaceId: string, input: BranchInput): Promise<string> {
   const ref = await addDoc(branchesRef(workspaceId), {
     name: input.name.trim(),
@@ -64,6 +68,7 @@ export async function createBranch(workspaceId: string, input: BranchInput): Pro
     phone: toNullable(input.phone),
     status: "active",
     defaultPaymentMode: input.defaultPaymentMode,
+    defaultMarkupPct: markupOrNull(input.defaultMarkupPct),
     createdAt: Date.now(),
     archivedAt: null,
   });
@@ -80,6 +85,7 @@ export async function updateBranch(
     contactName: toNullable(input.contactName),
     phone: toNullable(input.phone),
     defaultPaymentMode: input.defaultPaymentMode,
+    defaultMarkupPct: markupOrNull(input.defaultMarkupPct),
     updatedAt: Date.now(),
   });
 }

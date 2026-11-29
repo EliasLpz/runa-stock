@@ -60,3 +60,20 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Dar de baja con motivo (pide confirmación con el botón rojo) y marcar una reparación como
       perdida: la pieza sale del inventario y queda en su historial.
 - [ ] Ventas de la principal ve el inventario sin costos ni reparaciones; un punto no lo ve.
+
+## Fase 6 · Asignaciones a puntos
+
+- [ ] Ponerle a un punto "margen sobre precio directo" (p. ej. 20 %) y forma de pago por omisión.
+- [ ] En `/inventario`, seleccionar 2–3 filas de la principal → "Asignar a punto": el precio sale
+      sugerido; "aplicar a todos" lo cambia; en un serializado se eligen las series.
+- [ ] Guardar como borrador, abrirlo en `/asignaciones`, editarlo y enviarlo; otro borrador
+      cancelarlo (no mueve piezas).
+- [ ] Poner un precio a punto por debajo del costo: avisa y deja seguir.
+- [ ] Al enviar, el inventario global muestra las piezas "En camino a un punto"; la segunda
+      asignación al mismo punto sugiere el último precio usado.
+- [ ] Entrar como operaciones del punto: `/existencias` muestra "Por recibir"; escanear palomea;
+      recibir mete las piezas a su existencia. Otro punto no ve esa asignación.
+- [ ] Rechazar una pieza que viene en camino y luego recibir el resto; devolver después una pieza
+      ya recibida: regresan a la principal con su condición.
+- [ ] Descargar la remisión PDF (folio, líneas, precios, forma de pago y firmas).
+- [ ] Ventas de la principal asigna pero no ve costos; operaciones de la principal no asigna.

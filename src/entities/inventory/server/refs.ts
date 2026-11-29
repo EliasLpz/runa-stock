@@ -15,6 +15,7 @@ export function inventoryRefs(db: Firestore, workspaceId: string) {
     product: (id: string) => root.collection("products").doc(id),
     productCost: (id: string) => root.collection("productCosts").doc(id),
     supplier: (id: string) => root.collection("suppliers").doc(id),
+    branch: (id: string) => root.collection("branches").doc(id),
     stock: (id: string) => root.collection("stock").doc(id),
     unit: (id: string) => root.collection("units").doc(id),
     unitCost: (id: string) => root.collection("unitCosts").doc(id),

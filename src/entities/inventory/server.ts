@@ -4,11 +4,28 @@ import "server-only";
 export { InventoryError } from "./model/errors";
 export { layerDocId, LayerBook, queryLayerIds, splitByQty } from "./server/layers";
 export {
+  assertAvailable,
+  loadQuantityProduct,
   MAX_UNITS_PER_REQUEST,
+  MISSING_LAYER_WARNING,
+  productLabel,
   reclassifyPieces,
+  unitKey,
+  writeMovement,
   writeOffPieces,
+  type Actor,
   type PieceTarget,
 } from "./server/operations";
+export {
+  inventoryRefs,
+  num,
+  readMany,
+  shortId,
+  text,
+  type Data,
+  type InventoryRefs,
+} from "./server/refs";
+export { StockBook, type StockKey } from "./server/stock";
 export {
   LOST_IN_REPAIR_REASON,
   returnFromRepair,

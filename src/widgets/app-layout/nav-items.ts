@@ -4,6 +4,8 @@ import {
   Contact,
   House,
   Package,
+  PackageOpen,
+  Send,
   ShieldCheck,
   Store,
   Warehouse,
@@ -25,6 +27,8 @@ export type NavItem = {
   module?: AppModule;
   /** Bandera global que apaga el módulo (Fase 15 suma los overrides por bodega). */
   flag?: FeatureFlagKey;
+  /** Sólo en un punto (en la principal lo cubre otro módulo). */
+  branchOnly?: boolean;
 };
 
 /**
@@ -33,6 +37,14 @@ export type NavItem = {
  */
 export const NAV_ITEMS: NavItem[] = [
   { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
+  {
+    key: "existencias",
+    label: "Existencias",
+    icon: PackageOpen,
+    path: "/existencias",
+    module: "locationInventory",
+    branchOnly: true,
+  },
   { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
   {
     key: "inventario",
@@ -40,6 +52,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Warehouse,
     path: "/inventario",
     module: "inventoryGlobal",
+  },
+  {
+    key: "asignaciones",
+    label: "Asignaciones",
+    icon: Send,
+    path: "/asignaciones",
+    module: "assignments",
+    flag: "enableAssignments",
   },
   {
     key: "compras",

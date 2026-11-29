@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { useBranches } from "@/entities/branch";
 import {
+  isTransitLocation,
   repairSupplierId,
   useLiveUnits,
   useStock,
@@ -57,6 +58,7 @@ export function useInventoryData() {
       if (locationId === MAIN_LOCATION_ID) return "Bodega principal";
       if (locationId === WRITTEN_OFF_LOCATION_ID) return "Dada de baja";
       if (locationId === "sold") return "Vendida";
+      if (isTransitLocation(locationId)) return "En camino a un punto";
       const supplierId = repairSupplierId(locationId);
       if (supplierId) return `Técnico · ${suppliersById[supplierId]?.name ?? "sin nombre"}`;
       return branchNames[locationId] ?? "Punto";

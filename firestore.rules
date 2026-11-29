@@ -252,15 +252,16 @@ service cloud.firestore {
         allow list: if isPlatformAdmin() || canAccessLocation(wid, 'main');
         allow create: if isMainAdmin(wid)
           && request.resource.data.keys().hasOnly([
-            'name', 'contactName', 'phone', 'status', 'defaultPaymentMode', 'createdAt',
-            'updatedAt', 'archivedAt'])
+            'name', 'contactName', 'phone', 'status', 'defaultPaymentMode', 'defaultMarkupPct',
+            'createdAt', 'updatedAt', 'archivedAt'])
           && isValidBranchFields()
           && request.resource.data.status == 'active'
           && request.resource.data.createdAt is int
           && request.resource.data.get('archivedAt', null) == null;
         allow update: if isMainAdmin(wid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'contactName', 'phone', 'defaultPaymentMode', 'updatedAt'])
+            .hasOnly(['name', 'contactName', 'phone', 'defaultPaymentMode', 'defaultMarkupPct',
+              'updatedAt'])
           && isValidBranchFields();
         allow delete: if false;
       }
@@ -416,6 +417,24 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Asignaciones a puntos (Fase 6): las ve la gente de la principal y el punto destino (con
+      // sus precios a punto, que no son costos). Las escribe `/api/transfers` en transacción.
+      match /transfers/{transferId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.toLocationId);
+        allow write: if false;
+      }
+
+      // Último precio a punto por producto (para sugerir, D-6.4): quien asigna.
+      match /branchPrices/{priceId} {
+        allow read: if isPlatformAdmin() || canPriceCatalog(wid);
+        allow write: if false;
+      }
+
+      // `branchLedger` (cuenta corriente) queda cerrado hasta la Fase 9; la Fase 6 ya escribe
+      // los cargos desde el servidor.
+
       // `serialIndex/{serial}` y `counters/*` quedan cerrados: sólo servidor.
 
       // El resto de subcolecciones, cerradas hasta su fase.
@@ -430,7 +449,11 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 80
         && isNullableString(request.resource.data.get('contactName', null), 80)
         && isNullableString(request.resource.data.get('phone', null), 30)
-        && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid'];
+        && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid']
+        && (request.resource.data.get('defaultMarkupPct', null) == null
+          || (request.resource.data.defaultMarkupPct is int
+            && request.resource.data.defaultMarkupPct >= 0
+            && request.resource.data.defaultMarkupPct <= 1000));
     }
 
     function isValidSupplier() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Search, Warehouse, Wrench, X } from "lucide-react";
+import { Camera, Search, Send, Warehouse, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -15,7 +15,9 @@ import {
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { normalizeBarcode, productDisplayName } from "@/entities/product";
+import { usePricingMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
+import { useTransferAccess } from "@/entities/team";
 import {
   ReclassifyDialog,
   SendToRepairDialog,
@@ -29,6 +31,7 @@ import {
   writeScannerMode,
   type ScannerMode,
 } from "@/features/scanner";
+import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -90,6 +93,9 @@ export function InventoryPanel() {
   const router = useRouter();
   const data = useInventoryData();
   const { access, productsById, isLoading, error } = data;
+  const transferAccess = useTransferAccess();
+  const { pricing } = usePricingMap(transferAccess.canAssign ? data.workspaceId : null);
+  const [assignSeeds, setAssignSeeds] = useState<DraftLine[] | null>(null);
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState(ALL);
   const [condition, setCondition] = useState(ALL);
@@ -160,6 +166,29 @@ export function InventoryPanel() {
 
   const selectedRows = rows.filter((row) => selected.has(row.id));
   const selectedPieces = selectedRows.reduce((sum, row) => sum + row.qty, 0);
+  // Se asigna desde la principal (D-6.6) y nada de lo que está en reparación.
+  const assignable = selectedRows.filter(
+    (row) => row.locationId === MAIN_LOCATION_ID && row.condition !== "in_repair",
+  );
+
+  function openAssign() {
+    setRequestKey((key) => key + 1);
+    setAssignSeeds(
+      buildDraftLines(
+        assignable.map((row) => ({ productId: row.productId, condition: row.condition })),
+        {
+          productsById: Object.fromEntries(
+            Object.entries(productsById).map(([id, product]) => [
+              id,
+              product && { name: productDisplayName(product), serialized: product.serialized },
+            ]),
+          ),
+          stock: data.stock,
+          units: data.units,
+        },
+      ),
+    );
+  }
 
   function toggle(id: string, checked: boolean) {
     setSelected((current) => {
@@ -330,10 +359,18 @@ export function InventoryPanel() {
                 <span className="font-mono">{selectedRows.length}</span> fila(s) ·{" "}
                 <span className="font-mono">{selectedPieces}</span> pieza(s)
               </span>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                <X />
-                Limpiar
-              </Button>
+              <div className="flex gap-2">
+                {transferAccess.canAssign && (
+                  <Button size="sm" disabled={assignable.length === 0} onClick={openAssign}>
+                    <Send />
+                    Asignar a punto
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                  <X />
+                  Limpiar
+                </Button>
+              </div>
             </div>
           )}
           {isLoading && <Skeleton className="h-48 w-full" />}
@@ -505,6 +542,19 @@ export function InventoryPanel() {
         suppliers={data.suppliers}
         onClose={closeRequest}
       />
+      {assignSeeds && (
+        <TransferDialog
+          key={`assign-${requestKey}`}
+          workspaceId={data.workspaceId}
+          open
+          onClose={() => setAssignSeeds(null)}
+          branches={data.branches}
+          seeds={assignSeeds}
+          productsById={productsById}
+          directPrices={pricing}
+          onSaved={() => setSelected(new Set())}
+        />
+      )}
       <WriteOffDialog
         key={`writeoff-${requestKey}`}
         workspaceId={data.workspaceId}

@@ -144,6 +144,28 @@ describe("Fase 2 · branches, members e invites", () => {
       );
     });
 
+    it("el margen por defecto del punto es un entero de 0 a 1000 (Fase 6)", async () => {
+      const db = asUser(env, WID);
+      await assertSucceeds(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/margen`),
+          branch("Margen", { defaultMarkupPct: 12 }),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/caro`),
+          branch("Caro", { defaultMarkupPct: 2000 }),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/medio`),
+          branch("Medio", { defaultMarkupPct: 1.5 }),
+        ),
+      );
+    });
+
     it("ni ventas ni el admin de un punto dan de alta puntos", async () => {
       await assertFails(
         setDoc(doc(asUser(env, "mama"), `workspaces/${WID}/branches/x`), branch("X")),
