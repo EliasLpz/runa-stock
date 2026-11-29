@@ -7,8 +7,8 @@ export type LegalSection = {
  * Texto legal de Runa Stock: fuente única de `/legal/terminos`, `/legal/privacidad` y del
  * `LegalAcceptanceGate`.
  *
- * **Borrador.** Todo lo marcado `[CONFIRMAR]` lo revisa Elias (y, si aplica, un abogado) antes del
- * primer release a `main`. No es asesoría legal.
+ * Datos del responsable, pago, plazos y jurisdicción confirmados por Elias (29-nov-2026). Conviene
+ * que un abogado lo revise; no es asesoría legal.
  *
  * `LEGAL_TERMS_VERSION` se sube sólo cuando cambia una cláusula de fondo: hacerlo obliga a todas
  * las cuentas a volver a aceptar.
@@ -22,7 +22,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     title: "1. Quién presta el servicio",
     body: [
-      "Runa Stock es un sistema de inventario y ventas para bodegas y sus puntos de venta, operado por [CONFIRMAR: nombre o razón social del responsable, domicilio y correo de contacto].",
+      "Runa Stock es un sistema de inventario y ventas para bodegas y sus puntos de venta, operado por José Elías López Durán, con domicilio en Mineral de la Reforma, Hidalgo, México. Contacto: support@runaforge.app.",
     ],
   },
   {
@@ -35,7 +35,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     title: "3. Pago y suspensión",
     body: [
-      "El uso de Runa Stock se acuerda y se paga fuera de la plataforma, en los términos que pactes con el responsable [CONFIRMAR: forma de pago y periodicidad].",
+      "El uso de Runa Stock se acuerda y se paga fuera de la plataforma. El precio se pacta con cada bodega, en pesos mexicanos, por periodo mensual o anual, y se paga por transferencia bancaria. El IVA se aplica como se indique en la cotización. Si necesitas factura (CFDI) la pides al pagar; si no, el pago se incluye en la factura global. Al renovar, el precio puede ajustarse; el cambio se avisa con al menos 30 días de anticipación al fin del periodo.",
       "El responsable puede suspender una bodega o una cuenta por falta de pago, uso indebido o a petición de su dueño. Suspender no borra la información: al reactivarse, todo sigue donde estaba.",
     ],
   },
@@ -43,14 +43,14 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "4. Tu información",
     body: [
       "Los productos, compras, ventas, precios, clientes y movimientos que registres son tuyos. El responsable no los vende ni los usa para fines distintos a prestarte el servicio.",
-      "Puedes pedir una copia o la baja de tu información escribiendo a [CONFIRMAR: correo de contacto].",
+      "Puedes pedir una copia o la baja de tu información escribiendo a support@runaforge.app.",
     ],
   },
   {
     title: "5. Disponibilidad y responsabilidad",
     body: [
       "Runa Stock requiere conexión a internet. Se procura que el servicio esté disponible siempre, pero puede haber interrupciones por mantenimiento o fallas de terceros (Google Firebase).",
-      "Las cifras de inventario, deuda y utilidad dependen de lo que se capture. Revisa tus movimientos; el responsable no responde por decisiones tomadas con datos mal capturados [CONFIRMAR: límite de responsabilidad].",
+      "Las cifras de inventario, deuda y utilidad dependen de lo que se capture. Revisa tus movimientos; el responsable no responde por decisiones tomadas con datos mal capturados. En cualquier caso, su responsabilidad se limita al monto que la bodega le haya pagado en los 12 meses anteriores al hecho que la origine.",
     ],
   },
   {
@@ -69,13 +69,13 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     title: "8. Baja y conservación",
     body: [
-      "Puedes pedir la baja de tu bodega en cualquier momento. Antes se te entrega una copia de tu información si la pides; después se borra en un plazo de [CONFIRMAR: días] salvo lo que la ley obligue a conservar.",
+      "Puedes pedir la baja de tu bodega en cualquier momento. Antes se te entrega una copia de tu información si la pides; después se borra en un plazo de 30 días, salvo lo que la ley obligue a conservar (por ejemplo, los registros fiscales, durante 5 años).",
     ],
   },
   {
     title: "9. Ley aplicable",
     body: [
-      "Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Cualquier controversia se atiende ante los tribunales de [CONFIRMAR: ciudad y estado], salvo que la ley de protección al consumidor disponga otra cosa.",
+      "Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Cualquier controversia se atiende ante los tribunales competentes de Pachuca de Soto, Hidalgo, salvo que la ley de protección al consumidor disponga otra cosa.",
     ],
   },
   {
@@ -90,7 +90,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "1. Responsable",
     body: [
-      "[CONFIRMAR: nombre del responsable, domicilio con municipio y estado, y correo para ejercer derechos ARCO.]",
+      "José Elías López Durán, con domicilio en Mineral de la Reforma, Hidalgo, México, es el responsable del tratamiento de tus datos personales. Para cualquier tema de privacidad, incluidos tus derechos ARCO, escribe a support@runaforge.app.",
     ],
   },
   {
@@ -128,13 +128,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "7. Dónde se guardan y por cuánto tiempo",
     body: [
-      "La información se guarda en servidores de Google que pueden estar fuera de México. Se conserva mientras tu bodega esté activa o suspendida y se borra al darla de baja, salvo lo que la ley obligue a conservar [CONFIRMAR: plazo].",
+      "La información se guarda en servidores de Google que pueden estar fuera de México. Se conserva mientras tu bodega esté activa o suspendida y se borra a los 30 días de darla de baja, salvo lo que la ley obligue a conservar (los registros fiscales se guardan 5 años, art. 30 del Código Fiscal de la Federación).",
     ],
   },
   {
     title: "8. Tus derechos",
     body: [
-      "Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO), o revocar tu consentimiento, escribiendo a [CONFIRMAR: correo]. Se responde en un plazo máximo de 20 días hábiles.",
+      "Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO), o revocar tu consentimiento, escribiendo a support@runaforge.app. Se responde en un plazo máximo de 20 días hábiles.",
     ],
   },
   {

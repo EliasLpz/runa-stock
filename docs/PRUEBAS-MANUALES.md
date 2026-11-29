@@ -11,7 +11,7 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] `apphosting.yaml` con los valores de la consola (API_KEY, STORAGE_BUCKET, APP_ID, APP_URL).
 - [ ] `INITIAL_ADMIN_EMAIL` en `.env.local` y en App Hosting.
 - [ ] Auth: proveedores Google y correo/contraseña activos.
-- [ ] Textos legales marcados `[CONFIRMAR]` revisados.
+- [ ] Textos legales revisados (datos confirmados el 29-nov; idealmente, que los lea un abogado).
 - [ ] Al desplegar `storage.rules`, aceptar el permiso IAM de reglas cruzadas con Firestore.
 
 ## Fase 1 · Identidad y super admin
@@ -207,6 +207,6 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] `npm run seed:e2e && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
       con el token de depuración cuando esté en enforce).
 - [ ] La landing (`/`) y la guía (`/guia`): textos, enlaces y que se vea bien en el teléfono.
-- [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Llenar los
-      `[CONFIRMAR]` de `src/shared/lib/legal-content.ts` antes del release.
+- [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Revisar en
+      `/legal/terminos` y `/legal/privacidad` los datos del responsable, el pago y los plazos.
 - [ ] App Check según el runbook §4: una semana en monitor y luego enforce.

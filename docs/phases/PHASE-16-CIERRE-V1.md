@@ -37,7 +37,9 @@
   username y `/guia` no se reescribe en dominios propios.
 - **Legales:** términos con tienda en línea, dominio propio, uso aceptable, baja y ley aplicable;
   privacidad con clientes de la tienda (la bodega es responsable), almacenamiento del navegador,
-  reCAPTCHA, ubicación y conservación. Lo pendiente sigue marcado `[CONFIRMAR]`.
+  reCAPTCHA, ubicación y conservación. Los `[CONFIRMAR]` se llenaron con los datos de Elias (29-nov): responsable, correo, pago
+  mensual o anual por transferencia con IVA y CFDI a pedido, límite de 12 meses de pagos, borrado a
+  30 días y registros fiscales 5 años (art. 30 CFF), tribunales de Pachuca.
   `LEGAL_TERMS_VERSION = "2026-12-01.2"`: todas las cuentas vuelven a aceptar una vez.
 - **Auditoría de reglas:** `barcodeIndex`, `serialIndex`, `counters` y `publicListings` pasan de
   "cerradas por el comodín" a `match` explícito con `if false` (mismo efecto, hay que desplegar).
