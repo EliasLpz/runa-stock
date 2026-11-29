@@ -93,6 +93,14 @@ export class FakeAdminFirestore {
     return this.documents.get(path);
   }
 
+  /** Documentos directos de una colección (`workspaces/w/stock`), para revisar el estado. */
+  list(collectionPath: string): Array<{ id: string; data: FakeDocData }> {
+    const depth = collectionPath.split("/").length + 1;
+    return [...this.documents]
+      .filter(([path]) => path.startsWith(`${collectionPath}/`) && path.split("/").length === depth)
+      .map(([path, data]) => ({ id: path.split("/").at(-1) ?? path, data }));
+  }
+
   /** Rutas leídas o escritas que cuelgan de una bodega concreta. */
   touchedUnder(workspaceId: string): string[] {
     return [...this.readPaths, ...this.writtenPaths].filter((path) =>

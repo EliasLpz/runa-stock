@@ -6,6 +6,7 @@ import {
   Package,
   ShieldCheck,
   Store,
+  Warehouse,
   Truck,
   Users,
   type LucideIcon,
@@ -33,6 +34,13 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
   { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
+  {
+    key: "inventario",
+    label: "Inventario",
+    icon: Warehouse,
+    path: "/inventario",
+    module: "inventoryGlobal",
+  },
   {
     key: "compras",
     label: "Compras",

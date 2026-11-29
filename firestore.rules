@@ -365,14 +365,19 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Existencias y unidades: las ve quien tiene acceso a la ubicación donde están.
+      // Existencias y unidades: la gente de la principal ve todo (inventario global, D-5.1, ventas
+      // sin costos: aquí no hay costos); un punto ve lo que está en su ubicación.
       match /stock/{stockId} {
-        allow read: if isPlatformAdmin() || canAccessLocation(wid, resource.data.locationId);
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
         allow write: if false;
       }
 
       match /units/{unitId} {
-        allow read: if isPlatformAdmin() || canAccessLocation(wid, resource.data.locationId);
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
         allow write: if false;
       }
 
@@ -390,6 +395,24 @@ service cloud.firestore {
       // Libro de movimientos (inmutable): lo ve la gente de la principal.
       match /stockMovements/{movementId} {
         allow read: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow write: if false;
+      }
+
+      // Costo de lo que salió por baja o pérdida (merma): sólo el admin de la principal.
+      match /movementCosts/{movementId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Reparaciones (Fase 5): la completa (con lo que cobró el técnico) sólo el admin de la
+      // principal; operaciones ve el espejo sin costo. Las escribe el servidor.
+      match /repairs/{repairId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /repairViews/{repairId} {
+        allow read: if isPlatformAdmin() || canEditCatalog(wid);
         allow write: if false;
       }
 

@@ -7,6 +7,7 @@ import {
   type Condition,
   type ReceiveCondition,
 } from "@/entities/inventory/model/schema";
+import { InventoryError } from "@/entities/inventory/model/errors";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { allocateBundleCost, type AllocationPiece } from "@/shared/lib/allocate-cost";
 import {
@@ -21,17 +22,7 @@ import {
 /** Punto de entrada **sólo de servidor** (FIX-2018). */
 export { purchaseOrderInputSchema } from "./model/schema";
 
-/** Error de negocio con su status HTTP; las rutas lo devuelven tal cual (`{ error }`). */
-export class InventoryError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly details: Record<string, unknown> = {},
-  ) {
-    super(message);
-    this.name = "InventoryError";
-  }
-}
+export { InventoryError };
 
 type Data = Record<string, unknown>;
 
@@ -369,6 +360,10 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
         purchaseOrderId: input.orderId,
         lineId: line.lineId,
         condition,
+        locationId: MAIN_LOCATION_ID,
+        repairId: null,
+        frozen: false,
+        createdAt: Number(layer.createdAt ?? 0) || now,
         qtyReceived: Number(layer.qtyReceived ?? 0) + qty,
         qtyRemaining: Number(layer.qtyRemaining ?? 0) + qty,
         totalCostCents: Number(layer.totalCostCents ?? 0) + addedCost,
@@ -547,10 +542,13 @@ export async function closeBundle(
       return typeof value === "number" && value > 0 ? value : null;
     };
 
+    // Fijo (D-4.3, D-5.5): lo vendido o dado de baja conserva su costo, igual que las capas que
+    // pasaron por una reparación; se descuenta del total y no se vuelve a prorratear.
+    const isFixedUnit = (data: Data) => data.status === "sold" || data.status === "written_off";
     let frozenCents = 0;
     const pieces: AllocationPiece[] = [];
     for (const unit of units) {
-      if (unit.data.status === "sold") {
+      if (isFixedUnit(unit.data)) {
         frozenCents += Number(unit.cost.costCents ?? 0);
         continue;
       }
@@ -562,6 +560,12 @@ export async function closeBundle(
       });
     }
     for (const layer of layers) {
+      if (layer.data.frozen === true) {
+        // Lo que esa capa trae de la caja (sin lo que costó repararla).
+        frozenCents +=
+          Number(layer.data.totalCostCents ?? 0) - Number(layer.data.extraCostCents ?? 0);
+        continue;
+      }
       frozenCents +=
         Number(layer.data.totalCostCents ?? 0) - Number(layer.data.costRemainingCents ?? 0);
       const remaining = Number(layer.data.qtyRemaining ?? 0);
@@ -585,18 +589,19 @@ export async function closeBundle(
     };
     const summary: BundlePieceSummary[] = [];
 
+    // El costo promedio (D-4.9) suma lo costeado que no es merma: cada pieza aporta su costo nuevo
+    // y retira lo que aportaba antes (una pieza reclasificada a merma deja de aportar).
     for (const unit of units) {
-      if (unit.data.status === "sold") continue;
+      if (isFixedUnit(unit.data)) continue;
       const productId = String(unit.data.productId);
       const costCents = allocation.costs[`u:${unit.id}`] ?? 0;
       const scrap = unit.data.condition === "scrap";
       const wasCosted = unit.cost.costed === true;
-      if (!scrap)
-        addDelta(
-          productId,
-          costCents - (wasCosted ? Number(unit.cost.costCents ?? 0) : 0),
-          wasCosted ? 0 : 1,
-        );
+      addDelta(
+        productId,
+        (scrap ? 0 : costCents) - (wasCosted ? Number(unit.cost.costCents ?? 0) : 0),
+        (scrap ? 0 : 1) - (wasCosted ? 1 : 0),
+      );
       transaction.set(
         r.unitCost(unit.id),
         { costCents, pending: false, costed: !scrap, updatedAt: now },
@@ -612,6 +617,7 @@ export async function closeBundle(
       });
     }
     for (const layer of layers) {
+      if (layer.data.frozen === true) continue;
       const productId = String(layer.data.productId);
       const remainingQty = Number(layer.data.qtyRemaining ?? 0);
       const qtyReceived = Number(layer.data.qtyReceived ?? 0);
@@ -621,7 +627,12 @@ export async function closeBundle(
       const newTotal = sold + allocated;
       const scrap = layer.data.condition === "scrap";
       const costedQty = Number(layer.data.costedQty ?? 0);
-      if (!scrap) addDelta(productId, newTotal - oldTotal, qtyReceived - costedQty);
+      const wasCosted = costedQty > 0;
+      addDelta(
+        productId,
+        (scrap ? 0 : newTotal) - (wasCosted ? oldTotal : 0),
+        (scrap ? 0 : qtyReceived) - costedQty,
+      );
       transaction.set(
         r.layer(layer.id),
         {
@@ -646,6 +657,7 @@ export async function closeBundle(
     }
 
     for (const [productId, delta] of Object.entries(costDelta)) {
+      if (delta.cents === 0 && delta.qty === 0) continue;
       const current = productCosts[productId] ?? {};
       const costedQty = Number(current.costedQty ?? 0) + delta.qty;
       const costedTotalCents = Number(current.costedTotalCents ?? 0) + delta.cents;

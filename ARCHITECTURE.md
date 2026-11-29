@@ -96,6 +96,11 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `stockMovements` (gente de la principal). Todo `write: false`: lo escribe `/api/inventory/*` en
   transacción. `serialIndex` y `counters` cerrados. `products.hasStock` (servidor) congela
   `serialized`.
+- **Fase 5** (`tests/firestore-rules/repairs.test.ts`): `stock` y `units` los lee toda la gente de
+  la principal (inventario global, D-5.1) o quien tenga acceso a su `locationId`. `repairs` (con
+  lo que cobró el técnico) sólo admin de la principal; `repairViews` (espejo sin costo) admin u
+  operaciones; `movementCosts` (costo de bajas y pérdidas) sólo admin. Todo `write: false`: lo
+  escriben `/api/inventory/{reclassify,write-off,repairs}` en transacción.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
   admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP

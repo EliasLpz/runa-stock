@@ -4,14 +4,14 @@ import { ArrowLeft, Boxes, Camera, CheckCircle2, Loader2, Package, WifiOff } fro
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, type ReceiveCondition } from "@/entities/inventory";
+import { CONDITION_LABELS, ConditionPicker, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
 import { usePurchaseOrder, type PurchaseOrder } from "@/entities/purchase-order";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSuppliers } from "@/entities/supplier";
 import { useCatalogAccess, usePurchaseAccess } from "@/entities/team";
 import { ProductFormDialog } from "@/features/products";
-import { ConditionPicker, receivePiece } from "@/features/receiving";
+import { receivePiece } from "@/features/receiving";
 import {
   CameraScanner,
   readScannerMode,

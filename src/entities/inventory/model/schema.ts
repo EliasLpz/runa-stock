@@ -40,6 +40,36 @@ export function normalizeSerial(raw: string): string | null {
   return SERIAL_PATTERN.test(serial) ? serial : null;
 }
 
+/** Condiciones a las que se reclasifica (o con las que vuelve una reparación): todas menos
+ * `in_repair`, que sólo la ponen las reparaciones. */
+export const RECLASSIFY_CONDITIONS = RECEIVE_CONDITIONS;
+
+/** Ubicación de un técnico (D-5.3). */
+export const REPAIR_LOCATION_PREFIX = "repair:";
+export const WRITTEN_OFF_LOCATION_ID = "written_off";
+
+export function repairLocationId(supplierId: string): string {
+  return `${REPAIR_LOCATION_PREFIX}${supplierId}`;
+}
+
+export function isRepairLocation(locationId: string): boolean {
+  return locationId.startsWith(REPAIR_LOCATION_PREFIX);
+}
+
+export function repairSupplierId(locationId: string): string | null {
+  return isRepairLocation(locationId) ? locationId.slice(REPAIR_LOCATION_PREFIX.length) : null;
+}
+
+/** Ubicación donde hay inventario que se puede mover a mano (principal o punto). */
+export function isStockLocation(locationId: string): boolean {
+  return (
+    locationId.length > 0 &&
+    !isRepairLocation(locationId) &&
+    locationId !== WRITTEN_OFF_LOCATION_ID &&
+    locationId !== "sold"
+  );
+}
+
 export const stockSchema = z.object({
   id: z.string(),
   productId: z.string(),
@@ -63,10 +93,20 @@ export const unitSchema = z.object({
   lineId: z.string().nullable(),
   status: z.enum(UNIT_STATUSES),
   receivedAt: z.number(),
+  repairId: z.string().nullable().optional(),
+  writeOffReason: z.string().nullable().optional(),
+  writtenOffAt: z.number().nullable().optional(),
 });
 export type Unit = z.infer<typeof unitSchema>;
 
-export const MOVEMENT_TYPES = ["receive", "cost_adjust"] as const;
+export const MOVEMENT_TYPES = [
+  "receive",
+  "cost_adjust",
+  "reclassify",
+  "repair_send",
+  "repair_return",
+  "write_off",
+] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 export const movementSchema = z.object({
@@ -79,10 +119,23 @@ export const movementSchema = z.object({
   from: z.string().nullable(),
   to: z.string().nullable(),
   condition: z.enum(CONDITIONS).nullable(),
-  purchaseOrderId: z.string().nullable(),
-  lineId: z.string().nullable(),
+  /** Reclasificación y reparaciones: condición de origen. */
+  fromCondition: z.enum(CONDITIONS).nullable().optional(),
+  reason: z.string().nullable().optional(),
+  repairId: z.string().nullable().optional(),
+  purchaseOrderId: z.string().nullable().optional(),
+  lineId: z.string().nullable().optional(),
   actorUid: z.string(),
   actorName: z.string().nullable(),
   at: z.number(),
 });
 export type StockMovement = z.infer<typeof movementSchema>;
+
+export const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
+  receive: "Recepción",
+  cost_adjust: "Ajuste de costo",
+  reclassify: "Reclasificación",
+  repair_send: "A reparación",
+  repair_return: "Vuelta de reparación",
+  write_off: "Baja",
+};

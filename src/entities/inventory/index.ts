@@ -2,11 +2,58 @@ export {
   CONDITION_HINTS,
   CONDITION_LABELS,
   CONDITIONS,
+  isRepairLocation,
+  isStockLocation,
+  MOVEMENT_TYPE_LABELS,
   movementSchema,
   normalizeSerial,
   RECEIVE_CONDITIONS,
+  RECLASSIFY_CONDITIONS,
+  repairLocationId,
+  repairSupplierId,
   stockDocId,
   stockSchema,
   unitSchema,
+  WRITTEN_OFF_LOCATION_ID,
 } from "./model/schema";
-export type { Condition, ReceiveCondition, StockEntry, StockMovement, Unit } from "./model/schema";
+export type {
+  Condition,
+  MovementType,
+  ReceiveCondition,
+  StockEntry,
+  StockMovement,
+  Unit,
+  UnitStatus,
+} from "./model/schema";
+export {
+  DEFAULT_REPAIR_DAYS,
+  formatRepairFolio,
+  isRepairOverdue,
+  REPAIR_STATUS_LABELS,
+  REPAIR_STATUSES,
+  repairSchema,
+} from "./model/repair";
+export type { Repair, RepairKind, RepairStatus } from "./model/repair";
+export {
+  MOVEMENTS_PAGE,
+  parseMovement,
+  parseRepair,
+  parseStock,
+  parseUnit,
+  subscribeLiveUnits,
+  subscribeMovements,
+  subscribeRepairs,
+  subscribeStock,
+  subscribeUnit,
+  subscribeUnitCost,
+} from "./api/inventory";
+export type { UnitCost } from "./api/inventory";
+export {
+  useLiveUnits,
+  useMovements,
+  useRepairs,
+  useStock,
+  useUnit,
+  useUnitCost,
+} from "./lib/useInventory";
+export { ConditionPicker } from "./ui/ConditionPicker";

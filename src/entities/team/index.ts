@@ -9,4 +9,5 @@ export {
 } from "./model/permissions";
 export type { AppModule, ModuleAccess } from "./model/permissions";
 export { useCatalogAccess } from "./lib/useCatalogAccess";
+export { useInventoryAccess } from "./lib/useInventoryAccess";
 export { usePurchaseAccess } from "./lib/usePurchaseAccess";

@@ -17,6 +17,7 @@ export const APP_MODULES = [
   "suppliers",
   "customers",
   "inventoryGlobal",
+  "repairs",
   "purchaseOrders",
   "assignments",
   "locationInventory",
@@ -58,6 +59,8 @@ export const MODULE_PERMISSIONS: Record<AppModule, Row> = {
   suppliers: row(["write", "read", "write"], ["none", "none", "none"]),
   customers: row(["write", "write", "none"], ["write", "write", "none"]),
   inventoryGlobal: row(["write", "read", "write"], ["none", "none", "none"]),
+  // Fase 5. Reparaciones: quien mueve el inventario de la principal (ventas no; D-5.3).
+  repairs: row(["write", "none", "write"], ["none", "none", "none"]),
   purchaseOrders: row(["write", "none", "read"], ["none", "none", "none"]),
   assignments: row(["write", "write", "read"], ["none", "none", "none"]),
   locationInventory: row(["write", "read", "read"], ["write", "read", "write"]),

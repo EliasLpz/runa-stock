@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import type { FeatureFlagKey } from "@/entities/feature-flags";
 import { assertFeatureEnabled } from "@/entities/feature-flags/server";
 import {
   loadActorName,
@@ -7,7 +8,7 @@ import {
   roleAtLocation,
   type WorkspaceActor,
 } from "@/entities/member/server";
-import { InventoryError } from "@/entities/purchase-order/server";
+import { InventoryError } from "@/entities/inventory/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -22,18 +23,20 @@ export type InventoryContext = {
 };
 
 /**
- * Guardia común de las rutas de compras e inventario: sesión válida, bandera
- * `enablePurchaseOrders`, bodega activa y rol en la bodega principal dentro de `roles`
+ * Guardia común de las rutas de compras e inventario: sesión válida, bandera (por omisión
+ * `enablePurchaseOrders`; `null` para el inventario, que no se apaga), bodega activa y rol en la bodega principal dentro de `roles`
  * (`admin` para lo que lleva costos; `admin`/`operaciones` para recibir).
  */
 export async function guardInventory(
   request: Request,
   workspaceId: string,
   roles: Array<"admin" | "operaciones">,
+  options: { flag?: FeatureFlagKey | null; deniedMessage?: string } = {},
 ): Promise<{ ok: true; context: InventoryContext } | { ok: false; response: NextResponse }> {
   const auth = await authorizeRequest(request);
   if (!auth.ok) return auth;
-  const disabled = await assertFeatureEnabled("enablePurchaseOrders");
+  const flag = options.flag === undefined ? "enablePurchaseOrders" : options.flag;
+  const disabled = flag ? await assertFeatureEnabled(flag) : null;
   if (disabled) return { ok: false, response: disabled };
   const db = getAdminFirestore();
   if (!db) {
@@ -56,9 +59,10 @@ export async function guardInventory(
       response: NextResponse.json(
         {
           error:
-            roles.length === 1
+            options.deniedMessage ??
+            (roles.length === 1
               ? "Sólo el admin de la bodega principal maneja compras"
-              : "Sólo admin u operaciones de la bodega principal reciben mercancía",
+              : "Sólo admin u operaciones de la bodega principal reciben mercancía"),
         },
         { status: 403 },
       ),
