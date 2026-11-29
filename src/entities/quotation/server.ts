@@ -14,6 +14,7 @@ import {
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import type { PaymentMethod, SaleLineInput, SalePayment } from "@/entities/sale/model/schema";
 import { addSalePayment, createSale } from "@/entities/sale/server";
+import { linkTicket, readLinkableTicket, ticketRef } from "@/entities/ticket/server";
 import {
   DAY_MS,
   duplicateProductLine,
@@ -114,6 +115,9 @@ export async function saveQuotation(
       line.kind === "product" ? [line.productId] : [],
     );
     const products = await readMany(transaction, productIds, r.product);
+    const ticket =
+      !existing && quotation.ticketId ? ticketRef(db, input.workspaceId, quotation.ticketId) : null;
+    if (ticket) await readLinkableTicket(transaction, ticket, quotation.locationId, "quotationId");
 
     // --- armado
     const lines: QuotationLine[] = quotation.lines.map((line, index) => {
@@ -184,6 +188,7 @@ export async function saveQuotation(
         payments: [],
         saleId: null,
         saleFolio: null,
+        ticketId: ticket ? quotation.ticketId : null,
         createdBy: input.actorUid,
         createdByName: input.actorName,
         createdAt: now,
@@ -196,6 +201,7 @@ export async function saveQuotation(
         rejectReason: null,
       });
     }
+    if (ticket) linkTicket(transaction, ticket, "quotationId", quotationId);
     return { quotationId, folio };
   });
 }

@@ -9,7 +9,7 @@ import { SaleForm } from "@/features/sales";
 import { Button } from "@/shared/ui/button";
 
 /** Venta normal en la ubicación activa. */
-export function NewSalePanel() {
+export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) {
   const slug = useCurrentWorkspaceSlug();
   const router = useRouter();
   const access = useSaleAccess();
@@ -27,6 +27,7 @@ export function NewSalePanel() {
       </div>
       <SaleForm
         customersHref={`/${slug}/clientes`}
+        ticketId={ticketId}
         onSaved={(saleId) => router.push(`/${slug}/ventas/${saleId}`)}
       />
     </div>

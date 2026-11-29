@@ -153,6 +153,8 @@ export const saleInputSchema = z.object({
     .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
   method: z.enum(PAYMENT_METHODS),
   notes: optionalText(500),
+  /** Venta al entregar un ticket de la tienda (D-12.3): queda `origin: ticket` y se liga. */
+  ticketId: z.string().min(1).max(128).optional(),
 });
 export type SaleInput = z.infer<typeof saleInputSchema>;
 

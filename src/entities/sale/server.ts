@@ -25,6 +25,7 @@ import {
   type StockKey,
 } from "@/entities/inventory/server";
 import { postLedgerEntry } from "@/entities/ledger/server";
+import { linkTicket, readLinkableTicket, ticketRef } from "@/entities/ticket/server";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import {
   lineOpenUnitIds,
@@ -174,6 +175,9 @@ export async function createSale(
     // --- lecturas
     const counter = await transaction.get(s.counter());
     if (quotation) await quotation.read(transaction);
+    const ticket =
+      !quotation && sale.ticketId ? ticketRef(db, input.workspaceId, sale.ticketId) : null;
+    if (ticket) await readLinkableTicket(transaction, ticket, locationId, "saleId");
     let locationName = "Bodega principal";
     if (atBranch) {
       const branchSnapshot = await transaction.get(r.branch(locationId));
@@ -493,8 +497,8 @@ export async function createSale(
       folio,
       locationId,
       locationName,
-      origin: quotation ? "quotation" : sale.origin,
-      originId: quotation?.quotationId ?? null,
+      origin: quotation ? "quotation" : ticket ? "ticket" : sale.origin,
+      originId: quotation?.quotationId ?? (ticket ? sale.ticketId : null) ?? null,
       status: "completed",
       customerId: sale.customerId,
       customerName: customer ? (text(customer.name) ?? null) : null,
@@ -517,6 +521,7 @@ export async function createSale(
       updatedAt: now,
     });
     quotation?.write(transaction, { saleId, folio, now });
+    if (ticket) linkTicket(transaction, ticket, "saleId", saleId);
     return { saleId, folio, warnings: [...new Set(warnings)] };
   });
 }

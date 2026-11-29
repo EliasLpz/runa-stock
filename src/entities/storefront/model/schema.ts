@@ -1,0 +1,113 @@
+import { z } from "zod";
+
+/**
+ * Tienda por ubicación (§7, D-12.1 a D-12.6). `storefronts/{wid}__{locationId}` guarda la
+ * configuración (la escribe `/api/storefront`); `publicListings/{wid}__{loc}__{productId}` es la
+ * vitrina que arma el servidor (cantidad, foto, precio de vitrina y público; nunca costos ni precio
+ * a punto). Las páginas públicas leen ambas con el Admin SDK (FIX-2018).
+ */
+export const PUBLISH_MODES = ["all", "selected"] as const;
+export type PublishMode = (typeof PUBLISH_MODES)[number];
+
+export const PUBLISH_MODE_LABELS: Record<PublishMode, string> = {
+  all: "Todo lo que hay en existencia",
+  selected: "Sólo lo que yo elija",
+};
+
+/** Condiciones que se muestran en la tienda (lo demás no se ofrece al público). */
+export const STOREFRONT_CONDITIONS = ["good", "detail"] as const;
+
+export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function storefrontId(workspaceId: string, locationId: string): string {
+  return `${workspaceId}__${locationId}`;
+}
+
+export function listingId(workspaceId: string, locationId: string, productId: string): string {
+  return `${workspaceId}__${locationId}__${productId}`;
+}
+
+export const storefrontItemSchema = z.object({
+  published: z.boolean(),
+  /** Precio de vitrina; `null` = el público del catálogo. */
+  priceCents: z.number().int().min(0).nullable(),
+});
+export type StorefrontItem = z.infer<typeof storefrontItemSchema>;
+
+export const storefrontSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  workspaceSlug: z.string(),
+  locationId: z.string(),
+  /** Sólo los puntos: `/{bodega}/p/{branchSlug}`. */
+  branchSlug: z.string().nullable(),
+  title: z.string(),
+  isOpen: z.boolean(),
+  whatsapp: z.string().nullable(),
+  message: z.string().nullable(),
+  publishMode: z.enum(PUBLISH_MODES),
+  items: z.record(z.string(), storefrontItemSchema).default({}),
+  listingsBuiltAt: z.number().nullable(),
+  updatedAt: z.number().nullable().optional(),
+});
+export type Storefront = z.infer<typeof storefrontSchema>;
+
+export const listingSchema = z.object({
+  id: z.string(),
+  storefrontId: z.string(),
+  productId: z.string(),
+  name: z.string(),
+  category: z.string().nullable(),
+  image: z.string().nullable(),
+  /** Piezas en buen estado y con detalle disponibles en la ubicación. */
+  qty: z.number().int(),
+  detailQty: z.number().int(),
+  priceCents: z.number().int().nullable(),
+  /** Público del catálogo: se muestra tachado si es mayor que el de vitrina. */
+  publicPriceCents: z.number().int().nullable(),
+  published: z.boolean(),
+});
+export type Listing = z.infer<typeof listingSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .default(null)
+    .transform((value) => (value ? value : null));
+
+export const storefrontInputSchema = z.object({
+  locationId: z.string().min(1).max(128),
+  title: z.string().trim().min(1, "Ponle un nombre a la tienda").max(80),
+  branchSlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, "Mínimo 2 caracteres")
+    .max(40, "Máximo 40 caracteres")
+    .regex(BRANCH_SLUG_PATTERN, "Sólo minúsculas, números y guiones")
+    .nullable()
+    .default(null),
+  isOpen: z.boolean(),
+  whatsapp: optionalText(20),
+  message: optionalText(500),
+  publishMode: z.enum(PUBLISH_MODES),
+  items: z.record(z.string().min(1).max(128), storefrontItemSchema).default({}),
+});
+export type StorefrontInput = z.infer<typeof storefrontInputSchema>;
+
+/** Si un producto sale en la vitrina: con existencia y, en modo "elegir", marcado. */
+export function isListed(listing: Pick<Listing, "qty" | "published">): boolean {
+  return listing.published && listing.qty > 0;
+}
+
+/** Precio público tachado sólo si es mayor que el de vitrina. */
+export function struckPrice(listing: Pick<Listing, "priceCents" | "publicPriceCents">) {
+  return listing.priceCents !== null &&
+    listing.publicPriceCents !== null &&
+    listing.publicPriceCents > listing.priceCents
+    ? listing.publicPriceCents
+    : null;
+}

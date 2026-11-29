@@ -6,16 +6,17 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CustomerSelect } from "@/entities/customer";
 import { MethodSelect, type PaymentMethod } from "@/entities/sale";
+import { ticketCode, useTicket } from "@/entities/ticket";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
-import { parsePesosInput } from "@/shared/lib/money";
+import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
-import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
+import { addProduct, cartToLines, cartTotalCents, type CartLine } from "../model/cart";
 import { CartEditor } from "./CartEditor";
 
 /**
@@ -25,9 +26,12 @@ import { CartEditor } from "./CartEditor";
 export function SaleForm({
   customersHref,
   onSaved,
+  ticketId = null,
 }: {
   customersHref: string;
   onSaved: (saleId: string) => void;
+  /** Venta al entregar un ticket de la tienda (D-12.3): se liga y se sugieren sus líneas. */
+  ticketId?: string | null;
 }) {
   const { isOffline } = useNetworkStatus();
   const { workspaceId, access, context, customers } = useSellData(true);
@@ -37,6 +41,40 @@ export function SaleForm({
   const [paid, setPaid] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const { ticket } = useTicket(ticketId ? workspaceId : null, ticketId);
+  const linkable =
+    ticket !== null &&
+    !ticket.saleId &&
+    ticket.status !== "cancelled" &&
+    ticket.locationId === access.locationId;
+
+  /** Carga lo que pidió el ticket (lo que haya aquí) con el precio de vitrina. */
+  function loadTicket() {
+    if (!ticket) return;
+    let next = lines;
+    const missing: string[] = [];
+    for (const line of ticket.lines) {
+      for (let piece = 0; piece < line.qty; piece += 1) {
+        const result = addProduct(next, context, line.productId);
+        if (result.error) {
+          missing.push(line.name);
+          break;
+        }
+        next = result.lines;
+      }
+      if (line.priceCents !== null) {
+        next = next.map((cartLine) =>
+          cartLine.productId === line.productId
+            ? { ...cartLine, price: centsToInput(line.priceCents) }
+            : cartLine,
+        );
+      }
+    }
+    setLines(next);
+    if (missing.length > 0) {
+      toast.warning(`No alcanzó aquí: ${[...new Set(missing)].join(", ")}`);
+    }
+  }
 
   const payload = cartToLines(lines, context);
   const total = cartTotalCents(lines, context);
@@ -63,6 +101,7 @@ export function SaleForm({
         paidCents,
         method,
         notes: notes.trim() || null,
+        ...(linkable && ticket ? { ticketId: ticket.id } : {}),
       });
       toast.success(`${result.folio} registrada`);
       for (const warning of result.warnings) toast.warning(warning);
@@ -76,6 +115,26 @@ export function SaleForm({
 
   return (
     <div className="flex flex-col gap-5">
+      {ticket && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3 text-sm">
+          <span className="text-foreground">
+            Ticket <span className="font-mono">{ticketCode(ticket.id)}</span> ·{" "}
+            {ticket.customerName}
+            {!linkable && (
+              <span className="block text-xs text-muted-foreground">
+                {ticket.saleId
+                  ? "Ya tiene su venta registrada."
+                  : "Es de otra ubicación o se canceló."}
+              </span>
+            )}
+          </span>
+          {linkable && (
+            <Button type="button" variant="outline" size="sm" onClick={loadTicket}>
+              Cargar sus productos
+            </Button>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <CustomerSelect
           customers={customers}

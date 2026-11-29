@@ -1,0 +1,239 @@
+"use client";
+
+import { ImageOff, MessageCircle, Minus, Plus, Search, ShoppingBag, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { struckPrice, type Listing } from "@/entities/storefront";
+import { whatsAppNumber } from "@/entities/sale";
+import {
+  addToCart,
+  cartCount,
+  cartTotal,
+  setQty,
+  StoreCheckout,
+  useStoreCart,
+} from "@/features/storefront";
+import { formatCents } from "@/shared/lib/format";
+import { matchesSearch } from "@/shared/lib/text";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
+
+export type PublicStoreProps = {
+  workspaceId: string;
+  locationId: string;
+  storefrontId: string;
+  slug: string;
+  title: string;
+  businessName: string;
+  locationName: string;
+  isOpen: boolean;
+  whatsapp: string | null;
+  message: string | null;
+};
+
+/**
+ * Tienda pública de una ubicación (§7): vitrina con existencias y precio de vitrina (tachado el
+ * público si es mayor), carrito y ticket. Sin cuenta y sin cobro en línea.
+ */
+export function StorefrontView({
+  store,
+  listings,
+}: {
+  store: PublicStoreProps;
+  listings: Listing[];
+}) {
+  const router = useRouter();
+  const { lines, update, clear } = useStoreCart(store.storefrontId, listings);
+  const [search, setSearch] = useState("");
+  const [cartOpen, setCartOpen] = useState(false);
+  const number = whatsAppNumber(store.whatsapp);
+  const visible = search.trim()
+    ? listings.filter((listing) => matchesSearch(search, [listing.name, listing.category]))
+    : listings;
+  const count = cartCount(lines);
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 pb-28">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{store.title}</h1>
+          <p className="text-sm text-muted-foreground">
+            {store.businessName} · {store.locationName}
+          </p>
+          {store.message && (
+            <p className="max-w-xl text-sm whitespace-pre-line text-foreground">{store.message}</p>
+          )}
+        </div>
+        {number && (
+          <Button asChild variant="outline">
+            <a href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer">
+              <MessageCircle />
+              WhatsApp
+            </a>
+          </Button>
+        )}
+      </header>
+
+      {!store.isOpen ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center">
+          <Store className="size-6 text-muted-foreground" aria-hidden />
+          <p className="text-sm text-muted-foreground">
+            La tienda está cerrada por ahora. Escríbenos por WhatsApp.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar"
+              className="pl-9"
+              aria-label="Buscar en la tienda"
+            />
+          </div>
+          {visible.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+              {listings.length === 0 ? "Todavía no hay productos publicados." : "Sin resultados."}
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {visible.map((listing) => {
+                const inCart = lines.find((line) => line.productId === listing.productId)?.qty ?? 0;
+                const struck = struckPrice(listing);
+                return (
+                  <li
+                    key={listing.id}
+                    className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
+                  >
+                    <div className="flex aspect-square items-center justify-center bg-muted">
+                      {listing.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- URL de Storage con token
+                        <img src={listing.image} alt="" className="size-full object-cover" />
+                      ) : (
+                        <ImageOff className="size-6 text-muted-foreground" aria-hidden />
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col gap-1 p-3">
+                      <span className="line-clamp-2 text-sm font-medium text-foreground">
+                        {listing.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Hay <span className="font-mono">{listing.qty}</span>
+                        {listing.detailQty > 0 && (
+                          <>
+                            {" "}
+                            (<span className="font-mono">{listing.detailQty}</span> con detalle)
+                          </>
+                        )}
+                      </span>
+                      <span className="mt-auto flex items-baseline gap-2">
+                        <span className="font-mono text-foreground">
+                          {listing.priceCents !== null
+                            ? formatCents(listing.priceCents)
+                            : "Pregunta"}
+                        </span>
+                        {struck !== null && (
+                          <span className="font-mono text-xs text-muted-foreground line-through">
+                            {formatCents(struck)}
+                          </span>
+                        )}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={inCart > 0 ? "secondary" : "default"}
+                        disabled={inCart >= listing.qty}
+                        onClick={() => update(addToCart(lines, listing))}
+                      >
+                        <Plus />
+                        {inCart > 0 ? `En el pedido (${inCart})` : "Agregar"}
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+
+      {store.isOpen && count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background p-4">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">
+              <span className="font-mono text-foreground">{count}</span> pieza
+              {count === 1 ? "" : "s"} ·{" "}
+              <span className="font-mono text-foreground">{formatCents(cartTotal(lines))}</span>
+            </span>
+            <Button onClick={() => setCartOpen(true)}>
+              <ShoppingBag />
+              Ver pedido
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto p-4 sm:max-w-md">
+          <SheetHeader className="p-0">
+            <SheetTitle>Tu pedido</SheetTitle>
+            <SheetDescription>{store.title}</SheetDescription>
+          </SheetHeader>
+          <ul className="flex flex-col gap-2">
+            {lines.map((line) => (
+              <li
+                key={line.productId}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border p-2"
+              >
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm text-foreground">{line.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {line.priceCents !== null
+                      ? formatCents(line.priceCents)
+                      : "Precio por confirmar"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label="Una menos"
+                    onClick={() => update(setQty(lines, line.productId, line.qty - 1))}
+                  >
+                    <Minus />
+                  </Button>
+                  <span className="w-8 text-center font-mono">{line.qty}</span>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label="Una más"
+                    disabled={line.qty >= line.max}
+                    onClick={() => update(setQty(lines, line.productId, line.qty + 1))}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {lines.length > 0 && (
+            <StoreCheckout
+              workspaceId={store.workspaceId}
+              locationId={store.locationId}
+              lines={lines}
+              onPlaced={(ticketId) => {
+                clear();
+                router.push(`/${store.slug}/pedido/${ticketId}`);
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

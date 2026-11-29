@@ -114,6 +114,11 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 9** (`tests/firestore-rules/ledger.test.ts`): `branchLedger` y `branchBalances` los lee
   el admin o ventas de la principal y el admin del punto dueño (`canReadLedger`). Todo
   `write: false`: lo escriben `/api/ledger/*`, `/api/transfers/*` y `/api/sales/*` en transacción.
+- **Fase 12** (`tests/firestore-rules/storefronts.test.ts`): `storefronts/{wid}__{loc}` lo lee la
+  gente de esa ubicación (lo escribe `/api/storefront`); `publicListings` cerrado (lo lee y escribe
+  sólo el servidor). `workspaces/{wid}/tickets`: alta anónima validada (`isValidNewTicket`: forma,
+  tienda abierta, bodega activa); lectura de la ubicación y de toda la principal; cambio de estado
+  por quien vende ahí o el admin de la principal, sin tocar terminales ni lo que liga el servidor.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
   admin de la principal, ven admin y operaciones) y `workspaces/{wid}/products/{productId}/*` abierto
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP

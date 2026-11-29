@@ -3,10 +3,10 @@
 import { ModuleGuard } from "@/widgets/app-layout";
 import { NewSalePanel } from "@/widgets/sales";
 
-export function NewSaleScreen() {
+export function NewSaleScreen({ ticketId }: { ticketId: string | null }) {
   return (
     <ModuleGuard module="sales">
-      <NewSalePanel />
+      <NewSalePanel ticketId={ticketId} />
     </ModuleGuard>
   );
 }

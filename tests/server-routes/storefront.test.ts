@@ -1,0 +1,270 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { authedRequest, createFakeAdminAuth, FakeAdminFirestore } from "./fake-admin";
+
+/**
+ * Fase 12 · tiendas: el admin de la ubicación configura su tienda, la vitrina se arma y se pone al
+ * día sola tras mover stock, y un ticket se liga a su venta o a su cotización una sola vez.
+ */
+const WID = "charly";
+const W = `workspaces/${WID}`;
+
+const state = vi.hoisted(() => ({ firestore: null as unknown }));
+
+vi.mock("@/shared/api/firebase-admin", () => ({
+  getAdminFirestore: () => state.firestore,
+  getAdminAuth: () => createFakeAdminAuth({}),
+  getAdminStorageBucket: () => null,
+  getStorageBucketName: () => "test-bucket",
+}));
+
+const { POST: createOrder } = await import("@/app/api/inventory/purchase-orders/route");
+const { POST: receive } = await import("@/app/api/inventory/receive/route");
+const { POST: createSale } = await import("@/app/api/sales/route");
+const { POST: createQuotation } = await import("@/app/api/quotations/route");
+const { POST: saveStorefront } = await import("@/app/api/storefront/route");
+const { loadListings, refreshListings, resolvePublicStore } =
+  await import("@/entities/storefront/server");
+
+let firestore: FakeAdminFirestore;
+
+function member(access: Record<string, string>) {
+  return {
+    status: "active",
+    access,
+    locationIds: Object.keys(access),
+    workspaceStatus: "active",
+    suspendedLocations: [],
+  };
+}
+
+function product(name: string, extra: Record<string, unknown> = {}) {
+  return {
+    name,
+    brand: null,
+    model: null,
+    category: null,
+    barcodes: [],
+    supplierId: null,
+    images: [],
+    publicPriceCents: null,
+    serialized: false,
+    notes: null,
+    createdAt: 1,
+    archivedAt: null,
+    ...extra,
+  };
+}
+
+function post(path: string, uid: string, body: Record<string, unknown>, workspaceId = WID) {
+  return authedRequest(`http://localhost${path}`, { uid, body: { workspaceId, ...body } });
+}
+
+/** 5 cables a $100 y una laptop a $4,500 recibidos en la principal. */
+async function seedStock() {
+  const response = await createOrder(
+    post("/api/inventory/purchase-orders", "primo", {
+      order: {
+        supplierId: null,
+        purchasedAt: 1,
+        totalPaidCents: 500000,
+        lines: [
+          { kind: "item", productId: "cable", qty: 5, unitCostCents: 10000 },
+          { kind: "item", productId: "laptop", qty: 1, unitCostCents: 450000 },
+        ],
+      },
+    }),
+  );
+  const { orderId } = await response.json();
+  const lines = firestore.raw(`${W}/purchaseOrders/${orderId}`)?.lines as Array<{ lineId: string }>;
+  await receive(
+    post("/api/inventory/receive", "primo", {
+      orderId,
+      lineId: lines[0].lineId,
+      condition: "good",
+      qty: 5,
+    }),
+  );
+  const unit = await receive(
+    post("/api/inventory/receive", "primo", {
+      orderId,
+      lineId: lines[1].lineId,
+      condition: "good",
+      serial: "5CD1",
+    }),
+  );
+  return { unitId: (await unit.json()).unitId as string };
+}
+
+const listing = (productId: string, loc = "main") =>
+  firestore.raw(`publicListings/${WID}__${loc}__${productId}`) ?? {};
+
+function store(uid: string, extra: Record<string, unknown> = {}) {
+  return saveStorefront(
+    post("/api/storefront", uid, {
+      storefront: {
+        locationId: "main",
+        title: "Charly Celulares",
+        isOpen: true,
+        whatsapp: "5512345678",
+        message: null,
+        publishMode: "all",
+        items: { cable: { published: true, priceCents: 12000 } },
+        ...extra,
+      },
+    }),
+  );
+}
+
+function sell(qty: number, extra: Record<string, unknown> = {}) {
+  return createSale(
+    post("/api/sales", "vendedor", {
+      sale: {
+        locationId: "main",
+        origin: "quick",
+        customerId: null,
+        lines: [{ productId: "cable", condition: "good", qty, unitIds: [], unitPriceCents: 15000 }],
+        paidCents: qty * 15000,
+        method: "cash",
+        ...extra,
+      },
+    }),
+  );
+}
+
+beforeEach(() => {
+  firestore = new FakeAdminFirestore();
+  state.firestore = firestore;
+  for (const uid of [WID, "primo", "vendedor", "tiaadmin"]) {
+    firestore.seed(`users/${uid}`, { roles: [], status: "active", displayName: uid });
+  }
+  firestore.seed(W, { status: "active", name: "Charly", ownerId: WID, username: "cdr" });
+  firestore.seed("usernames/cdr", { ownerId: WID });
+  firestore.seed(`${W}/members/primo`, member({ main: "admin" }));
+  firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
+  firestore.seed(`${W}/members/tiaadmin`, member({ tia: "admin" }));
+  for (const id of ["tia", "papas"]) {
+    firestore.seed(`${W}/branches/${id}`, {
+      name: id === "tia" ? "Tía" : "Papás",
+      status: "active",
+      defaultPaymentMode: "consignment",
+      archivedAt: null,
+    });
+  }
+  firestore.seed(`${W}/products/laptop`, product("Laptop HP", { serialized: true }));
+  firestore.seed(`${W}/products/cable`, product("Cable", { publicPriceCents: 20000 }));
+  firestore.seed(`${W}/customers/oficina`, {
+    name: "Oficina Norte",
+    phone: null,
+    locationId: "main",
+    archivedAt: null,
+  });
+  firestore.seed(`${W}/tickets/t1`, {
+    storefrontId: `${WID}__main`,
+    locationId: "main",
+    status: "delivered",
+    customerName: "Lupita",
+    customerPhone: "5512345678",
+    note: null,
+    lines: [{ productId: "cable", name: "Cable", qty: 2, priceCents: 12000 }],
+    totalCents: 24000,
+    createdAt: 1,
+  });
+});
+
+describe("configurar y armar la vitrina", () => {
+  it("el admin abre su tienda; sale lo que hay con su precio de vitrina", async () => {
+    await seedStock();
+    expect((await store("vendedor")).status).toBe(403);
+    expect((await store("primo")).status).toBe(200);
+    expect(listing("cable")).toMatchObject({
+      qty: 5,
+      priceCents: 12000,
+      publicPriceCents: 20000,
+      published: true,
+    });
+    expect(listing("laptop").qty).toBe(1);
+    expect(listing("laptop").costCents).toBeUndefined();
+
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    expect(found?.storefront.title).toBe("Charly Celulares");
+    expect(found?.businessName).toBe("Charly");
+    const visible = await loadListings(firestore as never, found!.storefront);
+    expect(visible.map((row) => row.productId).sort()).toEqual(["cable", "laptop"]);
+  });
+
+  it("modo elegir sólo publica lo marcado; tras vender, la vitrina se pone al día", async () => {
+    await seedStock();
+    await store("primo", { publishMode: "selected" });
+    expect(listing("cable").published).toBe(true);
+    expect(listing("laptop").published).toBe(false);
+
+    await sell(2);
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    await refreshListings(firestore as never, found!.storefront);
+    expect(listing("cable").qty).toBe(3);
+  });
+
+  it("cada punto pide su dirección única", async () => {
+    const branch = (uid: string, locationId: string, branchSlug: string | null) =>
+      saveStorefront(
+        post("/api/storefront", uid, {
+          storefront: {
+            locationId,
+            branchSlug,
+            title: "Tienda",
+            isOpen: true,
+            whatsapp: null,
+            message: null,
+            publishMode: "all",
+            items: {},
+          },
+        }),
+      );
+    expect((await branch("tiaadmin", "tia", null)).status).toBe(400);
+    expect((await branch("tiaadmin", "tia", "tia-charly")).status).toBe(200);
+    expect((await branch("tiaadmin", "papas", "x-y")).status).toBe(403);
+    expect((await branch(WID, "papas", "tia-charly")).status).toBe(409);
+    expect((await resolvePublicStore(firestore as never, "cdr", "tia-charly"))?.locationName).toBe(
+      "Tía",
+    );
+    expect(await resolvePublicStore(firestore as never, "cdr", "nada")).toBeNull();
+  });
+});
+
+describe("ticket → venta o cotización", () => {
+  it("la venta del ticket queda ligada una sola vez", async () => {
+    await seedStock();
+    const response = await sell(2, { ticketId: "t1" });
+    expect(response.status).toBe(201);
+    const { saleId } = await response.json();
+    expect(firestore.raw(`${W}/sales/${saleId}`)?.origin).toBe("ticket");
+    expect(firestore.raw(`${W}/sales/${saleId}`)?.originId).toBe("t1");
+    expect(firestore.raw(`${W}/tickets/t1`)?.saleId).toBe(saleId);
+    expect((await sell(1, { ticketId: "t1" })).status).toBe(409);
+  });
+
+  it("convertir a cotización liga el ticket", async () => {
+    const response = await createQuotation(
+      post("/api/quotations", "vendedor", {
+        quotation: {
+          locationId: "main",
+          customerId: "oficina",
+          lines: [
+            { kind: "product", productId: "cable", condition: "good", qty: 2, unitPriceCents: 1 },
+          ],
+          discountCents: 0,
+          discountReason: null,
+          validDays: 15,
+          terms: null,
+          notes: null,
+          ticketId: "t1",
+        },
+      }),
+    );
+    expect(response.status).toBe(201);
+    const { quotationId } = await response.json();
+    expect(firestore.raw(`${W}/tickets/t1`)?.quotationId).toBe(quotationId);
+    expect(firestore.raw(`${W}/quotations/${quotationId}`)?.ticketId).toBe("t1");
+  });
+});

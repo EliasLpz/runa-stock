@@ -12,6 +12,7 @@ import {
   type Quotation,
   type QuotationInput,
 } from "@/entities/quotation";
+import type { Ticket } from "@/entities/ticket";
 import { useSellData } from "@/features/sales";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -40,11 +41,14 @@ import {
  */
 export function QuotationEditor({
   quotation,
+  ticket = null,
   customersHref,
   onSaved,
 }: {
   /** Borrador a editar; sin él, uno nuevo. */
   quotation?: Quotation;
+  /** Ticket de la tienda que se convierte en cotización (D-12.3): sugiere sus líneas. */
+  ticket?: Ticket | null;
   customersHref: string;
   onSaved: (quotationId: string) => void;
 }) {
@@ -52,7 +56,18 @@ export function QuotationEditor({
   const { workspaceId, access, context, customers } = useSellData(true);
   const refOf = (productId: string) => context.price(productId).refCents;
   const [lines, setLines] = useState<EditorLine[]>(() =>
-    quotation ? fromQuotation(quotation, refOf) : [],
+    quotation
+      ? fromQuotation(quotation, refOf)
+      : (ticket?.lines ?? []).map((line) => ({
+          key: newKey(),
+          kind: "product" as const,
+          productId: line.productId,
+          name: line.name,
+          condition: "good" as const,
+          qty: String(line.qty),
+          price: centsToInput(line.priceCents),
+          refPriceCents: null,
+        })),
   );
   const [customerId, setCustomerId] = useState<string | null>(quotation?.customerId ?? null);
   const [discount, setDiscount] = useState(
@@ -140,6 +155,7 @@ export function QuotationEditor({
       validDays: days,
       terms: terms.trim() || null,
       notes: notes.trim() || null,
+      ...(!quotation && ticket && !ticket.quotationId ? { ticketId: ticket.id } : {}),
     };
   }
 

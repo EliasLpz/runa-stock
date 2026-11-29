@@ -118,3 +118,19 @@ el debug token en `.env.local` para `npm run dev`.
       ve "Cuentas".
 - [ ] Reportes: ganancia del punto, de la bodega (con costo sólo para el admin), inventario por
       ubicación, merma por proveedor y ventas por vendedor; cambiar el periodo y bajar cada CSV.
+
+## Fase 12 · Tienda y tickets
+
+- [ ] Como admin de la principal, en "Tienda en línea": abrirla, poner WhatsApp y mensaje, cambiar
+      el precio de vitrina de un producto y guardar. Abrir `/{bodega}` en una ventana privada: se
+      ve lo que hay (sin costos), con el público tachado si es mayor.
+- [ ] Vender una pieza en el panel y recargar la tienda: la existencia baja sola.
+- [ ] Modo "sólo lo que yo elija": desmarcar un producto y confirmar que desaparece.
+- [ ] Desde la ventana privada: agregar al pedido, mandarlo con nombre y teléfono; abre el
+      seguimiento. Cerrar la tienda y confirmar que ya no deja pedir.
+- [ ] En "Tickets": arrastrar el ticket a "Preparando" y "Listo" (en el teléfono, con "Mover a");
+      entregarlo con "Entregar y registrar venta", cargar sus productos y cobrar. El ticket muestra
+      "Ver venta" y la venta dice "Ticket".
+- [ ] Otro ticket → "A cotización": abre la cotización con sus líneas; al guardarla queda ligada.
+- [ ] Tienda de un punto con su dirección (`/{bodega}/p/{dirección}`); su gente sólo ve sus
+      tickets y la principal ve todos. Operaciones ve el tablero pero no mueve.

@@ -3,14 +3,18 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCurrentWorkspaceSlug } from "@/entities/session";
+import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
+import { ticketCode, useTicket } from "@/entities/ticket";
 import { useSaleAccess } from "@/entities/team";
 import { QuotationEditor } from "@/features/quotations";
 import { Button } from "@/shared/ui/button";
+import { Skeleton } from "@/shared/ui/skeleton";
 
 /** Cotización nueva en la ubicación activa. */
-export function NewQuotationPanel() {
+export function NewQuotationPanel({ ticketId = null }: { ticketId?: string | null }) {
   const slug = useCurrentWorkspaceSlug();
+  const workspaceId = useCurrentWorkspaceId();
+  const { ticket, isLoading } = useTicket(ticketId ? workspaceId : null, ticketId);
   const router = useRouter();
   const access = useSaleAccess();
   return (
@@ -23,12 +27,27 @@ export function NewQuotationPanel() {
       </Button>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Nueva cotización</h1>
-        <p className="text-sm text-muted-foreground">{access.locationName}</p>
+        <p className="text-sm text-muted-foreground">
+          {access.locationName}
+          {ticket && (
+            <>
+              {" "}
+              · del ticket <span className="font-mono">{ticketCode(ticket.id)}</span> (
+              {ticket.customerName}, {ticket.customerPhone})
+            </>
+          )}
+        </p>
       </div>
-      <QuotationEditor
-        customersHref={`/${slug}/clientes`}
-        onSaved={(quotationId) => router.push(`/${slug}/cotizaciones/${quotationId}`)}
-      />
+      {ticketId && isLoading ? (
+        <Skeleton className="h-60 w-full" />
+      ) : (
+        <QuotationEditor
+          key={ticket?.id ?? "nueva"}
+          ticket={ticket}
+          customersHref={`/${slug}/clientes`}
+          onSaved={(quotationId) => router.push(`/${slug}/cotizaciones/${quotationId}`)}
+        />
+      )}
     </div>
   );
 }

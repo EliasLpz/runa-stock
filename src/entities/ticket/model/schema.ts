@@ -1,0 +1,87 @@
+import { z } from "zod";
+
+/**
+ * Tickets de la tienda (§7, D-12.2, D-12.3): el cliente lo levanta sin cuenta (reglas validan el
+ * alta), el equipo lo mueve en el tablero y, al entregarlo, se ofrece registrar la venta. El ticket
+ * sugiere la venta, no la genera. Entregado y cancelado son terminales (también en reglas).
+ */
+export const TICKET_STATUSES = ["new", "in_progress", "ready", "delivered", "cancelled"] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
+  new: "Nuevo",
+  in_progress: "Preparando",
+  ready: "Listo para entregar",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+/** Lo que ve el cliente en el seguimiento. */
+export const TICKET_PUBLIC_LABELS: Record<TicketStatus, string> = {
+  new: "Recibimos tu pedido",
+  in_progress: "Lo estamos preparando",
+  ready: "Listo: pasa por él",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+export const TERMINAL_TICKET_STATUSES: TicketStatus[] = ["delivered", "cancelled"];
+
+export const MAX_TICKET_LINES = 30;
+
+export const ticketLineSchema = z.object({
+  productId: z.string(),
+  name: z.string(),
+  qty: z.number().int(),
+  /** Precio de vitrina al pedir (orientativo: la venta se cobra aparte). */
+  priceCents: z.number().int().nullable(),
+});
+export type TicketLine = z.infer<typeof ticketLineSchema>;
+
+export const ticketSchema = z.object({
+  id: z.string(),
+  storefrontId: z.string(),
+  locationId: z.string(),
+  status: z.enum(TICKET_STATUSES),
+  customerName: z.string(),
+  customerPhone: z.string(),
+  note: z.string().nullable(),
+  lines: z.array(ticketLineSchema),
+  totalCents: z.number().int(),
+  createdAt: z.number(),
+  updatedAt: z.number().nullable().optional(),
+  updatedByName: z.string().nullable().optional(),
+  staffNote: z.string().nullable().optional(),
+  saleId: z.string().nullable().optional(),
+  quotationId: z.string().nullable().optional(),
+});
+export type Ticket = z.infer<typeof ticketSchema>;
+
+/** Lo que captura el cliente en la tienda. */
+export const ticketInputSchema = z.object({
+  customerName: z.string().trim().min(2, "Escribe tu nombre").max(80),
+  customerPhone: z
+    .string()
+    .trim()
+    .regex(/^[\d\s()+-]{7,20}$/, "Escribe un teléfono válido"),
+  note: z
+    .string()
+    .trim()
+    .max(500)
+    .transform((value) => (value ? value : null)),
+});
+export type TicketInput = z.infer<typeof ticketInputSchema>;
+
+/** Folio corto para hablar del ticket (sale del id, no hay contador en el alta anónima). */
+export function ticketCode(id: string): string {
+  return `T-${id.slice(0, 6).toUpperCase()}`;
+}
+
+export function ticketTotalCents(lines: Array<Pick<TicketLine, "qty" | "priceCents">>): number {
+  return lines.reduce((sum, line) => sum + line.qty * (line.priceCents ?? 0), 0);
+}
+
+/** A dónde puede pasar un ticket (los terminales no se mueven). */
+export function canMoveTicket(from: TicketStatus, to: TicketStatus): boolean {
+  return from !== to && !TERMINAL_TICKET_STATUSES.includes(from);
+}

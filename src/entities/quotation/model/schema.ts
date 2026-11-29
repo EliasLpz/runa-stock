@@ -66,6 +66,8 @@ export const quotationSchema = z.object({
   payments: z.array(salePaymentSchema),
   saleId: z.string().nullable(),
   saleFolio: z.string().nullable(),
+  /** Ticket de la tienda del que salió (D-12.3). */
+  ticketId: z.string().nullable().default(null),
   createdBy: z.string(),
   createdByName: z.string().nullable(),
   createdAt: z.number(),
@@ -123,6 +125,8 @@ export const quotationInputSchema = z
     validDays: z.number().int().min(1).max(365),
     terms: optionalText(2000),
     notes: optionalText(500),
+    /** Sólo al crearla: el ticket de la tienda que se convierte en cotización. */
+    ticketId: z.string().min(1).max(128).optional(),
   })
   .refine((input) => input.discountCents === 0 || input.discountReason !== null, {
     message: "El descuento lleva motivo",

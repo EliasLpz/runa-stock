@@ -117,6 +117,28 @@ service cloud.firestore {
     }
 
     // Clientes: quien vende en esa ubicación (admin o ventas).
+    // Fase 12. Alta anónima de un ticket: forma exacta, tienda abierta y bodega activa.
+    function isValidNewTicket(wid, data) {
+      return data.keys().hasOnly(['storefrontId', 'locationId', 'status', 'customerName',
+          'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
+        && data.keys().hasAll(['storefrontId', 'locationId', 'status', 'customerName',
+          'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
+        && data.status == 'new'
+        && data.locationId is string
+        && data.storefrontId == wid + '__' + data.locationId
+        && data.customerName is string && data.customerName.size() >= 2
+        && data.customerName.size() <= 80
+        && data.customerPhone is string && data.customerPhone.size() >= 7
+        && data.customerPhone.size() <= 20
+        && (data.note == null || (data.note is string && data.note.size() <= 500))
+        && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 30
+        && data.totalCents is int && data.totalCents >= 0
+        && data.createdAt == request.time
+        && get(/databases/$(database)/documents/workspaces/$(wid)).data.status == 'active'
+        && get(/databases/$(database)/documents/storefronts/$(data.storefrontId)).data.isOpen
+          == true;
+    }
+
     function canSellAt(wid, loc) {
       return canUseWorkspace(wid) && roleAt(wid, loc) in ['admin', 'ventas'];
     }
@@ -457,6 +479,27 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Tickets de la tienda (Fase 12, D-12.2): el cliente los levanta sin cuenta si la tienda está
+      // abierta; los ve la gente de la ubicación y toda la principal; los mueve quien vende ahí o
+      // el admin de la principal. Entregado y cancelado no se mueven; la venta o cotización ligada
+      // la pone el servidor.
+      match /tickets/{ticketId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow create: if isValidNewTicket(wid, request.resource.data);
+        allow update: if (canSellAt(wid, resource.data.locationId) || isMainAdmin(wid))
+          && !(resource.data.status in ['delivered', 'cancelled'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt', 'updatedByName'])
+          && request.resource.data.status in ['new', 'in_progress', 'ready', 'delivered', 'cancelled']
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.updatedByName == null
+            || (request.resource.data.updatedByName is string
+              && request.resource.data.updatedByName.size() <= 120));
+        allow delete: if false;
+      }
+
       // Cuenta corriente (Fase 9, §9.2): la ve admin y ventas de la principal y el admin del punto
       // dueño. Libro inmutable y saldo denormalizado: sólo los escribe el servidor.
       function canReadLedger(wid, branchId) {
@@ -560,6 +603,18 @@ service cloud.firestore {
         || (isActiveUser() && resource.data.invitedBy == request.auth.uid);
       allow write: if false;
     }
+
+    // ------------------------------------------------------------------ tiendas (Fase 12)
+
+    // Configuración de la tienda de cada ubicación: la ve su gente; la escribe `/api/storefront`
+    // (que rehace la vitrina). Las páginas públicas la leen con el Admin SDK (D-12.5).
+    match /storefronts/{storefrontId} {
+      allow read: if isPlatformAdmin()
+        || canAccessLocation(resource.data.workspaceId, resource.data.locationId);
+      allow write: if false;
+    }
+
+    // `publicListings` no se abre: la vitrina sólo la lee el servidor (Admin SDK).
 
     // ------------------------------------------------------------------ appConfig
 
