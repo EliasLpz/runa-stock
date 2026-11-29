@@ -2,12 +2,17 @@
 
 import { LogoutButton } from "@/features/auth";
 import { LOCATION_ROLE_LABELS, useActiveLocation } from "@/entities/location";
-import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
+import {
+  useCurrentUserId,
+  useCurrentWorkspaceId,
+  useCurrentWorkspaceSlug,
+} from "@/entities/session";
 import { isPlatformAdmin, useUserProfile } from "@/entities/user";
 import { useWorkspace } from "@/entities/workspace";
 import { Badge } from "@/shared/ui/badge";
 import { BrandMark } from "@/shared/ui/brand-mark";
 import { LocationSwitcher } from "./LocationSwitcher";
+import { ModuleHelpButton } from "./ModuleHelpButton";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 /** Rol con el que se ve la ubicación activa: dueño, super admin o el rol de `members.access`. */
@@ -26,6 +31,7 @@ export function Topbar() {
   const workspaceId = useCurrentWorkspaceId();
   const { workspace } = useWorkspace(workspaceId);
   const roleLabel = useRoleLabel();
+  const slug = useCurrentWorkspaceSlug();
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/95 px-3 backdrop-blur md:px-6">
@@ -39,6 +45,7 @@ export function Topbar() {
         )}
       </div>
       <div className="flex min-w-0 items-center gap-1">
+        <ModuleHelpButton slug={slug} />
         <LocationSwitcher />
         <div className="md:hidden">
           <LogoutButton collapsed />

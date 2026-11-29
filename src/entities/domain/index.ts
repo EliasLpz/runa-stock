@@ -1,5 +1,5 @@
 export { createDomain, subscribeDomains, updateDomain } from "./api/domains";
-export { useDomains } from "./lib/useDomains";
+export { useDomains, useWorkspaceDomains } from "./lib/useDomains";
 export {
   checklistComplete,
   DOMAIN_CHECKLIST,

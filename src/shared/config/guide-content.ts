@@ -323,3 +323,33 @@ export const GUIDE_MODULES: GuideModule[] = [
 export function guideModule(slug: string): GuideModule | null {
   return GUIDE_MODULES.find((entry) => entry.slug === slug) ?? null;
 }
+
+/**
+ * Qué página de la guía explica cada pantalla del panel (primer segmento después de
+ * `/{bodega}/`). Lo usa el botón de ayuda del encabezado; una pantalla sin entrada no lo muestra.
+ */
+const GUIDE_BY_SCREEN: Record<string, string> = {
+  inicio: "primeros-pasos",
+  puntos: "primeros-pasos",
+  equipo: "primeros-pasos",
+  catalogo: "catalogo",
+  proveedores: "catalogo",
+  compras: "compras",
+  inventario: "inventario",
+  existencias: "inventario",
+  reparaciones: "inventario",
+  asignaciones: "asignaciones",
+  ventas: "ventas",
+  cotizaciones: "cotizaciones",
+  cuentas: "cuentas",
+  reportes: "reportes",
+  solicitudes: "solicitudes",
+  tienda: "tienda",
+  tickets: "tienda",
+  marca: "marca",
+};
+
+export function guideForScreen(screen: string | undefined): GuideModule | null {
+  const slug = screen ? GUIDE_BY_SCREEN[screen] : undefined;
+  return slug ? guideModule(slug) : null;
+}

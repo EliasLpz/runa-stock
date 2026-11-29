@@ -678,10 +678,13 @@ service cloud.firestore {
 
     // ------------------------------------------------------------------ domains (Fase 14)
 
-    // Dominio propio → bodega. Sólo el super admin lo ve y lo edita (el ruteo lo lee con el Admin
-    // SDK en `src/proxy.ts`). Se apaga con `status: 'disabled'`, no se borra.
+    // Dominio propio → bodega. Sólo el super admin lo edita (el ruteo lo lee con el Admin SDK en
+    // `src/proxy.ts`). La gente de la bodega ve sus dominios activos, para copiar el enlace de su
+    // tienda (Ajustes 2): el nombre de un dominio no es secreto, cualquiera lo ve en el navegador.
+    // Se apaga con `status: 'disabled'`, no se borra.
     match /domains/{hostname} {
-      allow read: if isPlatformAdmin();
+      allow read: if isPlatformAdmin()
+        || (resource.data.status == 'active' && canUseWorkspace(resource.data.workspaceId));
       allow create, update: if isPlatformAdmin()
         && hostname.matches('^[a-z0-9][a-z0-9.-]*[a-z0-9]$')
         && request.resource.data.keys().hasOnly([

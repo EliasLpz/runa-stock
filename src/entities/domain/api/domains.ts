@@ -4,6 +4,8 @@ import {
   onSnapshot,
   setDoc,
   updateDoc,
+  query,
+  where,
   type Unsubscribe,
 } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
@@ -28,6 +30,23 @@ export function subscribeDomains(
           .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
           .sort((a, b) => a.hostname.localeCompare(b.hostname)),
       ),
+    onError,
+  );
+}
+
+/** Dominios activos de una bodega: los lee su propia gente para copiar el enlace de la tienda. */
+export function subscribeWorkspaceDomains(
+  workspaceId: string,
+  onChange: (hostnames: string[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(
+      collection(firestore, "domains"),
+      where("workspaceId", "==", workspaceId),
+      where("status", "==", "active"),
+    ),
+    (snapshot) => onChange(snapshot.docs.map((document) => document.id).sort()),
     onError,
   );
 }

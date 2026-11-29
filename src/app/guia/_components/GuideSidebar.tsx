@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/shared/lib/utils";
-import { GUIDE_MODULES } from "../_content";
+import { GUIDE_MODULES } from "@/shared/config/guide-content";
 
 const ITEMS = [
   { href: "/guia", label: "Introducción", number: null },

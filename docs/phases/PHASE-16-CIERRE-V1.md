@@ -32,7 +32,7 @@
   (pedido anónimo en la tienda → Entregar y registrar venta → la venta queda ligada al ticket).
 - **Arreglo que salió de los e2e:** "Cargar sus productos" (venta desde un ticket) se podía tocar
   antes de que llegaran las existencias y no cargaba nada; ahora espera a tenerlas.
-- **Guía:** `/guia` y `/guia/{modulo}` (12 módulos, contenido en `src/app/guia/_content.ts`),
+- **Guía:** `/guia` y `/guia/{modulo}` (12 módulos, contenido en `src/shared/config/guide-content.ts`),
   enlazada desde la landing y la navegación del panel. `guia` y `ayuda` quedan reservados como
   username y `/guia` no se reescribe en dominios propios.
 - **Legales:** términos con tienda en línea, dominio propio, uso aceptable, baja y ley aplicable;

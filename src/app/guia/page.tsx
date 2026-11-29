@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/shared/ui/button";
-import { GUIDE_MODULES } from "./_content";
+import { GUIDE_MODULES } from "@/shared/config/guide-content";
 
 export const metadata: Metadata = {
   title: "Guía de uso",

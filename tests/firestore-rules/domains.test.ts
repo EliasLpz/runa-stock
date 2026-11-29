@@ -3,17 +3,28 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { asAnon, asUser, createRulesTestEnv, seedDoc, userDoc, workspaceDoc } from "./helpers";
 
-/** Fase 14 · `domains/{hostname}`: sólo el super admin, con forma validada; no se borra. */
+/** Fase 14 · `domains/{hostname}`: lo escribe sólo el super admin, con forma validada; no se
+ * borra. Desde Ajustes 2 la bodega lee sus dominios activos (para copiar el enlace de su tienda). */
 describe("Fase 14 · dominios propios", () => {
   let env: RulesTestEnvironment;
 
   const domain = (overrides: Record<string, unknown> = {}) => ({
     hostname: "cdr.com",
-    workspaceId: "charly",
+    workspaceId: "dueno",
     status: "pending",
     checklist: { appHosting: false, authDomain: false, recaptcha: false },
     note: null,
@@ -25,8 +36,9 @@ describe("Fase 14 · dominios propios", () => {
   beforeAll(async () => {
     env = await createRulesTestEnv();
     await seedDoc(env, "users/elias", userDoc("elias", { roles: ["admin"] }));
-    await seedDoc(env, "users/charly", userDoc("charly"));
-    await seedDoc(env, "workspaces/charly", workspaceDoc("charly", { status: "active" }));
+    await seedDoc(env, "users/dueno", userDoc("dueno"));
+    await seedDoc(env, "users/otro", userDoc("otro"));
+    await seedDoc(env, "workspaces/dueno", workspaceDoc("dueno", { status: "active" }));
   });
   afterAll(async () => {
     await env.clearFirestore();
@@ -60,11 +72,26 @@ describe("Fase 14 · dominios propios", () => {
     await assertFails(updateDoc(doc(db, "domains/cdr.com"), { workspaceId: "elias" }));
   });
 
-  it("nadie más lo lee ni lo escribe, ni el dueño de la bodega", async () => {
-    await assertFails(getDoc(doc(asUser(env, "charly"), "domains/cdr.com")));
-    await assertFails(
-      setDoc(doc(asUser(env, "charly"), "domains/w.com"), domain({ hostname: "w.com" })),
+  it("la bodega lee sus dominios activos y nada más; nadie más escribe", async () => {
+    const owner = asUser(env, "dueno");
+    await assertSucceeds(getDoc(doc(owner, "domains/cdr.com")));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(owner, "domains"),
+          where("workspaceId", "==", "dueno"),
+          where("status", "==", "active"),
+        ),
+      ),
     );
+    // Uno que sigue configurándose no se enseña: todavía no sirve.
+    await assertSucceeds(
+      setDoc(doc(asUser(env, "elias"), "domains/nuevo.com"), domain({ hostname: "nuevo.com" })),
+    );
+    await assertFails(getDoc(doc(owner, "domains/nuevo.com")));
+    await assertFails(getDocs(collection(owner, "domains")));
+    await assertFails(setDoc(doc(owner, "domains/w.com"), domain({ hostname: "w.com" })));
+    await assertFails(getDoc(doc(asUser(env, "otro"), "domains/cdr.com")));
     await assertFails(getDoc(doc(asAnon(env), "domains/cdr.com")));
   });
 });

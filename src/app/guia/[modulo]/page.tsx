@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
-import { GUIDE_MODULES, guideModule } from "../_content";
+import { GUIDE_MODULES, guideModule } from "@/shared/config/guide-content";
 
 export function generateStaticParams() {
   return GUIDE_MODULES.map((guide) => ({ modulo: guide.slug }));

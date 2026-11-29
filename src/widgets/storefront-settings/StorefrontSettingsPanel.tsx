@@ -5,6 +5,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { useStorefront } from "@/entities/storefront";
 import { StorefrontSettingsForm } from "@/features/storefront";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { StoreLinks } from "./StoreLinks";
 
 /** Tienda en línea de la ubicación activa: sólo su admin la configura (D-12.4). */
 export function StorefrontSettingsPanel() {
@@ -30,6 +31,9 @@ export function StorefrontSettingsPanel() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tienda en línea</h1>
         <p className="text-sm text-muted-foreground">{locationName}</p>
       </div>
+      {!isLoading && storefront && (
+        <StoreLinks workspaceId={workspaceId} workspaceSlug={slug} storefront={storefront} />
+      )}
       {isLoading ? (
         <Skeleton className="h-80 w-full" />
       ) : (

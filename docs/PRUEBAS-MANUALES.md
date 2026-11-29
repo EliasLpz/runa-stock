@@ -298,3 +298,12 @@ Inicio y catálogo:
       bodega. Con rol de ventas no aparece la ganancia.
 - [ ] Catálogo: en cada fila, lápiz (edita sin salir de la tabla, conserva las fotos), duplicar
       (pregunta y dice el nombre de la copia: "X (copia)", "X (copia 2)") y archivar (pregunta).
+
+Tienda y ayuda:
+
+- [ ] Tienda en línea: arriba aparecen los enlaces de la tienda (el de la plataforma y, si tienes
+      dominio propio activo, el de tu dominio) con botón de copiar y de abrir. En un punto, los
+      dos llevan a `/p/{dirección-del-punto}`.
+- [ ] Botón "?" en el encabezado de cada módulo: abre la explicación de esa pantalla con su
+      captura (en el teléfono como cajón) y un botón para abrirla en la guía.
+- [ ] **Requiere desplegar `firestore.rules`**: la bodega ya puede leer sus dominios activos.

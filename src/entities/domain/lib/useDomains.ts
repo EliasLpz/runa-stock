@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { logger } from "@/shared/lib/logger";
-import { subscribeDomains } from "../api/domains";
+import { useSubscription } from "@/shared/hooks/useSubscription";
+import { subscribeDomains, subscribeWorkspaceDomains } from "../api/domains";
 import type { Domain } from "../model/schema";
 
 export function useDomains() {
@@ -25,4 +26,17 @@ export function useDomains() {
   }, []);
 
   return { domains, isLoading, error };
+}
+
+const NO_HOSTS: string[] = [];
+
+/** Dominios propios activos de la bodega (`null` = no consultar). */
+export function useWorkspaceDomains(workspaceId: string | null) {
+  const { data } = useSubscription(
+    workspaceId ? `domains?workspace=${workspaceId}` : null,
+    (onChange, onError) => subscribeWorkspaceDomains(workspaceId ?? "", onChange, onError),
+    NO_HOSTS,
+    "useWorkspaceDomains",
+  );
+  return data;
 }
