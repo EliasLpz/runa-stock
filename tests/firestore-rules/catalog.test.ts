@@ -3,16 +3,7 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  setDoc,
-  updateDoc,
-  where,
-} from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 import { asUser, createRulesTestEnv, seedDoc, userDoc, workspaceDoc } from "./helpers";
 
@@ -59,24 +50,10 @@ function product(uid: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function customer(uid: string, locationId: string, overrides: Record<string, unknown> = {}) {
-  return {
-    name: "Don Pepe",
-    phone: "5512345678",
-    email: null,
-    notes: null,
-    locationId,
-    createdAt: 1,
-    createdBy: uid,
-    archivedAt: null,
-    ...overrides,
-  };
-}
-
 const PRODUCT = `workspaces/${WID}/products/p1`;
 const PRICING = `workspaces/${WID}/productPricing/p1`;
 
-describe("Fase 3 · catálogo y clientes", () => {
+describe("Fase 3 · catálogo", () => {
   let env: RulesTestEnvironment;
 
   beforeAll(async () => {
@@ -221,111 +198,6 @@ describe("Fase 3 · catálogo y clientes", () => {
         member("mama", { papas: "ventas" }, { workspaceStatus: "suspended" }),
       );
       await assertFails(getDoc(doc(asUser(env, "mama"), PRODUCT)));
-    });
-  });
-
-  describe("proveedores", () => {
-    const supplier = {
-      name: "Steren",
-      type: "vendor",
-      contact: null,
-      notes: null,
-      createdAt: 1,
-      archivedAt: null,
-    };
-
-    it("la principal los ve; un punto no", async () => {
-      await seedDoc(env, `workspaces/${WID}/suppliers/s1`, supplier);
-      await assertSucceeds(getDoc(doc(asUser(env, "vendedor"), `workspaces/${WID}/suppliers/s1`)));
-      await assertFails(getDoc(doc(asUser(env, "mama"), `workspaces/${WID}/suppliers/s1`)));
-    });
-
-    it("admin y operaciones de la principal los dan de alta con tipo válido", async () => {
-      await assertSucceeds(
-        setDoc(doc(asUser(env, "ops"), `workspaces/${WID}/suppliers/s2`), supplier),
-      );
-      await assertFails(
-        setDoc(doc(asUser(env, "vendedor"), `workspaces/${WID}/suppliers/s3`), supplier),
-      );
-      await assertFails(
-        setDoc(doc(asUser(env, "primo"), `workspaces/${WID}/suppliers/s4`), {
-          ...supplier,
-          type: "otro",
-        }),
-      );
-    });
-
-    it("guardan teléfono, correo y dirección, con tope de tamaño", async () => {
-      const db = asUser(env, "ops");
-      const detailed = {
-        ...supplier,
-        contact: "Mostrador",
-        phone: "5512345678",
-        email: "ventas@proveedor.com",
-        address: "Calle 1 #23, Centro",
-      };
-      await assertSucceeds(setDoc(doc(db, `workspaces/${WID}/suppliers/s5`), detailed));
-      await assertFails(
-        setDoc(doc(db, `workspaces/${WID}/suppliers/s6`), {
-          ...detailed,
-          address: "x".repeat(201),
-        }),
-      );
-      await assertFails(
-        setDoc(doc(db, `workspaces/${WID}/suppliers/s7`), { ...detailed, rfc: "XAXX010101000" }),
-      );
-    });
-  });
-
-  describe("clientes por ubicación", () => {
-    it("dirección y descuento acordado: porcentaje entero de 0 a 100", async () => {
-      const db = asUser(env, "mama");
-      const path = (id: string) => doc(db, `workspaces/${WID}/customers/${id}`);
-      const base = customer("mama", "papas", { address: "Av. Siempre Viva 742" });
-      await assertSucceeds(
-        setDoc(path("d1"), { ...base, discountPct: 10, discountReason: "Cliente frecuente" }),
-      );
-      await assertSucceeds(
-        setDoc(path("d2"), { ...base, discountPct: null, discountReason: null }),
-      );
-      await assertFails(setDoc(path("d3"), { ...base, discountPct: 120 }));
-      await assertFails(setDoc(path("d4"), { ...base, discountPct: 12.5 }));
-      await assertFails(setDoc(path("d5"), { ...base, discountReason: "x".repeat(81) }));
-    });
-
-    it("la mamá da de alta y lista los clientes de su punto, no los de otro", async () => {
-      const db = asUser(env, "mama");
-      await assertSucceeds(
-        setDoc(doc(db, `workspaces/${WID}/customers/c1`), customer("mama", "papas")),
-      );
-      await assertFails(setDoc(doc(db, `workspaces/${WID}/customers/c2`), customer("mama", "tia")));
-      await assertSucceeds(
-        getDocs(
-          query(collection(db, `workspaces/${WID}/customers`), where("locationId", "==", "papas")),
-        ),
-      );
-      await assertFails(getDocs(collection(db, `workspaces/${WID}/customers`)));
-    });
-
-    it("operaciones de un punto no maneja clientes", async () => {
-      await assertFails(
-        setDoc(doc(asUser(env, "tia"), `workspaces/${WID}/customers/c3`), customer("tia", "tia")),
-      );
-    });
-
-    it("el admin de la principal ve todos los clientes; nadie cambia su ubicación", async () => {
-      await seedDoc(env, `workspaces/${WID}/customers/c1`, customer("mama", "papas"));
-      await assertSucceeds(
-        getDocs(collection(asUser(env, "primo"), `workspaces/${WID}/customers`)),
-      );
-      await assertSucceeds(
-        updateDoc(doc(asUser(env, "mama"), `workspaces/${WID}/customers/c1`), { name: "Pepe" }),
-      );
-      await assertFails(
-        updateDoc(doc(asUser(env, "mama"), `workspaces/${WID}/customers/c1`), {
-          locationId: "main",
-        }),
-      );
     });
   });
 });

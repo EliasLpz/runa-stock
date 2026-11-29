@@ -396,4 +396,22 @@ Directorio y contactos:
 - [ ] Condiciones guardadas con grupo (tiempos de entrega, pago, envíos, cambios y devoluciones,
       garantías y políticas, otras), agrupadas en la lista y en "Agregar guardada" de la
       cotización (con "Todas" por grupo).
-- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`).
+- [ ] Directorio con una sola ficha por persona: "Nueva ficha" con varios papeles a la vez (Cliente,
+      Proveedor, Encargado, Socio; sin marcar nada queda como contacto). La ficha sale con todas sus
+      insignias, se filtra por papel, se busca por teléfono con o sin espacios y pagina de 25 en 25.
+- [ ] Un cliente que además es encargado aparece en Clientes de su ubicación y en el selector de
+      encargado de un punto nuevo; editarlo en un lado se ve en el otro.
+- [ ] Clientes y Proveedores siguen igual para el día a día (alta, edición, archivar); lo que se da
+      de alta ahí aparece en el Directorio. Archivar una ficha con otros papeles avisa que la quita
+      de todo.
+- [ ] Quien vende en un punto sólo ve y da de alta los clientes de su punto; operaciones de la
+      principal ve y edita proveedores pero no los datos de cliente.
+- [ ] Venta, cotización, orden de compra y mandar a reparar siguen encontrando a su cliente,
+      proveedor o técnico.
+- [ ] Guía: página nueva "Directorio" (el "?" de Directorio, Clientes y Proveedores lleva ahí) y la
+      captura de Venta rápida en escritorio.
+- [ ] **Antes de probar con tus datos**: `npm run migrate:people` (simulacro) y luego
+      `npm run migrate:people -- --write`. Copia clientes, proveedores y contactos a `people` con el
+      mismo id; no borra nada y correrlo dos veces no duplica.
+- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`, y
+      la colección `people` del Directorio).

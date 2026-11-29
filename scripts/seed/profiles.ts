@@ -10,6 +10,7 @@ import {
   sell,
   writeCatalog,
   writeCustomers,
+  writePeople,
   writeTickets,
   type SeedContext,
   type SeedProduct,
@@ -105,14 +106,14 @@ const DEMO: SeedWorkspace = {
     {
       id: "centro",
       name: "Punto Centro",
-      contactName: "Ana",
+      contactName: "Ana Martínez",
       defaultPaymentMode: "credit",
       defaultMarkupPct: 20,
     },
     {
       id: "norte",
       name: "Punto Norte",
-      contactName: "Luis",
+      contactName: "Luis Herrera",
       defaultPaymentMode: "consignment",
       defaultMarkupPct: 15,
     },
@@ -154,6 +155,23 @@ export async function seedDemo(options: SeedOptions) {
       discountReason: "Cliente frecuente",
     },
     { id: "cliente-jorge", name: "Jorge Ruiz", phone: "5500000002", locationId: "centro" },
+  ]);
+  await writePeople(ctx, [
+    {
+      id: "encargada-ana",
+      name: "Ana Martínez",
+      phone: "5500000020",
+      manager: true,
+      notes: "Encargada de Punto Centro",
+    },
+    {
+      id: "encargado-luis",
+      name: "Luis Herrera",
+      phone: "5500000021",
+      manager: true,
+      customerLocationId: "main",
+      notes: "Encargado de Punto Norte; también nos compra",
+    },
   ]);
 
   // Orden por pieza: cables, cargadores, laptops y celulares con serie.

@@ -16,7 +16,7 @@ export function useCustomers(
 ) {
   const locationId = scope && "locationId" in scope ? scope.locationId : null;
   const key =
-    workspaceId && scope ? `workspaces/${workspaceId}/customers?${locationId ?? "*"}` : null;
+    workspaceId && scope ? `workspaces/${workspaceId}/people?customer:${locationId ?? "*"}` : null;
   const { data, isLoading, error } = useSubscription(
     key,
     (onChange, onError) => subscribeCustomers(workspaceId ?? "", locationId, onChange, onError),

@@ -31,7 +31,6 @@ const DEMO_SLUG = process.env.GUIDE_DEMO_SLUG || "seed-demo";
 const PASSWORD = process.env.SEED_PASSWORD ?? "";
 
 const DESKTOP = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844 };
 
 type Shot = {
   name: string;
@@ -71,8 +70,8 @@ const PRIVATE_SHOTS: Shot[] = [
     waitForSelector: PANEL,
     clickSelector: 'button[aria-label="Venta rápida"]',
     afterClickSelector: 'input[placeholder="Escanea código o serie"]',
-    viewport: PHONE,
   },
+  { name: "directorio", path: `/${DEMO_SLUG}/directorio`, waitForSelector: "text=Luis Herrera" },
   { name: "cuentas", path: `/${DEMO_SLUG}/cuentas`, waitForSelector: "text=Punto Centro" },
   {
     name: "rentabilidad",

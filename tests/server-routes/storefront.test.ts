@@ -153,10 +153,11 @@ beforeEach(() => {
   }
   firestore.seed(`${W}/products/laptop`, product("Laptop HP", { serialized: true }));
   firestore.seed(`${W}/products/cable`, product("Cable", { publicPriceCents: 20000 }));
-  firestore.seed(`${W}/customers/oficina`, {
+  firestore.seed(`${W}/people/oficina`, {
     name: "Oficina Norte",
     phone: null,
-    locationId: "main",
+    customer: true,
+    customerLocationId: "main",
     archivedAt: null,
   });
   firestore.seed(`${W}/tickets/t1`, {

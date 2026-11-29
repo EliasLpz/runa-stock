@@ -1,46 +1,55 @@
 import { z } from "zod";
+import {
+  personBaseInputSchema,
+  personRoles,
+  SUPPLIER_TYPES,
+  type Person,
+  type SupplierType,
+} from "@/entities/person";
 
-/** `vendor`: a quien se le compra (un mayorista, el de los lotes). `repair`: técnico al que se manda a
- * reparar (Fase 5 lo usa como ubicación `repair:{supplierId}`). */
-export const SUPPLIER_TYPES = ["vendor", "repair"] as const;
-export type SupplierType = (typeof SUPPLIER_TYPES)[number];
+export { SUPPLIER_TYPE_LABELS, SUPPLIER_TYPES } from "@/entities/person";
+export type { SupplierType } from "@/entities/person";
 
-export const SUPPLIER_TYPE_LABELS: Record<SupplierType, string> = {
-  vendor: "Proveedor",
-  repair: "Técnico / reparación",
+/** Proveedor o técnico: una ficha del Directorio con ese papel (Ajustes 3). */
+export type Supplier = {
+  id: string;
+  name: string;
+  type: SupplierType;
+  /** Persona con quien se trata. */
+  contact: string | null;
+  phone: string | null;
+  email: string | null;
+  /** Dónde está: para ir a recoger o mandar a reparar. */
+  address: string | null;
+  notes: string | null;
+  /** La ficha tiene además otro papel (cliente, encargado…): archivarla la quita de todo. */
+  hasOtherRoles: boolean;
+  createdAt: number;
+  updatedAt?: number | null;
+  archivedAt: number | null;
 };
 
-export const supplierSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(80),
-  type: z.enum(SUPPLIER_TYPES),
-  /** Persona con quien se trata. */
-  contact: z.string().max(120).nullable(),
-  phone: z.string().max(30).nullable().default(null),
-  email: z.string().max(120).nullable().default(null),
-  /** Dónde está: para ir a recoger o mandar a reparar. */
-  address: z.string().max(200).nullable().default(null),
-  notes: z.string().max(1000).nullable(),
-  createdAt: z.number(),
-  updatedAt: z.number().nullable().optional(),
-  archivedAt: z.number().nullable(),
-});
-export type Supplier = z.infer<typeof supplierSchema>;
+/** La vista de proveedor de una ficha, o `null` si la ficha no es proveedor. */
+export function toSupplier(person: Person): Supplier | null {
+  if (!person.supplier) return null;
+  return {
+    id: person.id,
+    name: person.name,
+    type: person.supplierType ?? "vendor",
+    contact: person.contactPerson,
+    phone: person.phone,
+    email: person.email,
+    address: person.address,
+    notes: person.notes,
+    hasOtherRoles: personRoles(person).length > 1,
+    createdAt: person.createdAt,
+    updatedAt: person.updatedAt,
+    archivedAt: person.archivedAt,
+  };
+}
 
-export const supplierInputSchema = z.object({
-  name: z.string().trim().min(1, "Ponle un nombre").max(80, "Máximo 80 caracteres"),
+export const supplierInputSchema = personBaseInputSchema.extend({
   type: z.enum(SUPPLIER_TYPES),
   contact: z.string().trim().max(120, "Máximo 120 caracteres"),
-  phone: z.string().trim().max(30, "Máximo 30 caracteres"),
-  email: z
-    .string()
-    .trim()
-    .max(120, "Máximo 120 caracteres")
-    .refine(
-      (value) => value === "" || z.string().email().safeParse(value).success,
-      "Correo inválido",
-    ),
-  address: z.string().trim().max(200, "Máximo 200 caracteres"),
-  notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
 });
 export type SupplierInput = z.infer<typeof supplierInputSchema>;

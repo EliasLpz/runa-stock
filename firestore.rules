@@ -337,31 +337,18 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Contactos (Ajustes 2): encargados, socios y demás gente con quien se trata que no es
-      // cliente ni proveedor. Los ve y edita el admin de la principal (el Directorio es suyo).
-      match /contacts/{contactId} {
-        allow read: if isPlatformAdmin() || isMainAdmin(wid);
-        allow create: if isMainAdmin(wid)
-          && isValidContact()
-          && request.resource.data.createdAt is int
-          && request.resource.data.get('archivedAt', null) == null;
-        allow update: if isMainAdmin(wid)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
-          && isValidContact();
-        allow delete: if false;
-      }
-
-      // Proveedores: los ve la gente de la bodega principal (un punto no necesita saber a quién
-      // se le compra); los editan admin y operaciones de la principal. Archivar, no borrar.
-      match /suppliers/{supplierId} {
-        allow read: if isPlatformAdmin() || canAccessLocation(wid, 'main');
-        allow create: if canEditCatalog(wid)
-          && isValidSupplier()
-          && request.resource.data.createdAt is int
-          && request.resource.data.get('archivedAt', null) == null;
-        allow update: if canEditCatalog(wid)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
-          && isValidSupplier();
+      // Directorio (Ajustes 3): una sola ficha por persona o negocio, con sus papeles como
+      // banderas (`customer`, `supplier`, `manager`, `partner`). El admin de la principal ve y
+      // edita todo. Además:
+      // - un cliente lo ve y edita quien vende en su ubicación (sólo sus datos de cliente);
+      // - un proveedor lo ve la gente de la principal y lo editan admin y operaciones (sólo sus
+      //   datos de proveedor). Un punto no necesita saber a quién se le compra.
+      // Cada pantalla consulta con igualdades sobre esas banderas para que la regla sea probable.
+      // Archivar, no borrar; archivar una ficha con otros papeles es cosa del admin.
+      match /people/{personId} {
+        allow read: if isPlatformAdmin() || canReadPerson(wid);
+        allow create: if canCreatePerson(wid);
+        allow update: if canUpdatePerson(wid);
         allow delete: if false;
       }
 
@@ -404,24 +391,6 @@ service cloud.firestore {
       match /productCosts/{productId} {
         allow read: if isPlatformAdmin() || isMainAdmin(wid);
         allow write: if false;
-      }
-
-      // Clientes por ubicación: los ve y edita quien vende ahí; el admin de la principal ve
-      // todos. La ubicación de alta no cambia.
-      match /customers/{customerId} {
-        allow read: if isPlatformAdmin()
-          || isMainAdmin(wid)
-          || canSellAt(wid, resource.data.locationId);
-        allow create: if canSellAt(wid, request.resource.data.locationId)
-          && isValidCustomer()
-          && request.resource.data.createdAt is int
-          && request.resource.data.get('createdBy', null) == request.auth.uid
-          && request.resource.data.get('archivedAt', null) == null;
-        allow update: if (isMainAdmin(wid) || canSellAt(wid, resource.data.locationId))
-          && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['locationId', 'createdAt', 'createdBy'])
-          && isValidCustomer();
-        allow delete: if false;
       }
 
       // `barcodeIndex/{code}` (D-3.3): lo lee y escribe sólo el servidor (unicidad del código).
@@ -660,39 +629,94 @@ service cloud.firestore {
         && isNullableTimestamp(data.get('archivedAt', null));
     }
 
-    function isValidContact() {
+    // Ficha del Directorio. Un cliente siempre trae su ubicación; un proveedor, su tipo.
+    function isValidPerson() {
       let data = request.resource.data;
       return data.keys().hasOnly([
-          'name', 'role', 'phone', 'email', 'address', 'notes', 'createdAt', 'updatedAt',
-          'archivedAt'])
+          'name', 'phone', 'email', 'address', 'notes', 'customer', 'customerLocationId',
+          'discountPct', 'discountReason', 'supplier', 'supplierType', 'contactPerson', 'manager',
+          'partner', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
+        && data.keys().hasAll(['name', 'customer', 'supplier', 'manager', 'partner', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1
-        && data.name.size() <= 80
-        && data.role in ['manager', 'partner', 'other']
+        && data.name.size() <= 120
         && isNullableString(data.get('phone', null), 30)
         && isNullableString(data.get('email', null), 120)
         && isNullableString(data.get('address', null), 200)
         && isNullableString(data.get('notes', null), 1000)
+        && data.customer is bool
+        && data.supplier is bool
+        && data.manager is bool
+        && data.partner is bool
+        && (data.customer == false
+          || (data.get('customerLocationId', null) is string
+            && data.customerLocationId.size() >= 1))
+        && isNullableString(data.get('customerLocationId', null), 128)
+        // Descuento acordado (Ajustes 2): porcentaje entero; es sugerencia, nunca se aplica solo.
+        && (data.get('discountPct', null) == null
+          || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
+        && isNullableString(data.get('discountReason', null), 80)
+        && (data.supplier == false || data.get('supplierType', null) in ['vendor', 'repair'])
+        && data.get('supplierType', null) in [null, 'vendor', 'repair']
+        && isNullableString(data.get('contactPerson', null), 120)
         && isNullableTimestamp(data.get('updatedAt', null))
         && isNullableTimestamp(data.get('archivedAt', null));
     }
 
-    function isValidSupplier() {
+    // La ficha tiene ese papel y ningún otro.
+    function isOnlyRole(data, role) {
+      return data.get(role, false) == true
+        && (role == 'customer' || data.get('customer', false) == false)
+        && (role == 'supplier' || data.get('supplier', false) == false)
+        && data.get('manager', false) == false
+        && data.get('partner', false) == false;
+    }
+
+    // Las tres reglas del Directorio calculan el rol de la principal una vez y validan la forma
+    // al final: es lo más caro y así no se pasa del tope de expresiones por petición.
+    function canReadPerson(wid) {
+      let data = resource.data;
+      let mainRole = roleAt(wid, 'main');
+      return canUseWorkspace(wid)
+        && (mainRole == 'admin'
+          || (data.get('supplier', false) == true && mainRole != null)
+          || (data.get('customer', false) == true
+            && roleAt(wid, data.get('customerLocationId', '')) in ['admin', 'ventas']));
+    }
+
+    function canCreatePerson(wid) {
       let data = request.resource.data;
-      return data.keys().hasOnly([
-          'name', 'type', 'contact', 'phone', 'email', 'address', 'notes', 'createdAt',
-          'updatedAt', 'archivedAt'])
-        && data.name is string
-        && data.name.size() >= 1
-        && data.name.size() <= 80
-        && data.type in ['vendor', 'repair']
-        && isNullableString(data.get('contact', null), 120)
-        && isNullableString(data.get('phone', null), 30)
-        && isNullableString(data.get('email', null), 120)
-        && isNullableString(data.get('address', null), 200)
-        && isNullableString(data.get('notes', null), 1000)
-        && isNullableTimestamp(data.get('updatedAt', null))
-        && isNullableTimestamp(data.get('archivedAt', null));
+      let mainRole = roleAt(wid, 'main');
+      return canUseWorkspace(wid)
+        && data.createdAt is int
+        && data.get('createdBy', null) == request.auth.uid
+        && data.get('archivedAt', null) == null
+        && (mainRole == 'admin'
+          || (isOnlyRole(data, 'customer')
+            && roleAt(wid, data.customerLocationId) in ['admin', 'ventas'])
+          || (isOnlyRole(data, 'supplier') && mainRole in ['admin', 'operaciones']))
+        && isValidPerson();
+    }
+
+    // Quien no es admin sólo toca los datos comunes y los de su papel, y archivar (o recuperar)
+    // una ficha que tiene otros papeles es cosa del admin.
+    function canUpdatePerson(wid) {
+      let before = resource.data;
+      let changed = request.resource.data.diff(before).affectedKeys();
+      let mainRole = roleAt(wid, 'main');
+      let common = ['name', 'phone', 'email', 'address', 'notes', 'updatedAt', 'archivedAt'];
+      return canUseWorkspace(wid)
+        && !changed.hasAny(['createdAt', 'createdBy'])
+        && (mainRole == 'admin'
+          || (before.get('customer', false) == true
+            && roleAt(wid, before.get('customerLocationId', '')) in ['admin', 'ventas']
+            && changed.hasOnly(common.concat(['discountPct', 'discountReason']))
+            && (!changed.hasAny(['archivedAt']) || isOnlyRole(before, 'customer')))
+          || (before.get('supplier', false) == true
+            && mainRole in ['admin', 'operaciones']
+            && changed.hasOnly(common.concat(['supplierType', 'contactPerson']))
+            && (!changed.hasAny(['archivedAt']) || isOnlyRole(before, 'supplier'))))
+        && isValidPerson();
     }
 
     function isValidProduct() {
@@ -718,27 +742,6 @@ service cloud.firestore {
         && data.get('onlineVisible', true) is bool
         && (data.get('publicPriceCents', null) == null
           || (data.publicPriceCents is int && data.publicPriceCents >= 0))
-        && isNullableTimestamp(data.get('updatedAt', null))
-        && isNullableTimestamp(data.get('archivedAt', null));
-    }
-
-    function isValidCustomer() {
-      let data = request.resource.data;
-      return data.keys().hasOnly([
-          'name', 'phone', 'email', 'address', 'discountPct', 'discountReason', 'notes',
-          'locationId', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
-        && data.name is string
-        && data.name.size() >= 1
-        && data.name.size() <= 120
-        && data.locationId is string
-        && isNullableString(data.get('phone', null), 30)
-        && isNullableString(data.get('email', null), 120)
-        && isNullableString(data.get('address', null), 200)
-        // Descuento acordado (Ajustes 2): porcentaje entero; es sugerencia, nunca se aplica solo.
-        && (data.get('discountPct', null) == null
-          || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
-        && isNullableString(data.get('discountReason', null), 80)
-        && isNullableString(data.get('notes', null), 1000)
         && isNullableTimestamp(data.get('updatedAt', null))
         && isNullableTimestamp(data.get('archivedAt', null));
     }

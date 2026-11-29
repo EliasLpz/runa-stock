@@ -14,6 +14,7 @@ import {
   type Supplier,
   type SupplierInput,
 } from "@/entities/supplier";
+import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import {
@@ -38,6 +39,7 @@ type SupplierFormDialogProps = {
 
 /** Alta o edición de un proveedor o técnico. */
 export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierFormDialogProps) {
+  const uid = useCurrentUserId();
   const [open, setOpen] = useState(false);
   const {
     register,
@@ -64,14 +66,14 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
         await updateSupplier(workspaceId, supplier.id, values);
         toast.success("Proveedor actualizado");
       } else {
-        await createSupplier(workspaceId, values);
+        await createSupplier(workspaceId, values, uid);
         toast.success("Proveedor creado");
         reset();
       }
       setOpen(false);
     } catch (error) {
       logger.firestoreError("SupplierFormDialog.onSubmit", error, {
-        path: `workspaces/${workspaceId}/suppliers`,
+        path: `workspaces/${workspaceId}/people`,
       });
       toast.error("No se pudo guardar el proveedor");
     }

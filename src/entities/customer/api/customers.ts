@@ -1,18 +1,22 @@
 import { where } from "firebase/firestore";
-import { createWorkspaceSubcollectionApi } from "@/shared/api/firestore";
-import { toNullableText } from "@/shared/lib/text";
-import { customerSchema, type Customer, type CustomerInput } from "../model/schema";
-
-const api = createWorkspaceSubcollectionApi<Record<string, unknown>>("customers");
+import {
+  basePersonDoc,
+  discountDoc,
+  NO_ROLES,
+  parsePerson,
+  peopleApi,
+  subscribePeople,
+} from "@/entities/person";
+import { toCustomer, type Customer, type CustomerInput } from "../model/schema";
 
 export function parseCustomer(id: string, data: Record<string, unknown>): Customer | null {
-  const parsed = customerSchema.safeParse({ ...data, id });
-  return parsed.success ? parsed.data : null;
+  const person = parsePerson(id, data);
+  return person ? toCustomer(person) : null;
 }
 
 /**
  * Clientes de una ubicación, o de todas con `locationId === null` (sólo el admin de la bodega
- * principal; las reglas rechazan la consulta sin filtro a cualquier otro rol).
+ * principal; las reglas rechazan la consulta sin filtro de ubicación a cualquier otro rol).
  */
 export function subscribeCustomers(
   workspaceId: string,
@@ -20,53 +24,49 @@ export function subscribeCustomers(
   onChange: (customers: Customer[]) => void,
   onError: (error: Error) => void,
 ): () => void {
-  const constraints = locationId ? [where("locationId", "==", locationId)] : [];
-  return api.subscribe(
+  const constraints = [
+    where("customer", "==", true),
+    ...(locationId ? [where("customerLocationId", "==", locationId)] : []),
+  ];
+  return subscribePeople(
     workspaceId,
-    (items) =>
+    constraints,
+    (people) =>
       onChange(
-        items
-          .map(({ id, ...data }) => parseCustomer(id, data))
-          .filter((customer): customer is Customer => customer !== null)
-          .sort((a, b) => a.name.localeCompare(b.name, "es")),
+        people.map(toCustomer).filter((customer): customer is Customer => customer !== null),
       ),
     onError,
-    ...constraints,
   );
 }
 
 function toDoc(input: CustomerInput) {
-  return {
-    name: input.name.trim(),
-    phone: toNullableText(input.phone),
-    email: toNullableText(input.email)?.toLowerCase() ?? null,
-    address: toNullableText(input.address),
-    discountPct: input.discountPct.trim() === "" ? null : Number(input.discountPct),
-    discountReason: input.discountPct.trim() === "" ? null : toNullableText(input.discountReason),
-    notes: toNullableText(input.notes),
-  };
+  return { ...basePersonDoc(input), ...discountDoc(input) };
 }
 
+/** Alta desde Clientes o al vender: una ficha nueva que sólo es cliente. */
 export function createCustomer(
   workspaceId: string,
   locationId: string,
   input: CustomerInput,
   actorUid: string,
 ): Promise<string> {
-  return api.create(workspaceId, {
+  return peopleApi.create(workspaceId, {
+    ...NO_ROLES,
     ...toDoc(input),
-    locationId,
+    customer: true,
+    customerLocationId: locationId,
     createdBy: actorUid,
     archivedAt: null,
   });
 }
 
+/** Sólo los datos de cliente: no toca los otros papeles de la ficha. */
 export function updateCustomer(
   workspaceId: string,
   customerId: string,
   input: CustomerInput,
 ): Promise<void> {
-  return api.update(workspaceId, customerId, { ...toDoc(input), updatedAt: Date.now() });
+  return peopleApi.update(workspaceId, customerId, { ...toDoc(input), updatedAt: Date.now() });
 }
 
 export function setCustomerArchived(
@@ -74,7 +74,7 @@ export function setCustomerArchived(
   customerId: string,
   archived: boolean,
 ): Promise<void> {
-  return api.update(workspaceId, customerId, {
+  return peopleApi.update(workspaceId, customerId, {
     archivedAt: archived ? Date.now() : null,
     updatedAt: Date.now(),
   });

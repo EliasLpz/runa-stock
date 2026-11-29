@@ -114,9 +114,10 @@ beforeEach(() => {
   firestore.seed(`${W}/members/ops`, member({ main: "operaciones" }));
   firestore.seed(`${W}/members/tiaops`, member({ tia: "operaciones" }));
   firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
-  firestore.seed(`${W}/suppliers/tecnico`, {
+  firestore.seed(`${W}/people/tecnico`, {
     name: "Juan técnico",
-    type: "repair",
+    supplier: true,
+    supplierType: "repair",
     archivedAt: null,
   });
   firestore.seed(`${W}/products/laptop`, product("Laptop HP", { serialized: true }));

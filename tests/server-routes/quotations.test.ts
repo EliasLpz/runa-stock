@@ -165,10 +165,11 @@ beforeEach(() => {
   });
   firestore.seed(`${W}/products/laptop`, product("Laptop HP", { serialized: true }));
   firestore.seed(`${W}/products/cable`, product("Cable"));
-  firestore.seed(`${W}/customers/oficina`, {
+  firestore.seed(`${W}/people/oficina`, {
     name: "Oficina Norte",
     phone: "5512345678",
-    locationId: "main",
+    customer: true,
+    customerLocationId: "main",
     archivedAt: null,
   });
 });

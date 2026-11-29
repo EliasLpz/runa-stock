@@ -54,7 +54,7 @@ export async function buildProfitabilityReport(
       all("productPricing"),
       all("productCosts"),
     ]);
-  const [productDocs, supplierDocs] = await Promise.all([all("products"), all("suppliers")]);
+  const [productDocs, supplierDocs] = await Promise.all([all("products"), all("people")]);
 
   const directPrice = new Map(
     pricing.map(({ id, data }) => [

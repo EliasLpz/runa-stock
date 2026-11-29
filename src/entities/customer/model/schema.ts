@@ -1,52 +1,62 @@
 import { z } from "zod";
+import {
+  discountPctInputSchema,
+  personBaseInputSchema,
+  personRoles,
+  type Person,
+} from "@/entities/person";
 
 /**
- * Cliente (de Runa, sin campos fiscales). Pertenece a la ubicación donde se dio de alta
- * (`locationId`): lo ven quien vende ahí y el admin de la bodega principal.
+ * Cliente: una ficha del Directorio con el papel de cliente (Ajustes 3). Es de la ubicación donde
+ * se dio de alta (`locationId`): lo ven quien vende ahí y el admin de la bodega principal.
  */
-export const customerSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(120),
-  phone: z.string().max(30).nullable(),
-  email: z.string().max(120).nullable(),
-  address: z.string().max(200).nullable().default(null),
+export type Customer = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
   /**
-   * Descuento acordado con este cliente (patrón de Runa Forge): un porcentaje mayor que cero ES la
-   * marca. Es sugerencia: la venta y la cotización lo enseñan, nunca lo aplican solas.
+   * Descuento acordado (patrón de Runa Forge): un porcentaje mayor que cero ES la marca. Es
+   * sugerencia: la venta y la cotización lo enseñan, nunca lo aplican solas.
    */
-  discountPct: z.number().int().min(0).max(100).nullable().default(null),
+  discountPct: number | null;
   /** Por qué lo tiene ("cliente frecuente", "familia"): quien vende sabe si sigue vigente. */
-  discountReason: z.string().max(80).nullable().default(null),
-  notes: z.string().max(1000).nullable(),
-  locationId: z.string().min(1),
-  createdAt: z.number(),
-  createdBy: z.string().nullable().optional(),
-  updatedAt: z.number().nullable().optional(),
-  archivedAt: z.number().nullable(),
-});
-export type Customer = z.infer<typeof customerSchema>;
+  discountReason: string | null;
+  notes: string | null;
+  locationId: string;
+  /** La ficha tiene además otro papel (proveedor, encargado…): archivarla la quita de todo. */
+  hasOtherRoles: boolean;
+  createdAt: number;
+  createdBy?: string | null;
+  updatedAt?: number | null;
+  archivedAt: number | null;
+};
 
-export const customerInputSchema = z.object({
-  name: z.string().trim().min(1, "Ponle un nombre").max(120, "Máximo 120 caracteres"),
-  phone: z.string().trim().max(30, "Máximo 30 caracteres"),
-  email: z
-    .string()
-    .trim()
-    .max(120, "Máximo 120 caracteres")
-    .refine(
-      (value) => value === "" || z.string().email().safeParse(value).success,
-      "Correo inválido",
-    ),
-  address: z.string().trim().max(200, "Máximo 200 caracteres"),
-  discountPct: z
-    .string()
-    .trim()
-    .refine(
-      (value) => value === "" || (/^\d{1,3}$/.test(value) && Number(value) <= 100),
-      "Un número entero de 0 a 100",
-    ),
+/** La vista de cliente de una ficha, o `null` si la ficha no es cliente. */
+export function toCustomer(person: Person): Customer | null {
+  if (!person.customer || !person.customerLocationId) return null;
+  return {
+    id: person.id,
+    name: person.name,
+    phone: person.phone,
+    email: person.email,
+    address: person.address,
+    discountPct: person.discountPct,
+    discountReason: person.discountReason,
+    notes: person.notes,
+    locationId: person.customerLocationId,
+    hasOtherRoles: personRoles(person).length > 1,
+    createdAt: person.createdAt,
+    createdBy: person.createdBy,
+    updatedAt: person.updatedAt,
+    archivedAt: person.archivedAt,
+  };
+}
+
+export const customerInputSchema = personBaseInputSchema.extend({
+  discountPct: discountPctInputSchema,
   discountReason: z.string().trim().max(80, "Máximo 80 caracteres"),
-  notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
 });
 export type CustomerInput = z.infer<typeof customerInputSchema>;
 

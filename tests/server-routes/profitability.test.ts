@@ -114,7 +114,7 @@ beforeEach(() => {
   firestore.seed(W, { status: "active", name: "Charly", ownerId: WID, username: "cdr" });
   firestore.seed(`${W}/members/primo`, member({ main: "admin" }));
   firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
-  firestore.seed(`${W}/suppliers/steren`, { name: "Steren", archivedAt: null });
+  firestore.seed(`${W}/people/steren`, { name: "Steren", supplier: true, archivedAt: null });
   firestore.seed(`${W}/products/laptop`, product("Laptop HP", { serialized: true }));
   firestore.seed(`${W}/products/cable`, product("Cable"));
   firestore.seed(`${W}/productPricing/cable`, { directPriceCents: 15000, updatedAt: 1 });

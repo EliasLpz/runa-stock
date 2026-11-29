@@ -9,7 +9,7 @@ const EMPTY: Supplier[] = [];
 /** Proveedores. `null` cuando la cuenta no los puede leer (sin acceso a la bodega principal). */
 export function useSuppliers(workspaceId: string | null) {
   const { data, isLoading, error } = useSubscription(
-    workspaceId ? `workspaces/${workspaceId}/suppliers` : null,
+    workspaceId ? `workspaces/${workspaceId}/people?supplier` : null,
     (onChange, onError) => subscribeSuppliers(workspaceId ?? "", onChange, onError),
     EMPTY,
     "useSuppliers",

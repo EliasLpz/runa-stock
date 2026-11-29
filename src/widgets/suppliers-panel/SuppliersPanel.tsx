@@ -171,7 +171,11 @@ export function SuppliersPanel() {
                     <ArchiveToggleButton
                       archived={Boolean(supplier.archivedAt)}
                       noun="el proveedor"
-                      description="Deja de aparecer al dar de alta productos y compras. Su historial se conserva."
+                      description={
+                        supplier.hasOtherRoles
+                          ? "Se archiva su ficha del directorio: deja de aparecer también como cliente o encargado. Su historial se conserva."
+                          : "Deja de aparecer al dar de alta productos y compras. Su historial se conserva."
+                      }
                       onToggle={(archive) => setSupplierArchived(workspaceId, supplier.id, archive)}
                     />
                   </TableActionsCell>

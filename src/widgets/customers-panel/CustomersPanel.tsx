@@ -200,7 +200,11 @@ export function CustomersPanel() {
                     <ArchiveToggleButton
                       archived={Boolean(customer.archivedAt)}
                       noun="el cliente"
-                      description="Deja de aparecer al vender o cotizar. Sus ventas se conservan."
+                      description={
+                        customer.hasOtherRoles
+                          ? "Se archiva su ficha del directorio: deja de aparecer también como proveedor o encargado. Sus ventas se conservan."
+                          : "Deja de aparecer al vender o cotizar. Sus ventas se conservan."
+                      }
                       onToggle={(archive) => setCustomerArchived(workspaceId, customer.id, archive)}
                     />
                   </TableActionsCell>

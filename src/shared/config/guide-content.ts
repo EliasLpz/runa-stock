@@ -45,7 +45,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
       "Una persona puede estar en varios puntos, con un rol distinto en cada uno.",
-      "En Directorio encuentras a cualquiera (clientes, proveedores y contactos) con una sola búsqueda. Ahí das de alta a los encargados de tus puntos para elegirlos al crear o editar un punto.",
+      "En Directorio tienes a toda la gente con quien tratas, una ficha por persona: ahí das de alta a los encargados de tus puntos.",
     ],
     screenshot: { name: "inicio", alt: "Inicio de la bodega con sus indicadores" },
   },
@@ -215,6 +215,36 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
   },
   {
+    slug: "directorio",
+    title: "Directorio",
+    who: "Admin de la principal",
+    summary:
+      "Toda la gente y los negocios con quien tratas, una sola ficha cada uno: clientes, proveedores, técnicos, encargados de tus puntos y socios.",
+    steps: [
+      {
+        title: "Da de alta una ficha",
+        body: "Directorio → Nueva ficha. Pon el nombre y marca lo que es: Cliente, Proveedor, Encargado o Socio. Puede ser varias cosas a la vez; sin marcar nada queda como contacto.",
+      },
+      {
+        title: "Lo que cambia según su papel",
+        body: "Como cliente eliges de qué ubicación es (lo ve quien vende ahí) y, si quieres, su descuento acordado. Como proveedor eliges si le compras mercancía o es técnico de reparación, y con quién tratas si es un negocio.",
+      },
+      {
+        title: "Búscala y edítala",
+        body: "Busca por nombre, teléfono (con o sin espacios), correo, dirección o notas, y filtra por papel. Un cambio en la ficha sale igual en Clientes, Proveedores y al elegir el encargado de un punto.",
+      },
+      {
+        title: "Archiva, no borres",
+        body: "Archivar quita la ficha de todas las listas; sus ventas, compras y reparaciones se conservan y la puedes recuperar con el interruptor Archivados.",
+      },
+    ],
+    tips: [
+      "Clientes y Proveedores siguen ahí para el día a día: son las mismas fichas vistas por papel. Lo que das de alta en ellos aparece aquí solo.",
+      "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal.",
+    ],
+    screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },
+  },
+  {
     slug: "cuentas",
     title: "Cuenta corriente de los puntos",
     who: "Admin de la principal (el punto ve la suya)",
@@ -342,7 +372,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   puntos: "primeros-pasos",
   equipo: "primeros-pasos",
   catalogo: "catalogo",
-  proveedores: "catalogo",
+  proveedores: "directorio",
   compras: "compras",
   inventario: "inventario",
   existencias: "inventario",
@@ -352,8 +382,8 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   cotizaciones: "cotizaciones",
   documentos: "cotizaciones",
   ajustes: "tienda",
-  directorio: "primeros-pasos",
-  clientes: "primeros-pasos",
+  directorio: "directorio",
+  clientes: "directorio",
   cuentas: "cuentas",
   reportes: "reportes",
   solicitudes: "solicitudes",

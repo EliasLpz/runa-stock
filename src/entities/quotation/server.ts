@@ -33,7 +33,7 @@ function quotationRefs(db: Firestore, workspaceId: string) {
   return {
     quotation: (id: string) => root.collection("quotations").doc(id),
     counter: () => root.collection("counters").doc("quotations"),
-    customer: (id: string) => root.collection("customers").doc(id),
+    customer: (id: string) => root.collection("people").doc(id),
   };
 }
 
@@ -110,7 +110,8 @@ export async function saveQuotation(
       locationName = text(branch.name) ?? "Punto";
     }
     const customer = (await transaction.get(q.customer(quotation.customerId))).data();
-    if (!customer || customer.archivedAt) throw new InventoryError(404, "El cliente no existe");
+    if (!customer || customer.customer !== true || customer.archivedAt)
+      throw new InventoryError(404, "El cliente no existe");
     const productIds = quotation.lines.flatMap((line) =>
       line.kind === "product" ? [line.productId] : [],
     );

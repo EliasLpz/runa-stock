@@ -9,6 +9,19 @@ import { saveStorefront } from "@/entities/storefront/server";
 import { transferInputSchema } from "@/entities/transfer/model/schema";
 import { receiveTransfer, saveTransfer } from "@/entities/transfer/server";
 
+/** Ficha del Directorio sin papeles (Ajustes 3); cada alta enciende el suyo. */
+const NO_ROLES = {
+  customer: false,
+  customerLocationId: null,
+  discountPct: null,
+  discountReason: null,
+  supplier: false,
+  supplierType: null,
+  contactPerson: null,
+  manager: false,
+  partner: false,
+};
+
 /**
  * Lo que mueve inventario y dinero se siembra con **las mismas funciones de servidor** que usan las
  * rutas `/api/*` (capas de costo, series, cargos, saldos): así lo sembrado es exactamente lo que
@@ -46,17 +59,20 @@ export async function writeCatalog(
   const now = Date.now();
   for (const supplier of suppliers) {
     await root
-      .collection("suppliers")
+      .collection("people")
       .doc(supplier.id)
       .set({
+        ...NO_ROLES,
         name: supplier.name,
-        type: "vendor",
-        contact: supplier.contact ?? null,
+        supplier: true,
+        supplierType: "vendor",
+        contactPerson: supplier.contact ?? null,
         phone: supplier.phone ?? null,
         email: null,
         address: supplier.address ?? null,
         notes: null,
         createdAt: now,
+        createdBy: ctx.actorUid,
         updatedAt: null,
         archivedAt: null,
       });
@@ -263,17 +279,60 @@ export async function writeCustomers(
   const now = Date.now();
   for (const customer of customers) {
     await root
-      .collection("customers")
+      .collection("people")
       .doc(customer.id)
       .set({
+        ...NO_ROLES,
         name: customer.name,
         phone: customer.phone,
         email: null,
         address: customer.address ?? null,
+        notes: null,
+        customer: true,
+        customerLocationId: customer.locationId,
         discountPct: customer.discountPct ?? null,
         discountReason: customer.discountReason ?? null,
-        notes: null,
-        locationId: customer.locationId,
+        createdAt: now,
+        createdBy: ctx.actorUid,
+        updatedAt: null,
+        archivedAt: null,
+      });
+  }
+}
+
+/**
+ * Fichas del Directorio con papeles que no salen de Clientes ni Proveedores (encargados, socios),
+ * o con varios a la vez (Ajustes 3).
+ */
+export async function writePeople(
+  ctx: SeedContext,
+  people: Array<{
+    id: string;
+    name: string;
+    phone: string | null;
+    manager?: boolean;
+    partner?: boolean;
+    customerLocationId?: string;
+    notes?: string;
+  }>,
+) {
+  const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
+  const now = Date.now();
+  for (const person of people) {
+    await root
+      .collection("people")
+      .doc(person.id)
+      .set({
+        ...NO_ROLES,
+        name: person.name,
+        phone: person.phone,
+        email: null,
+        address: null,
+        notes: person.notes ?? null,
+        customer: Boolean(person.customerLocationId),
+        customerLocationId: person.customerLocationId ?? null,
+        manager: person.manager ?? false,
+        partner: person.partner ?? false,
         createdAt: now,
         createdBy: ctx.actorUid,
         updatedAt: null,

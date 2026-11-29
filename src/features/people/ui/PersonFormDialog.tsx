@@ -1,0 +1,318 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import {
+  createPerson,
+  PERSON_ROLE_LABELS,
+  PERSON_ROLES,
+  personInputSchema,
+  SUPPLIER_TYPE_LABELS,
+  SUPPLIER_TYPES,
+  toPersonInput,
+  updatePerson,
+  type Person,
+  type PersonInput,
+  type PersonRole,
+} from "@/entities/person";
+import { useCurrentUserId } from "@/entities/session";
+import { logger } from "@/shared/lib/logger";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/responsive-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Textarea } from "@/shared/ui/textarea";
+
+const ROLE_HINTS: Record<PersonRole, string> = {
+  customer: "Le vendes o le cotizas.",
+  supplier: "Le compras mercancía o le mandas a reparar.",
+  manager: "Atiende un punto.",
+  partner: "Socio del negocio.",
+};
+
+type PersonFormDialogProps = {
+  workspaceId: string;
+  person?: Person;
+  /** Ubicaciones donde puede quedar un cliente (la principal y los puntos). */
+  locations: Array<{ id: string; name: string }>;
+  trigger: React.ReactNode;
+  /** Papeles con que nace una ficha nueva (p. ej. encargado, al darla de alta desde un punto). */
+  defaultRoles?: PersonRole[];
+  /** Avisa el id de la ficha recién creada (para elegirla al momento). */
+  onCreated?: (personId: string, input: PersonInput) => void;
+};
+
+/**
+ * Alta o edición de una ficha del Directorio con todos sus papeles (Ajustes 3): la misma persona
+ * puede ser cliente, proveedor, encargado y socio. Lo usa el admin de la bodega principal.
+ */
+export function PersonFormDialog({
+  workspaceId,
+  person,
+  locations,
+  trigger,
+  defaultRoles = [],
+  onCreated,
+}: PersonFormDialogProps) {
+  const uid = useCurrentUserId();
+  const [open, setOpen] = useState(false);
+  const initial = () =>
+    toPersonInput(
+      person ?? null,
+      Object.fromEntries(defaultRoles.map((role) => [role, true])) as Partial<PersonInput>,
+    );
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<PersonInput>({
+    resolver: zodResolver(personInputSchema),
+    defaultValues: initial(),
+  });
+  const [isCustomer, isSupplier] = useWatch({ control, name: ["customer", "supplier"] });
+
+  async function onSubmit(values: PersonInput) {
+    try {
+      if (person) {
+        await updatePerson(workspaceId, person.id, values);
+        toast.success("Ficha actualizada");
+      } else {
+        const personId = await createPerson(workspaceId, values, uid);
+        toast.success("Ficha creada");
+        onCreated?.(personId, values);
+      }
+      setOpen(false);
+    } catch (error) {
+      logger.firestoreError("PersonFormDialog.onSubmit", error, {
+        path: `workspaces/${workspaceId}/people`,
+      });
+      toast.error("No se pudo guardar la ficha");
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) reset(initial());
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={handleSubmit(onSubmit)} className="contents" noValidate>
+          <DialogHeader>
+            <DialogTitle>{person ? "Editar ficha" : "Nueva persona o negocio"}</DialogTitle>
+            <DialogDescription>
+              Una sola ficha aunque tenga varios papeles: marca todos los que le toquen.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="person-name">Nombre</Label>
+              <Input
+                id="person-name"
+                placeholder="Nombre y apellido, o el del negocio"
+                aria-invalid={Boolean(errors.name)}
+                {...register("name")}
+              />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </div>
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1.5 text-sm font-medium text-foreground">Es</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PERSON_ROLES.map((role) => (
+                  <Controller
+                    key={role}
+                    control={control}
+                    name={role}
+                    render={({ field }) => (
+                      <label
+                        className={cn(
+                          "flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-2.5 transition-colors",
+                          field.value && "border-primary bg-primary/5",
+                        )}
+                      >
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={(checked) => field.onChange(checked === true)}
+                          className="mt-0.5"
+                        />
+                        <span className="flex flex-col gap-0.5">
+                          <span className="text-sm font-medium text-foreground">
+                            {PERSON_ROLE_LABELS[role]}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{ROLE_HINTS[role]}</span>
+                        </span>
+                      </label>
+                    )}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Sin marcar nada queda como contacto.</p>
+            </fieldset>
+
+            {isCustomer && (
+              <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium text-foreground">Como cliente</p>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="person-customer-location">Cliente de</Label>
+                  <Controller
+                    control={control}
+                    name="customerLocationId"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger id="person-customer-location" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {locations.map((location) => (
+                            <SelectItem key={location.id} value={location.id}>
+                              {location.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Lo ve y le vende quien trabaja ahí.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="person-discount">Descuento</Label>
+                    <div className="relative">
+                      <Input
+                        id="person-discount"
+                        inputMode="numeric"
+                        placeholder="0"
+                        className="pr-7 font-mono"
+                        aria-invalid={Boolean(errors.discountPct)}
+                        {...register("discountPct")}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="person-discount-reason">Motivo</Label>
+                    <Input
+                      id="person-discount-reason"
+                      placeholder="Cliente frecuente, familia…"
+                      {...register("discountReason")}
+                    />
+                  </div>
+                </div>
+                {errors.discountPct && (
+                  <p className="text-xs text-destructive">{errors.discountPct.message}</p>
+                )}
+              </div>
+            )}
+
+            {isSupplier && (
+              <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium text-foreground">Como proveedor</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="person-supplier-type">Tipo</Label>
+                    <Controller
+                      control={control}
+                      name="supplierType"
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger id="person-supplier-type" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SUPPLIER_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {SUPPLIER_TYPE_LABELS[type]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="person-contact">Con quién tratas</Label>
+                    <Input
+                      id="person-contact"
+                      placeholder="Si es un negocio"
+                      {...register("contactPerson")}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="person-phone">Teléfono</Label>
+                <Input
+                  id="person-phone"
+                  type="tel"
+                  inputMode="tel"
+                  className="font-mono"
+                  {...register("phone")}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="person-email">Correo</Label>
+                <Input
+                  id="person-email"
+                  type="email"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register("email")}
+                />
+                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="person-address">Dirección</Label>
+              <Input
+                id="person-address"
+                placeholder="Calle, número, colonia, ciudad"
+                aria-invalid={Boolean(errors.address)}
+                {...register("address")}
+              />
+              {errors.address && (
+                <p className="text-xs text-destructive">{errors.address.message}</p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="person-notes">Notas</Label>
+              <Textarea id="person-notes" rows={3} {...register("notes")} />
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="animate-spin" />}
+              {person ? "Guardar" : "Crear ficha"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

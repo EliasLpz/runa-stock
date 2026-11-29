@@ -78,7 +78,7 @@ export function CustomerFormDialog({
       setOpen(false);
     } catch (error) {
       logger.firestoreError("CustomerFormDialog.onSubmit", error, {
-        path: `workspaces/${workspaceId}/customers`,
+        path: `workspaces/${workspaceId}/people`,
       });
       toast.error("No se pudo guardar el cliente");
     }

@@ -84,11 +84,17 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   (admin o ventas de esa ubicación).
   - `products`: lectura a toda la gente activa de la bodega; alta y edición `canEditCatalog`, con
     `barcodes` intocable desde el cliente (nace `[]`), centavos enteros y máximo 6 fotos.
-  - `suppliers`: lectura a quien trabaja en la principal; escritura `canEditCatalog`.
+  - `people` (Ajustes 3, `tests/firestore-rules/people.test.ts`; antes `suppliers`,
+    `customers` y `contacts`): una ficha por persona con banderas `customer` (+
+    `customerLocationId`), `supplier` (+ `supplierType` vendor | repair), `manager` y `partner`.
+    El admin de la principal ve y edita todo. Un proveedor lo lee la gente de la principal y lo
+    editan admin y operaciones de la principal (sólo sus campos de proveedor); un cliente lo lee y
+    edita quien vende en su ubicación (sólo sus campos de cliente). Quien no es admin da de alta
+    fichas de un solo papel y no archiva fichas con otros papeles. Las consultas filtran por
+    igualdad sobre las banderas para que la regla sea probable.
   - `productPricing/{productId}`: `directPriceCents`, lectura y escritura `canPriceCatalog`.
   - `productCosts/{productId}`: `avgCostCents`, lectura sólo admin de la principal, escritura
     sólo servidor (Fase 4).
-  - `customers`: por `locationId` de alta (`canSellAt`); el admin de la principal ve todos.
   - `barcodeIndex/{code}`: cerrado; lo mantiene `POST /api/catalog/barcodes` en transacción.
 - **Fase 4** (`tests/firestore-rules/inventory.test.ts`): `purchaseOrders` (sólo admin de la
   principal), `purchaseOrderViews` (espejo sin costos, admin u operaciones de la principal),

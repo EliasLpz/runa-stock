@@ -15,7 +15,7 @@ import {
   type Branch,
   type BranchInput,
 } from "@/entities/branch";
-import { CONTACT_ROLE_LABELS, useContacts } from "@/entities/contact";
+import { useManagers } from "@/entities/person";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
@@ -44,10 +44,8 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
   const [open, setOpen] = useState(false);
   const slug = useCurrentWorkspaceSlug();
   // El directorio sólo se lee con el diálogo abierto (encargados primero).
-  const { contacts } = useContacts(open ? workspaceId : null);
-  const pickable = contacts
-    .filter((contact) => !contact.archivedAt)
-    .sort((a, b) => Number(b.role === "manager") - Number(a.role === "manager"));
+  const { managers } = useManagers(open ? workspaceId : null);
+  const pickable = managers.filter((manager) => !manager.archivedAt);
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const {
     register,
@@ -135,10 +133,6 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
                   {pickable.map((contact) => (
                     <SelectItem key={contact.id} value={contact.id}>
                       {contact.name}
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {CONTACT_ROLE_LABELS[contact.role]}
-                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>

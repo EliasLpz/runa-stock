@@ -10,6 +10,6 @@ export {
   SUPPLIER_TYPE_LABELS,
   SUPPLIER_TYPES,
   supplierInputSchema,
-  supplierSchema,
+  toSupplier,
 } from "./model/schema";
 export type { Supplier, SupplierInput, SupplierType } from "./model/schema";

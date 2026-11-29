@@ -64,7 +64,7 @@ export async function sendToRepair(
   return db.runTransaction(async (transaction) => {
     const supplierSnapshot = await transaction.get(r.supplier(input.supplierId));
     const supplier = supplierSnapshot.data();
-    if (!supplierSnapshot.exists || !supplier) {
+    if (!supplierSnapshot.exists || !supplier || supplier.supplier !== true) {
       throw new InventoryError(404, "El técnico no existe");
     }
     if (supplier.archivedAt) {
@@ -72,7 +72,7 @@ export async function sendToRepair(
     }
     const counter = await transaction.get(r.repairCounter());
     const warnings: string[] = [];
-    if (supplier.type !== "repair") {
+    if (supplier.supplierType !== "repair") {
       warnings.push(`“${text(supplier.name) ?? "El proveedor"}” no está marcado como técnico.`);
     }
     const location = repairLocationId(input.supplierId);
