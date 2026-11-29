@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { PwaRegister } from "./providers/pwa-register";
 import { QueryProvider } from "./providers/query-provider";
 import { SessionProvider } from "./providers/session-provider";
 import { ThemeProvider } from "./providers/theme-provider";
@@ -22,8 +23,11 @@ export const metadata: Metadata = {
     template: "%s · Runa Stock",
   },
   description:
-    "Inventario multi-bodega: compras por lote o por unidad, asignaciones a puntos, ventas, cotizaciones y cuenta corriente.",
+    "Inventario multi-bodega: compras por pieza o por lote surtido, asignaciones a puntos, ventas, cotizaciones y cuenta corriente.",
   applicationName: "Runa Stock",
+  // Íconos por convención de archivos de Next: `src/app/favicon.ico`, `icon.svg` y `apple-icon.png`
+  // (Safari no usa el manifiesto para la pantalla de inicio). Se regeneran con `npm run icons`.
+  appleWebApp: { capable: true, title: "Runa Stock", statusBarStyle: "black-translucent" },
   robots: {
     index: false,
     follow: false,
@@ -53,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </QueryProvider>
           <Toaster />
         </ThemeProvider>
+        <PwaRegister />
       </body>
     </html>
   );

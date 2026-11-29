@@ -32,5 +32,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Ni estáticos de Next ni la API: el ruteo sólo importa para páginas.
-  matcher: ["/((?!_next/static|_next/image|api/|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|api/|favicon.ico|icon.svg|sw.js|manifest.webmanifest|icons/|assets/).*)",
+  ],
 };

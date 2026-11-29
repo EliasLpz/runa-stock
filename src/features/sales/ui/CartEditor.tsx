@@ -60,7 +60,8 @@ export function CartEditor({
 
   function handleScan(raw: string) {
     apply(addScanned(lines, context, normalizeBarcode(raw) ?? raw.trim()));
-    scannerRef.current?.focus();
+    // Con la cámara no se enfoca: en el teléfono abriría el teclado encima de la vista.
+    if (mode === "gun") scannerRef.current?.focus();
   }
 
   function changeMode(next: ScannerMode) {

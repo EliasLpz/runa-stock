@@ -10,8 +10,8 @@ import { num, readMany, text, type Data, type InventoryRefs } from "./refs";
  * compra en una condición y ubicación: `qtyReceived` piezas entraron, `qtyRemaining` siguen y
  * `costRemainingCents` es lo que cuestan. Mover piezas (reclasificar, reparar) parte la capa: lo
  * que se mueve se lleva su costo (con `takeFromLayer`) y la suma de `qtyReceived` por línea no
- * cambia, así el prorrateo de la caja sigue cuadrando. Dar de baja consume la capa como una venta.
- * `extraCostCents` es lo que se le sumó por reparaciones: no es costo de la caja y el prorrateo lo
+ * cambia, así el prorrateo del lote sigue cuadrando. Dar de baja consume la capa como una venta.
+ * `extraCostCents` es lo que se le sumó por reparaciones: no es costo del lote y el prorrateo lo
  * descuenta de lo congelado.
  */
 
@@ -149,7 +149,7 @@ export class LayerBook {
       if (destId === portion.layerId) throw new Error("LayerBook: origen y destino iguales");
       if (!this.docs.has(destId)) throw new Error(`LayerBook: ${destId} no se leyó antes`);
       const movedCosted = Math.min(portion.qty, num(source.costedQty));
-      // Lo agregado por reparaciones viaja en proporción a las piezas (no es costo de la caja).
+      // Lo agregado por reparaciones viaja en proporción a las piezas (no es costo del lote).
       const sourceExtra = num(source.extraCostCents);
       const movedExtra =
         portion.qty >= num(source.qtyReceived)

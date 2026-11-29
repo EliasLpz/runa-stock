@@ -50,7 +50,8 @@ export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; descript
   },
   enablePurchaseOrders: {
     label: "Órdenes de compra y recepción",
-    description: "Compras por pieza o caja surtida, recepción con escáner y prorrateo (Fase 4).",
+    description:
+      "Compras por pieza o por lote surtido, recepción con escáner y prorrateo (Fase 4).",
   },
   enableAssignments: {
     label: "Asignaciones a puntos",

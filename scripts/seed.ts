@@ -1,8 +1,8 @@
 /**
  * Siembra de datos, único punto de entrada (patrón de Runa Forge, Fase 73; Fase 16).
  *
- * - `demo`: "Bodega Demo" (`seed-demo`) con dos puntos, compras por pieza y una caja surtida con
- *   merma, asignaciones a crédito y a consignación, ventas en los tres lugares, un abono y deuda.
+ * - `demo`: "Bodega Demo" (`seed-demo`) con dos puntos, compras por pieza y un lote surtido con
+ *   merma, asignaciones a crédito y a consignación, ventas en los tres lugares, un abono, deuda y pedidos de la tienda.
  * - `e2e`: "Bodega E2E" (`seed-e2e`) con lo que esperan los specs de `e2e/`.
  *
  * Todo es ficticio (correos `@example.com`). Se escribe con el Admin SDK y con las mismas

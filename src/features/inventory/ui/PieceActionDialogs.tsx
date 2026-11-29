@@ -137,7 +137,7 @@ function currentCondition(selection: PieceSelection | null): string | null {
 
 // ------------------------------------------------------------------------------ reclasificar
 
-/** Reclasificar (D-5.2): "este mouse en realidad tiene detalle". */
+/** Reclasificar (D-5.2): "esta pieza en realidad tiene detalle". */
 export function ReclassifyDialog({ workspaceId, selection, onClose }: DialogProps) {
   const { isOffline } = useNetworkStatus();
   const current = currentCondition(selection);
@@ -203,7 +203,7 @@ export function ReclassifyDialog({ workspaceId, selection, onClose }: DialogProp
               value={reason}
               maxLength={500}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Rayón en la tapa, no carga…"
+              placeholder="Rayón, empaque abierto, le falta una pieza…"
             />
           </div>
         </>
@@ -268,7 +268,7 @@ export function WriteOffDialog({ workspaceId, selection, onClose }: DialogProps)
               value={reason}
               maxLength={300}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Pantalla rota sin arreglo, se perdió en el traslado…"
+              placeholder="Se rompió sin arreglo, se perdió en el traslado…"
             />
           </div>
         </>
@@ -408,7 +408,7 @@ export function SendToRepairDialog({
               value={notes}
               maxLength={500}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="No enciende, bisagra rota…"
+              placeholder="Qué hay que arreglarle…"
             />
           </div>
         </>

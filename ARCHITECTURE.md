@@ -178,3 +178,23 @@ registran payloads con datos de clientes de una bodega.
 `next.config.ts` manda CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y COOP
 `same-origin-allow-popups` (login con Google por popup). App Check con reCAPTCHA v3, monitor
 primero y enforce después (`docs/RUNBOOK-PRODUCCION.md`).
+
+## 9. PWA, marca y capturas
+
+- **Instalable**: `src/app/manifest.ts` (`start_url: /login`, que con sesión lleva al panel y en un
+  dominio propio es el login de esa bodega), íconos en `public/icons/` y `public/sw.js` registrado
+  por `src/app/providers/pwa-register.tsx` sólo en producción. El worker **no** da modo offline
+  (D-4): estáticos con Stale-While-Revalidate y, sin red, una página de "Sin conexión". `sw.js` va
+  con `Cache-Control: no-cache` para que la app instalada tome la versión nueva.
+- **Marca**: runas R + S (`BRAND_MARK_PATH` en `src/shared/ui/brand-mark.tsx`, mismo trazo en
+  `public/icons/icon-mark*.svg`). `npm run icons` regenera PNG, `favicon.ico`, `icon.svg` y
+  `apple-icon.png` (sharp, transitiva de Next, como en Runa Forge).
+- **Capturas**: `npm run capture:guide:emulators` siembra el demo en emuladores y guarda
+  `public/assets/guide/*.png`; la landing y `/guia` las muestran con `AppScreenshot` (clic para
+  ampliar). Si falta una, se ve "captura pendiente".
+- **Escáner**: `useKeyboardWedge` (`features/scanner`) manda lo que teclee la pistola al campo de
+  escaneo activo aunque no tenga el foco; en computadora el campo nace enfocado. En el teléfono no
+  se enfoca solo (abriría el teclado encima de la cámara).
+- **Dominio propio**: la raíz sigue siendo la tienda de la bodega (decisión de Elias, 29-nov-2026) y
+  la tienda trae "Entrar" hacia `/{slug}/acceso`. La landing sólo existe en el dominio de la
+  plataforma.

@@ -80,7 +80,7 @@ function OrderRow({ order, supplier }: { order: OrderProfit; supplier: string })
                   className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
                   aria-hidden
                 />
-                {order.bundles.length === 1 ? "1 caja surtida" : `${order.bundles.length} cajas`}
+                {order.bundles.length === 1 ? "1 lote surtido" : `${order.bundles.length} lotes`}
               </button>
             )}
           </div>
@@ -100,7 +100,7 @@ function OrderRow({ order, supplier }: { order: OrderProfit; supplier: string })
 
 /**
  * Rentabilidad (Fase 10): "¿de verdad estoy ganando o tengo que subir precios?". Por compra (con
- * sus cajas), por producto y por proveedor. Abierta mientras quede stock, con proyección a precio
+ * sus lotes), por producto y por proveedor. Abierta mientras quede stock, con proyección a precio
  * directo de lo que queda. No cambia ningún precio.
  */
 export function ProfitabilityTab({ workspaceId }: { workspaceId: string }) {

@@ -1,8 +1,9 @@
 "use client";
 
 import { Barcode, Loader2, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MAX_BARCODES_PER_PRODUCT, normalizeBarcode } from "@/entities/product";
+import { useKeyboardWedge } from "@/features/scanner";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { lookupProductByCode } from "../api/barcodes";
@@ -17,7 +18,8 @@ type BarcodeListFieldProps = {
 
 /**
  * Códigos del producto. La pistola teclea el código y manda Enter: el campo lo agrega y queda
- * listo para el siguiente. Antes de agregarlo pregunta al servidor si ya es de otro producto; la
+ * listo para el siguiente. No hace falta darle clic: con el foco fuera de los campos de texto (en el
+ * switch, en un botón), lo que teclee la pistola cae aquí (`useKeyboardWedge`). Antes de agregarlo pregunta al servidor si ya es de otro producto; la
  * asignación real (con unicidad transaccional) pasa al guardar.
  */
 export function BarcodeListField({
@@ -26,9 +28,15 @@ export function BarcodeListField({
   value,
   onChange,
 }: BarcodeListFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+
+  useKeyboardWedge(() => inputRef.current, {
+    enabled: true,
+    onChar: (char) => setDraft((current) => current + char),
+  });
 
   async function add() {
     const code = normalizeBarcode(draft);
@@ -74,6 +82,7 @@ export function BarcodeListField({
             aria-hidden
           />
           <Input
+            ref={inputRef}
             id="product-barcode"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

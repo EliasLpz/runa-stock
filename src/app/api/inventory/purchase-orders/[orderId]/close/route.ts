@@ -5,7 +5,7 @@ import { guardInventory, inventoryErrorResponse } from "../../../_lib/guard";
 
 const bodySchema = z.object({ workspaceId: z.string().min(1) });
 
-/** Cierra la orden (todas las cajas prorrateadas). Sólo admin de la principal. */
+/** Cierra la orden (todos los lotes prorrateados). Sólo admin de la principal. */
 export async function POST(
   request: Request,
   context: RouteContext<"/api/inventory/purchase-orders/[orderId]/close">,

@@ -28,7 +28,7 @@ export const lineFormSchema = z.discriminatedUnion("kind", [
     lineId: z.string().optional(),
     kind: z.literal("bundle"),
     productId: z.string().optional(),
-    label: z.string().trim().min(1, "Ponle nombre a la caja").max(120),
+    label: z.string().trim().min(1, "Ponle nombre al lote").max(120),
     total: pesos(true),
     receivedQty: z.number().optional(),
   }),

@@ -57,7 +57,8 @@ export function ClosePurchaseOrderButton({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Cerrar {folio}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Ya no se podrán recibir piezas ni editar sus líneas. Las cajas deben estar prorrateadas.
+            Ya no se podrán recibir piezas ni editar sus líneas. Los lotes surtidos deben estar
+            prorrateados.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

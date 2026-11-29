@@ -179,7 +179,7 @@ export function ReportsPanel() {
             {warehouse.pendingCost && (
               <p className="flex items-center gap-1 text-xs text-destructive">
                 <AlertTriangle className="size-3.5" aria-hidden />
-                Hay ventas de cajas sin prorratear: su costo es provisional.
+                Hay ventas de lotes sin prorratear: su costo es provisional.
               </p>
             )}
             <CsvButton

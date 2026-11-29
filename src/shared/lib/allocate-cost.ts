@@ -1,5 +1,5 @@
 /**
- * Prorrateo de una caja surtida (D-2, D-4.2), en centavos enteros y sin coma flotante.
+ * Prorrateo de un lote surtido (D-2, D-4.2), en centavos enteros y sin coma flotante.
  *
  * Cada grupo es una pieza serializada (`qty: 1`) o una capa de piezas iguales (mismo producto y
  * condición). El total se reparte en proporción a `weightCents × qty`, donde el peso es el precio
@@ -9,7 +9,7 @@
  * - Una pieza sin precio público toma el promedio (ponderado por cantidad) de las que sí lo
  *   tienen, y se reporta en `missingPriceKeys` para avisar ("avisa y no bloquea").
  * - Si ninguna pieza vendible tiene precio, el total se reparte por partes iguales por pieza.
- * - Si todo es merma, el costo no se puede asignar a nadie: queda en `unallocatedCents` (la caja
+ * - Si todo es merma, el costo no se puede asignar a nadie: queda en `unallocatedCents` (el lote
  *   fue pérdida total) y todas las piezas quedan en $0.
  * - Los centavos que sobran del redondeo van al grupo de mayor valor por pieza, así la suma de los
  *   costos asignados es exactamente el total.
@@ -62,7 +62,7 @@ export function allocateBundleCost(
   });
   const totalWeight = weighted.reduce((sum, piece) => sum + piece.weight, 0);
 
-  // BigInt: total × peso puede pasar de 2^53 con cajas grandes y precios altos.
+  // BigInt: total × peso puede pasar de 2^53 con lotes grandes y precios altos.
   let assigned = 0;
   for (const piece of weighted) {
     const share = Number((BigInt(total) * BigInt(piece.weight)) / BigInt(totalWeight));

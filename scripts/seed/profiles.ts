@@ -10,6 +10,7 @@ import {
   sell,
   writeCatalog,
   writeCustomers,
+  writeTickets,
   type SeedContext,
   type SeedProduct,
 } from "./operations";
@@ -123,7 +124,7 @@ const DEMO: SeedWorkspace = {
   ],
 };
 
-/** Bodega con dos puntos, una caja surtida con merma, ventas en los tres lugares y deuda. */
+/** Bodega con dos puntos, un lote surtido con merma, ventas en los tres lugares y deuda. */
 export async function seedDemo(options: SeedOptions) {
   await writeWorkspace(options.db, options.auth, DEMO, { profile: "demo", ...options });
   const ctx: SeedContext = {
@@ -134,7 +135,7 @@ export async function seedDemo(options: SeedOptions) {
   };
   await writeCatalog(ctx, DEMO_PRODUCTS, [
     { id: "mayorista", name: "Mayorista Centro" },
-    { id: "lotes", name: "Lotes y Cajas" },
+    { id: "lotes", name: "Saldos y Lotes" },
   ]);
   await writeCustomers(ctx, [
     { id: "cliente-maria", name: "María López", phone: "5500000001", locationId: "main" },
@@ -168,13 +169,13 @@ export async function seedDemo(options: SeedOptions) {
     );
   }
 
-  // Caja surtida: el costo se prorratea por precio público; la merma queda en $0.
+  // Lote surtido: el costo se prorratea por precio público; la merma queda en $0.
   const box = await purchase(ctx, {
     supplierId: "lotes",
     daysAgo: 12,
     totalPaidCents: peso(6000),
-    notes: "Caja surtida de accesorios",
-    lines: [{ kind: "bundle", label: "Caja surtida de accesorios", bundleTotalCents: peso(6000) }],
+    notes: "Lote surtido de accesorios",
+    lines: [{ kind: "bundle", label: "Lote surtido de accesorios", bundleTotalCents: peso(6000) }],
   });
   const boxLine = box.lineIds[0];
   await receive(ctx, { orderId: box.orderId, lineId: boxLine, productId: "funda-a15", qty: 20 });
@@ -232,6 +233,44 @@ export async function seedDemo(options: SeedOptions) {
 
   await openStore(ctx, { locationId: "main", title: "Bodega Demo", whatsapp: "5500000000" });
   await openStore(ctx, { locationId: "centro", title: "Punto Centro", branchSlug: "centro" });
+  await writeTickets(ctx, [
+    {
+      id: "k7q2m9demo",
+      locationId: "main",
+      status: "new",
+      customerName: "Carla Méndez",
+      customerPhone: "5500000011",
+      note: "Paso por ellos el sábado",
+      hoursAgo: 2,
+      lines: [
+        {
+          productId: "audifonos-bt",
+          name: "Audífonos inalámbricos",
+          qty: 1,
+          priceCents: peso(450),
+        },
+        { productId: "cable-usbc", name: "Cable USB-C 1 m", qty: 2, priceCents: peso(120) },
+      ],
+    },
+    {
+      id: "p3x8d1demo",
+      locationId: "main",
+      status: "in_progress",
+      customerName: "Pedro Salas",
+      customerPhone: "5500000012",
+      hoursAgo: 20,
+      lines: [{ productId: "cargador-20w", name: "Cargador 20 W", qty: 3, priceCents: peso(350) }],
+    },
+    {
+      id: "w5n4c6demo",
+      locationId: "main",
+      status: "ready",
+      customerName: "Lucía Ortega",
+      customerPhone: "5500000013",
+      hoursAgo: 30,
+      lines: [{ productId: "funda-a15", name: "Funda Galaxy A15", qty: 1, priceCents: peso(150) }],
+    },
+  ]);
   return { workspace: DEMO };
 }
 

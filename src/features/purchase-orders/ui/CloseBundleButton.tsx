@@ -17,8 +17,8 @@ import {
 import { closeBundle, type BundleSummary } from "../api/purchase-orders";
 
 /**
- * Prorratea una caja surtida (D-4.2) y muestra el resumen: piezas, merma y costo asignado a cada
- * una. Si la caja ya estaba prorrateada, sólo se reparte lo no vendido (D-4.3).
+ * Prorratea un lote surtido (D-4.2) y muestra el resumen: piezas, merma y costo asignado a cada
+ * una. Si el lote ya estaba prorrateado, sólo se reparte lo no vendido (D-4.3).
  */
 export function CloseBundleButton({
   workspaceId,
@@ -58,7 +58,7 @@ export function CloseBundleButton({
         disabled={running}
       >
         {running ? <Loader2 className="animate-spin" /> : <Calculator />}
-        {reallocate ? "Volver a prorratear" : "Prorratear caja"}
+        {reallocate ? "Volver a prorratear" : "Prorratear lote"}
       </Button>
       <Dialog open={summary !== null} onOpenChange={(open) => !open && setSummary(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
@@ -75,13 +75,13 @@ export function CloseBundleButton({
                 <p className="flex items-start gap-1.5 rounded-lg bg-muted p-2 text-xs text-foreground">
                   <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                   Sin precio público: {summary.missingPriceProducts.join(", ")}. Se prorratearon con
-                  el promedio de la caja; captúralo y vuelve a prorratear para afinarlo.
+                  el promedio del lote; captúralo y vuelve a prorratear para afinarlo.
                 </p>
               )}
               {summary.unallocatedCents > 0 && (
                 <p className="flex items-start gap-1.5 rounded-lg bg-muted p-2 text-xs text-foreground">
                   <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  Toda la caja es merma:{" "}
+                  Todo el lote es merma:{" "}
                   <span className="font-mono">{formatCents(summary.unallocatedCents)}</span> quedan
                   como pérdida.
                 </p>

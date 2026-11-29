@@ -90,7 +90,7 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
               <Label htmlFor="supplier-name">Nombre</Label>
               <Input
                 id="supplier-name"
-                placeholder="Steren"
+                placeholder="Nombre del proveedor"
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />

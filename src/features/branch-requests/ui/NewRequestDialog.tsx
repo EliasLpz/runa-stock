@@ -202,7 +202,7 @@ export function NewRequestDialog({
               id="request-ask"
               value={text}
               maxLength={1000}
-              placeholder="¿Les llegan fundas para el A15 esta semana?"
+              placeholder="¿Les llega más de este producto esta semana?"
               onChange={(event) => setText(event.target.value)}
             />
           </TabsContent>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** `vendor`: a quien se le compra (Steren, el de las cajas). `repair`: técnico al que se manda a
+/** `vendor`: a quien se le compra (un mayorista, el de los lotes). `repair`: técnico al que se manda a
  * reparar (Fase 5 lo usa como ubicación `repair:{supplierId}`). */
 export const SUPPLIER_TYPES = ["vendor", "repair"] as const;
 export type SupplierType = (typeof SUPPLIER_TYPES)[number];

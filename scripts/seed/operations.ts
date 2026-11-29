@@ -255,3 +255,44 @@ export async function writeCustomers(
     });
   }
 }
+
+/**
+ * Pedidos de la tienda (Fase 12) para que el tablero de tickets y las capturas de la guía no salgan
+ * vacíos. Los tickets nacen del cliente anónimo (no hay función de servidor que los cree), así que
+ * aquí se escribe la misma forma que `createTicket` con `createdAt` en milisegundos.
+ */
+export async function writeTickets(
+  ctx: SeedContext,
+  tickets: Array<{
+    id: string;
+    locationId: string;
+    status: "new" | "in_progress" | "ready" | "delivered";
+    customerName: string;
+    customerPhone: string;
+    note?: string | null;
+    hoursAgo: number;
+    lines: Array<{ productId: string; name: string; qty: number; priceCents: number | null }>;
+  }>,
+) {
+  const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
+  const now = Date.now();
+  for (const ticket of tickets) {
+    const createdAt = now - ticket.hoursAgo * 3_600_000;
+    await root
+      .collection("tickets")
+      .doc(ticket.id)
+      .set({
+        storefrontId: `${ctx.workspaceId}__${ticket.locationId}`,
+        locationId: ticket.locationId,
+        status: ticket.status,
+        customerName: ticket.customerName,
+        customerPhone: ticket.customerPhone,
+        note: ticket.note ?? null,
+        lines: ticket.lines,
+        totalCents: ticket.lines.reduce((sum, line) => sum + line.qty * (line.priceCents ?? 0), 0),
+        createdAt,
+        updatedAt: ticket.status === "new" ? null : createdAt + 1_800_000,
+        updatedByName: ticket.status === "new" ? null : ctx.actorName,
+      });
+  }
+}

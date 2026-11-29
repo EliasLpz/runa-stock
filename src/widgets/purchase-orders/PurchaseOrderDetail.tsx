@@ -166,7 +166,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {line.kind === "bundle"
-                      ? "Caja surtida"
+                      ? "Lote surtido"
                       : product?.serialized
                         ? "Por unidad"
                         : "Por cantidad"}

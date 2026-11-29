@@ -82,7 +82,7 @@ export function duplicateProductInput(
   };
 }
 
-/** Nombre para listas y tickets: "Laptop · HP 240 G8". */
+/** Nombre para listas y tickets: "Producto · Marca Modelo". */
 export function productDisplayName(product: Pick<Product, "name" | "brand" | "model">): string {
   const detail = [product.brand, product.model].filter(Boolean).join(" ");
   return detail ? `${product.name} · ${detail}` : product.name;

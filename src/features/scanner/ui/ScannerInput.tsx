@@ -1,22 +1,29 @@
 "use client";
 
 import { ScanLine } from "lucide-react";
-import { forwardRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
+import { prefersPhysicalKeyboard, useKeyboardWedge } from "../model/keyboard-wedge";
 
 type ScannerInputProps = {
   onScan: (code: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Enfocarse solo al aparecer (sólo en computadora; en el teléfono abriría el teclado). */
+  autoFocus?: boolean;
   "aria-label"?: string;
 };
 
 /**
  * Campo para pistola (D-3): la pistola se comporta como teclado y termina con Enter. El campo se
- * limpia en cada lectura para quedar listo para la siguiente; quien lo usa le devuelve el foco
- * (`ref.focus()`) después de cada acción.
+ * limpia en cada lectura y conserva el foco para la siguiente.
+ *
+ * No hace falta darle clic: en computadora nace enfocado y lo recupera al volver a habilitarse
+ * (p. ej. después de guardar una recepción), y aunque el foco se haya ido a un botón o a la tabla,
+ * lo que teclee la pistola llega aquí (`useKeyboardWedge`). Quien lo usa puede devolverle el foco
+ * con `ref.focus()`.
  */
 export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(function ScannerInput(
   {
@@ -24,11 +31,31 @@ export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(func
     placeholder = "Escanea con la pistola o escribe y Enter",
     disabled,
     className,
+    autoFocus = true,
     ...rest
   },
   ref,
 ) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
+  useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, []);
+
+  useKeyboardWedge(() => inputRef.current, {
+    enabled: !disabled,
+    onChar: (char) => setValue((current) => current + char),
+  });
+
+  // Al aparecer y cada vez que se vuelve a habilitar (un campo deshabilitado pierde el foco).
+  useEffect(() => {
+    if (!autoFocus || disabled || !prefersPhysicalKeyboard()) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== inputRef.current) {
+      // Si la persona ya está escribiendo en otro campo, no se le quita el foco.
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+    }
+    inputRef.current?.focus({ preventScroll: true });
+  }, [autoFocus, disabled]);
+
   return (
     <div className={cn("relative", className)}>
       <ScanLine
@@ -36,7 +63,7 @@ export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(func
         aria-hidden
       />
       <Input
-        ref={ref}
+        ref={inputRef}
         value={value}
         disabled={disabled}
         onChange={(event) => setValue(event.target.value)}

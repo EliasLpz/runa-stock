@@ -139,7 +139,7 @@ function buildLine(
     unitCostCents: null,
     bundleTotalCents: input.bundleTotalCents,
     receivedQty: previous?.receivedQty ?? 0,
-    // Cambiar el total de una caja ya prorrateada la reabre: hay que volver a prorratear.
+    // Cambiar el total de un lote ya prorrateado lo reabre: hay que volver a prorratear.
     allocation: totalChanged ? "open" : (previous?.allocation ?? "open"),
     allocatedAt: previous?.allocatedAt ?? null,
   };
@@ -270,7 +270,7 @@ export type ReceiveResult = {
  * por cantidad, en la bodega principal. En una transacción: movimiento `receive`, `stock`,
  * `units`/`unitCosts` o la capa de costo, avance de la línea y espejo de la orden. Una línea
  * `item` conoce su costo desde ya (y alimenta el costo promedio); una `bundle` queda pendiente
- * hasta prorratear, y recibir en una caja ya prorrateada la reabre (D-4.3).
+ * hasta prorratear, y recibir en un lote ya prorrateado lo reabre (D-4.3).
  */
 export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Promise<ReceiveResult> {
   const r = refs(db, input.workspaceId);
@@ -303,7 +303,10 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
     }
     const serial = serialized ? normalizeSerial(input.serial ?? "") : null;
     if (serialized && !serial) {
-      throw new InventoryError(400, "Este producto se rastrea por unidad: captura la serie o IMEI");
+      throw new InventoryError(
+        400,
+        "Este producto se rastrea por unidad: captura su número de serie",
+      );
     }
 
     const condition: Condition = input.condition;
@@ -437,7 +440,7 @@ export async function receiveIntoOrder(db: Firestore, input: ReceiveInput): Prom
       warnings.push(`Llevas ${receivedQty} de ${line.qty} piezas de “${line.label}”.`);
     }
     if (line.kind === "bundle" && line.allocation === "allocated") {
-      warnings.push("La caja ya estaba prorrateada: vuelve a cerrarla para repartir el costo.");
+      warnings.push("El lote ya estaba prorrateado: vuelve a prorratearlo para repartir el costo.");
     }
     return { unitId, receivedQty, lineQty: line.qty, warnings };
   });
@@ -465,9 +468,9 @@ export type CloseBundleResult = {
 };
 
 /**
- * Prorratea una caja surtida (D-4.2) entre sus piezas no vendidas. Lo ya vendido conserva su
+ * Prorratea un lote surtido (D-4.2) entre sus piezas no vendidas. Lo ya vendido conserva su
  * costo congelado y se descuenta del total (D-4.3). Ajusta el costo promedio de cada producto con
- * la diferencia y, si la caja ya se había prorrateado, deja un movimiento `cost_adjust`.
+ * la diferencia y, si el lote ya se había prorrateado, deja un movimiento `cost_adjust`.
  */
 export async function closeBundle(
   db: Firestore,
@@ -504,7 +507,7 @@ export async function closeBundle(
     const lineIndex = lines.findIndex((line) => line.lineId === input.lineId);
     const line = lines[lineIndex];
     if (!line) throw new InventoryError(404, "La línea no existe");
-    if (line.kind !== "bundle") throw new InventoryError(409, "Sólo se prorratean cajas surtidas");
+    if (line.kind !== "bundle") throw new InventoryError(409, "Sólo se prorratean lotes surtidos");
 
     const units: Array<{ id: string; data: Data; cost: Data }> = [];
     for (const document of unitQuery.docs) {
@@ -523,7 +526,7 @@ export async function closeBundle(
     if (pieceCount !== line.receivedQty) {
       throw new InventoryError(409, "Se recibieron piezas mientras cerrabas: vuelve a intentarlo");
     }
-    if (pieceCount === 0) throw new InventoryError(409, "La caja no tiene piezas recibidas");
+    if (pieceCount === 0) throw new InventoryError(409, "El lote no tiene piezas recibidas");
 
     const productIds = [
       ...new Set([
@@ -561,7 +564,7 @@ export async function closeBundle(
     }
     for (const layer of layers) {
       if (layer.data.frozen === true) {
-        // Lo que esa capa trae de la caja (sin lo que costó repararla).
+        // Lo que esa capa trae del lote (sin lo que costó repararla).
         frozenCents +=
           Number(layer.data.totalCostCents ?? 0) - Number(layer.data.extraCostCents ?? 0);
         continue;
@@ -718,7 +721,7 @@ export async function closeBundle(
   });
 }
 
-/** Cierra la orden: exige todas las cajas prorrateadas. El costo promedio ya se actualizó en cada
+/** Cierra la orden: exige todos los lotes prorrateados. El costo promedio ya se actualizó en cada
  * recepción y prorrateo, así que cerrar sólo congela la orden. */
 export async function closePurchaseOrder(
   db: Firestore,

@@ -14,6 +14,7 @@ import { ProductFormDialog } from "@/features/products";
 import { receivePiece } from "@/features/receiving";
 import {
   CameraScanner,
+  prefersPhysicalKeyboard,
   readScannerMode,
   ScannerInput,
   writeScannerMode,
@@ -39,7 +40,7 @@ function lineTitle(
 
 /**
  * Recepción con escaneo continuo (D-4.5), pensada para una mano en el teléfono y para escritorio.
- * Pistola por defecto; "Usar cámara" se recuerda por dispositivo. En una caja surtida cada código
+ * Pistola por defecto; "Usar cámara" se recuerda por dispositivo. En un lote surtido cada código
  * agrega una pieza; si el código no existe se da de alta el producto con el código precargado. Un
  * producto por unidad pide su serie (que también se puede escanear). Sin conexión no se recibe
  * (D-4).
@@ -100,6 +101,8 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const disabled = closed || isOffline || busy || !access.canReceive;
 
   function refocus() {
+    // Con la cámara no se enfoca: en el teléfono abriría el teclado encima de la vista.
+    if (mode !== "gun" && !prefersPhysicalKeyboard()) return;
     window.setTimeout(() => scannerRef.current?.focus(), 0);
   }
 
@@ -143,7 +146,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
     if (awaitingSerial && pendingProduct) {
       // Escanear el código del producto otra vez no es una serie: se ignora.
       if (pendingProduct.barcodes.includes(code)) {
-        toast.message("Ahora escanea la serie o IMEI de la pieza");
+        toast.message("Ahora escanea el número de serie de la pieza");
         return;
       }
       void receive(pendingProduct, code);
@@ -236,7 +239,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
                 ) : (
                   <Package className="size-3.5" aria-hidden />
                 )}
-                {candidate.kind === "bundle" ? "Caja" : "Piezas"}
+                {candidate.kind === "bundle" ? "Lote" : "Piezas"}
               </span>
               <span className="truncate text-sm font-medium text-foreground">
                 {lineTitle(candidate, productsById)}
@@ -270,12 +273,12 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
             disabled={disabled}
             placeholder={
               awaitingSerial
-                ? `Serie o IMEI de ${pendingProduct?.name ?? "la pieza"}`
+                ? `Número de serie de ${pendingProduct?.name ?? "la pieza"}`
                 : line.kind === "bundle"
                   ? "Escanea el código de la pieza"
                   : "Escanea el código (o la serie)"
             }
-            aria-label={awaitingSerial ? "Serie o IMEI" : "Código de barras"}
+            aria-label={awaitingSerial ? "Número de serie" : "Código de barras"}
           />
 
           {line.kind === "bundle" && (

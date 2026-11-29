@@ -7,7 +7,7 @@ import { guardInventory, inventoryErrorResponse } from "../../inventory/_lib/gua
 const bodySchema = z.object({ workspaceId: z.string().min(1) });
 
 /**
- * Rentabilidad por compra, caja y producto (Fase 10). Lleva costos: sólo el dueño o el admin de
+ * Rentabilidad por compra, lote y producto (Fase 10). Lleva costos: sólo el dueño o el admin de
  * la bodega principal. Sólo lee.
  */
 export async function POST(request: Request) {

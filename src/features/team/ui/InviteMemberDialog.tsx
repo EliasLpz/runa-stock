@@ -86,7 +86,7 @@ export function InviteMemberDialog({
               autoComplete="off"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="mama@gmail.com"
+              placeholder="persona@correo.com"
             />
           </div>
           <div className="flex flex-col gap-1.5">

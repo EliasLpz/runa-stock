@@ -13,6 +13,8 @@ export type GuideModule = {
   summary: string;
   steps: GuideStep[];
   tips: string[];
+  /** Captura real de `public/assets/guide/{name}.png` (`npm run capture:guide`). */
+  screenshot?: { name: string; alt: string };
 };
 
 export const GUIDE_MODULES: GuideModule[] = [
@@ -44,6 +46,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
       "Una persona puede estar en varios puntos, con un rol distinto en cada uno.",
     ],
+    screenshot: { name: "inicio", alt: "Inicio de la bodega con sus indicadores" },
   },
   {
     slug: "catalogo",
@@ -54,7 +57,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Da de alta el producto",
-        body: 'Nombre, marca, categoría, fotos y precio público. Marca "por unidad" si cada pieza tiene serie o IMEI (laptops, celulares); si no, se maneja por cantidad.',
+        body: 'Nombre, marca, categoría, fotos y precio público. Marca "por unidad" si cada pieza lleva su propio número de serie y quieres seguirla una por una; si las piezas son iguales, se maneja por cantidad.',
       },
       {
         title: "Ponle su precio directo",
@@ -73,31 +76,33 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Archivar oculta un producto sin borrar su historia; se puede reactivar.",
       "Una vez que un producto tiene existencias ya no cambia entre por unidad y por cantidad.",
     ],
+    screenshot: { name: "catalogo", alt: "Catálogo de productos con precios y códigos" },
   },
   {
     slug: "compras",
     title: "Compras y recepción",
     who: "Admin de la principal (y operaciones para recibir)",
     summary:
-      "Registra lo que compras, por pieza o en caja surtida, y recíbelo escaneando: así nace tu inventario con su costo real.",
+      "Registra lo que compras, por pieza o en lote surtido, y recíbelo escaneando: así nace tu inventario con su costo real.",
     steps: [
       {
         title: "Crea la orden",
-        body: "Por pieza (producto, cantidad y costo) o una caja surtida con su total. Anota lo que pagaste de verdad, aunque no cuadre con las líneas.",
+        body: "Por pieza (producto, cantidad y costo) o un lote surtido con su total: mercancía variada que compras junta a un solo precio y que puede venir en caja, bolsa, tarima o emplayada. Anota lo que pagaste de verdad, aunque no cuadre con las líneas.",
       },
       {
         title: "Recibe",
-        body: "Entra a Recibir, elige la línea y escanea. En una caja surtida eliges qué pieza salió y su condición (buena, con detalle, reparable, merma o para piezas).",
+        body: "Entra a Recibir, elige la línea y escanea. En un lote surtido eliges qué pieza salió y su condición (buena, con detalle, reparable, merma o para piezas).",
       },
       {
-        title: "Cierra la caja",
-        body: "Al cerrar una caja surtida su costo se reparte entre las piezas por su precio público; la merma queda en $0.",
+        title: "Prorratea el lote",
+        body: "Al prorratear un lote surtido su costo se reparte entre las piezas por su precio público; la merma queda en $0.",
       },
     ],
     tips: [
-      "Una pieza por unidad pide su serie o IMEI al recibirla.",
+      "Una pieza por unidad pide su número de serie al recibirla.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
+    screenshot: { name: "compra-lote", alt: "Orden de compra con un lote surtido recibido" },
   },
   {
     slug: "inventario",
@@ -124,6 +129,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: ["Desde aquí seleccionas filas para asignarlas a un punto."],
+    screenshot: { name: "inventario", alt: "Inventario por producto, ubicación y condición" },
   },
   {
     slug: "asignaciones",
@@ -153,6 +159,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Avisa si un precio a punto queda por debajo del costo, pero te deja seguir.",
       "Cada asignación tiene su remisión en PDF para imprimir o mandar.",
     ],
+    screenshot: { name: "asignaciones", alt: "Asignaciones a puntos con su forma de pago" },
   },
   {
     slug: "ventas",
@@ -163,7 +170,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Venta rápida",
-        body: 'El botón Vender abre la caja: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio.',
+        body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio.',
       },
       {
         title: "Venta normal",
@@ -178,6 +185,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Vender por debajo del costo avisa y no bloquea.",
       "En un punto, lo que vendes de consignación se le carga al punto en ese momento.",
     ],
+    screenshot: { name: "venta-rapida", alt: "Venta rápida desde el teléfono" },
   },
   {
     slug: "cotizaciones",
@@ -221,13 +229,14 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: ["Exporta el estado de cuenta a CSV para mandarlo al punto."],
+    screenshot: { name: "cuentas", alt: "Cuenta corriente de cada punto" },
   },
   {
     slug: "reportes",
     title: "Reportes y rentabilidad",
     who: "Admin de la principal",
     summary:
-      "Ventas, utilidad, deuda y, en Rentabilidad, cuánto te ha dejado cada compra, cada caja y cada producto.",
+      "Ventas, utilidad, deuda y, en Rentabilidad, cuánto te ha dejado cada compra, cada lote y cada producto.",
     steps: [
       {
         title: "Elige el periodo",
@@ -243,6 +252,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [],
+    screenshot: { name: "rentabilidad", alt: "Rentabilidad por compra" },
   },
   {
     slug: "solicitudes",
@@ -283,6 +293,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: ["La tienda sólo muestra cantidades disponibles, nunca costos."],
+    screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },
   },
   {
     slug: "marca",
@@ -305,6 +316,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [],
+    screenshot: { name: "marca", alt: "Colores y logo de la bodega con vista previa" },
   },
 ];
 

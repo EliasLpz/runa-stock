@@ -123,7 +123,7 @@ export function PurchaseOrderFormDialog({
         <DialogHeader>
           <DialogTitle>{order ? `Editar ${order.folio}` : "Nueva orden de compra"}</DialogTitle>
           <DialogDescription>
-            Una compra: piezas sueltas con su costo, cajas surtidas con su total, o las dos.
+            Una compra: productos con su costo por pieza, lotes surtidos con su total, o las dos.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
@@ -195,7 +195,7 @@ export function PurchaseOrderFormDialog({
                   onClick={() => append({ kind: "bundle", label: "", total: "" })}
                 >
                   <Boxes />
-                  Caja surtida
+                  Lote surtido
                 </Button>
               </div>
             </div>
@@ -207,7 +207,8 @@ export function PurchaseOrderFormDialog({
             )}
             {fields.length === 0 && (
               <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                Agrega una pieza (laptop, 10 iPads…) o una caja surtida.
+                Agrega un producto con su costo por pieza, o un lote surtido (caja, bolsa, tarima…)
+                con su total.
               </p>
             )}
             <ul className="flex flex-col gap-2">
@@ -228,7 +229,7 @@ export function PurchaseOrderFormDialog({
                         ) : (
                           <Package className="size-4" aria-hidden />
                         )}
-                        {field.kind === "bundle" ? "Caja surtida" : "Pieza con costo"}
+                        {field.kind === "bundle" ? "Lote surtido" : "Pieza con costo"}
                         {locked && (
                           <span className="font-mono text-xs text-muted-foreground">
                             · {field.receivedQty} recibidas
@@ -300,15 +301,15 @@ export function PurchaseOrderFormDialog({
                     ) : (
                       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                         <Input
-                          aria-label="Nombre de la caja"
-                          placeholder="Caja Steren de garantías"
+                          aria-label="Nombre del lote"
+                          placeholder="Lote de saldos del proveedor"
                           {...register(`lines.${index}.label`)}
                         />
                         <Input
                           inputMode="decimal"
                           className="font-mono"
-                          aria-label="Total de la caja"
-                          placeholder="Total de la caja"
+                          aria-label="Total del lote"
+                          placeholder="Total del lote"
                           {...register(`lines.${index}.total`)}
                         />
                       </div>
@@ -345,7 +346,7 @@ export function PurchaseOrderFormDialog({
             value={gallery}
             onChange={setGallery}
             max={MAX_ORDER_PHOTOS}
-            hint="la caja, la nota o el ticket. "
+            hint="el lote, la nota o el ticket. "
           />
 
           <div className="flex flex-col gap-1.5">

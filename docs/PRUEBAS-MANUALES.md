@@ -201,7 +201,7 @@ el debug token en `.env.local` para `npm run dev`.
 ## Fase 16 · Cierre V1
 
 - [ ] Poner `SEED_PASSWORD` en `.env.local` y correr `npm run seed:demo`: entrar como
-      `seed-demo@example.com` y recorrer la Bodega Demo (dos puntos, caja surtida con merma,
+      `seed-demo@example.com` y recorrer la Bodega Demo (dos puntos, lote surtido con merma,
       ventas, deuda del Punto Centro). Correrlo otra vez la rehace sin duplicar.
 - [ ] `npm run test:e2e:emulators` en tu máquina: los tres specs en verde.
 - [ ] `npm run seed:e2e && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
@@ -210,3 +210,61 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Revisar en
       `/legal/terminos` y `/legal/privacidad` los datos del responsable, el pago y los plazos.
 - [ ] App Check según el runbook §4: una semana en monitor y luego enforce.
+
+## Ajustes 1 · PWA, textos y landing (29-nov-2026)
+
+PWA e íconos (sólo con build de producción o desplegado: en `npm run dev` el worker no se registra):
+
+- [ ] En Chrome de escritorio aparece el ícono de "Instalar Runa Stock" en la barra de direcciones;
+      instalarla abre en ventana propia con el ícono de las runas R y S y entra directo al panel si
+      ya hay sesión.
+- [ ] En Android (Chrome): menú → "Instalar app". El ícono en la pantalla de inicio se ve completo
+      (sin puntas recortadas) y la barra superior es oscura.
+- [ ] En iPhone (Safari): Compartir → "Agregar a inicio". Ícono correcto y abre sin barra de Safari.
+- [ ] Pestaña del navegador con el favicon nuevo (runas en teal sobre negro), en claro y en oscuro.
+- [ ] Con la app instalada, quitar internet y abrirla: sale "Sin conexión" con "Reintentar", nunca
+      una pantalla a medias.
+- [ ] Tras desplegar una versión nueva, la app instalada la toma al cerrarla y abrirla de nuevo.
+
+Responsive (se revisaron 22 pantallas a 390 px y a 820 px sin desborde horizontal; falta el
+teléfono real):
+
+- [ ] Recorrer en el teléfono inicio, inventario, compras, recibir, venta rápida, venta normal,
+      cuentas y reportes: nada se sale de lado y la barra inferior no tapa botones.
+- [ ] En Ventas → Nueva y Cotizaciones → Nueva ya no aparece el botón flotante "Vender" (tapaba
+      "Registrar").
+
+Textos:
+
+- [ ] Compras: el botón dice "Lote surtido", y el formulario, la recepción, el prorrateo
+      ("Prorratear lote"), Reportes → Rentabilidad y la guía hablan de "lote surtido", no de caja.
+- [ ] Catálogo → Nuevo producto: los ejemplos ya no hablan de laptops, IMEI, cables ni mouse.
+- [ ] Revisar con ojo de un giro distinto (p. ej. juguetes) que ningún texto de ayuda suene a
+      electrónica. Lo que encuentres me lo pasas en la lista.
+
+Escáner (con la pistola):
+
+- [ ] Inventario, Recibir y Venta rápida en la computadora: al abrir la pantalla el campo ya tiene
+      el foco; escanear varias veces seguidas sin tocar nada.
+- [ ] Dar clic en otra cosa (una casilla de la tabla, un botón, la condición en Recibir) y escanear
+      sin volver a dar clic al campo: el código llega igual.
+- [ ] Mientras escribes en otro campo (búsqueda, costo, nota) la pistola no te roba lo que
+      escribes.
+- [ ] Catálogo → producto → códigos: con el foco en el switch o en un botón del formulario,
+      escanear agrega el código.
+- [ ] En el teléfono con la cámara: leer varios códigos seguidos sin que se abra el teclado.
+- [ ] En el teléfono con pistola Bluetooth: escanear sin tocar el campo.
+
+Landing, guía y capturas:
+
+- [ ] `/` con la estructura de Runa Forge: versión arriba (`v0.1 · …`), título grande, "Entrar a
+      mi bodega", capturas (clic → se ven en grande), funciones, cómo funciona y pie.
+- [ ] `/guia`: selector de pasos numerado a la izquierda (en el teléfono, tira deslizable arriba);
+      saltar del paso 1 al 10 directo. Cada paso con su captura ampliable.
+- [ ] `npm run capture:guide:emulators` en tu máquina (JDK 21+) regenera las capturas sin tocar
+      el proyecto real.
+
+Dominio propio:
+
+- [ ] En la tienda (`/{slug}` y `dominio.com/`) aparece "Entrar" arriba a la derecha y lleva al
+      login con la marca de la bodega; con una cuenta de la bodega entra a su panel.

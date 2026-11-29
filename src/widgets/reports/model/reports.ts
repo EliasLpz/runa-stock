@@ -76,7 +76,7 @@ export type WarehouseProfit = {
   revenueCents: number;
   costCents: number;
   profitCents: number;
-  /** Alguna venta salió de una caja sin prorratear: su costo es provisional. */
+  /** Alguna venta salió de un lote sin prorratear: su costo es provisional. */
   pendingCost: boolean;
 };
 

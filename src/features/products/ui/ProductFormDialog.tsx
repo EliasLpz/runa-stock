@@ -203,7 +203,7 @@ export function ProductFormDialog({
             <Label htmlFor="product-name">Nombre</Label>
             <Input
               id="product-name"
-              placeholder="Laptop"
+              placeholder="Nombre del producto"
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
             />
@@ -213,18 +213,18 @@ export function ProductFormDialog({
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="product-brand">Marca</Label>
-              <Input id="product-brand" placeholder="HP" {...register("brand")} />
+              <Input id="product-brand" placeholder="Opcional" {...register("brand")} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="product-model">Modelo</Label>
-              <Input id="product-model" placeholder="240 G8" {...register("model")} />
+              <Input id="product-model" placeholder="Opcional" {...register("model")} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="product-category">Categoría</Label>
               <Input
                 id="product-category"
                 list="product-categories"
-                placeholder="Laptops"
+                placeholder="Escribe o elige una"
                 {...register("category")}
               />
               <datalist id="product-categories">
@@ -306,7 +306,8 @@ export function ProductFormDialog({
               <div className="flex flex-col gap-0.5">
                 <Label htmlFor="product-serialized">Se rastrea por unidad</Label>
                 <p className="text-xs text-muted-foreground">
-                  Con número de serie o IMEI (laptops, iPads). Apágalo para cables o mouse.
+                  Cada pieza lleva su propio número de serie y se sigue una por una. Apágalo si las
+                  piezas son iguales y sólo cuentas cuántas hay.
                 </p>
               </div>
               <Controller

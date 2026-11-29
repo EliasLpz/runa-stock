@@ -166,7 +166,7 @@ function Preview({
         </div>
         <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
           <div className="flex flex-col">
-            <span className="text-sm text-foreground">Cable USB-C</span>
+            <span className="text-sm text-foreground">Producto de ejemplo</span>
             <span className="font-mono text-sm text-primary-text">{formatCents(12000)}</span>
           </div>
           <Button size="sm" type="button" tabIndex={-1}>

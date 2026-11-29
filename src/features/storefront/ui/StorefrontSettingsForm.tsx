@@ -161,7 +161,7 @@ export function StorefrontSettingsForm({
               id="store-slug"
               value={branchSlug}
               maxLength={40}
-              placeholder="papas-charly"
+              placeholder="punto-centro"
               aria-invalid={!slugValid}
               onChange={(event) => setBranchSlug(event.target.value.toLowerCase())}
             />

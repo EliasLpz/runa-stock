@@ -25,7 +25,7 @@ function progress(order: PurchaseOrder): string {
   const boxes = order.lines.filter((line) => line.kind === "bundle").length;
   return boxes > 0 && expected === 0
     ? `${received} piezas`
-    : `${received}${expected > 0 ? ` / ${expected}` : ""}${boxes > 0 ? ` + ${boxes} caja${boxes > 1 ? "s" : ""}` : ""}`;
+    : `${received}${expected > 0 ? ` / ${expected}` : ""}${boxes > 0 ? ` + ${boxes} lote${boxes > 1 ? "s" : ""}` : ""}`;
 }
 
 const STATUS_VARIANT = { draft: "secondary", receiving: "default", closed: "outline" } as const;
@@ -49,7 +49,7 @@ export function PurchaseOrdersPanel() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Compras</h1>
           <p className="text-sm text-muted-foreground">
-            Cada compra, de una laptop suelta a una caja surtida, y su recepción.
+            Cada compra, de una pieza suelta a un lote surtido, y su recepción.
           </p>
         </div>
         {access.canManage && (

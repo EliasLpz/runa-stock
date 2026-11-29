@@ -5,7 +5,7 @@ import { guardInventory, inventoryErrorResponse } from "../../../_lib/guard";
 
 const bodySchema = z.object({ workspaceId: z.string().min(1), lineId: z.string().min(1) });
 
-/** Prorratea una caja surtida (D-4.2). Sólo admin de la principal: asigna costos. */
+/** Prorratea un lote surtido (D-4.2). Sólo admin de la principal: asigna costos. */
 export async function POST(
   request: Request,
   context: RouteContext<"/api/inventory/purchase-orders/[orderId]/close-bundle">,

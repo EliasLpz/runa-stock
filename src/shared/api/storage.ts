@@ -4,7 +4,7 @@ import { storage } from "./firebase";
 
 const ALLOWED_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
-/** Tope de una imagen (producto, foto de la caja de una compra, logo). `storage.rules` repite el
+/** Tope de una imagen (producto, foto del lote de una compra, logo). `storage.rules` repite el
  * mismo tope cuando las rutas se abran: esta validación es para avisar antes, no la que manda. */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 

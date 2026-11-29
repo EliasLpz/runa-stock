@@ -2,6 +2,8 @@ import { ArrowLeft, ArrowRight, Lightbulb } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { AppScreenshot } from "@/shared/ui/app-screenshot";
 import { GUIDE_MODULES, guideModule } from "../_content";
 
 export function generateStaticParams() {
@@ -13,8 +15,19 @@ export async function generateMetadata({ params }: PageProps<"/guia/[modulo]">):
   return guide ? { title: `${guide.title} · Guía`, description: guide.summary } : {};
 }
 
-/** Una página de la guía por módulo (Fase 16). */
-export default async function GuiaModuloPage({ params }: PageProps<"/guia/[modulo]">) {
+/**
+ * Una página de la guía por módulo (Fase 16). `params` se espera dentro de `<Suspense>` para que la
+ * navegación entre pasos sea instantánea con `cacheComponents` (guía "instant-shell-url-data").
+ */
+export default function GuiaModuloPage({ params }: PageProps<"/guia/[modulo]">) {
+  return (
+    <Suspense fallback={null}>
+      <GuideStepContent params={params} />
+    </Suspense>
+  );
+}
+
+async function GuideStepContent({ params }: { params: PageProps<"/guia/[modulo]">["params"] }) {
   const { modulo } = await params;
   const guide = guideModule(modulo);
   if (!guide) notFound();
@@ -25,13 +38,20 @@ export default async function GuiaModuloPage({ params }: PageProps<"/guia/[modul
   return (
     <article className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <Link href="/guia" className="text-xs text-muted-foreground hover:text-foreground">
-          Guía de uso
-        </Link>
+        <span className="font-mono text-xs text-muted-foreground">
+          Paso {index + 1} de {GUIDE_MODULES.length}
+        </span>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{guide.title}</h1>
         <p className="text-xs text-muted-foreground">{guide.who}</p>
         <p className="text-sm text-foreground">{guide.summary}</p>
       </div>
+
+      {guide.screenshot && (
+        <AppScreenshot
+          src={`/assets/guide/${guide.screenshot.name}.png`}
+          alt={guide.screenshot.alt}
+        />
+      )}
 
       <ol className="flex flex-col gap-4">
         {guide.steps.map((step, stepIndex) => (
@@ -65,7 +85,7 @@ export default async function GuiaModuloPage({ params }: PageProps<"/guia/[modul
             className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden />
-            {previous.title}
+            {index}. {previous.title}
           </Link>
         ) : (
           <span />
@@ -75,7 +95,7 @@ export default async function GuiaModuloPage({ params }: PageProps<"/guia/[modul
             href={`/guia/${next.slug}`}
             className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
           >
-            {next.title}
+            {index + 2}. {next.title}
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}

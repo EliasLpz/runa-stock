@@ -93,7 +93,7 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
             <Label htmlFor="branch-name">Nombre</Label>
             <Input
               id="branch-name"
-              placeholder="Papás de Charly"
+              placeholder="Punto Centro"
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
             />

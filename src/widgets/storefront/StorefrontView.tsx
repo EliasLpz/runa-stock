@@ -1,6 +1,16 @@
 "use client";
 
-import { ImageOff, MessageCircle, Minus, Plus, Search, ShoppingBag, Store } from "lucide-react";
+import {
+  ImageOff,
+  LogIn,
+  MessageCircle,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  Store,
+} from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { struckPrice, type Listing } from "@/entities/storefront";
@@ -78,14 +88,24 @@ export function StorefrontView({
               </p>
             )}
           </div>
-          {number && (
-            <Button asChild variant="outline">
-              <a href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle />
-                WhatsApp
-              </a>
+          <div className="flex flex-wrap items-center gap-2">
+            {number && (
+              <Button asChild variant="outline">
+                <a href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle />
+                  WhatsApp
+                </a>
+              </Button>
+            )}
+            {/* La gente de la bodega entra desde su propia tienda: en un dominio propio la raíz es
+                la tienda, y éste es el camino a su login con marca (`/{slug}/acceso`). */}
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/${store.slug}/acceso`}>
+                <LogIn />
+                Entrar
+              </Link>
             </Button>
-          )}
+          </div>
         </header>
 
         {!store.isOpen ? (

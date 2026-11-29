@@ -15,7 +15,10 @@
     "test:e2e": "playwright test",
     "test:e2e:emulators": "node scripts/e2e-emulators.mjs",
     "seed:demo": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts demo",
-    "seed:e2e": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts e2e"
+    "seed:e2e": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts e2e",
+    "capture:guide": "tsx --env-file-if-exists=.env.local scripts/capture-guide-screenshots.ts",
+    "capture:guide:emulators": "node scripts/capture-guide-emulators.mjs",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

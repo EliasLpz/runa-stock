@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * Orden de compra (D-4.1): una compra, de una laptop suelta o de una caja surtida. Líneas `item`
- * (costo por pieza conocido) o `bundle` (sólo el total de la caja; el contenido se descubre al
+ * Orden de compra (D-4.1): una compra, de una pieza suelta o de un lote surtido. Líneas `item`
+ * (costo por pieza conocido) o `bundle` (sólo el total del lote; el contenido se descubre al
  * recibir). Todo se escribe por `/api/inventory/*`: el servidor mantiene a la vez el documento
  * completo (`purchaseOrders`, sólo admin de la principal) y su espejo sin costos
  * (`purchaseOrderViews`, admin y operaciones de la principal), porque las reglas no ocultan campos.
@@ -21,7 +21,7 @@ export type LineKind = (typeof LINE_KINDS)[number];
 
 export const LINE_KIND_LABELS: Record<LineKind, string> = {
   item: "Pieza o piezas con costo conocido",
-  bundle: "Caja surtida (sólo el total)",
+  bundle: "Lote surtido (sólo el total)",
 };
 
 /** `open`: se le pueden seguir recibiendo piezas, falta prorratear. `allocated`: ya prorrateada. */
@@ -84,7 +84,7 @@ export const lineInputSchema = z.discriminatedUnion("kind", [
   z.object({
     lineId: z.string().max(40).optional(),
     kind: z.literal("bundle"),
-    label: z.string().trim().min(1, "Ponle nombre a la caja").max(120),
+    label: z.string().trim().min(1, "Ponle nombre al lote").max(120),
     bundleTotalCents: centsField.max(10_000_000_000),
   }),
 ]);
@@ -100,7 +100,7 @@ export const purchaseOrderInputSchema = z.object({
 });
 export type PurchaseOrderInput = z.infer<typeof purchaseOrderInputSchema>;
 
-/** Costo comprometido de una línea: piezas × costo, o el total de la caja. */
+/** Costo comprometido de una línea: piezas × costo, o el total del lote. */
 export function lineCostCents(line: {
   kind: LineKind;
   qty?: number | null;

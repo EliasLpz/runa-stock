@@ -9,7 +9,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 
 /** Botones grandes de condición (uso con una mano en el teléfono). La elección se queda puesta
- * entre escaneos: en una caja casi todo es "bueno" y sólo se cambia para la excepción. */
+ * entre escaneos: en un lote casi todo es "bueno" y sólo se cambia para la excepción. */
 export function ConditionPicker({
   value,
   onChange,

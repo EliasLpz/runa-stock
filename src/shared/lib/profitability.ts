@@ -1,5 +1,5 @@
 /**
- * Rentabilidad por compra, caja surtida y producto (Fase 10, §4.3 del plan). Puro: recibe hechos
+ * Rentabilidad por compra, lote surtido y producto (Fase 10, §4.3 del plan). Puro: recibe hechos
  * ya normalizados (qué pieza de qué línea de compra se vendió y por cuánto, qué queda, qué se
  * recibió como merma, cuánto costaron las reparaciones) y devuelve los tres niveles. El servidor
  * arma los hechos desde las capas de costo, las series y las ventas.
@@ -7,7 +7,7 @@
  * Todo en centavos enteros.
  */
 
-/** Una línea de una orden de compra con lo que costó (piezas × costo o el total de la caja). */
+/** Una línea de una orden de compra con lo que costó (piezas × costo o el total del lote). */
 export type ProfitOrderLine = {
   lineId: string;
   kind: "item" | "bundle";
@@ -64,7 +64,7 @@ export type ProfitFacts = {
   repairs: RepairFact[];
 };
 
-/** Lo común a una orden y a una caja. */
+/** Lo común a una orden y a un lote. */
 export type ProfitSummary = {
   paidCents: number;
   recoveredCents: number;
@@ -153,7 +153,7 @@ function summarize(
   };
 }
 
-/** Niveles 1 y 2: cada orden con sus cajas surtidas, de la más reciente a la más vieja. */
+/** Niveles 1 y 2: cada orden con sus lotes surtidos, de la más reciente a la más vieja. */
 export function orderProfitability(orders: ProfitOrder[], facts: ProfitFacts): OrderProfit[] {
   const sold = group(facts.sold);
   const remaining = group(facts.remaining);

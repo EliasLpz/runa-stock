@@ -49,7 +49,7 @@ export type SendToRepairInput = Actor & {
 /**
  * Manda piezas de la bodega principal a un técnico (D-5.3): pasan a `repair:{supplierId}` en
  * `in_repair`. Las piezas por cantidad se llevan su capa de costo a una capa propia de la
- * reparación, congelada para el prorrateo; por eso su caja debe estar prorrateada antes.
+ * reparación, congelada para el prorrateo; por eso su lote debe estar prorrateado antes.
  */
 export async function sendToRepair(
   db: Firestore,
@@ -123,7 +123,7 @@ export async function sendToRepair(
       if (portions.some((portion) => book?.isPending(portion.layerId))) {
         throw new InventoryError(
           409,
-          "Prorratea primero la caja de donde salieron estas piezas: necesitan su costo antes de ir a reparación",
+          "Prorratea primero el lote de donde salieron estas piezas: necesitan su costo antes de ir a reparación",
         );
       }
       if (taken.covered < qty) warnings.push(MISSING_LAYER_WARNING);
