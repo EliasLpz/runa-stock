@@ -32,6 +32,12 @@ export const productSchema = z.object({
   /** D-3.2: se rastrea por unidad (serie/IMEI) o por cantidad. */
   serialized: z.boolean(),
   notes: z.string().max(1000).nullable(),
+  /**
+   * Se vende en línea (Ajustes 2): la puerta general del catálogo para todas las tiendas. Sin el
+   * campo (productos de antes) vale `true`, así nada desaparece de una vitrina el día del cambio.
+   * Encima de esto cada tienda sigue con su modo "todo" o "elegir".
+   */
+  onlineVisible: z.boolean().default(true),
   createdAt: z.number(),
   createdBy: z.string().nullable().optional(),
   updatedAt: z.number().nullable().optional(),
@@ -55,6 +61,7 @@ export const productInputSchema = z.object({
   directPrice: priceField,
   serialized: z.boolean(),
   notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
+  onlineVisible: z.boolean(),
   barcodes: z.array(z.string()).max(MAX_BARCODES_PER_PRODUCT, "Máximo 20 códigos"),
 });
 export type ProductInput = z.infer<typeof productInputSchema>;
@@ -79,6 +86,8 @@ export function duplicateProductInput(
     directPriceCents,
     serialized: product.serialized,
     notes: product.notes ?? "",
+    // Como en Runa Forge: la copia nace oculta de la tienda hasta que alguien la revise.
+    onlineVisible: false,
     barcodes: [],
   };
 }

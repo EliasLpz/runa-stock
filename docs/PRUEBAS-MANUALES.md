@@ -323,3 +323,16 @@ Reportes:
 - [ ] Con un año o un rango de más de un mes aparece la pestaña "Mes a mes" (y se abre sola): como
       dueño, ingresos, costo, reparaciones y ganancia por mes; como ventas o admin de punto,
       cuántas ventas y cuánto se cobró. El año en curso llega hasta hoy. CSV incluido.
+
+Tienda en línea desde el catálogo:
+
+- [ ] Catálogo: columna "En línea" con interruptor por producto y filtro "Se venden en línea /
+      Ocultos en línea". Marca varias filas (o todas con la casilla del encabezado) y usa "Vender
+      en línea" u "Ocultar en línea".
+- [ ] Un producto oculto en el catálogo deja de salir en la tienda de la principal **y** en la de
+      cada punto al recargarlas, aunque tenga existencias.
+- [ ] Tienda en línea: lo oculto en el catálogo aparece al final, apagado, con "Oculto en el
+      catálogo". "Marcar todos" / "Desmarcar todos" aplica a todo lo que coincide con la búsqueda.
+- [ ] Duplicar un producto: la copia nace oculta de la tienda en línea (lo dice la confirmación).
+- [ ] Productos de antes siguen saliendo igual (sin el campo cuentan como "se vende en línea").
+- [ ] **Requiere desplegar `firestore.rules`** (campo nuevo del producto).

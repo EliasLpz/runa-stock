@@ -4,6 +4,7 @@ export {
   parseProduct,
   productFieldsFromInput,
   setProductArchived,
+  setProductsOnlineVisible,
   subscribeProduct,
   subscribeProducts,
   updateProduct,

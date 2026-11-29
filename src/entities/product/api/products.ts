@@ -1,4 +1,4 @@
-import { collection, doc, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
 import { createWorkspaceSubcollectionApi } from "@/shared/api/firestore";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -73,6 +73,7 @@ export function productFieldsFromInput(input: ProductInput): ProductFields {
     supplierId: input.supplierId,
     serialized: input.serialized,
     notes: input.notes,
+    onlineVisible: input.onlineVisible,
     publicPriceCents: Number.isNaN(publicPriceCents) ? null : publicPriceCents,
   };
 }
@@ -87,6 +88,7 @@ function toDoc(fields: ProductFields, images: string[]) {
     publicPriceCents: fields.publicPriceCents,
     serialized: fields.serialized,
     notes: toNullableText(fields.notes),
+    onlineVisible: fields.onlineVisible,
     images,
   };
 }
@@ -131,4 +133,26 @@ export async function setProductArchived(
     archivedAt: archived ? Date.now() : null,
     updatedAt: Date.now(),
   });
+}
+
+/**
+ * Prende o apaga "Se vende en línea" de varios productos a la vez (Ajustes 2). `updatedAt` es lo
+ * que hace que cada tienda rehaga esos productos la próxima vez que alguien la abra (D-12.6).
+ */
+export async function setProductsOnlineVisible(
+  workspaceId: string,
+  productIds: string[],
+  visible: boolean,
+): Promise<void> {
+  const now = Date.now();
+  for (let start = 0; start < productIds.length; start += 400) {
+    const batch = writeBatch(firestore);
+    for (const productId of productIds.slice(start, start + 400)) {
+      batch.update(doc(api.getCollectionRef(workspaceId), productId), {
+        onlineVisible: visible,
+        updatedAt: now,
+      });
+    }
+    await batch.commit();
+  }
 }

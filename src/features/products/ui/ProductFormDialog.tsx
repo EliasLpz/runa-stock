@@ -72,6 +72,7 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
       directPrice: "",
       serialized: false,
       notes: "",
+      onlineVisible: true,
       // Alta rápida desde la recepción: el código escaneado llega precargado.
       barcodes: mode.barcodes ?? [],
     };
@@ -99,6 +100,7 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
     directPrice: centsToInput(mode.directPriceCents),
     serialized: product.serialized,
     notes: product.notes ?? "",
+    onlineVisible: product.onlineVisible,
     barcodes: product.barcodes,
   };
 }
@@ -196,7 +198,7 @@ export function ProductFormDialog({
           <DialogTitle>{TITLES[mode.kind]}</DialogTitle>
           <DialogDescription>
             {mode.kind === "duplicate"
-              ? "Se copian los datos y precios; los códigos y las fotos no."
+              ? "Se copian los datos y precios; los códigos y las fotos no. Nace oculto de la tienda en línea."
               : "Qué es, cuánto vale en el mercado y cómo se rastrea."}
           </DialogDescription>
         </DialogHeader>
@@ -326,6 +328,27 @@ export function ProductFormDialog({
                 )}
               />
             </div>
+          </div>
+
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="product-online">Se vende en línea</Label>
+              <p className="text-xs text-muted-foreground">
+                Apagado, no sale en ninguna tienda en línea aunque haya existencias. Cada tienda
+                decide además si lo muestra.
+              </p>
+            </div>
+            <Controller
+              control={control}
+              name="onlineVisible"
+              render={({ field }) => (
+                <Switch
+                  id="product-online"
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
+              )}
+            />
           </div>
 
           <div className="flex flex-col gap-1.5">

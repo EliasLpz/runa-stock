@@ -73,15 +73,22 @@ export function StorefrontSettingsForm({
       here.set(row.productId, (here.get(row.productId) ?? 0) + row.qty);
     }
   }
+  // Lo que el catálogo ocultó (Ajustes 2) no se puede publicar aquí: va al final, apagado.
   const active = products.filter((product) => !product.archivedAt);
-  const rows = active
+  const hiddenInCatalog = active.filter((product) => !product.onlineVisible).length;
+  const matched = active
     .filter((product) =>
       search.trim()
         ? matchesSearch(search, [productDisplayName(product), ...product.barcodes])
         : true,
     )
-    .sort((a, b) => (here.get(b.id) ?? 0) - (here.get(a.id) ?? 0))
-    .slice(0, 60);
+    .sort(
+      (a, b) =>
+        Number(b.onlineVisible) - Number(a.onlineVisible) ||
+        (here.get(b.id) ?? 0) - (here.get(a.id) ?? 0),
+    );
+  const rows = matched.slice(0, 60);
+  const markable = matched.filter((product) => product.onlineVisible);
 
   const publishedOf = (productId: string) =>
     items[productId]?.published ?? (mode === "all" ? true : false);
@@ -101,6 +108,17 @@ export function StorefrontSettingsForm({
         ...fields,
       },
     }));
+  }
+
+  /** Marca o desmarca de un jalón todo lo que coincide con la búsqueda (no sólo los 60 visibles). */
+  function markAll(published: boolean) {
+    setItems((current) => {
+      const next = { ...current };
+      for (const product of markable) {
+        next[product.id] = { published, price: current[product.id]?.price ?? "" };
+      }
+      return next;
+    });
   }
 
   async function submit() {
@@ -222,7 +240,16 @@ export function StorefrontSettingsForm({
         <h2 className="text-sm font-medium text-foreground">Productos</h2>
         <p className="text-xs text-muted-foreground">
           Sólo se muestra lo que hay aquí en buen estado o con detalle. Precio vacío = el público
-          del catálogo.
+          del catálogo. Lo que se vende en línea o no se decide en el catálogo para todas las
+          tiendas; aquí eliges cuáles de esos muestra ésta.
+          {hiddenInCatalog > 0 && (
+            <>
+              {" "}
+              <span className="font-mono">{hiddenInCatalog}</span>{" "}
+              {hiddenInCatalog === 1 ? "producto está oculto" : "productos están ocultos"} en el
+              catálogo.
+            </>
+          )}
         </p>
         <div className="relative">
           <Search
@@ -237,6 +264,16 @@ export function StorefrontSettingsForm({
             aria-label="Buscar producto"
           />
         </div>
+        {markable.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => markAll(true)}>
+              {`Marcar ${search.trim() ? "los que coinciden" : "todos"} (${markable.length})`}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => markAll(false)}>
+              Desmarcar {search.trim() ? "los que coinciden" : "todos"}
+            </Button>
+          </div>
+        )}
         <ul className="flex flex-col gap-2">
           {rows.map((product) => {
             const qty = here.get(product.id) ?? 0;
@@ -247,7 +284,8 @@ export function StorefrontSettingsForm({
                 className="grid grid-cols-[auto_1fr_7rem] items-center gap-3 rounded-lg border border-border bg-card p-2"
               >
                 <Checkbox
-                  checked={publishedOf(product.id)}
+                  disabled={!product.onlineVisible}
+                  checked={product.onlineVisible && publishedOf(product.id)}
                   onCheckedChange={(checked) => patch(product.id, { published: checked === true })}
                   aria-label={`Publicar ${productDisplayName(product)}`}
                 />
@@ -256,6 +294,7 @@ export function StorefrontSettingsForm({
                     {productDisplayName(product)}
                   </span>
                   <span className="text-xs text-muted-foreground">
+                    {!product.onlineVisible && <>Oculto en el catálogo · </>}
                     Hay <span className="font-mono">{qty}</span>
                     {product.publicPriceCents !== null && (
                       <>
@@ -278,9 +317,9 @@ export function StorefrontSettingsForm({
             );
           })}
         </ul>
-        {active.length > rows.length && !search.trim() && (
+        {matched.length > rows.length && (
           <p className="text-xs text-muted-foreground">
-            Se muestran {rows.length} de {active.length}; busca para ver el resto.
+            Se muestran {rows.length} de {matched.length}; busca para ver el resto.
           </p>
         )}
       </section>

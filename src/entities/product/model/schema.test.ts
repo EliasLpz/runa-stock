@@ -5,6 +5,7 @@ import {
   normalizeBarcode,
   productDisplayName,
   productInputSchema,
+  productSchema,
   type Product,
 } from "./schema";
 
@@ -20,6 +21,7 @@ const product: Product = {
   publicPriceCents: 650000,
   serialized: true,
   notes: null,
+  onlineVisible: true,
   createdAt: 1,
   archivedAt: null,
 };
@@ -41,6 +43,13 @@ describe("producto", () => {
     expect(copy.name).toBe("Bocina (copia)");
     expect(copy.directPriceCents).toBe(700000);
     expect(copy.serialized).toBe(true);
+    expect(copy.onlineVisible).toBe(false);
+  });
+
+  it("un producto de antes, sin el campo, se vende en línea", () => {
+    const { onlineVisible: _omit, ...legacy } = product;
+    void _omit;
+    expect(productSchema.parse(legacy).onlineVisible).toBe(true);
   });
 
   it("valida precios capturados en pesos", () => {
@@ -53,6 +62,7 @@ describe("producto", () => {
       directPrice: "",
       serialized: false,
       notes: "",
+      onlineVisible: true,
       barcodes: [],
     };
     expect(productInputSchema.safeParse({ ...base, publicPrice: "1,250.50" }).success).toBe(true);

@@ -68,7 +68,8 @@ export function DuplicateProductAction({
         previousDirectPriceCents: null,
       });
       toast.success(`"${name}" creado`, {
-        description: "Ponle sus códigos y fotos cuando lo edites.",
+        description:
+          "Ponle sus códigos y fotos cuando lo edites. Está oculto de la tienda en línea.",
       });
       onDuplicated?.(result.productId);
     } catch (error) {
@@ -101,6 +102,9 @@ export function DuplicateProductAction({
           <AlertDialogDescription>
             Se creará &quot;{name}&quot; con la misma marca, modelo, categoría, proveedor, rastreo y
             precios. Los códigos de barras y las fotos no se copian.
+            <span className="mt-2 block">
+              Nace oculto de la tienda en línea: actívalo desde el catálogo cuando esté listo.
+            </span>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

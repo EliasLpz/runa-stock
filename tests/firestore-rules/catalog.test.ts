@@ -172,6 +172,14 @@ describe("Fase 3 · catálogo y clientes", () => {
       await assertSucceeds(updateDoc(doc(db, PRODUCT), { archivedAt: 5, updatedAt: 5 }));
     });
 
+    it("'se vende en línea' es un sí o no del catálogo", async () => {
+      await assertSucceeds(
+        updateDoc(doc(asUser(env, "ops"), PRODUCT), { onlineVisible: false, updatedAt: 6 }),
+      );
+      await assertFails(updateDoc(doc(asUser(env, "ops"), PRODUCT), { onlineVisible: "no" }));
+      await assertFails(updateDoc(doc(asUser(env, "vendedor"), PRODUCT), { onlineVisible: true }));
+    });
+
     it("ventas de la principal pone el precio directo; operaciones no", async () => {
       await assertSucceeds(
         setDoc(doc(asUser(env, "vendedor"), PRICING), {

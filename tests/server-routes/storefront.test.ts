@@ -205,6 +205,37 @@ describe("configurar y armar la vitrina", () => {
     expect(listing("cable").qty).toBe(3);
   });
 
+  it("apagar 'se vende en línea' en el catálogo lo saca de la tienda aunque haya existencias", async () => {
+    await seedStock();
+    await store("primo");
+    expect(listing("laptop").published).toBe(true);
+
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    firestore.seed(
+      `${W}/products/laptop`,
+      product("Laptop HP", { serialized: true, onlineVisible: false, updatedAt: Date.now() + 1 }),
+    );
+    await refreshListings(firestore as never, found!.storefront);
+    expect(listing("laptop")).toMatchObject({ qty: 1, published: false });
+    const visible = await loadListings(firestore as never, found!.storefront);
+    expect(visible.map((row) => row.productId)).toEqual(["cable"]);
+  });
+
+  it("guardar la tienda sólo rehace lo que cambió; cambiar el modo la rehace entera", async () => {
+    await seedStock();
+    await store("primo");
+    // Marca en la vitrina: si el guardado la reescribe, desaparece.
+    firestore.seed(`publicListings/${WID}__main__laptop`, { ...listing("laptop"), marca: 1 });
+
+    await store("primo", { items: { cable: { published: true, priceCents: 13000 } } });
+    expect(listing("cable").priceCents).toBe(13000);
+    expect(listing("laptop").marca).toBe(1);
+
+    await store("primo", { publishMode: "selected" });
+    expect(listing("laptop").marca).toBeUndefined();
+    expect(listing("laptop").published).toBe(false);
+  });
+
   it("cada punto pide su dirección única", async () => {
     const branch = (uid: string, locationId: string, branchSlug: string | null) =>
       saveStorefront(

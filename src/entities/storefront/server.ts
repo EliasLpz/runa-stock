@@ -52,6 +52,8 @@ function buildListing(
   const published =
     product !== undefined &&
     !product.archivedAt &&
+    // Puerta del catálogo (Ajustes 2): apagado ahí, no sale en ninguna tienda.
+    product.onlineVisible !== false &&
     (storefront.publishMode === "all" ? item?.published !== false : item?.published === true);
   const images = Array.isArray(product?.images) ? (product.images as unknown[]) : [];
   const publicPrice =
@@ -247,6 +249,20 @@ export async function loadTrackedTicket(
 // ------------------------------------------------------------------------------ configurar
 
 /**
+ * Productos cuya publicación o precio de vitrina cambió entre dos configuraciones. `null` si
+ * cambió el modo ("todo"/"elegir"): eso mueve a todos y la vitrina se rehace entera.
+ */
+export function changedItems(before: Storefront, after: Storefront): string[] | null {
+  if (before.publishMode !== after.publishMode) return null;
+  const ids = new Set([...Object.keys(before.items), ...Object.keys(after.items)]);
+  return [...ids].filter((productId) => {
+    const a = before.items[productId];
+    const b = after.items[productId];
+    return a?.published !== b?.published || (a?.priceCents ?? null) !== (b?.priceCents ?? null);
+  });
+}
+
+/**
  * Guarda la tienda de una ubicación (D-12.4) y rehace su vitrina completa. El punto lleva un
  * `branchSlug` único en la bodega; la principal no.
  */
@@ -296,6 +312,17 @@ export async function saveStorefront(
   };
   await r.storefront(id).set(data);
   const parsed = parseStorefront(id, data);
-  if (parsed) await rebuildListings(db, parsed, null, now);
+  if (parsed) {
+    const before = previous ? parseStorefront(id, previous) : null;
+    const changed = before ? changedItems(before, parsed) : null;
+    if (changed === null || parsed.listingsBuiltAt === null) {
+      await rebuildListings(db, parsed, null, now);
+    } else if (changed.length > 0) {
+      // Sólo lo que cambió (Ajustes 2): con miles de productos, rehacer la vitrina entera en cada
+      // guardado eran miles de escrituras. El sello no avanza: lo que se movió desde el último
+      // armado lo sigue recogiendo `refreshListings`.
+      await rebuildListings(db, parsed, changed, parsed.listingsBuiltAt);
+    }
+  }
   return { storefrontId: id };
 }

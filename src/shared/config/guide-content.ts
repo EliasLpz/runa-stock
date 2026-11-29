@@ -280,8 +280,12 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Una tienda pública por ubicación donde tus clientes piden sin cuenta; los pedidos llegan como tickets.",
     steps: [
       {
+        title: "Decide qué se vende en línea",
+        body: 'En el Catálogo, el interruptor "En línea" de cada producto (o varios a la vez con la selección) decide si sale en las tiendas. Apagado, no sale en ninguna aunque haya existencias.',
+      },
+      {
         title: "Abre tu tienda",
-        body: "En Tienda en línea eliges qué se publica, a qué precio, tu WhatsApp y un mensaje. Cada punto puede tener la suya con su propia dirección.",
+        body: "En Tienda en línea pones tu WhatsApp, un mensaje y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas y a qué precio. Cada punto puede tener la suya con su propia dirección.",
       },
       {
         title: "Atiende los tickets",

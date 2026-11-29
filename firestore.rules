@@ -618,7 +618,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'brand', 'model', 'category', 'barcodes', 'supplierId', 'images',
           'publicPriceCents', 'serialized', 'notes', 'createdAt', 'createdBy', 'updatedAt',
-          'archivedAt', 'hasStock'])
+          'archivedAt', 'hasStock', 'onlineVisible'])
         && data.keys().hasAll(['name', 'barcodes', 'images', 'serialized', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1
@@ -632,6 +632,8 @@ service cloud.firestore {
         && data.images is list
         && data.images.size() <= 6
         && data.serialized is bool
+        // Se vende en línea (Ajustes 2); sin el campo vale true.
+        && data.get('onlineVisible', true) is bool
         && (data.get('publicPriceCents', null) == null
           || (data.publicPriceCents is int && data.publicPriceCents >= 0))
         && isNullableTimestamp(data.get('updatedAt', null))
