@@ -299,6 +299,37 @@ service cloud.firestore {
 
       // ---------------------------------------------------------------- catálogo (Fase 3)
 
+      // Documentos PDF (Ajustes 2): los lee toda la gente activa de la bodega (cualquiera que
+      // vende descarga una nota o una cotización); los escribe el admin de la principal.
+      match /pdfSettings/{docId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow write: if docId == 'main'
+          && isMainAdmin(wid)
+          && request.resource.data.keys().hasOnly([
+            'businessName', 'contactLine', 'footer', 'validDays', 'showLogo', 'updatedAt'])
+          && isNullableString(request.resource.data.get('businessName', null), 80)
+          && isNullableString(request.resource.data.get('contactLine', null), 200)
+          && isNullableString(request.resource.data.get('footer', null), 500)
+          && request.resource.data.validDays is int
+          && request.resource.data.validDays >= 1
+          && request.resource.data.validDays <= 365
+          && request.resource.data.showLogo is bool
+          && isNullableTimestamp(request.resource.data.get('updatedAt', null));
+      }
+
+      // Condiciones guardadas: se copian como texto a cada cotización; archivar, no borrar.
+      match /pdfConditions/{conditionId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow create: if isMainAdmin(wid)
+          && isValidPdfCondition()
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if isMainAdmin(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
+          && isValidPdfCondition();
+        allow delete: if false;
+      }
+
       // Proveedores: los ve la gente de la bodega principal (un punto no necesita saber a quién
       // se le compra); los editan admin y operaciones de la principal. Archivar, no borrar.
       match /suppliers/{supplierId} {
@@ -593,6 +624,16 @@ service cloud.firestore {
           || (request.resource.data.defaultMarkupPct is int
             && request.resource.data.defaultMarkupPct >= 0
             && request.resource.data.defaultMarkupPct <= 1000));
+    }
+
+    function isValidPdfCondition() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['title', 'body', 'defaultOn', 'createdAt', 'updatedAt', 'archivedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.defaultOn is bool
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
     }
 
     function isValidSupplier() {

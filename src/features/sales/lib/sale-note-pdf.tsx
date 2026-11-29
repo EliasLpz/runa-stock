@@ -1,4 +1,6 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
+import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import { PAYMENT_METHOD_LABELS, saleBalanceCents, type Sale } from "@/entities/sale";
 import { formatCents } from "@/shared/lib/format";
@@ -8,7 +10,13 @@ import { formatCents } from "@/shared/lib/format";
  * navegador; el módulo se carga con `import()` sólo al descargar.
  */
 const styles = StyleSheet.create({
-  page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
+  page: {
+    padding: 36,
+    paddingBottom: 36 + FOOTER_SPACE,
+    fontSize: 10,
+    fontFamily: "Helvetica",
+    color: "#111111",
+  },
   header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
   title: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555555" },
@@ -28,23 +36,18 @@ function date(ms: number) {
   return new Date(ms).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" });
 }
 
-function SaleNoteDocument({ sale, business }: { sale: Sale; business: string }) {
+function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
   const balance = saleBalanceCents(sale);
   return (
     <Document title={`Nota ${sale.folio}`}>
       <Page size="LETTER" style={styles.page}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Nota de venta</Text>
-            <Text style={styles.muted}>
-              {business} · {sale.locationName}
-            </Text>
-          </View>
-          <View>
-            <Text style={[styles.mono, { fontSize: 14 }]}>{sale.folio}</Text>
-            <Text style={styles.muted}>{date(sale.createdAt)}</Text>
-          </View>
-        </View>
+        <PdfHeader
+          brand={brand}
+          title="Nota de venta"
+          subtitle={sale.locationName}
+          folio={sale.folio}
+          date={date(sale.createdAt)}
+        />
         <Text>Cliente: {sale.customerName ?? "Mostrador"}</Text>
         <Text style={styles.muted}>Atendió: {sale.soldByName ?? "—"}</Text>
         {sale.status === "cancelled" ? <Text style={styles.head}>CANCELADA</Text> : null}
@@ -99,13 +102,15 @@ function SaleNoteDocument({ sale, business }: { sale: Sale; business: string }) 
           {balance > 0 ? <Text>Por pagar {formatCents(balance)}</Text> : null}
         </View>
         {sale.notes ? <Text style={[styles.muted, { marginTop: 16 }]}>{sale.notes}</Text> : null}
+        <PdfFooter brand={brand} />
       </Page>
     </Document>
   );
 }
 
-export async function downloadSaleNote(sale: Sale, business: string): Promise<void> {
-  const blob = await pdf(<SaleNoteDocument sale={sale} business={business} />).toBlob();
+export async function downloadSaleNote(sale: Sale, workspaceId: string): Promise<void> {
+  const brand = await loadPdfBrand(workspaceId);
+  const blob = await pdf(<SaleNoteDocument sale={sale} brand={brand} />).toBlob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -348,3 +348,18 @@ Entrada de inventario directa:
 - [ ] En Órdenes de compra queda una orden cerrada con proveedor "Entrada de inventario" (folio y
       costo, para que reportes y rentabilidad la cuenten igual).
 - [ ] Una serie que ya existe rechaza la entrada completa sin dejar nada a medias.
+
+Documentos PDF:
+
+- [ ] Ajustes → "Documentos PDF" (sólo admin de la principal): nombre en los documentos (vacío =
+      el de la bodega), datos de contacto, pie de página, vigencia por defecto y "Poner el logo"
+      (el logo y el color salen de Marca).
+- [ ] Descarga la cotización, la nota de venta y la remisión: las tres salen con logo, nombre,
+      contacto, la raya y el título en el color de la marca, y el pie en todas las páginas.
+- [ ] Condiciones guardadas: crea, edita y archiva. Las marcadas "Ponerla siempre" ya vienen
+      escritas en cada cotización nueva; las demás se agregan con "Agregar guardada" (sin
+      repetirse). Una cotización nueva propone la vigencia configurada.
+- [ ] Un borrador o una cotización ya emitida no cambia sus condiciones ni su vigencia al editar
+      la configuración.
+- [ ] Un vendedor ve las condiciones al cotizar pero no entra a "Documentos PDF".
+- [ ] **Requiere desplegar `firestore.rules`** (`pdfSettings` y `pdfConditions`).

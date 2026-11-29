@@ -1,0 +1,100 @@
+import {
+  assertFails,
+  assertSucceeds,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { afterAll, beforeAll, describe, it } from "vitest";
+import { asUser, createRulesTestEnv, seedDoc, userDoc, workspaceDoc } from "./helpers";
+
+/**
+ * Ajustes 2 · documentos PDF: los lee toda la gente activa de la bodega (quien vende descarga la
+ * nota); los escribe el admin de la principal; las condiciones se archivan, no se borran.
+ */
+const WID = "bodega";
+const SETTINGS = `workspaces/${WID}/pdfSettings/main`;
+const CONDITION = `workspaces/${WID}/pdfConditions/c1`;
+
+function member(uid: string, access: Record<string, string>) {
+  return {
+    uid,
+    email: `${uid}@test.mx`,
+    displayName: null,
+    status: "active",
+    access,
+    locationIds: Object.keys(access),
+    workspaceStatus: "active",
+    suspendedLocations: [],
+    invitedBy: WID,
+    joinedAt: 1,
+  };
+}
+
+const settings = (overrides: Record<string, unknown> = {}) => ({
+  businessName: "Mi negocio",
+  contactLine: "55 1234 5678 · ventas@ejemplo.com",
+  footer: null,
+  validDays: 15,
+  showLogo: true,
+  updatedAt: 1,
+  ...overrides,
+});
+
+const condition = (overrides: Record<string, unknown> = {}) => ({
+  title: "Pago",
+  body: "50% de anticipo",
+  defaultOn: true,
+  createdAt: 1,
+  archivedAt: null,
+  ...overrides,
+});
+
+describe("Ajustes 2 · documentos PDF", () => {
+  let env: RulesTestEnvironment;
+
+  beforeAll(async () => {
+    env = await createRulesTestEnv();
+    for (const uid of [WID, "admin", "vendedor", "punto", "extrano"]) {
+      await seedDoc(env, `users/${uid}`, userDoc(uid));
+    }
+    await seedDoc(env, `workspaces/${WID}`, workspaceDoc(WID, { status: "active" }));
+    await seedDoc(env, `workspaces/${WID}/members/admin`, member("admin", { main: "admin" }));
+    await seedDoc(
+      env,
+      `workspaces/${WID}/members/vendedor`,
+      member("vendedor", { main: "ventas" }),
+    );
+    await seedDoc(env, `workspaces/${WID}/members/punto`, member("punto", { norte: "ventas" }));
+  });
+  afterAll(async () => {
+    await env.clearFirestore();
+    await env.cleanup();
+  });
+
+  it("el admin de la principal configura; nadie más", async () => {
+    await assertSucceeds(setDoc(doc(asUser(env, "admin"), SETTINGS), settings()));
+    await assertFails(setDoc(doc(asUser(env, "vendedor"), SETTINGS), settings()));
+    await assertFails(
+      setDoc(doc(asUser(env, "admin"), `workspaces/${WID}/pdfSettings/otro`), settings()),
+    );
+    await assertFails(setDoc(doc(asUser(env, "admin"), SETTINGS), settings({ validDays: 0 })));
+    await assertFails(setDoc(doc(asUser(env, "admin"), SETTINGS), settings({ logo: "x" })));
+  });
+
+  it("quien vende, también en un punto, lo lee; alguien de fuera no", async () => {
+    await assertSucceeds(getDoc(doc(asUser(env, "punto"), SETTINGS)));
+    await assertFails(getDoc(doc(asUser(env, "extrano"), SETTINGS)));
+  });
+
+  it("condiciones: el admin las crea, edita y archiva; no se borran", async () => {
+    const db = asUser(env, "admin");
+    await assertSucceeds(setDoc(doc(db, CONDITION), condition()));
+    await assertSucceeds(updateDoc(doc(db, CONDITION), { archivedAt: 5, updatedAt: 5 }));
+    await assertFails(updateDoc(doc(db, CONDITION), { title: "" }));
+    await assertFails(deleteDoc(doc(db, CONDITION)));
+    await assertFails(
+      setDoc(doc(asUser(env, "vendedor"), `workspaces/${WID}/pdfConditions/c2`), condition()),
+    );
+    await assertSucceeds(getDoc(doc(asUser(env, "vendedor"), CONDITION)));
+  });
+});

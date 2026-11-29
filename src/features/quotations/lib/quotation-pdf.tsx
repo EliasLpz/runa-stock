@@ -1,4 +1,6 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
+import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
 import { CONDITION_LABELS, type Condition } from "@/entities/inventory/model/schema";
 import {
   QUOTABLE_CONDITIONS,
@@ -23,7 +25,13 @@ const GROUP_NOTES: Record<Exclude<Condition, "in_repair">, string> = {
 };
 
 const styles = StyleSheet.create({
-  page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
+  page: {
+    padding: 36,
+    paddingBottom: 36 + FOOTER_SPACE,
+    fontSize: 10,
+    fontFamily: "Helvetica",
+    color: "#111111",
+  },
   header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
   title: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555555" },
@@ -90,23 +98,18 @@ export function quotationGroups(lines: QuotationLine[]) {
   return groups;
 }
 
-function QuotationDocument({ quotation, business }: { quotation: Quotation; business: string }) {
+function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: PdfBrand }) {
   const draft = quotation.status === "draft";
   return (
     <Document title={`Cotización ${quotation.folio}`}>
       <Page size="LETTER" style={styles.page}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Cotización</Text>
-            <Text style={styles.muted}>
-              {business} · {quotation.locationName}
-            </Text>
-          </View>
-          <View>
-            <Text style={[styles.mono, { fontSize: 14 }]}>{quotation.folio}</Text>
-            <Text style={styles.muted}>{day(quotation.issuedAt ?? quotation.createdAt)}</Text>
-          </View>
-        </View>
+        <PdfHeader
+          brand={brand}
+          title="Cotización"
+          subtitle={quotation.locationName}
+          folio={quotation.folio}
+          date={day(quotation.issuedAt ?? quotation.createdAt)}
+        />
         <Text>Cliente: {quotation.customerName ?? "—"}</Text>
         <Text style={styles.muted}>
           Atendió: {quotation.issuedByName ?? quotation.createdByName ?? "—"}
@@ -152,13 +155,18 @@ function QuotationDocument({ quotation, business }: { quotation: Quotation; busi
           </Text>
           {quotation.terms ? <Text>{quotation.terms}</Text> : null}
         </View>
+        <PdfFooter brand={brand} />
       </Page>
     </Document>
   );
 }
 
-export async function downloadQuotationPdf(quotation: Quotation, business: string): Promise<void> {
-  const blob = await pdf(<QuotationDocument quotation={quotation} business={business} />).toBlob();
+export async function downloadQuotationPdf(
+  quotation: Quotation,
+  workspaceId: string,
+): Promise<void> {
+  const brand = await loadPdfBrand(workspaceId);
+  const blob = await pdf(<QuotationDocument quotation={quotation} brand={brand} />).toBlob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

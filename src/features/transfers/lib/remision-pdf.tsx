@@ -1,4 +1,6 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
+import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
 import { PAYMENT_MODE_LABELS } from "@/entities/branch";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import type { Transfer } from "@/entities/transfer";
@@ -10,7 +12,13 @@ import { formatCents } from "@/shared/lib/format";
  * se carga con `import()` sólo al descargar (react-pdf pesa).
  */
 const styles = StyleSheet.create({
-  page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
+  page: {
+    padding: 36,
+    paddingBottom: 36 + FOOTER_SPACE,
+    fontSize: 10,
+    fontFamily: "Helvetica",
+    color: "#111111",
+  },
   header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
   title: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555555" },
@@ -38,20 +46,25 @@ function date(ms: number | null) {
   return ms ? new Date(ms).toLocaleDateString("es-MX", { dateStyle: "long" }) : "—";
 }
 
-function RemisionDocument({ transfer, from }: { transfer: Transfer; from: string }) {
+function RemisionDocument({
+  transfer,
+  from,
+  brand,
+}: {
+  transfer: Transfer;
+  from: string;
+  brand: PdfBrand;
+}) {
   return (
     <Document title={`Remisión ${transfer.folio}`}>
       <Page size="LETTER" style={styles.page}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Remisión</Text>
-            <Text style={styles.muted}>{from}</Text>
-          </View>
-          <View>
-            <Text style={[styles.mono, { fontSize: 14 }]}>{transfer.folio}</Text>
-            <Text style={styles.muted}>{date(transfer.sentAt ?? transfer.createdAt)}</Text>
-          </View>
-        </View>
+        <PdfHeader
+          brand={brand}
+          title="Remisión"
+          subtitle={from}
+          folio={transfer.folio}
+          date={date(transfer.sentAt ?? transfer.createdAt)}
+        />
         <Text>
           Para: <Text style={styles.head}>{transfer.toLocationName}</Text>
         </Text>
@@ -94,14 +107,22 @@ function RemisionDocument({ transfer, from }: { transfer: Transfer; from: string
           <Text style={styles.signature}>Entrega</Text>
           <Text style={styles.signature}>Recibe</Text>
         </View>
+        <PdfFooter brand={brand} />
       </Page>
     </Document>
   );
 }
 
 /** Genera la remisión y la descarga como `AS-0001.pdf`. */
-export async function downloadRemision(transfer: Transfer, from: string): Promise<void> {
-  const blob = await pdf(<RemisionDocument transfer={transfer} from={from} />).toBlob();
+export async function downloadRemision(
+  transfer: Transfer,
+  from: string,
+  workspaceId: string,
+): Promise<void> {
+  const brand = await loadPdfBrand(workspaceId);
+  const blob = await pdf(
+    <RemisionDocument transfer={transfer} from={from} brand={brand} />,
+  ).toBlob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

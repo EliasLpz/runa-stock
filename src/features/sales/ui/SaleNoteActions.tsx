@@ -4,11 +4,13 @@ import { FileDown, Loader2, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Sale } from "@/entities/sale";
+import { useCurrentWorkspaceId } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
 import { saleWhatsAppHref } from "../model/note";
 
 /** Nota de venta en PDF (react-pdf se carga al pedirla) y enlace para mandarla por WhatsApp. */
 export function SaleNoteActions({ sale, business }: { sale: Sale; business: string }) {
+  const workspaceId = useCurrentWorkspaceId();
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -19,7 +21,7 @@ export function SaleNoteActions({ sale, business }: { sale: Sale; business: stri
           setBusy(true);
           try {
             const { downloadSaleNote } = await import("../lib/sale-note-pdf");
-            await downloadSaleNote(sale, business);
+            await downloadSaleNote(sale, workspaceId);
           } catch {
             toast.error("No se pudo generar la nota");
           } finally {

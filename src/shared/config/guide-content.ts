@@ -208,7 +208,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "Con anticipos registrados; al convertirla en venta se descuentan las piezas. Si no alcanzan, avisa.",
       },
     ],
-    tips: [],
+    tips: [
+      "En Documentos PDF pones tus datos de contacto, el pie de página, la vigencia por defecto y tus condiciones guardadas; el logo y el color salen de Marca. Aplica a cotizaciones, notas de venta y remisiones.",
+      'Las condiciones marcadas como "siempre" ya vienen escritas en cada cotización nueva; las demás las agregas con "Agregar guardada".',
+    ],
   },
   {
     slug: "cuentas",
@@ -346,6 +349,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   asignaciones: "asignaciones",
   ventas: "ventas",
   cotizaciones: "cotizaciones",
+  documentos: "cotizaciones",
   cuentas: "cuentas",
   reportes: "reportes",
   solicitudes: "solicitudes",

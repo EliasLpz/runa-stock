@@ -1,0 +1,56 @@
+"use client";
+
+import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
+import { usePdfConditions, usePdfSettings } from "@/entities/pdf-settings";
+import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
+import { parseTheme, useWorkspace } from "@/entities/workspace";
+import { PdfConditionsManager, PdfSettingsForm } from "@/features/pdf-settings";
+import { Skeleton } from "@/shared/ui/skeleton";
+
+/**
+ * Documentos PDF (Ajustes 2): encabezado, pie y vigencia de la cotización, la nota de venta y la
+ * remisión, más las condiciones guardadas. Lo cambia el admin de la principal.
+ */
+export function PdfSettingsPanel() {
+  const workspaceId = useCurrentWorkspaceId();
+  const slug = useCurrentWorkspaceSlug();
+  const { locationId, role } = useActiveLocation();
+  const allowed = locationId === MAIN_LOCATION_ID && role === "admin";
+  const wid = allowed ? workspaceId : null;
+  const { workspace } = useWorkspace(wid);
+  const { settings, isLoading } = usePdfSettings(wid);
+  const { conditions } = usePdfConditions(wid);
+
+  if (!allowed) {
+    return (
+      <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
+        Los documentos los configura el admin de la bodega principal.
+      </p>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documentos PDF</h1>
+        <p className="text-sm text-muted-foreground">
+          Cómo salen la cotización, la nota de venta y la remisión que le mandas a tus clientes y
+          puntos.
+        </p>
+      </div>
+      {isLoading ? (
+        <Skeleton className="h-80 w-full" />
+      ) : (
+        <PdfSettingsForm
+          key={settings.updatedAt ?? 0}
+          workspaceId={workspaceId}
+          settings={settings}
+          workspaceName={workspace?.name ?? "Tu bodega"}
+          brandHref={`/${slug}/marca`}
+          hasLogo={Boolean(parseTheme(workspace?.theme).logoUrl)}
+        />
+      )}
+      <PdfConditionsManager workspaceId={workspaceId} conditions={conditions} />
+    </div>
+  );
+}

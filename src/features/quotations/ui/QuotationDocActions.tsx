@@ -4,6 +4,7 @@ import { FileDown, Loader2, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Quotation } from "@/entities/quotation";
+import { useCurrentWorkspaceId } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
 import { quotationWhatsAppHref } from "../model/note";
 
@@ -15,6 +16,7 @@ export function QuotationDocActions({
   quotation: Quotation;
   business: string;
 }) {
+  const workspaceId = useCurrentWorkspaceId();
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -25,7 +27,7 @@ export function QuotationDocActions({
           setBusy(true);
           try {
             const { downloadQuotationPdf } = await import("../lib/quotation-pdf");
-            await downloadQuotationPdf(quotation, business);
+            await downloadQuotationPdf(quotation, workspaceId);
           } catch {
             toast.error("No se pudo generar el PDF");
           } finally {

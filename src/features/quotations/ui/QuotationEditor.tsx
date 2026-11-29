@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertTriangle, FileCheck2, Loader2, Plus, Save, Search, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  FileCheck2,
+  Loader2,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +21,12 @@ import {
   type Quotation,
   type QuotationInput,
 } from "@/entities/quotation";
+import {
+  appendCondition,
+  defaultTerms,
+  usePdfConditions,
+  usePdfSettings,
+} from "@/entities/pdf-settings";
 import type { Ticket } from "@/entities/ticket";
 import { useSellData } from "@/features/sales";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
@@ -19,6 +34,14 @@ import { formatCents } from "@/shared/lib/format";
 import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
@@ -77,6 +100,17 @@ export function QuotationEditor({
   const [validDays, setValidDays] = useState(String(quotation?.validDays ?? DEFAULT_VALID_DAYS));
   const [terms, setTerms] = useState(quotation?.terms ?? "");
   const [notes, setNotes] = useState(quotation?.notes ?? "");
+  const { settings: pdfSettings, isLoading: settingsLoading } = usePdfSettings(workspaceId);
+  const { conditions, isLoading: conditionsLoading } = usePdfConditions(workspaceId);
+  const savedConditions = conditions.filter((condition) => !condition.archivedAt);
+  // Una cotización nueva arranca con la vigencia y las condiciones de "Documentos PDF" en cuanto
+  // llegan, salvo que ya se hayan tocado esos campos.
+  const [defaultsApplied, setDefaultsApplied] = useState(Boolean(quotation));
+  if (!defaultsApplied && !settingsLoading && !conditionsLoading) {
+    setDefaultsApplied(true);
+    if (validDays === String(DEFAULT_VALID_DAYS)) setValidDays(String(pdfSettings.validDays));
+    if (!terms.trim()) setTerms(defaultTerms(conditions));
+  }
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<"save" | "issue" | null>(null);
 
@@ -390,7 +424,31 @@ export function QuotationEditor({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quotation-terms">Condiciones (van en el PDF)</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="quotation-terms">Condiciones (van en el PDF)</Label>
+            {savedConditions.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="xs" variant="ghost">
+                    Agregar guardada
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-w-72">
+                  <DropdownMenuLabel>Condiciones guardadas</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {savedConditions.map((condition) => (
+                    <DropdownMenuItem
+                      key={condition.id}
+                      onSelect={() => setTerms((current) => appendCondition(current, condition))}
+                    >
+                      <span className="truncate">{condition.title}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           <Textarea
             id="quotation-terms"
             value={terms}
