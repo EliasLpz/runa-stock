@@ -43,8 +43,8 @@ export function StoreLinks({
       <section className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
         <Link2 className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
         <p className="text-sm text-muted-foreground">
-          Elige abajo la dirección de la tienda de este punto y guarda: aquí aparece el enlace
-          completo para copiarlo.
+          Elige abajo el nombre en el enlace de la tienda de este punto y guarda: aquí aparece el
+          enlace completo para copiarlo.
         </p>
       </section>
     );

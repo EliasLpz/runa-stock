@@ -3,24 +3,25 @@
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useStorefront } from "@/entities/storefront";
+import { canWriteModule } from "@/entities/team";
 import { StorefrontSettingsForm } from "@/features/storefront";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { StoreLinks } from "./StoreLinks";
 
-/** Tienda en línea de la ubicación activa: sólo su admin la configura (D-12.4). */
+/** Tienda en línea de la ubicación activa: la configuran su admin y ventas (Ajustes 4). */
 export function StorefrontSettingsPanel() {
   const workspaceId = useCurrentWorkspaceId();
   const slug = useCurrentWorkspaceSlug();
   const { locationId, role, name } = useActiveLocation();
   const atMain = locationId === MAIN_LOCATION_ID;
-  const isAdmin = locationId !== null && role === "admin";
-  const { storefront, isLoading } = useStorefront(isAdmin ? workspaceId : null, locationId);
+  const canEdit = locationId !== null && canWriteModule("storefront", locationId, role);
+  const { storefront, isLoading } = useStorefront(canEdit ? workspaceId : null, locationId);
   const locationName = atMain ? "Bodega principal" : (name ?? "Punto");
 
-  if (!isAdmin || !locationId) {
+  if (!canEdit || !locationId) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
-        La tienda la configura el admin de cada ubicación.
+        La tienda la configuran admin y ventas de cada ubicación.
       </p>
     );
   }

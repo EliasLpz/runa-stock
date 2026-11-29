@@ -28,7 +28,7 @@ import { saveStorefront } from "../api/storefront";
 type ItemDraft = { published: boolean; price: string };
 
 /**
- * Tienda de la ubicación activa (D-12.4): abrir o cerrar, dirección (puntos), WhatsApp, mensaje,
+ * Tienda de la ubicación activa (D-12.4): abrir o cerrar, nombre en el enlace (puntos), WhatsApp, mensaje,
  * qué se publica y su precio de vitrina (vacío = el público del catálogo). Nunca se publica costo
  * ni precio a punto.
  */
@@ -174,15 +174,26 @@ export function StorefrontSettingsForm({
         </div>
         {!atMain && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="store-slug">Dirección</Label>
-            <Input
-              id="store-slug"
-              value={branchSlug}
-              maxLength={40}
-              placeholder="punto-centro"
-              aria-invalid={!slugValid}
-              onChange={(event) => setBranchSlug(event.target.value.toLowerCase())}
-            />
+            <Label htmlFor="store-slug">Nombre en el enlace</Label>
+            <div className="flex items-center rounded-md border border-input bg-transparent focus-within:ring-[3px] focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive">
+              <span className="shrink-0 pl-3 font-mono text-sm text-muted-foreground">/p/</span>
+              <Input
+                id="store-slug"
+                value={branchSlug}
+                maxLength={40}
+                placeholder="punto-centro"
+                className="border-0 pl-0.5 font-mono shadow-none focus-visible:ring-0"
+                aria-invalid={!slugValid}
+                aria-describedby="store-slug-help"
+                onChange={(event) =>
+                  setBranchSlug(event.target.value.toLowerCase().replace(/\s+/g, "-"))
+                }
+              />
+            </div>
+            <p id="store-slug-help" className="text-xs text-muted-foreground">
+              Es parte del enlace web de la tienda, no la dirección física del punto. Minúsculas,
+              números y guiones.
+            </p>
           </div>
         )}
         <div className="flex flex-col gap-1.5">
@@ -222,7 +233,7 @@ export function StorefrontSettingsForm({
         />
       </div>
       <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-        Dirección pública: <span className="font-mono text-foreground">{address}</span>
+        Enlace de la tienda: <span className="font-mono text-foreground">{address}</span>
         {storefront?.isOpen && (
           <a
             href={address}

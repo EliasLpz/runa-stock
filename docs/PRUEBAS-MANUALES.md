@@ -439,3 +439,9 @@ Directorio y contactos:
 - [ ] Remisión, cotización y nota en PDF con logo de Marca: salen con el logo y sin error de CORS
       en la consola (el logo ya no se lee de Storage desde el navegador sino por
       `/api/workspace/logo`, y el WebP se convierte a PNG). No hace falta `gsutil cors set`.
+- [ ] Tienda de la bodega principal (`/{tu-bodega}`): si nunca se guardó, sale "cerrada" con el
+      nombre de la bodega en vez de 404; al guardarla abierta, sale con sus productos.
+- [ ] Tienda de un punto: el campo ahora es "Nombre en el enlace", con `/{tu-bodega}/p/` delante y
+      la aclaración de que no es la dirección física. Los espacios se vuelven guiones.
+- [ ] Un usuario con rol de ventas (en la principal o en un punto) ve Ajustes → Tienda en línea y
+      la guarda; no ve Marca ni Documentos PDF. Operaciones no ve Ajustes.

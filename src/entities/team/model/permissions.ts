@@ -31,6 +31,7 @@ export const APP_MODULES = [
   "team",
   "branches",
   "settings",
+  "storefront",
 ] as const;
 export type AppModule = (typeof APP_MODULES)[number];
 
@@ -74,6 +75,9 @@ export const MODULE_PERMISSIONS: Record<AppModule, Row> = {
   team: row(["write", "none", "none"], ["write", "none", "none"]),
   branches: row(["write", "none", "none"], ["none", "none", "none"]),
   settings: row(["write", "none", "none"], ["write", "none", "none"]),
+  // Ajustes 4: ventas también configura la tienda en línea de su ubicación (qué se publica,
+  // mensaje, WhatsApp). Marca y Documentos PDF siguen en `settings`, sólo admin.
+  storefront: row(["write", "write", "none"], ["write", "write", "none"]),
 };
 
 /** Acceso a un módulo en una ubicación. `role === null` sin dueño = sin acceso. El dueño de la

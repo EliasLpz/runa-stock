@@ -6,7 +6,7 @@ import { guardInventory, inventoryErrorResponse } from "../inventory/_lib/guard"
 
 const bodySchema = z.object({ workspaceId: z.string().min(1), storefront: storefrontInputSchema });
 
-/** Configura la tienda de una ubicación y rehace su vitrina (D-12.4): su admin. */
+/** Configura la tienda de una ubicación y rehace su vitrina (D-12.4): su admin o ventas (Ajustes 4). */
 export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) {
@@ -16,8 +16,11 @@ export async function POST(request: Request) {
   const { locationId } = body.data.storefront;
   const guard = await guardInventory(request, body.data.workspaceId, [], {
     flag: "enableStorefronts",
-    deniedMessage: "Sólo el admin de esta ubicación configura su tienda",
-    authorize: async (actor: WorkspaceActor) => roleAtLocation(actor, locationId) === "admin",
+    deniedMessage: "Sólo admin o ventas de esta ubicación configuran su tienda",
+    authorize: async (actor: WorkspaceActor) => {
+      const role = roleAtLocation(actor, locationId);
+      return role === "admin" || role === "ventas";
+    },
   });
   if (!guard.ok) return guard.response;
   try {

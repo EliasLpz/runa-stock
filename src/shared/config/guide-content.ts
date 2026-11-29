@@ -310,7 +310,7 @@ export const GUIDE_MODULES: GuideModule[] = [
   {
     slug: "tienda",
     title: "Tienda en línea y tickets",
-    who: "Cada ubicación con su tienda",
+    who: "Admin y ventas de cada ubicación",
     summary:
       "Una tienda pública por ubicación donde tus clientes piden sin cuenta; los pedidos llegan como tickets.",
     steps: [
@@ -320,7 +320,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Abre tu tienda",
-        body: "En Tienda en línea pones tu WhatsApp, un mensaje y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas y a qué precio. Cada punto puede tener la suya con su propia dirección.",
+        body: "En Tienda en línea pones tu WhatsApp, un mensaje y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas y a qué precio. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
       },
       {
         title: "Atiende los tickets",
@@ -331,7 +331,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: 'Al entregarlo, "Entregar y registrar venta" abre la venta con sus productos ya cargados.',
       },
     ],
-    tips: ["La tienda sólo muestra cantidades disponibles, nunca costos."],
+    tips: [
+      "La tienda sólo muestra cantidades disponibles, nunca costos.",
+      "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
+    ],
     screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },
   },
   {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
-import { ModuleGuard, useSettingsTabs } from "@/widgets/app-layout";
+import { useSettingsTabs } from "@/widgets/app-layout";
 
 /** `/ajustes` abre la primera pestaña disponible en la ubicación activa. */
 function RedirectToFirstTab() {
@@ -28,9 +28,6 @@ function RedirectToFirstTab() {
 }
 
 export function SettingsIndexScreen() {
-  return (
-    <ModuleGuard module="settings">
-      <RedirectToFirstTab />
-    </ModuleGuard>
-  );
+  // Sin guarda de módulo: las pestañas ya dicen qué ve cada rol (ventas, sólo la tienda).
+  return <RedirectToFirstTab />;
 }

@@ -166,7 +166,16 @@ function cancel(uid: string, saleId: string, reason = "Se equivocó de pieza") {
 beforeEach(() => {
   firestore = new FakeAdminFirestore();
   state.firestore = firestore;
-  for (const uid of [WID, "hector", "primo", "ops", "vendedor", "tiaventas", "papasventas", "tiaops"]) {
+  for (const uid of [
+    WID,
+    "hector",
+    "primo",
+    "ops",
+    "vendedor",
+    "tiaventas",
+    "papasventas",
+    "tiaops",
+  ]) {
     firestore.seed(`users/${uid}`, { roles: [], status: "active", displayName: uid });
   }
   firestore.seed(W, { status: "active", name: "Charly", ownerId: WID });

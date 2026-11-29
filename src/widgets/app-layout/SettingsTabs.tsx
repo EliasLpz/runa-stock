@@ -19,16 +19,18 @@ type SettingsTab = {
 
 /**
  * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Marca y Documentos PDF en un solo lugar del
- * menú. En un punto sólo hay tienda (la marca y los documentos son de toda la bodega).
+ * menú. En un punto sólo hay tienda (la marca y los documentos son de toda la bodega). Ventas sólo
+ * ve la tienda (Ajustes 4).
  */
 export function useSettingsTabs(): SettingsTab[] {
   const workspaceId = useCurrentWorkspaceId();
   const { locationId, role } = useActiveLocation();
   const { flags } = useWorkspaceFeatureFlags(workspaceId);
-  if (locationId === null || !canSeeModule("settings", locationId, role)) return [];
+  if (locationId === null) return [];
   const atMain = locationId === MAIN_LOCATION_ID;
+  const settings = canSeeModule("settings", locationId, role);
   const tabs: SettingsTab[] = [];
-  if (flags.enableStorefronts) {
+  if (flags.enableStorefronts && canSeeModule("storefront", locationId, role)) {
     tabs.push({
       key: "tienda",
       label: "Tienda en línea",
@@ -37,7 +39,7 @@ export function useSettingsTabs(): SettingsTab[] {
       path: "/tienda",
     });
   }
-  if (atMain) {
+  if (atMain && settings) {
     tabs.push({ key: "marca", label: "Marca", short: "Marca", icon: Palette, path: "/marca" });
     tabs.push({
       key: "documentos",

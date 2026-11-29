@@ -2,6 +2,7 @@ import "server-only";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { InventoryError, num, productLabel, text, type Actor } from "@/entities/inventory/server";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import { logger } from "@/shared/lib/logger";
 import {
   parseFeatureOverrides,
   type FeatureOverrides,
@@ -208,7 +209,29 @@ export async function resolvePublicStore(
   let locationName = "Bodega principal";
   if (branchSlug === null) {
     const id = storefrontId(owner, MAIN_LOCATION_ID);
-    storefront = parseStorefront(id, (await r.storefront(id).get()).data());
+    const data = (await r.storefront(id).get()).data();
+    storefront = parseStorefront(id, data);
+    if (data && !storefront) {
+      logger.serverError("resolvePublicStore", new Error("Tienda principal ilegible"), {
+        workspaceId: owner,
+      });
+    }
+    // La bodega existe pero su tienda no se ha guardado (o no se lee): sale "cerrada" con su
+    // nombre en vez de un 404, que parecía enlace roto (Ajustes 4).
+    storefront ??= {
+      id,
+      workspaceId: owner,
+      workspaceSlug: slug,
+      locationId: MAIN_LOCATION_ID,
+      branchSlug: null,
+      title: text(workspace.name) ?? "Tienda",
+      isOpen: false,
+      whatsapp: null,
+      message: null,
+      publishMode: "all",
+      items: {},
+      listingsBuiltAt: null,
+    };
   } else {
     const found = await r
       .storefronts()

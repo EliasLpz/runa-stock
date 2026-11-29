@@ -135,13 +135,14 @@ function sell(qty: number, extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   firestore = new FakeAdminFirestore();
   state.firestore = firestore;
-  for (const uid of [WID, "primo", "vendedor", "tiaadmin"]) {
+  for (const uid of [WID, "primo", "vendedor", "ops", "tiaadmin"]) {
     firestore.seed(`users/${uid}`, { roles: [], status: "active", displayName: uid });
   }
   firestore.seed(W, { status: "active", name: "Charly", ownerId: WID, username: "cdr" });
   firestore.seed("usernames/cdr", { ownerId: WID });
   firestore.seed(`${W}/members/primo`, member({ main: "admin" }));
   firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
+  firestore.seed(`${W}/members/ops`, member({ main: "operaciones" }));
   firestore.seed(`${W}/members/tiaadmin`, member({ tia: "admin" }));
   for (const id of ["tia", "papas"]) {
     firestore.seed(`${W}/branches/${id}`, {
@@ -174,9 +175,10 @@ beforeEach(() => {
 });
 
 describe("configurar y armar la vitrina", () => {
-  it("el admin abre su tienda; sale lo que hay con su precio de vitrina", async () => {
+  it("admin o ventas abren su tienda; sale lo que hay con su precio de vitrina", async () => {
     await seedStock();
-    expect((await store("vendedor")).status).toBe(403);
+    expect((await store("ops")).status).toBe(403);
+    expect((await store("vendedor")).status).toBe(200);
     expect((await store("primo")).status).toBe(200);
     expect(listing("cable")).toMatchObject({
       qty: 5,
@@ -192,6 +194,12 @@ describe("configurar y armar la vitrina", () => {
     expect(found?.businessName).toBe("Charly");
     const visible = await loadListings(firestore as never, found!.storefront);
     expect(visible.map((row) => row.productId).sort()).toEqual(["cable", "laptop"]);
+  });
+
+  it("la principal sin tienda guardada sale cerrada, no 404", async () => {
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    expect(found?.storefront).toMatchObject({ isOpen: false, locationId: "main" });
+    expect(found?.businessName).toBe("Charly");
   });
 
   it("modo elegir sólo publica lo marcado; tras vender, la vitrina se pone al día", async () => {

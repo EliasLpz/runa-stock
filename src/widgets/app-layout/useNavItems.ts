@@ -7,6 +7,7 @@ import { canSeeModule } from "@/entities/team";
 import { isPlatformAdmin, useUserProfile } from "@/entities/user";
 import { branchLabels, useWorkspace, useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { NAV_ITEMS } from "./nav-items";
+import { useSettingsTabs } from "./SettingsTabs";
 
 /** Navegación visible: módulos permitidos en la ubicación activa y con su bandera encendida, más
  * `/admin` al super admin. "Puntos" lleva el nombre que les dé la bodega (D-13.4) y, en la
@@ -26,8 +27,11 @@ export function useNavItems() {
     canSeeModule("requests", locationId, role);
   const { requests } = useBranchRequests(inbox ? workspaceId : null, null);
   const pending = requests.filter(isPending).length;
+  const settingsTabs = useSettingsTabs();
   return NAV_ITEMS.filter((item) => {
     if (item.platformAdminOnly) return admin;
+    // Ajustes se ve si hay alguna pestaña (ventas: sólo la tienda).
+    if (item.key === "ajustes") return settingsTabs.length > 0;
     if (item.flag && !flags[item.flag]) return false;
     if (item.branchOnly && locationId === MAIN_LOCATION_ID) return false;
     if (item.mainOnly && locationId !== MAIN_LOCATION_ID) return false;
