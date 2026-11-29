@@ -92,11 +92,7 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Editar <span className="font-mono">{quotation.folio}</span>
         </h1>
-        <QuotationEditor
-          quotation={quotation}
-          customersHref={`/${slug}/clientes`}
-          onSaved={() => setEditing(false)}
-        />
+        <QuotationEditor quotation={quotation} onSaved={() => setEditing(false)} />
         <Button variant="ghost" className="w-fit" onClick={() => setEditing(false)}>
           Salir sin guardar
         </Button>

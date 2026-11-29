@@ -24,6 +24,9 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
 export const branchSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(80),
+  /** Encargado: una ficha del Directorio (Ajustes 3). `contactName` es su nombre copiado para quien
+   * no lee el directorio; puntos viejos pueden traer sólo el nombre escrito a mano. */
+  managerId: z.string().nullable().default(null),
   contactName: z.string().max(80).nullable(),
   phone: z.string().max(30).nullable(),
   status: z.enum(BRANCH_STATUSES),
@@ -39,6 +42,8 @@ export type Branch = z.infer<typeof branchSchema>;
 /** Lo que el dueño o admin de la bodega captura en el formulario. */
 export const branchInputSchema = z.object({
   name: z.string().trim().min(1, "Ponle un nombre").max(80, "Máximo 80 caracteres"),
+  /** Id de la ficha del encargado en el Directorio; vacío = sin encargado. */
+  managerId: z.string(),
   contactName: z.string().trim().max(80, "Máximo 80 caracteres"),
   phone: z.string().trim().max(30, "Máximo 30 caracteres"),
   defaultPaymentMode: z.enum(PAYMENT_MODES),

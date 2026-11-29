@@ -1,12 +1,11 @@
 "use client";
 
 import { Loader2, Receipt } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CustomerSelect } from "@/entities/customer";
 import { MethodSelect, type PaymentMethod } from "@/entities/sale";
 import { ticketCode, useTicket } from "@/entities/ticket";
+import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { centsToInput, parsePesosInput } from "@/shared/lib/money";
@@ -24,11 +23,9 @@ import { CartEditor } from "./CartEditor";
  * por cobrar y se abona desde el detalle.
  */
 export function SaleForm({
-  customersHref,
   onSaved,
   ticketId = null,
 }: {
-  customersHref: string;
   onSaved: (saleId: string) => void;
   /** Venta al entregar un ticket de la tienda (D-12.3): se liga y se sugieren sus líneas. */
   ticketId?: string | null;
@@ -142,21 +139,15 @@ export function SaleForm({
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <CustomerSelect
+        <CustomerPicker
+          workspaceId={workspaceId}
+          locationId={access.locationId ?? "main"}
+          locationName={access.locationName}
           customers={customers}
           value={customerId}
           onChange={setCustomerId}
           allowNone={false}
         />
-        {customers.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No hay clientes en esta ubicación.{" "}
-            <Link href={customersHref} className="underline">
-              Da de alta uno
-            </Link>{" "}
-            o usa la venta rápida.
-          </p>
-        )}
       </div>
       <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
       <div className="flex flex-col gap-1.5">

@@ -50,7 +50,12 @@ type PersonFormDialogProps = {
   person?: Person;
   /** Ubicaciones donde puede quedar un cliente (la principal y los puntos). */
   locations: Array<{ id: string; name: string }>;
-  trigger: React.ReactNode;
+  /** Sin `trigger`, el diálogo se abre desde fuera con `open`/`onOpenChange`. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Nombre con que nace (lo que se buscó en el selector). */
+  defaultName?: string;
   /** Papeles con que nace una ficha nueva (p. ej. encargado, al darla de alta desde un punto). */
   defaultRoles?: PersonRole[];
   /** Avisa el id de la ficha recién creada (para elegirla al momento). */
@@ -66,16 +71,20 @@ export function PersonFormDialog({
   person,
   locations,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
+  defaultName = "",
   defaultRoles = [],
   onCreated,
 }: PersonFormDialogProps) {
   const uid = useCurrentUserId();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const initial = () =>
-    toPersonInput(
-      person ?? null,
-      Object.fromEntries(defaultRoles.map((role) => [role, true])) as Partial<PersonInput>,
-    );
+    toPersonInput(person ?? null, {
+      name: defaultName,
+      ...(Object.fromEntries(defaultRoles.map((role) => [role, true])) as Partial<PersonInput>),
+    });
   const {
     register,
     control,
@@ -88,6 +97,12 @@ export function PersonFormDialog({
   });
   const [isCustomer, isSupplier] = useWatch({ control, name: ["customer", "supplier"] });
 
+  function changeOpen(next: boolean) {
+    if (next) reset(initial());
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }
+
   async function onSubmit(values: PersonInput) {
     try {
       if (person) {
@@ -98,7 +113,7 @@ export function PersonFormDialog({
         toast.success("Ficha creada");
         onCreated?.(personId, values);
       }
-      setOpen(false);
+      changeOpen(false);
     } catch (error) {
       logger.firestoreError("PersonFormDialog.onSubmit", error, {
         path: `workspaces/${workspaceId}/people`,
@@ -108,16 +123,18 @@ export function PersonFormDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) reset(initial());
-        setOpen(next);
-      }}
-    >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-lg">
-        <form onSubmit={handleSubmit(onSubmit)} className="contents" noValidate>
+        <form
+          // Puede abrirse desde otro formulario (alta en el momento): el submit no debe subir.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            void handleSubmit(onSubmit)(event);
+          }}
+          className="contents"
+          noValidate
+        >
           <DialogHeader>
             <DialogTitle>{person ? "Editar ficha" : "Nueva persona o negocio"}</DialogTitle>
             <DialogDescription>

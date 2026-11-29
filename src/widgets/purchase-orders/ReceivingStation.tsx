@@ -25,7 +25,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Combobox } from "@/shared/ui/combobox";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 type LogEntry = { id: number; text: string };
@@ -63,7 +63,8 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const [condition, setCondition] = useState<ReceiveCondition>("good");
   const [qty, setQty] = useState("1");
   const [pendingProductId, setPendingProductId] = useState<string | null>(null);
-  const [quickCreateCode, setQuickCreateCode] = useState<string | null>(null);
+  /** Alta rápida: por un código que no existe o por un nombre buscado en "Pieza sin código". */
+  const [quickCreate, setQuickCreate] = useState<{ code?: string; name?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [mode, setMode] = useState<ScannerMode>(() =>
@@ -164,7 +165,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
       return;
     }
     if (!match) {
-      if (catalog.canEdit) setQuickCreateCode(code);
+      if (catalog.canEdit) setQuickCreate({ code });
       else toast.error(`El código ${code} no está en el catálogo`);
       return;
     }
@@ -284,25 +285,28 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
           {line.kind === "bundle" && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="receive-product">Pieza sin código</Label>
-              <Select
-                value={pendingProductId ?? undefined}
-                onValueChange={(value) => {
+              <Combobox
+                id="receive-product"
+                value={pendingProductId}
+                onChange={(value) => {
                   setPendingProductId(value);
                   refocus();
                 }}
                 disabled={disabled}
-              >
-                <SelectTrigger id="receive-product" className="w-full">
-                  <SelectValue placeholder="Elige el producto del catálogo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeProducts.map((product) => (
-                    <SelectItem key={product.id} value={product.id}>
-                      {productDisplayName(product)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="Elige el producto del catálogo"
+                searchPlaceholder="Nombre, marca o modelo"
+                emptyText="Ningún producto con eso"
+                options={activeProducts.map((product) => ({
+                  value: product.id,
+                  label: productDisplayName(product),
+                  description: product.category,
+                }))}
+                create={
+                  catalog.canEdit
+                    ? { label: "Nuevo producto", onCreate: (name) => setQuickCreate({ name }) }
+                    : undefined
+                }
+              />
             </div>
           )}
 
@@ -363,23 +367,26 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
         </div>
       )}
 
-      {quickCreateCode && (
+      {quickCreate && (
         <ProductFormDialog
-          key={quickCreateCode}
           workspaceId={workspaceId}
-          mode={{ kind: "create", barcodes: [quickCreateCode] }}
+          mode={{
+            kind: "create",
+            barcodes: quickCreate.code ? [quickCreate.code] : [],
+            name: quickCreate.name,
+          }}
           canSetDirectPrice={catalog.canSetDirectPrice}
           suppliers={suppliers}
           categories={[]}
           open
           onOpenChange={(open) => {
             if (!open) {
-              setQuickCreateCode(null);
+              setQuickCreate(null);
               refocus();
             }
           }}
           onSaved={(productId) => {
-            setQuickCreateCode(null);
+            setQuickCreate(null);
             setPendingProductId(productId);
             toast.message("Producto dado de alta: elige condición y recibe");
             refocus();

@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
+import { Combobox } from "@/shared/ui/combobox";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
@@ -163,24 +164,22 @@ export function TransferDialog({
             {active.length === 0 ? (
               <p className="text-sm text-muted-foreground">Da de alta un punto primero.</p>
             ) : (
-              <Select
-                value={branchId || undefined}
-                onValueChange={(next) => {
-                  setBranchId(next);
+              <Combobox
+                id="transfer-branch"
+                value={branchId || null}
+                onChange={(next) => {
+                  setBranchId(next ?? "");
                   setPaymentMode(null);
                 }}
-              >
-                <SelectTrigger id="transfer-branch" className="w-full">
-                  <SelectValue placeholder="Elige el punto" />
-                </SelectTrigger>
-                <SelectContent>
-                  {active.map((candidate) => (
-                    <SelectItem key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="Elige el punto"
+                searchPlaceholder="Buscar punto"
+                emptyText="Ningún punto con ese nombre"
+                options={active.map((candidate) => ({
+                  value: candidate.id,
+                  label: candidate.name,
+                  description: candidate.contactName,
+                }))}
+              />
             )}
           </div>
           <div className="flex flex-col gap-1.5">

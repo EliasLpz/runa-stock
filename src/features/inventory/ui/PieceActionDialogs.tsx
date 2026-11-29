@@ -10,6 +10,7 @@ import {
   type ReceiveCondition,
 } from "@/entities/inventory";
 import type { Supplier } from "@/entities/supplier";
+import { SupplierPicker } from "@/features/suppliers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { Button } from "@/shared/ui/button";
 import {
@@ -22,15 +23,6 @@ import {
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
 import { reclassifyPieces, sendToRepair, writeOffPieces } from "../api/inventory";
 import { parseQty, selectionCount, type PieceSelection } from "../model/target";
@@ -289,7 +281,6 @@ export function SendToRepairDialog({
   const { isOffline } = useNetworkStatus();
   const active = suppliers.filter((supplier) => supplier.archivedAt === null);
   const technicians = active.filter((supplier) => supplier.type === "repair");
-  const vendors = active.filter((supplier) => supplier.type !== "repair");
   const [supplierId, setSupplierId] = useState(technicians[0]?.id ?? "");
   const [days, setDays] = useState(String(DEFAULT_REPAIR_DAYS));
   const [notes, setNotes] = useState("");
@@ -355,39 +346,16 @@ export function SendToRepairDialog({
           <QtyField selection={selection} value={raw} onChange={setRaw} />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="repair-supplier">Técnico</Label>
-            {active.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Da de alta al técnico en Proveedores (tipo “reparación”).
-              </p>
-            ) : (
-              <Select value={supplierId || undefined} onValueChange={setSupplierId}>
-                <SelectTrigger id="repair-supplier" className="w-full">
-                  <SelectValue placeholder="Elige al técnico" />
-                </SelectTrigger>
-                <SelectContent>
-                  {technicians.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Técnicos</SelectLabel>
-                      {technicians.map((supplier) => (
-                        <SelectItem key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                  {vendors.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Proveedores</SelectLabel>
-                      {vendors.map((supplier) => (
-                        <SelectItem key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                </SelectContent>
-              </Select>
-            )}
+            <SupplierPicker
+              id="repair-supplier"
+              workspaceId={workspaceId}
+              suppliers={active}
+              value={supplierId || null}
+              onChange={(next) => setSupplierId(next ?? "")}
+              placeholder="Elige al técnico"
+              groupFirst="repair"
+              createType="repair"
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="repair-days">Días esperados</Label>

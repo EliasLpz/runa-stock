@@ -8,11 +8,12 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { useTransferAccess } from "@/entities/team";
 import { TRANSFER_STATUS_LABELS, TRANSFER_STATUSES, useTransfers } from "@/entities/transfer";
 import { Button } from "@/shared/ui/button";
+import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TransferTable } from "./TransferTable";
 
-const ALL = "__all__";
+const ALL = FILTER_ALL;
 
 /**
  * Asignaciones de la bodega principal (D-6.1): todas las que salieron a los puntos, con filtro por
@@ -66,19 +67,14 @@ export function TransfersPanel() {
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Select value={branchId} onValueChange={setBranchId}>
-          <SelectTrigger className="w-full sm:w-52" aria-label="Punto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Punto: todos</SelectItem>
-            {branches.map((branch) => (
-              <SelectItem key={branch.id} value={branch.id}>
-                {branch.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect
+          label="Punto"
+          allLabel="Punto: todos"
+          className="sm:w-52"
+          value={branchId}
+          onChange={setBranchId}
+          options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
+        />
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="w-full sm:w-44" aria-label="Estado">
             <SelectValue />

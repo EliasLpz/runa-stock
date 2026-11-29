@@ -20,13 +20,14 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { useCatalogData } from "./useCatalogData";
 
-const ALL = "__all__";
+const ALL = FILTER_ALL;
 type TrackingFilter = typeof ALL | "serialized" | "quantity";
 type OnlineFilter = typeof ALL | "online" | "hidden";
 
@@ -154,33 +155,23 @@ export function CatalogPanel() {
           />
         </div>
         <div className="grid grid-cols-2 gap-2 md:flex">
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="w-full md:w-40" aria-label="Categoría">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Todas las categorías</SelectItem>
-              {categories.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            label="Categoría"
+            allLabel="Todas las categorías"
+            className="sm:w-full md:w-40"
+            value={category}
+            onChange={setCategory}
+            options={categories.map((value) => ({ value, label: value }))}
+          />
           {access.canSeeSuppliers && (
-            <Select value={supplierId} onValueChange={setSupplierId}>
-              <SelectTrigger className="w-full md:w-40" aria-label="Proveedor">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>Todos los proveedores</SelectItem>
-                {suppliers.map((supplier) => (
-                  <SelectItem key={supplier.id} value={supplier.id}>
-                    {supplier.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FilterSelect
+              label="Proveedor"
+              allLabel="Todos los proveedores"
+              className="sm:w-full md:w-40"
+              value={supplierId}
+              onChange={setSupplierId}
+              options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))}
+            />
           )}
           <Select value={tracking} onValueChange={(value) => setTracking(value as TrackingFilter)}>
             <SelectTrigger className="w-full md:w-40" aria-label="Tipo de rastreo">

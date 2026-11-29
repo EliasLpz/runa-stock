@@ -44,7 +44,6 @@ export function NewQuotationPanel({ ticketId = null }: { ticketId?: string | nul
         <QuotationEditor
           key={ticket?.id ?? "nueva"}
           ticket={ticket}
-          customersHref={`/${slug}/clientes`}
           onSaved={(quotationId) => router.push(`/${slug}/cotizaciones/${quotationId}`)}
         />
       )}

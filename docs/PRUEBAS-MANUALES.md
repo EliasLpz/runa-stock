@@ -410,6 +410,16 @@ Directorio y contactos:
       proveedor o técnico.
 - [ ] Guía: página nueva "Directorio" (el "?" de Directorio, Clientes y Proveedores lleva ahí) y la
       captura de Venta rápida en escritorio.
+- [ ] Selectores con búsqueda: cliente (venta rápida, venta, cotización), proveedor (producto,
+      orden de compra), técnico (mandar a reparar), producto (línea de la orden y "Pieza sin
+      código" al recibir) y punto (asignación). Teclado: flechas, Enter y Escape.
+- [ ] Alta en el momento desde el selector: "Nuevo cliente", "Nuevo proveedor", "Nuevo técnico",
+      "Nuevo producto" y "Nuevo encargado" abren el formulario con lo que escribiste, y al guardar
+      queda elegido sin cerrar lo que estabas haciendo.
+- [ ] Punto: el encargado sólo se elige del Directorio (o se da de alta ahí mismo); su teléfono
+      llena el del punto si estaba vacío. Un punto viejo con encargado escrito a mano lo avisa.
+- [ ] Con 8 o más ubicaciones, el selector de ubicación del encabezado y los filtros de punto,
+      proveedor, categoría y vendedor se vuelven buscables.
 - [ ] **Antes de probar con tus datos**: `npm run migrate:people` (simulacro) y luego
       `npm run migrate:people -- --write`. Copia clientes, proveedores y contactos a `people` con el
       mismo id; no borra nada y correrlo dos veces no duplica.

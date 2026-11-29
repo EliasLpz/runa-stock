@@ -144,6 +144,26 @@ describe("Fase 2 · branches, members e invites", () => {
       );
     });
 
+    it("el encargado es una ficha del Directorio con su nombre copiado (Ajustes 3)", async () => {
+      const db = asUser(env, WID);
+      await assertSucceeds(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/con-encargado`),
+          branch("Con encargado", { managerId: "persona-1", contactName: "Persona Uno" }),
+        ),
+      );
+      await assertSucceeds(
+        updateDoc(doc(db, `workspaces/${WID}/branches/con-encargado`), {
+          managerId: null,
+          contactName: null,
+          updatedAt: 2,
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db, `workspaces/${WID}/branches/mal`), branch("Mal", { managerId: 7 })),
+      );
+    });
+
     it("el margen por defecto del punto es un entero de 0 a 1000 (Fase 6)", async () => {
       const db = asUser(env, WID);
       await assertSucceeds(

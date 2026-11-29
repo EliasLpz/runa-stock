@@ -64,6 +64,7 @@ function markupOrNull(value: string): number | null {
 export async function createBranch(workspaceId: string, input: BranchInput): Promise<string> {
   const ref = await addDoc(branchesRef(workspaceId), {
     name: input.name.trim(),
+    managerId: toNullable(input.managerId),
     contactName: toNullable(input.contactName),
     phone: toNullable(input.phone),
     status: "active",
@@ -82,6 +83,7 @@ export async function updateBranch(
 ): Promise<void> {
   await updateDoc(doc(branchesRef(workspaceId), branchId), {
     name: input.name.trim(),
+    managerId: toNullable(input.managerId),
     contactName: toNullable(input.contactName),
     phone: toNullable(input.phone),
     defaultPaymentMode: input.defaultPaymentMode,

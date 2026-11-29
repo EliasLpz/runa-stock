@@ -37,8 +37,8 @@ import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
+import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Input } from "@/shared/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   Table,
@@ -55,35 +55,7 @@ import { PieceActionsMenu } from "./PieceActionsMenu";
 import { ProductInventorySheet } from "./ProductInventorySheet";
 import { useInventoryData } from "./useInventoryData";
 
-const ALL = "__all__";
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: Array<{ value: string; label: string }>;
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full sm:w-44" aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{label}: todas</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
+const ALL = FILTER_ALL;
 
 /**
  * Inventario global (D-5.1): matriz producto × ubicación × condición de toda la bodega, con
@@ -333,18 +305,21 @@ export function InventoryPanel() {
           </div>
           <FilterSelect
             label="Ubicación"
+            allLabel="Ubicación: todas"
             value={location}
             onChange={setLocation}
             options={locations}
           />
           <FilterSelect
             label="Condición"
+            allLabel="Condición: todas"
             value={condition}
             onChange={setCondition}
             options={CONDITIONS.map((value) => ({ value, label: CONDITION_LABELS[value] }))}
           />
           <FilterSelect
             label="Proveedor"
+            allLabel="Proveedor: todos"
             value={supplierId}
             onChange={setSupplierId}
             options={data.suppliers.map((supplier) => ({
@@ -354,6 +329,7 @@ export function InventoryPanel() {
           />
           <FilterSelect
             label="Categoría"
+            allLabel="Categoría: todas"
             value={category}
             onChange={setCategory}
             options={data.categories.map((value) => ({ value, label: value }))}

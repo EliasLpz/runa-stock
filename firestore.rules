@@ -275,16 +275,16 @@ service cloud.firestore {
         allow list: if isPlatformAdmin() || canAccessLocation(wid, 'main');
         allow create: if isMainAdmin(wid)
           && request.resource.data.keys().hasOnly([
-            'name', 'contactName', 'phone', 'status', 'defaultPaymentMode', 'defaultMarkupPct',
-            'createdAt', 'updatedAt', 'archivedAt'])
+            'name', 'managerId', 'contactName', 'phone', 'status', 'defaultPaymentMode',
+            'defaultMarkupPct', 'createdAt', 'updatedAt', 'archivedAt'])
           && isValidBranchFields()
           && request.resource.data.status == 'active'
           && request.resource.data.createdAt is int
           && request.resource.data.get('archivedAt', null) == null;
         allow update: if isMainAdmin(wid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'contactName', 'phone', 'defaultPaymentMode', 'defaultMarkupPct',
-              'updatedAt'])
+            .hasOnly(['name', 'managerId', 'contactName', 'phone', 'defaultPaymentMode',
+              'defaultMarkupPct', 'updatedAt'])
           && isValidBranchFields();
         allow delete: if false;
       }
@@ -607,6 +607,8 @@ service cloud.firestore {
       return request.resource.data.name is string
         && request.resource.data.name.size() >= 1
         && request.resource.data.name.size() <= 80
+        // Encargado del Directorio (Ajustes 3) y su nombre copiado.
+        && isNullableString(request.resource.data.get('managerId', null), 128)
         && isNullableString(request.resource.data.get('contactName', null), 80)
         && isNullableString(request.resource.data.get('phone', null), 30)
         && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid']

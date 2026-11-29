@@ -10,10 +10,8 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CustomerSelect } from "@/entities/customer";
 import { CONDITION_LABELS, type Condition } from "@/entities/inventory";
 import {
   DEFAULT_VALID_DAYS,
@@ -30,6 +28,7 @@ import {
   usePdfSettings,
 } from "@/entities/pdf-settings";
 import type { Ticket } from "@/entities/ticket";
+import { CustomerPicker } from "@/features/customers";
 import { useSellData } from "@/features/sales";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -68,14 +67,12 @@ import {
 export function QuotationEditor({
   quotation,
   ticket = null,
-  customersHref,
   onSaved,
 }: {
   /** Borrador a editar; sin él, uno nuevo. */
   quotation?: Quotation;
   /** Ticket de la tienda que se convierte en cotización (D-12.3): sugiere sus líneas. */
   ticket?: Ticket | null;
-  customersHref: string;
   onSaved: (quotationId: string) => void;
 }) {
   const { isOffline } = useNetworkStatus();
@@ -221,22 +218,16 @@ export function QuotationEditor({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
-        <CustomerSelect
+        <CustomerPicker
           id="quotation-customer"
+          workspaceId={workspaceId}
+          locationId={access.locationId ?? "main"}
+          locationName={access.locationName}
           customers={customers}
           value={customerId}
           onChange={setCustomerId}
           allowNone={false}
         />
-        {customers.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No hay clientes en esta ubicación.{" "}
-            <Link href={customersHref} className="underline">
-              Da de alta uno
-            </Link>
-            .
-          </p>
-        )}
       </div>
 
       <div className="flex flex-col gap-2">

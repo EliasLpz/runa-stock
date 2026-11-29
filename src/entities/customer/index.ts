@@ -13,4 +13,3 @@ export {
   toCustomer,
 } from "./model/schema";
 export type { Customer, CustomerInput } from "./model/schema";
-export { CustomerSelect } from "./ui/CustomerSelect";

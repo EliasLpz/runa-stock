@@ -16,11 +16,12 @@ import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-const ALL = "__all__";
+const ALL = FILTER_ALL;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANGES = [
   { value: "1", label: "Hoy" },
@@ -103,19 +104,14 @@ export function SalesPanel() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={seller} onValueChange={setSeller}>
-          <SelectTrigger className="w-full sm:w-48" aria-label="Vendedor">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Vendedor: todos</SelectItem>
-            {sellers.map(([uid, name]) => (
-              <SelectItem key={uid} value={uid}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect
+          label="Vendedor"
+          allLabel="Vendedor: todos"
+          className="sm:w-48"
+          value={seller}
+          onChange={setSeller}
+          options={sellers.map(([uid, name]) => ({ value: uid, label: name }))}
+        />
       </div>
 
       <div className="grid grid-cols-3 gap-3">

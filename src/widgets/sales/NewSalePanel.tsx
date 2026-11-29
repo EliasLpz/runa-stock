@@ -26,7 +26,6 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
         <p className="text-sm text-muted-foreground">{access.locationName}</p>
       </div>
       <SaleForm
-        customersHref={`/${slug}/clientes`}
         ticketId={ticketId}
         onSaved={(saleId) => router.push(`/${slug}/ventas/${saleId}`)}
       />

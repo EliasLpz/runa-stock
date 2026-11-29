@@ -34,7 +34,14 @@ type CustomerFormDialogProps = {
   locationId: string;
   locationName: string | null;
   customer?: Customer;
-  trigger: React.ReactNode;
+  /** Sin `trigger`, el diálogo se abre desde fuera con `open`/`onOpenChange`. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Nombre con que nace (lo que se buscó en el selector). */
+  defaultName?: string;
+  /** Avisa el id del cliente recién creado (para elegirlo al momento). */
+  onCreated?: (customerId: string) => void;
 };
 
 /** Alta o edición de un cliente de la ubicación activa. */
@@ -44,9 +51,14 @@ export function CustomerFormDialog({
   locationName,
   customer,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
+  defaultName = "",
+  onCreated,
 }: CustomerFormDialogProps) {
   const uid = useCurrentUserId();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const {
     register,
     handleSubmit,
@@ -54,16 +66,26 @@ export function CustomerFormDialog({
     formState: { errors, isSubmitting },
   } = useForm<CustomerInput>({
     resolver: zodResolver(customerInputSchema),
-    defaultValues: {
-      name: customer?.name ?? "",
+    defaultValues: initial(),
+  });
+
+  function initial(): CustomerInput {
+    return {
+      name: customer?.name ?? defaultName,
       phone: customer?.phone ?? "",
       email: customer?.email ?? "",
       address: customer?.address ?? "",
       discountPct: customer?.discountPct ? String(customer.discountPct) : "",
       discountReason: customer?.discountReason ?? "",
       notes: customer?.notes ?? "",
-    },
-  });
+    };
+  }
+
+  function setOpen(next: boolean) {
+    if (next) reset(initial());
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }
 
   async function onSubmit(values: CustomerInput) {
     try {
@@ -71,9 +93,9 @@ export function CustomerFormDialog({
         await updateCustomer(workspaceId, customer.id, values);
         toast.success("Cliente actualizado");
       } else {
-        await createCustomer(workspaceId, locationId, values, uid);
+        const customerId = await createCustomer(workspaceId, locationId, values, uid);
         toast.success("Cliente creado");
-        reset();
+        onCreated?.(customerId);
       }
       setOpen(false);
     } catch (error) {
@@ -86,7 +108,7 @@ export function CustomerFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{customer ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
@@ -96,7 +118,15 @@ export function CustomerFormDialog({
               : `Queda registrado en ${locationName ?? "esta ubicación"}.`}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <form
+          // Puede abrirse desde otro formulario (alta en el momento): el submit no debe subir.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            void handleSubmit(onSubmit)(event);
+          }}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="customer-name">Nombre</Label>
             <Input id="customer-name" aria-invalid={Boolean(errors.name)} {...register("name")} />

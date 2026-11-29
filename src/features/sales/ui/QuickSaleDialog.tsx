@@ -3,8 +3,8 @@
 import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CustomerSelect } from "@/entities/customer";
 import { changeCents, MethodSelect, type PaymentMethod } from "@/entities/sale";
+import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -89,7 +89,14 @@ export function QuickSaleDialog({
         <DialogBody>
           <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <CustomerSelect customers={customers} value={customerId} onChange={setCustomerId} />
+            <CustomerPicker
+              workspaceId={workspaceId}
+              locationId={access.locationId ?? "main"}
+              locationName={access.locationName}
+              customers={customers}
+              value={customerId}
+              onChange={setCustomerId}
+            />
             <MethodSelect value={method} onChange={setMethod} />
           </div>
           {method === "cash" && (

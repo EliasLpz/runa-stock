@@ -13,6 +13,7 @@ import {
   updateSupplier,
   type Supplier,
   type SupplierInput,
+  type SupplierType,
 } from "@/entities/supplier";
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
@@ -34,13 +35,31 @@ import { Textarea } from "@/shared/ui/textarea";
 type SupplierFormDialogProps = {
   workspaceId: string;
   supplier?: Supplier;
-  trigger: React.ReactNode;
+  /** Sin `trigger`, el diálogo se abre desde fuera con `open`/`onOpenChange`. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Nombre y tipo con que nace (lo que se buscó en el selector; técnico al mandar a reparar). */
+  defaultName?: string;
+  defaultType?: SupplierType;
+  /** Avisa el id del proveedor recién creado (para elegirlo al momento). */
+  onCreated?: (supplierId: string) => void;
 };
 
 /** Alta o edición de un proveedor o técnico. */
-export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierFormDialogProps) {
+export function SupplierFormDialog({
+  workspaceId,
+  supplier,
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
+  defaultName = "",
+  defaultType = "vendor",
+  onCreated,
+}: SupplierFormDialogProps) {
   const uid = useCurrentUserId();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const {
     register,
     control,
@@ -49,16 +68,26 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
     formState: { errors, isSubmitting },
   } = useForm<SupplierInput>({
     resolver: zodResolver(supplierInputSchema),
-    defaultValues: {
-      name: supplier?.name ?? "",
-      type: supplier?.type ?? "vendor",
+    defaultValues: initial(),
+  });
+
+  function initial(): SupplierInput {
+    return {
+      name: supplier?.name ?? defaultName,
+      type: supplier?.type ?? defaultType,
       contact: supplier?.contact ?? "",
       phone: supplier?.phone ?? "",
       email: supplier?.email ?? "",
       address: supplier?.address ?? "",
       notes: supplier?.notes ?? "",
-    },
-  });
+    };
+  }
+
+  function setOpen(next: boolean) {
+    if (next) reset(initial());
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }
 
   async function onSubmit(values: SupplierInput) {
     try {
@@ -66,9 +95,9 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
         await updateSupplier(workspaceId, supplier.id, values);
         toast.success("Proveedor actualizado");
       } else {
-        await createSupplier(workspaceId, values, uid);
+        const supplierId = await createSupplier(workspaceId, values, uid);
         toast.success("Proveedor creado");
-        reset();
+        onCreated?.(supplierId);
       }
       setOpen(false);
     } catch (error) {
@@ -81,7 +110,7 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{supplier ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
@@ -89,7 +118,15 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
             A quien le compras o el técnico al que mandas a reparar.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <form
+          // Puede abrirse desde otro formulario (alta en el momento): el submit no debe subir.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            void handleSubmit(onSubmit)(event);
+          }}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="supplier-name">Nombre</Label>

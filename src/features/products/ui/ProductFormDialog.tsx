@@ -28,18 +28,16 @@ import {
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Switch } from "@/shared/ui/switch";
 import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
+import { SupplierPicker } from "@/features/suppliers";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveProduct } from "../api/save-product";
 import { urlsToGallery, type GalleryItem } from "../model/gallery";
 import { BarcodeListField } from "./BarcodeListField";
 
-const NO_SUPPLIER = "__none__";
-
 export type ProductFormMode =
-  | { kind: "create"; barcodes?: string[] }
+  | { kind: "create"; barcodes?: string[]; name?: string }
   | { kind: "edit"; product: Product; directPriceCents: number | null }
   | { kind: "duplicate"; source: Product; directPriceCents: number | null };
 
@@ -63,7 +61,8 @@ type ProductFormDialogProps = {
 function defaultsFor(mode: ProductFormMode): ProductInput {
   if (mode.kind === "create") {
     return {
-      name: "",
+      // Alta desde un selector: lo que se buscó llega como nombre.
+      name: mode.name ?? "",
       brand: "",
       model: "",
       category: "",
@@ -202,7 +201,15 @@ export function ProductFormDialog({
               : "Qué es, cuánto vale en el mercado y cómo se rastrea."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <form
+          // Puede abrirse desde otro formulario (alta en el momento): el submit no debe subir.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            void handleSubmit(onSubmit)(event);
+          }}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <ImageGalleryField value={gallery} onChange={setGallery} max={MAX_PRODUCT_IMAGES} />
 
           <div className="flex flex-col gap-1.5">
@@ -289,22 +296,14 @@ export function ProductFormDialog({
                 control={control}
                 name="supplierId"
                 render={({ field }) => (
-                  <Select
-                    value={field.value || NO_SUPPLIER}
-                    onValueChange={(next) => field.onChange(next === NO_SUPPLIER ? "" : next)}
-                  >
-                    <SelectTrigger id="product-supplier" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_SUPPLIER}>Sin proveedor</SelectItem>
-                      {activeSuppliers.map((supplier) => (
-                        <SelectItem key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SupplierPicker
+                    id="product-supplier"
+                    workspaceId={workspaceId}
+                    suppliers={activeSuppliers}
+                    value={field.value || null}
+                    onChange={(next) => field.onChange(next ?? "")}
+                    noneLabel="Sin proveedor"
+                  />
                 )}
               />
             </div>
