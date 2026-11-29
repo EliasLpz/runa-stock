@@ -330,6 +330,20 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Contactos (Ajustes 2): encargados, socios y demás gente con quien se trata que no es
+      // cliente ni proveedor. Los ve y edita el admin de la principal (el Directorio es suyo).
+      match /contacts/{contactId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow create: if isMainAdmin(wid)
+          && isValidContact()
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if isMainAdmin(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
+          && isValidContact();
+        allow delete: if false;
+      }
+
       // Proveedores: los ve la gente de la bodega principal (un punto no necesita saber a quién
       // se le compra); los editan admin y operaciones de la principal. Archivar, no borrar.
       match /suppliers/{supplierId} {
@@ -632,6 +646,23 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
         && data.defaultOn is bool
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    function isValidContact() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'role', 'phone', 'email', 'address', 'notes', 'createdAt', 'updatedAt',
+          'archivedAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.role in ['manager', 'partner', 'other']
+        && isNullableString(data.get('phone', null), 30)
+        && isNullableString(data.get('email', null), 120)
+        && isNullableString(data.get('address', null), 200)
+        && isNullableString(data.get('notes', null), 1000)
         && isNullableTimestamp(data.get('updatedAt', null))
         && isNullableTimestamp(data.get('archivedAt', null));
     }

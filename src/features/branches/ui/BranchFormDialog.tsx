@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -14,6 +15,8 @@ import {
   type Branch,
   type BranchInput,
 } from "@/entities/branch";
+import { CONTACT_ROLE_LABELS, useContacts } from "@/entities/contact";
+import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import {
@@ -39,11 +42,19 @@ type BranchFormDialogProps = {
 /** Alta o edición de un punto (nombre, contacto y modo de pago por defecto). */
 export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDialogProps) {
   const [open, setOpen] = useState(false);
+  const slug = useCurrentWorkspaceSlug();
+  // El directorio sólo se lee con el diálogo abierto (encargados primero).
+  const { contacts } = useContacts(open ? workspaceId : null);
+  const pickable = contacts
+    .filter((contact) => !contact.archivedAt)
+    .sort((a, b) => Number(b.role === "manager") - Number(a.role === "manager"));
+  const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   const {
     register,
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<BranchInput>({
     resolver: zodResolver(branchInputSchema),
@@ -78,8 +89,13 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
     }
   }
 
+  function handleOpenChange(next: boolean) {
+    if (next) setPickedId(undefined);
+    setOpen(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -98,6 +114,43 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
               {...register("name")}
             />
             {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="branch-pick-contact">Encargado del directorio</Label>
+            {pickable.length > 0 ? (
+              <Select
+                value={pickedId}
+                onValueChange={(contactId) => {
+                  const contact = pickable.find((item) => item.id === contactId);
+                  if (!contact) return;
+                  setPickedId(contactId);
+                  setValue("contactName", contact.name, { shouldDirty: true });
+                  setValue("phone", contact.phone ?? "", { shouldDirty: true });
+                }}
+              >
+                <SelectTrigger id="branch-pick-contact" className="w-full">
+                  <SelectValue placeholder="Elige un contacto para llenar nombre y teléfono" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pickable.map((contact) => (
+                    <SelectItem key={contact.id} value={contact.id}>
+                      {contact.name}
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {CONTACT_ROLE_LABELS[contact.role]}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              Los encargados se dan de alta en{" "}
+              <Link href={`/${slug}/directorio`} className="text-primary-text hover:underline">
+                Directorio
+              </Link>
+              . También puedes escribirlo a mano.
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">

@@ -363,3 +363,16 @@ Documentos PDF:
       la configuración.
 - [ ] Un vendedor ve las condiciones al cotizar pero no entra a "Documentos PDF".
 - [ ] **Requiere desplegar `firestore.rules`** (`pdfSettings` y `pdfConditions`).
+
+Directorio y contactos:
+
+- [ ] Personas → "Directorio" (sólo admin de la principal): clientes de todos los puntos,
+      proveedores y contactos en una sola lista, con buscador (nombre, teléfono con o sin espacios,
+      correo, dirección, notas) y filtro Todos / Clientes / Proveedores / Contactos.
+- [ ] "Nuevo contacto": nombre, si es encargado, socio u otro, teléfono, correo, dirección y
+      notas. Se edita y se archiva desde el Directorio; clientes y proveedores se siguen editando
+      en su pantalla (el botón de la fila te lleva).
+- [ ] Puntos → Nuevo o Editar: "Encargado del directorio" llena nombre y teléfono del encargado
+      con un contacto (encargados primero). Se puede seguir escribiendo a mano.
+- [ ] Un vendedor o el admin de un punto no ven el Directorio.
+- [ ] **Requiere desplegar `firestore.rules`** (`contacts`).

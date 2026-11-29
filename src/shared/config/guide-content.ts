@@ -45,6 +45,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
       "Una persona puede estar en varios puntos, con un rol distinto en cada uno.",
+      "En Directorio encuentras a cualquiera (clientes, proveedores y contactos) con una sola búsqueda. Ahí das de alta a los encargados de tus puntos para elegirlos al crear o editar un punto.",
     ],
     screenshot: { name: "inicio", alt: "Inicio de la bodega con sus indicadores" },
   },
@@ -350,6 +351,8 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   ventas: "ventas",
   cotizaciones: "cotizaciones",
   documentos: "cotizaciones",
+  directorio: "primeros-pasos",
+  clientes: "primeros-pasos",
   cuentas: "cuentas",
   reportes: "reportes",
   solicitudes: "solicitudes",

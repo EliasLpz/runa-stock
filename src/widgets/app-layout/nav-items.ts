@@ -1,6 +1,7 @@
 import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
   BookOpen,
+  BookUser,
   ChartColumn,
   ClipboardList,
   Contact,
@@ -176,6 +177,15 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ChartColumn,
     path: "/reportes",
     module: "reports",
+  },
+  {
+    key: "directorio",
+    group: "personas",
+    label: "Directorio",
+    icon: BookUser,
+    path: "/directorio",
+    module: "branches",
+    mainOnly: true,
   },
   {
     key: "clientes",
