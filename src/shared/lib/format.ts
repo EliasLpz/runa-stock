@@ -1,4 +1,6 @@
-export { formatCurrency } from "./currency";
+import { DEFAULT_CURRENCY, formatCurrency, type CurrencyCode } from "./currency";
+
+export { formatCurrency };
 
 export function formatGrams(value: number): string {
   return `${(Number.isFinite(value) ? value : 0).toLocaleString("es-MX", {
@@ -32,4 +34,9 @@ export function formatPercent(value: number): string {
   return `${(Number.isFinite(value) ? value : 0).toLocaleString("es-MX", {
     maximumFractionDigits: 1,
   })}%`;
+}
+
+/** Centavos enteros (D-7) → moneda. */
+export function formatCents(cents: number, currency: CurrencyCode = DEFAULT_CURRENCY): string {
+  return formatCurrency(Number.isFinite(cents) ? Math.trunc(cents) / 100 : 0, currency);
 }

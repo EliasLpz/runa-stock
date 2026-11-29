@@ -1,0 +1,144 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import {
+  createSupplier,
+  SUPPLIER_TYPE_LABELS,
+  SUPPLIER_TYPES,
+  supplierInputSchema,
+  updateSupplier,
+  type Supplier,
+  type SupplierInput,
+} from "@/entities/supplier";
+import { logger } from "@/shared/lib/logger";
+import { Button } from "@/shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Textarea } from "@/shared/ui/textarea";
+
+type SupplierFormDialogProps = {
+  workspaceId: string;
+  supplier?: Supplier;
+  trigger: React.ReactNode;
+};
+
+/** Alta o edición de un proveedor o técnico. */
+export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierFormDialogProps) {
+  const [open, setOpen] = useState(false);
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<SupplierInput>({
+    resolver: zodResolver(supplierInputSchema),
+    defaultValues: {
+      name: supplier?.name ?? "",
+      type: supplier?.type ?? "vendor",
+      contact: supplier?.contact ?? "",
+      notes: supplier?.notes ?? "",
+    },
+  });
+
+  async function onSubmit(values: SupplierInput) {
+    try {
+      if (supplier) {
+        await updateSupplier(workspaceId, supplier.id, values);
+        toast.success("Proveedor actualizado");
+      } else {
+        await createSupplier(workspaceId, values);
+        toast.success("Proveedor creado");
+        reset();
+      }
+      setOpen(false);
+    } catch (error) {
+      logger.firestoreError("SupplierFormDialog.onSubmit", error, {
+        path: `workspaces/${workspaceId}/suppliers`,
+      });
+      toast.error("No se pudo guardar el proveedor");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{supplier ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
+          <DialogDescription>
+            A quien le compras o el técnico al que mandas a reparar.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="supplier-name">Nombre</Label>
+              <Input
+                id="supplier-name"
+                placeholder="Steren"
+                aria-invalid={Boolean(errors.name)}
+                {...register("name")}
+              />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="supplier-type">Tipo</Label>
+              <Controller
+                control={control}
+                name="type"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="supplier-type" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SUPPLIER_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {SUPPLIER_TYPE_LABELS[type]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="supplier-contact">Contacto</Label>
+            <Input
+              id="supplier-contact"
+              placeholder="Teléfono, correo o con quién hablar"
+              {...register("contact")}
+            />
+            {errors.contact && <p className="text-xs text-destructive">{errors.contact.message}</p>}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="supplier-notes">Notas</Label>
+            <Textarea id="supplier-notes" rows={3} {...register("notes")} />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="animate-spin" />}
+              {supplier ? "Guardar" : "Crear proveedor"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

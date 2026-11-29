@@ -79,7 +79,21 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `canUseWorkspace`, `roleAt`, `canAccessLocation`, `isMainAdmin`. `branches`: los ve quien trabaja
   en la principal o en ese punto; alta y edición de datos sólo admin de la principal; estado por
   `/api`. `members` e `invites`: lectura acotada, escritura sólo por `/api/workspace/members`.
-- `storage.rules` sigue cerrado (`tests/storage-rules/closed.test.ts`).
+- **Fase 3** (`tests/firestore-rules/catalog.test.ts`): helpers `canEditCatalog` (admin u
+  operaciones de la principal), `canPriceCatalog` (admin o ventas de la principal) y `canSellAt`
+  (admin o ventas de esa ubicación).
+  - `products`: lectura a toda la gente activa de la bodega; alta y edición `canEditCatalog`, con
+    `barcodes` intocable desde el cliente (nace `[]`), centavos enteros y máximo 6 fotos.
+  - `suppliers`: lectura a quien trabaja en la principal; escritura `canEditCatalog`.
+  - `productPricing/{productId}`: `directPriceCents`, lectura y escritura `canPriceCatalog`.
+  - `productCosts/{productId}`: `avgCostCents`, lectura sólo admin de la principal, escritura
+    sólo servidor (Fase 4).
+  - `customers`: por `locationId` de alta (`canSellAt`); el admin de la principal ve todos.
+  - `barcodeIndex/{code}`: cerrado; lo mantiene `POST /api/catalog/barcodes` en transacción.
+- `storage.rules` (`tests/storage-rules/`): sólo `workspaces/{wid}/products/{productId}/*` abierto
+  (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP
+  ≤ 2 MB, sin sobrescribir). Los permisos se leen de Firestore con `firestore.get`. Todo lo demás
+  cerrado (`closed.test.ts`).
 - Matriz de visibilidad §9.2: `entities/team/model/permissions.ts` (`ModuleGuard`, navegación).
 
 ### Identidad y alta de cuenta

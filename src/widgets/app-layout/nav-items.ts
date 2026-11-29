@@ -1,4 +1,13 @@
-import { House, ShieldCheck, Store, Users, type LucideIcon } from "lucide-react";
+import {
+  Contact,
+  House,
+  Package,
+  ShieldCheck,
+  Store,
+  Truck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { AppModule } from "@/entities/team";
 
 export type NavItem = {
@@ -19,6 +28,15 @@ export type NavItem = {
  */
 export const NAV_ITEMS: NavItem[] = [
   { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
+  { key: "catalogo", label: "Catálogo", icon: Package, path: "/catalogo", module: "catalog" },
+  {
+    key: "proveedores",
+    label: "Proveedores",
+    icon: Truck,
+    path: "/proveedores",
+    module: "suppliers",
+  },
+  { key: "clientes", label: "Clientes", icon: Contact, path: "/clientes", module: "customers" },
   { key: "puntos", label: "Puntos", icon: Store, path: "/puntos", module: "branches" },
   { key: "equipo", label: "Equipo", icon: Users, path: "/equipo", module: "team" },
   {

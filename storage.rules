@@ -1,9 +1,77 @@
 rules_version = '2';
 
-// Fase 0: todo cerrado. Las rutas reales (products, purchaseOrders, branding) y sus topes por
-// archivo llegan con las fases que las usan (§11 del plan).
+// Runa Stock · reglas de Storage. Todo cerrado salvo lo que se abre aquí (§11 del plan).
+//
+// Fase 3: fotos de producto en `workspaces/{wid}/products/{productId}/{archivo}` (D-3.5). Los
+// permisos salen de Firestore (`firestore.get`), con la misma lógica que `firestore.rules`:
+// bodega activa, cuenta activa y rol en la bodega principal.
 service firebase.storage {
   match /b/{bucket}/o {
+
+    // `$(var)` interpola un solo segmento de ruta: cada documento se nombra con su ruta completa.
+    function userDoc() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function workspaceDoc(wid) {
+      return firestore.get(/databases/(default)/documents/workspaces/$(wid)).data;
+    }
+
+    function memberPath(wid) {
+      return /databases/(default)/documents/workspaces/$(wid)/members/$(request.auth.uid);
+    }
+
+    function memberDoc(wid) {
+      return firestore.get(memberPath(wid)).data;
+    }
+
+    function isActiveUser() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && userDoc().status == 'active';
+    }
+
+    function isPlatformAdmin() {
+      return isActiveUser() && 'admin' in userDoc().roles;
+    }
+
+    function isOwnerOfActive(wid) {
+      return request.auth.uid == wid
+        && firestore.exists(/databases/(default)/documents/workspaces/$(wid))
+        && workspaceDoc(wid).status == 'active';
+    }
+
+    function isActiveMember(wid) {
+      return firestore.exists(memberPath(wid))
+        && memberDoc(wid).status == 'active'
+        && memberDoc(wid).workspaceStatus == 'active';
+    }
+
+    function canUseWorkspace(wid) {
+      return isActiveUser() && (isOwnerOfActive(wid) || isActiveMember(wid));
+    }
+
+    // Admin u operaciones de la bodega principal (gemelo de `canEditCatalog`).
+    function canEditCatalog(wid) {
+      return canUseWorkspace(wid)
+        && (request.auth.uid == wid
+          || (!('main' in memberDoc(wid).suspendedLocations)
+            && memberDoc(wid).access.get('main', null) in ['admin', 'operaciones']));
+    }
+
+    // Imagen ≤ 2 MB en un formato que el navegador comprime (PNG, JPEG, WEBP).
+    function isValidImage() {
+      return request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    match /workspaces/{wid}/products/{productId}/{fileName} {
+      allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+      allow create: if canEditCatalog(wid) && isValidImage();
+      allow update: if false;
+      allow delete: if canEditCatalog(wid);
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

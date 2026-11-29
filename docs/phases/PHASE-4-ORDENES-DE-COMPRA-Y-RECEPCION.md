@@ -69,3 +69,7 @@ con su condición, y el sistema sabe cuánto le costó cada cosa.
 - [ ] build · lint · format · test · test:rules.
 - [ ] Commit `feat(fase-4): órdenes de compra, recepción y prorrateo`.
 - [ ] Queda abierto y es del titular: probar la cámara en el teléfono real de un punto (iPhone y Android).
+
+> Pendiente heredado de la Fase 3: al recibir la primera pieza de un producto, bloquear el cambio de
+> `products.serialized` (por servidor o con una bandera `hasStock` que las reglas puedan leer).
+> `avgCostCents` se escribe en `productCosts/{productId}` (D-3.7), no en `productPricing`.

@@ -82,13 +82,19 @@ describe("Fase 1 · workspaces y appConfig", () => {
 
     it("con bodega pending o suspended no lee ni escribe nada dentro de ella", async () => {
       await seedDoc(env, "users/charly", userDoc("charly"));
-      for (const status of ["pending", "suspended", "active"]) {
+      // "active" también: `stock` sigue cerrado hasta su fase (servidor).
+      for (const status of ["pending", "suspended"]) {
         await seedDoc(env, "workspaces/charly", workspaceDoc("charly", { status }));
         await seedDoc(env, "workspaces/charly/products/p1", { name: "Tenis" });
         const db = asUser(env, "charly");
         await assertFails(getDoc(doc(db, "workspaces/charly/products/p1")));
         await assertFails(setDoc(doc(db, "workspaces/charly/products/p2"), { name: "x" }));
       }
+      await seedDoc(env, "workspaces/charly", workspaceDoc("charly", { status: "active" }));
+      await seedDoc(env, "workspaces/charly/stock/s1", { qty: 1 });
+      const db = asUser(env, "charly");
+      await assertSucceeds(getDoc(doc(db, "workspaces/charly/products/p1")));
+      await assertFails(getDoc(doc(db, "workspaces/charly/stock/s1")));
     });
 
     it("el dueño de una bodega activa cambia nombre y ajustes, nunca el estado", async () => {

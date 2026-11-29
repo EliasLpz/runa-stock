@@ -13,6 +13,9 @@ export type ModuleAccess = "none" | "read" | "write";
  */
 export const APP_MODULES = [
   "dashboard",
+  "catalog",
+  "suppliers",
+  "customers",
   "inventoryGlobal",
   "purchaseOrders",
   "assignments",
@@ -49,6 +52,11 @@ function row(
  */
 export const MODULE_PERMISSIONS: Record<AppModule, Row> = {
   dashboard: row(["write", "read", "read"], ["write", "read", "read"]),
+  // Fase 3. El catálogo lo ve toda la bodega (el punto busca qué vender); lo editan admin y
+  // operaciones de la principal. Proveedores sólo en la principal. Los clientes siguen a ventas.
+  catalog: row(["write", "read", "write"], ["read", "read", "read"]),
+  suppliers: row(["write", "read", "write"], ["none", "none", "none"]),
+  customers: row(["write", "write", "none"], ["write", "write", "none"]),
   inventoryGlobal: row(["write", "read", "write"], ["none", "none", "none"]),
   purchaseOrders: row(["write", "none", "read"], ["none", "none", "none"]),
   assignments: row(["write", "write", "read"], ["none", "none", "none"]),
@@ -90,4 +98,17 @@ export function canWriteModule(
   role: LocationRole | null,
 ): boolean {
   return getModuleAccess(module, locationId, role) === "write";
+}
+
+/**
+ * Precio de venta directa (`productPricing`, D-3.1): sólo admin y ventas de la bodega principal.
+ * Espejo de `canPriceCatalog` en `firestore.rules`.
+ */
+export function canSeeDirectPrice(locationId: LocationId, role: LocationRole | null): boolean {
+  return locationKind(locationId) === "main" && (role === "admin" || role === "ventas");
+}
+
+/** Costo promedio (`productCosts`): sólo admin de la bodega principal ("ventas ve sin costos"). */
+export function canSeeCost(locationId: LocationId, role: LocationRole | null): boolean {
+  return locationKind(locationId) === "main" && role === "admin";
 }

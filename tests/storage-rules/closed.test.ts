@@ -9,11 +9,11 @@ import {
   seedObject,
 } from "./helpers";
 
-/** Fase 0: `storage.rules` cerrado por completo. Las rutas de §11 se abren en las fases que las
- * usan (catálogo, órdenes de compra, theming), cada una con su prueba. */
-describe("Fase 0 · Storage cerrado", () => {
+/** Lo que `storage.rules` no abre sigue cerrado. Las rutas de §11 se abren en las fases que las
+ * usan (productos en la 3, órdenes de compra, theming), cada una con su prueba. */
+describe("Storage cerrado fuera de las rutas abiertas", () => {
   let env: RulesTestEnvironment;
-  const OBJECT = "workspaces/w1/products/p1/foto.png";
+  const OBJECT = "workspaces/w1/purchaseOrders/o1/foto.png";
 
   beforeAll(async () => {
     env = await createStorageRulesTestEnv();

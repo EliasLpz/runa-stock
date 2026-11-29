@@ -8,6 +8,7 @@ rules_version = '2';
 //
 // Fase 1: identidad (users, usernames), bodega raíz (workspaces/{wid}), banderas globales.
 // Fase 2: puntos, miembros con acceso por ubicación (`access`) e invitaciones.
+// Fase 3: catálogo (proveedores, productos, precio directo, costos) y clientes por ubicación.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -102,6 +103,25 @@ service cloud.firestore {
     // Dueño o admin de la bodega principal.
     function isMainAdmin(wid) {
       return canUseWorkspace(wid) && roleAt(wid, 'main') == 'admin';
+    }
+
+    // Fase 3. Catálogo: lo editan admin y operaciones de la bodega principal; el precio de venta
+    // directa lo ven y ponen admin y ventas de la principal (D-3.1).
+    function canEditCatalog(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') in ['admin', 'operaciones'];
+    }
+
+    function canPriceCatalog(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') in ['admin', 'ventas'];
+    }
+
+    // Clientes: quien vende en esa ubicación (admin o ventas).
+    function canSellAt(wid, loc) {
+      return canUseWorkspace(wid) && roleAt(wid, loc) in ['admin', 'ventas'];
+    }
+
+    function isNullableTimestamp(value) {
+      return value == null || value is int;
     }
 
     function isValidSlug(slug) {
@@ -252,6 +272,79 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ---------------------------------------------------------------- catálogo (Fase 3)
+
+      // Proveedores: los ve la gente de la bodega principal (un punto no necesita saber a quién
+      // se le compra); los editan admin y operaciones de la principal. Archivar, no borrar.
+      match /suppliers/{supplierId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow create: if canEditCatalog(wid)
+          && isValidSupplier()
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if canEditCatalog(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
+          && isValidSupplier();
+        allow delete: if false;
+      }
+
+      // Productos: los lee toda la gente activa de la bodega (el punto busca qué vender). Los
+      // códigos (`barcodes`) sólo los escribe /api/catalog/barcodes, que mantiene el índice único.
+      match /products/{productId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow create: if canEditCatalog(wid)
+          && isValidProduct()
+          && request.resource.data.barcodes == []
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('createdBy', null) == request.auth.uid
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if canEditCatalog(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['barcodes', 'createdAt', 'createdBy'])
+          && isValidProduct();
+        allow delete: if false;
+      }
+
+      // Precio de venta directa: documento aparte porque las reglas no ocultan campos (D-3.1).
+      match /productPricing/{productId} {
+        allow read: if isPlatformAdmin() || canPriceCatalog(wid);
+        allow create, update: if canPriceCatalog(wid)
+          && request.resource.data.keys().hasOnly(['directPriceCents', 'updatedAt', 'updatedBy'])
+          && (request.resource.data.directPriceCents == null
+            || (request.resource.data.directPriceCents is int
+              && request.resource.data.directPriceCents >= 0))
+          && request.resource.data.updatedAt is int
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if false;
+      }
+
+      // Costo promedio (WAC): lo escribe el servidor al recibir (Fase 4) y lo lee sólo el admin
+      // de la bodega principal ("ventas ve el inventario sin costos", §9.2).
+      match /productCosts/{productId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Clientes por ubicación: los ve y edita quien vende ahí; el admin de la principal ve
+      // todos. La ubicación de alta no cambia.
+      match /customers/{customerId} {
+        allow read: if isPlatformAdmin()
+          || isMainAdmin(wid)
+          || canSellAt(wid, resource.data.locationId);
+        allow create: if canSellAt(wid, request.resource.data.locationId)
+          && isValidCustomer()
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('createdBy', null) == request.auth.uid
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if (isMainAdmin(wid) || canSellAt(wid, resource.data.locationId))
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['locationId', 'createdAt', 'createdBy'])
+          && isValidCustomer();
+        allow delete: if false;
+      }
+
+      // `barcodeIndex/{code}` (D-3.3) queda cerrado: lo lee y escribe sólo el servidor.
+
       // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {
         allow read, write: if false;
@@ -265,6 +358,61 @@ service cloud.firestore {
         && isNullableString(request.resource.data.get('contactName', null), 80)
         && isNullableString(request.resource.data.get('phone', null), 30)
         && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid'];
+    }
+
+    function isValidSupplier() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'type', 'contact', 'notes', 'createdAt', 'updatedAt', 'archivedAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.type in ['vendor', 'repair']
+        && isNullableString(data.get('contact', null), 120)
+        && isNullableString(data.get('notes', null), 1000)
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    function isValidProduct() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'brand', 'model', 'category', 'barcodes', 'supplierId', 'images',
+          'publicPriceCents', 'serialized', 'notes', 'createdAt', 'createdBy', 'updatedAt',
+          'archivedAt'])
+        && data.keys().hasAll(['name', 'barcodes', 'images', 'serialized', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && isNullableString(data.get('brand', null), 60)
+        && isNullableString(data.get('model', null), 80)
+        && isNullableString(data.get('category', null), 60)
+        && isNullableString(data.get('supplierId', null), 128)
+        && isNullableString(data.get('notes', null), 1000)
+        && data.barcodes is list
+        && data.images is list
+        && data.images.size() <= 6
+        && data.serialized is bool
+        && (data.get('publicPriceCents', null) == null
+          || (data.publicPriceCents is int && data.publicPriceCents >= 0))
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    function isValidCustomer() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'phone', 'email', 'notes', 'locationId', 'createdAt', 'createdBy', 'updatedAt',
+          'archivedAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.locationId is string
+        && isNullableString(data.get('phone', null), 30)
+        && isNullableString(data.get('email', null), 120)
+        && isNullableString(data.get('notes', null), 1000)
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
     }
 
     // ------------------------------------------------------------------ invites/{id}

@@ -1,6 +1,6 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
-import { MAIN_LOCATION_ID, type LocationAccess } from "@/entities/location";
+import { MAIN_LOCATION_ID, type LocationAccess, type LocationRole } from "@/entities/location";
 
 /** Punto de entrada **sólo de servidor** (FIX-2018). */
 export { INVITE_EXPIRY_MS, inviteDocId } from "./model/schema";
@@ -66,6 +66,17 @@ export function isMainAdmin(actor: WorkspaceActor): boolean {
     (actor.access[MAIN_LOCATION_ID] === "admin" &&
       !actor.suspendedLocations.includes(MAIN_LOCATION_ID))
   );
+}
+
+/**
+ * Rol efectivo en una ubicación, igual que `roleAt` de `firestore.rules`: dueño y super admin son
+ * admin en todo; una ubicación suspendida no da rol. No mira el estado de la bodega: eso lo valida
+ * cada ruta (`actor.workspace.status`).
+ */
+export function roleAtLocation(actor: WorkspaceActor, locationId: string): LocationRole | null {
+  if (actor.isOwner || actor.isPlatformAdmin) return "admin";
+  if (actor.suspendedLocations.includes(locationId)) return null;
+  return actor.access[locationId] ?? null;
 }
 
 /** Ubicaciones donde el actor es admin (y no están suspendidas). */

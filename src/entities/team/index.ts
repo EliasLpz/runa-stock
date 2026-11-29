@@ -1,8 +1,11 @@
 export {
   APP_MODULES,
+  canSeeCost,
+  canSeeDirectPrice,
   canSeeModule,
   canWriteModule,
   getModuleAccess,
   MODULE_PERMISSIONS,
 } from "./model/permissions";
 export type { AppModule, ModuleAccess } from "./model/permissions";
+export { useCatalogAccess } from "./lib/useCatalogAccess";

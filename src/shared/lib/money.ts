@@ -21,3 +21,36 @@ export function roundCurrency(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Number(value.toFixed(CURRENCY_DECIMALS));
 }
+
+/**
+ * Centavos enteros (D-7): ventas, cotizaciones, cuenta corriente y precios del catálogo se guardan
+ * como `int` de centavos para que ninguna suma arrastre coma flotante. La captura sigue siendo en
+ * pesos ("1,250.50") y la pantalla vuelve a pesos sólo al pintar.
+ */
+export function pesosToCents(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(Number(value.toFixed(CURRENCY_DECIMALS)) * 100);
+}
+
+export function centsToPesos(cents: number): number {
+  if (!Number.isFinite(cents)) return 0;
+  return Math.trunc(cents) / 100;
+}
+
+/**
+ * Texto capturado → centavos. Acepta separador de miles (`,`), signo `$` y espacios; vacío es
+ * `null` (sin precio). Un texto que no es número, negativo o con más de dos decimales es `NaN`
+ * para que el formulario lo marque en vez de redondear a escondidas.
+ */
+export function parsePesosInput(raw: string): number | null {
+  const cleaned = raw.replace(/[\s$,]/g, "");
+  if (cleaned === "") return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return Number.NaN;
+  return pesosToCents(Number(cleaned));
+}
+
+/** Centavos → texto para un `<input>` (sin símbolo ni miles): `125050 → "1250.50"`. */
+export function centsToInput(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined || !Number.isFinite(cents)) return "";
+  return (Math.trunc(cents) / 100).toFixed(CURRENCY_DECIMALS);
+}

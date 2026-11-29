@@ -1,15 +1,35 @@
 "use client";
 
+import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/shared/lib/utils";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { navHref } from "./nav-items";
+import { NavList } from "./NavList";
 import { useNavItems } from "./useNavItems";
 
-/** Navegación inferior en móvil: el punto vende desde el teléfono. */
+const MAX_TABS = 5;
+const TAB_CLASS =
+  "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground";
+
+/**
+ * Navegación inferior en móvil: el punto vende desde el teléfono. Con más de cinco módulos, los
+ * cuatro primeros quedan como pestañas y el resto va en "Más" (hoja inferior con la lista).
+ */
 export function BottomNav({ slug }: { slug: string }) {
   const pathname = usePathname();
-  const items = useNavItems().slice(0, 5);
+  const allItems = useNavItems();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const overflow = allItems.length > MAX_TABS;
+  const items = overflow ? allItems.slice(0, MAX_TABS - 1) : allItems;
+  const moreActive =
+    overflow &&
+    allItems.slice(MAX_TABS - 1).some((item) => {
+      const href = navHref(item, slug);
+      return pathname === href || pathname.startsWith(`${href}/`);
+    });
 
   return (
     <nav
@@ -25,16 +45,29 @@ export function BottomNav({ slug }: { slug: string }) {
             key={item.key}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground",
-              active && "text-primary-text",
-            )}
+            className={cn(TAB_CLASS, active && "text-primary-text")}
           >
             <Icon className="size-5" aria-hidden />
             {item.label}
           </Link>
         );
       })}
+      {overflow && (
+        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <SheetTrigger asChild>
+            <button type="button" className={cn(TAB_CLASS, moreActive && "text-primary-text")}>
+              <Menu className="size-5" aria-hidden />
+              Más
+            </button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+            <SheetHeader>
+              <SheetTitle>Módulos</SheetTitle>
+            </SheetHeader>
+            <NavList slug={slug} onNavigate={() => setMoreOpen(false)} />
+          </SheetContent>
+        </Sheet>
+      )}
     </nav>
   );
 }
