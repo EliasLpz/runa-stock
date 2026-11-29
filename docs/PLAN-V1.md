@@ -2,6 +2,7 @@
 
 > MODO 1 Arquitecto. Sin código. Fecha: 28-nov-2026. Sustituye a `ANALISIS-Y-PLAN-V0.md`.
 > Fuentes leídas directamente:
+>
 > - Runa Forge: repo local, `develop` @ `1887f97` (v2.20.0): `CLAUDE.md`, `firestore.rules`,
 >   `entities/team/model/permissions.ts`, `entities/feature-flags/model/schema.ts`,
 >   `entities/user/model/schema.ts`, `firebase.json`, `apphosting.yaml`, árbol de `src/`.
@@ -12,18 +13,18 @@
 
 ## 0. Qué cambió respecto a la V0
 
-| Tema | V0 | V1 (decidido por Elias) |
-| --- | --- | --- |
-| Nombre | Runa Lote | **Runa Stock** · **Bodega** · **Punto** |
-| Entrada de mercancía | "Lotes" | **Órdenes de compra** con líneas por pieza **o** por caja surtida (§4.3) |
-| Prorrateo | Por precio público | Igual, pero **solo dentro de una caja surtida**; una pieza comprada sola lleva su costo real |
-| Escaneo | Pistola + nativo; librería por decidir | Pistola por defecto + **botón "Usar cámara"** con librería **autorizada** (§10) |
-| Offline | Abierto | **Fuera de alcance**: requiere conexión |
-| Miembro en varias ubicaciones | No en V1 | **Sí en V1** (§4.1) |
-| Dinero | Abierto | Centavos enteros en `sales`, `quotations` y `branchLedger`; `roundCurrency` en UI |
-| Repo | Fork vs nuevo | **Repo nuevo** ya creado; se copia del core solo lo necesario (Fase 0) |
-| Suspensión | Usuario/bodega/punto | Su propósito: **bloquear bodegas no autorizadas** y todo lo que cuelga de ellas (§9.1) |
-| Cotizaciones grandes y venta por tickets | Mencionadas | Detalladas como flujo propio (§4.6, §7) |
+| Tema                                     | V0                                     | V1 (decidido por Elias)                                                                      |
+| ---------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Nombre                                   | Runa Lote                              | **Runa Stock** · **Bodega** · **Punto**                                                      |
+| Entrada de mercancía                     | "Lotes"                                | **Órdenes de compra** con líneas por pieza **o** por caja surtida (§4.3)                     |
+| Prorrateo                                | Por precio público                     | Igual, pero **solo dentro de una caja surtida**; una pieza comprada sola lleva su costo real |
+| Escaneo                                  | Pistola + nativo; librería por decidir | Pistola por defecto + **botón "Usar cámara"** con librería **autorizada** (§10)              |
+| Offline                                  | Abierto                                | **Fuera de alcance**: requiere conexión                                                      |
+| Miembro en varias ubicaciones            | No en V1                               | **Sí en V1** (§4.1)                                                                          |
+| Dinero                                   | Abierto                                | Centavos enteros en `sales`, `quotations` y `branchLedger`; `roundCurrency` en UI            |
+| Repo                                     | Fork vs nuevo                          | **Repo nuevo** ya creado; se copia del core solo lo necesario (Fase 0)                       |
+| Suspensión                               | Usuario/bodega/punto                   | Su propósito: **bloquear bodegas no autorizadas** y todo lo que cuelga de ellas (§9.1)       |
+| Cotizaciones grandes y venta por tickets | Mencionadas                            | Detalladas como flujo propio (§4.6, §7)                                                      |
 
 ---
 
@@ -56,25 +57,25 @@
 
 ### 3.1 Se copia (adaptado)
 
-| Pieza | En Runa Forge | Ajuste en Runa Stock |
-| --- | --- | --- |
-| Stack | Next 16.3.1, React 19.2.8, Firebase 12, admin 14, App Hosting | El repo nuevo trae **Next 16.4.6 / React 19.3.0 / Tailwind 4.3.3**: todo lo copiado se revisa contra `node_modules/next/dist/docs/` (lo exige el `AGENTS.md` del repo) |
-| FSD estricto | `src/shared/entities/features/widgets/app` | El repo nuevo tiene `app/` en la raíz: se muda a `src/` en Fase 0 |
-| Multi-tenant | `users/{uid}`, `workspaces/{uid}`, `members/{uid}` | + ubicaciones por miembro (§4.1) |
-| CRUD genérico | `createWorkspaceSubcollectionApi` + React Query | Sin `countField` (no hay topes) |
-| Invitaciones sin correo | `pending` + `accept-invite` tras `ensureUserProfile` | + ubicaciones y rol de destino |
-| RBAC | `MODULE_PERMISSIONS` + `SECTION_PERMISSIONS` | Matriz nueva con alcance (§9.2) |
-| Reglas | helpers, match no recursivo, estados terminales | Reescritas desde cero para colecciones nuevas |
-| Feature flags | `appConfig` + `assert-feature-enabled` | + `featureOverrides` por bodega |
-| Venta rápida | cajón `vaul`, Cobrado / Paga con, aviso bajo costo, `soldBy`/`soldByName` | Precio de referencia según ubicación |
-| Órdenes de compra + WAC | `purchaseOrders`, líneas mixtas | Líneas por pieza o caja surtida (§4.3) |
-| Presupuesto → cotización inmutable | `budgets` + `quotations` con snapshot, pagos, estados terminales en reglas | Sin costeo 3D: líneas de catálogo (§4.6) |
-| Tienda + tickets | `storefronts`, `orders` con create anónimo validado, kanban, diálogo al entregar | Una por ubicación (§7) |
-| Theming | `colorScheme` + acento por token, `check-color-literals` | Primario / secundario / acento + logo |
-| Legal | `LEGAL_TERMS_VERSION` + `LegalAcceptanceGate` | Textos nuevos con [CONFIRMAR] |
-| Logger (solo consola), PWA, snapshots, "avisa y no bloquea", archivar en vez de borrar | — | Sin cambios |
-| Pruebas | Vitest, `test:rules` con emulador, `tests/server-routes/`, Playwright 1 worker | Sin cambios |
-| Docs y flujo | `docs/phases`, `historial`, `fixes`, `.claude/commands`, seed con perfiles | Techo de lint en 0 |
+| Pieza                                                                                  | En Runa Forge                                                                    | Ajuste en Runa Stock                                                                                                                                                   |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack                                                                                  | Next 16.3.1, React 19.2.8, Firebase 12, admin 14, App Hosting                    | El repo nuevo trae **Next 16.4.6 / React 19.3.0 / Tailwind 4.3.3**: todo lo copiado se revisa contra `node_modules/next/dist/docs/` (lo exige el `AGENTS.md` del repo) |
+| FSD estricto                                                                           | `src/shared/entities/features/widgets/app`                                       | El repo nuevo tiene `app/` en la raíz: se muda a `src/` en Fase 0                                                                                                      |
+| Multi-tenant                                                                           | `users/{uid}`, `workspaces/{uid}`, `members/{uid}`                               | + ubicaciones por miembro (§4.1)                                                                                                                                       |
+| CRUD genérico                                                                          | `createWorkspaceSubcollectionApi` + React Query                                  | Sin `countField` (no hay topes)                                                                                                                                        |
+| Invitaciones sin correo                                                                | `pending` + `accept-invite` tras `ensureUserProfile`                             | + ubicaciones y rol de destino                                                                                                                                         |
+| RBAC                                                                                   | `MODULE_PERMISSIONS` + `SECTION_PERMISSIONS`                                     | Matriz nueva con alcance (§9.2)                                                                                                                                        |
+| Reglas                                                                                 | helpers, match no recursivo, estados terminales                                  | Reescritas desde cero para colecciones nuevas                                                                                                                          |
+| Feature flags                                                                          | `appConfig` + `assert-feature-enabled`                                           | + `featureOverrides` por bodega                                                                                                                                        |
+| Venta rápida                                                                           | cajón `vaul`, Cobrado / Paga con, aviso bajo costo, `soldBy`/`soldByName`        | Precio de referencia según ubicación                                                                                                                                   |
+| Órdenes de compra + WAC                                                                | `purchaseOrders`, líneas mixtas                                                  | Líneas por pieza o caja surtida (§4.3)                                                                                                                                 |
+| Presupuesto → cotización inmutable                                                     | `budgets` + `quotations` con snapshot, pagos, estados terminales en reglas       | Sin costeo 3D: líneas de catálogo (§4.6)                                                                                                                               |
+| Tienda + tickets                                                                       | `storefronts`, `orders` con create anónimo validado, kanban, diálogo al entregar | Una por ubicación (§7)                                                                                                                                                 |
+| Theming                                                                                | `colorScheme` + acento por token, `check-color-literals`                         | Primario / secundario / acento + logo                                                                                                                                  |
+| Legal                                                                                  | `LEGAL_TERMS_VERSION` + `LegalAcceptanceGate`                                    | Textos nuevos con [CONFIRMAR]                                                                                                                                          |
+| Logger (solo consola), PWA, snapshots, "avisa y no bloquea", archivar en vez de borrar | —                                                                                | Sin cambios                                                                                                                                                            |
+| Pruebas                                                                                | Vitest, `test:rules` con emulador, `tests/server-routes/`, Playwright 1 worker   | Sin cambios                                                                                                                                                            |
+| Docs y flujo                                                                           | `docs/phases`, `historial`, `fixes`, `.claude/commands`, seed con perfiles       | Techo de lint en 0                                                                                                                                                     |
 
 ### 3.2 No se trae
 
@@ -156,10 +157,10 @@ appConfig/featureFlags
 Una orden de compra es **una compra**, sea de una sola laptop o de una caja grande con de todo.
 La orden tiene proveedor, fecha, total pagado, fotos y notas, y **líneas** de dos tipos:
 
-| Tipo de línea | Ejemplo | Costo | Contenido |
-| --- | --- | --- | --- |
-| `item` | 1 laptop a $4 500; 10 iPads a $2 000 c/u; 3 RAM | Conocido por pieza | Se sabe al comprar |
-| `bundle` (caja surtida) | Caja Steren de garantías, $3 000 | Solo el total de la caja | Se descubre al **recibir** (escaneo) |
+| Tipo de línea           | Ejemplo                                         | Costo                    | Contenido                            |
+| ----------------------- | ----------------------------------------------- | ------------------------ | ------------------------------------ |
+| `item`                  | 1 laptop a $4 500; 10 iPads a $2 000 c/u; 3 RAM | Conocido por pieza       | Se sabe al comprar                   |
+| `bundle` (caja surtida) | Caja Steren de garantías, $3 000                | Solo el total de la caja | Se descubre al **recibir** (escaneo) |
 
 - Una orden puede mezclar ambas (una caja surtida **y** dos laptops sueltas del mismo proveedor).
 - **Recepción**: cada línea se recibe escaneando. En una `item` el producto ya está fijado y solo
@@ -174,6 +175,7 @@ La orden tiene proveedor, fecha, total pagado, fotos y notas, y **líneas** de d
 - `avgCost` (WAC de Runa) se recalcula por producto con cada recepción.
 
 **Rentabilidad (req. 12)**, en tres niveles:
+
 1. **Por orden de compra** — "¿esta compra me dejó?": ingresos atribuidos (lo que pagaron los
    puntos + ventas directas + venta de merma) − total pagado − reparaciones.
 2. **Por caja surtida** — mismo cálculo acotado a una línea `bundle`.
@@ -184,12 +186,12 @@ queda.
 
 ### 4.4 Los cuatro precios
 
-| Precio | Dónde vive | Quién lo pone | Quién lo ve |
-| --- | --- | --- | --- |
-| Precio público (mercado) | `products.publicPrice` | Bodega | Todos, y la tienda (tachado) |
-| Precio venta directa | `productPricing.directPrice` | Bodega | Solo bodega principal |
-| Precio a punto | línea de la asignación, congelado | Bodega al asignar | Bodega + ese punto |
-| Precio final del punto | línea de la venta | Punto al vender | Punto + bodega |
+| Precio                   | Dónde vive                        | Quién lo pone     | Quién lo ve                  |
+| ------------------------ | --------------------------------- | ----------------- | ---------------------------- |
+| Precio público (mercado) | `products.publicPrice`            | Bodega            | Todos, y la tienda (tachado) |
+| Precio venta directa     | `productPricing.directPrice`      | Bodega            | Solo bodega principal        |
+| Precio a punto           | línea de la asignación, congelado | Bodega al asignar | Bodega + ese punto           |
+| Precio final del punto   | línea de la venta                 | Punto al vender   | Punto + bodega               |
 
 ### 4.5 Asignaciones a puntos
 
@@ -268,17 +270,17 @@ offline.
 
 ## 5. Reportes
 
-| Reporte | Para | Contenido |
-| --- | --- | --- |
-| Estado de cuenta por punto | Bodega y el punto | Asignado, vendido, devuelto, cargos, pagos, saldo |
-| Quién me debe | Bodega | Ranking de saldos y antigüedad |
-| Ganancia del punto | Punto y bodega | Σ (precio final − precio a punto) |
-| Ganancia de la bodega | Bodega | Ingresos − costo − reparaciones |
-| Rentabilidad por compra / caja / producto | Bodega | §4.3 con proyección |
-| Inventario por ubicación y condición | Bodega | Producto × ubicación × condición |
-| Merma por proveedor | Bodega | % de merma por proveedor y por caja |
-| Ventas por vendedor y por ubicación | Bodega / punto | `soldBy`; útil con la mamá de Charly en dos puntos |
-| Cotizaciones por cobrar | Bodega / punto | Patrón FIX-2308 |
+| Reporte                                   | Para              | Contenido                                          |
+| ----------------------------------------- | ----------------- | -------------------------------------------------- |
+| Estado de cuenta por punto                | Bodega y el punto | Asignado, vendido, devuelto, cargos, pagos, saldo  |
+| Quién me debe                             | Bodega            | Ranking de saldos y antigüedad                     |
+| Ganancia del punto                        | Punto y bodega    | Σ (precio final − precio a punto)                  |
+| Ganancia de la bodega                     | Bodega            | Ingresos − costo − reparaciones                    |
+| Rentabilidad por compra / caja / producto | Bodega            | §4.3 con proyección                                |
+| Inventario por ubicación y condición      | Bodega            | Producto × ubicación × condición                   |
+| Merma por proveedor                       | Bodega            | % de merma por proveedor y por caja                |
+| Ventas por vendedor y por ubicación       | Bodega / punto    | `soldBy`; útil con la mamá de Charly en dos puntos |
+| Cotizaciones por cobrar                   | Bodega / punto    | Patrón FIX-2308                                    |
 
 Export CSV con `exportToCsv`.
 
@@ -310,7 +312,7 @@ sirve a quien no tiene dominio propio.
   precio de vitrina que pone la ubicación, precio público tachado; nunca costos ni precio a punto).
   Lo mantiene el servidor al mover stock.
 - Ticket = `orders` de Runa (create anónimo validado en reglas, kanban, estados terminales en reglas)
-  + `locationId`. Lo atiende esa ubicación; la bodega principal ve todos.
+  - `locationId`. Lo atiende esa ubicación; la bodega principal ve todos.
 - Del ticket se puede **convertir a cotización** (si el cliente pide algo grande) o **registrar venta
   al entregar** (§4.6).
 - Cada ubicación decide si publica su inventario o no (`storefront.isOpen` + publicar por producto).
@@ -355,21 +357,21 @@ día que quieras abrirlo.
 El rol se asigna **por ubicación** (§4.1). Bodega principal y punto usan los mismos tres roles
 (admin, ventas, operaciones) con permisos distintos según el tipo de ubicación:
 
-| Módulo | Bodega admin | Bodega ventas | Bodega ops | Punto admin | Punto ventas | Punto ops |
-| --- | --- | --- | --- | --- | --- | --- |
-| Inventario global | W | R (sin costos) | W (recibir, clasificar) | — | — | — |
-| Órdenes de compra y costos | W | — | R (recibir, sin costos) | — | — | — |
-| Asignar a puntos | W | W | R | — | — | — |
-| Inventario de su ubicación | W | R | R | W | R | W (recibir) |
-| Venta rápida / normal | W | W | — | W | W | — |
-| Cotizaciones | W | W | — | W | W | — |
-| Tickets de su tienda | W | W | R | W | W | R |
-| Cuenta corriente | W | R | — | R (la suya) | — | — |
-| Pagos (abonos) | W | — | — | — | — | — |
-| Reportes | W | R parcial | — | R (los suyos) | — | — |
-| Solicitudes | W (responder) | W | R | W (pedir) | W (pedir) | W (pedir) |
-| Equipo | W | — | — | W (su punto) | — | — |
-| Ajustes, tema, tienda | W | — | — | W (su tienda) | — | — |
+| Módulo                     | Bodega admin  | Bodega ventas  | Bodega ops              | Punto admin   | Punto ventas | Punto ops   |
+| -------------------------- | ------------- | -------------- | ----------------------- | ------------- | ------------ | ----------- |
+| Inventario global          | W             | R (sin costos) | W (recibir, clasificar) | —             | —            | —           |
+| Órdenes de compra y costos | W             | —              | R (recibir, sin costos) | —             | —            | —           |
+| Asignar a puntos           | W             | W              | R                       | —             | —            | —           |
+| Inventario de su ubicación | W             | R              | R                       | W             | R            | W (recibir) |
+| Venta rápida / normal      | W             | W              | —                       | W             | W            | —           |
+| Cotizaciones               | W             | W              | —                       | W             | W            | —           |
+| Tickets de su tienda       | W             | W              | R                       | W             | W            | R           |
+| Cuenta corriente           | W             | R              | —                       | R (la suya)   | —            | —           |
+| Pagos (abonos)             | W             | —              | —                       | —             | —            | —           |
+| Reportes                   | W             | R parcial      | —                       | R (los suyos) | —            | —           |
+| Solicitudes                | W (responder) | W              | R                       | W (pedir)     | W (pedir)    | W (pedir)   |
+| Equipo                     | W             | —              | —                       | W (su punto)  | —            | —           |
+| Ajustes, tema, tienda      | W             | —              | —                       | W (su tienda) | —            | —           |
 
 Una sola fuente (`permissions.ts`); la seguridad real en reglas con `memberAccess(wid)[locationId]`.
 
@@ -406,25 +408,25 @@ Una sola fuente (`permissions.ts`); la seguridad real en reglas con `memberAcces
 
 Validación de cada fase: build + lint + format + test (+ test:rules si tocan reglas), en tu máquina.
 
-| # | Fase | Contenido | Depende |
-| --- | --- | --- | --- |
-| 0 | Arranque del repo | Ver §12.1 | — |
-| 1 | Identidad y super admin | Alta, workspaces, selector, legal gate, `/admin`, suspensión en reglas, aprobación de bodegas (D-9) | 0 |
-| 2 | Puntos, ubicaciones y equipo | `branches`, miembros multi-ubicación, ubicación activa, invitaciones, matriz §9.2 en reglas + `test:rules` | 1 |
-| 3 | Catálogo | Proveedores, productos, barcodes, imágenes, `productPricing` separado, clientes | 2 |
-| 4 | Órdenes de compra y recepción | Líneas `item`/`bundle`, recepción con pistola y cámara, condiciones, prorrateo, WAC, `stockMovements`, rutas `/api/inventory/*` | 3 |
-| 5 | Inventario global | Ubicación × condición, reclasificar, reparaciones, merma | 4 |
-| 6 | Asignaciones | Masiva, precios a punto, modos de pago, devolución, remisión PDF | 5 |
-| 7 | Ventas | Rápida y normal en bodega y punto | 6 |
-| 8 | Cotizaciones | Presupuesto → cotización inmutable, PDF, WhatsApp, pagos, aprobar → venta | 7 |
-| 9 | Cuenta corriente y reportes | `branchLedger`, abonos, estados de cuenta, reportes §5, CSV | 7 |
-| 10 | Rentabilidad | Por compra, por caja y por producto, con proyección | 9 |
-| 11 | Solicitudes de punto | `branchRequests`, disponibilidad sin precio, convertir a asignación | 6 |
-| 12 | Tiendas y tickets | Storefront por ubicación, `publicListings`, kanban, ticket → venta / cotización | 8 |
-| 13 | Theming por bodega | Colores, logo, contraste | 1 |
-| 14 | Dominios propios | `domains`, `proxy.ts`, login acotado, runbook | 13 |
-| 15 | Flags por bodega | `featureOverrides` + panel | 1 |
-| 16 | Cierre V1 | Seed demo (bodega ficticia), e2e, guía, landing, tag `v1.0.0` | todo |
+| #   | Fase                          | Contenido                                                                                                                       | Depende |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 0   | Arranque del repo             | Ver §12.1                                                                                                                       | —       |
+| 1   | Identidad y super admin       | Alta, workspaces, selector, legal gate, `/admin`, suspensión en reglas, aprobación de bodegas (D-9)                             | 0       |
+| 2   | Puntos, ubicaciones y equipo  | `branches`, miembros multi-ubicación, ubicación activa, invitaciones, matriz §9.2 en reglas + `test:rules`                      | 1       |
+| 3   | Catálogo                      | Proveedores, productos, barcodes, imágenes, `productPricing` separado, clientes                                                 | 2       |
+| 4   | Órdenes de compra y recepción | Líneas `item`/`bundle`, recepción con pistola y cámara, condiciones, prorrateo, WAC, `stockMovements`, rutas `/api/inventory/*` | 3       |
+| 5   | Inventario global             | Ubicación × condición, reclasificar, reparaciones, merma                                                                        | 4       |
+| 6   | Asignaciones                  | Masiva, precios a punto, modos de pago, devolución, remisión PDF                                                                | 5       |
+| 7   | Ventas                        | Rápida y normal en bodega y punto                                                                                               | 6       |
+| 8   | Cotizaciones                  | Presupuesto → cotización inmutable, PDF, WhatsApp, pagos, aprobar → venta                                                       | 7       |
+| 9   | Cuenta corriente y reportes   | `branchLedger`, abonos, estados de cuenta, reportes §5, CSV                                                                     | 7       |
+| 10  | Rentabilidad                  | Por compra, por caja y por producto, con proyección                                                                             | 9       |
+| 11  | Solicitudes de punto          | `branchRequests`, disponibilidad sin precio, convertir a asignación                                                             | 6       |
+| 12  | Tiendas y tickets             | Storefront por ubicación, `publicListings`, kanban, ticket → venta / cotización                                                 | 8       |
+| 13  | Theming por bodega            | Colores, logo, contraste                                                                                                        | 1       |
+| 14  | Dominios propios              | `domains`, `proxy.ts`, login acotado, runbook                                                                                   | 13      |
+| 15  | Flags por bodega              | `featureOverrides` + panel                                                                                                      | 1       |
+| 16  | Cierre V1                     | Seed demo (bodega ficticia), e2e, guía, landing, tag `v1.0.0`                                                                   | todo    |
 
 Orden recomendado para que Charly lo use pronto: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 9, luego 8, 12,
 13, 14 y el resto.
@@ -463,19 +465,19 @@ Lo que vi en `runa-stock` hoy y lo que la Fase 0 tiene que resolver:
 
 ## 13. Decisiones
 
-| # | Decisión | Estado |
-| --- | --- | --- |
-| D-0 | Nombre | **Cerrada:** Runa Stock · Bodega · Punto |
-| D-1 | Serializado vs. cantidad | **Cerrada:** bandera `serialized` |
-| D-2 | Prorrateo | **Cerrada:** proporcional al precio público, solo dentro de cajas surtidas; merma a $0 |
-| D-3 | Escaneo | **Cerrada:** pistola por defecto + botón de cámara con librería autorizada |
-| D-4 | Offline | **Cerrada:** requiere conexión |
-| D-5 | Disponibilidad visible al punto | **Cerrada:** cantidades sin precios |
-| D-6 | Miembro en varias ubicaciones | **Cerrada:** sí, rol por ubicación + ubicación activa |
-| D-7 | Dinero | **Cerrada:** centavos enteros en ventas, cotizaciones y cuenta corriente |
-| D-8 | Repo | **Cerrada:** repo nuevo, copia por lista blanca |
-| D-9 | Bodega nueva: activa o pendiente de aprobación | **Cerrada:** nace `pending`; flag global `requireWorkspaceApproval` |
-| D-10 | Dependencias de la Fase 0 (§12.1) | **Cerrada:** autorizadas el 28-nov-2026. La librería de escaneo se propone con nombre y versión en la Fase 4 |
+| #    | Decisión                                       | Estado                                                                                                       |
+| ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| D-0  | Nombre                                         | **Cerrada:** Runa Stock · Bodega · Punto                                                                     |
+| D-1  | Serializado vs. cantidad                       | **Cerrada:** bandera `serialized`                                                                            |
+| D-2  | Prorrateo                                      | **Cerrada:** proporcional al precio público, solo dentro de cajas surtidas; merma a $0                       |
+| D-3  | Escaneo                                        | **Cerrada:** pistola por defecto + botón de cámara con librería autorizada                                   |
+| D-4  | Offline                                        | **Cerrada:** requiere conexión                                                                               |
+| D-5  | Disponibilidad visible al punto                | **Cerrada:** cantidades sin precios                                                                          |
+| D-6  | Miembro en varias ubicaciones                  | **Cerrada:** sí, rol por ubicación + ubicación activa                                                        |
+| D-7  | Dinero                                         | **Cerrada:** centavos enteros en ventas, cotizaciones y cuenta corriente                                     |
+| D-8  | Repo                                           | **Cerrada:** repo nuevo, copia por lista blanca                                                              |
+| D-9  | Bodega nueva: activa o pendiente de aprobación | **Cerrada:** nace `pending`; flag global `requireWorkspaceApproval`                                          |
+| D-10 | Dependencias de la Fase 0 (§12.1)              | **Cerrada:** autorizadas el 28-nov-2026. La librería de escaneo se propone con nombre y versión en la Fase 4 |
 
 ---
 

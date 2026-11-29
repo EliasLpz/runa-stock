@@ -22,6 +22,7 @@ mercado y en cuánto se vende directo.
 ## Tareas atómicas
 
 ### 1. Datos y reglas
+
 - [ ] `suppliers/{id}`: name, type (`vendor | repair`), contact, notes, archivedAt.
 - [ ] `products/{id}`: name, brand, model, category, barcodes[], supplierId, images[],
       publicPriceCents, serialized, notes, archivedAt.
@@ -34,10 +35,12 @@ mercado y en cuánto se vende directo.
 - [ ] `test:rules`: un vendedor de punto lee `products` y no lee `productPricing`.
 
 ### 2. Servidor
+
 - [ ] `POST /api/catalog/barcodes` (asignar/liberar código con unicidad transaccional).
 - [ ] `GET /api/catalog/lookup?code=` → producto por código (lo usará el escáner).
 
 ### 3. Entidades y features
+
 - [ ] `entities/{supplier,product,product-pricing,customer}`.
 - [ ] `features/products`: alta/edición, ficha de solo lectura (patrón Fase 74/77), duplicar
       (sin heredar códigos), archivar.
@@ -45,10 +48,12 @@ mercado y en cuánto se vende directo.
 - [ ] `shared/lib/image-compress.ts` (canvas, sin dependencias).
 
 ### 4. UI
+
 - [ ] Tablas con búsqueda y filtros (categoría, proveedor, serializado).
 - [ ] Formulario de producto con galería de imágenes y campo de código (acepta pistola).
 - [ ] Ficha de producto de solo lectura con precios según rol.
 
 ### 5. Cierre
+
 - [ ] build · lint · format · test · test:rules.
 - [ ] Commit `feat(fase-3): catálogo de proveedores, productos y clientes`.

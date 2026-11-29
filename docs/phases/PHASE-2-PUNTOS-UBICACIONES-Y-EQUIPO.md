@@ -26,6 +26,7 @@ los dos. Esta fase crea los puntos y el acceso por ubicación sobre el que se ap
 ## Tareas atómicas
 
 ### 1. Datos y reglas
+
 - [ ] `branches/{id}`: name, contactName, phone, status (`active | suspended | archived`),
       defaultPaymentMode, createdAt.
 - [ ] `members/{uid}`: status, email, displayName, access, locationIds, workspaceStatus,
@@ -39,6 +40,7 @@ los dos. Esta fase crea los puntos y el acceso por ubicación sobre el que se ap
       dos; punto suspendido corta solo ese punto.
 
 ### 2. Servidor
+
 - [ ] `POST/PATCH/DELETE /api/workspace/members` (invitar, cambiar acceso, quitar) con D-2.4 y la
       guarda de "no dejar la bodega sin admin `main`".
 - [ ] `POST /api/workspace/accept-invite` (de Runa, con `access`).
@@ -46,18 +48,20 @@ los dos. Esta fase crea los puntos y el acceso por ubicación sobre el que se ap
 - [ ] `tests/server-routes/`: admin de punto no puede invitar a `main` ni a otro punto; cross-tenant.
 
 ### 3. Entidades y features
+
 - [ ] `entities/branch`, `entities/member` (esquema + api + hooks).
 - [ ] `entities/location`: `useActiveLocation()`, `useMyLocations()`, tipo `LocationId`.
-- [ ] `entities/team/model/permissions.ts`: matriz §9.2 del plan (módulo × tipo de ubicación × rol)
-      + `SECTION_PERMISSIONS`; espejo cliente de `canAccessLocation`.
+- [ ] `entities/team/model/permissions.ts`: matriz §9.2 del plan (módulo × tipo de ubicación × rol) + `SECTION_PERMISSIONS`; espejo cliente de `canAccessLocation`.
 - [ ] `features/team`: invitar, editar acceso por ubicación, quitar.
 
 ### 4. UI
+
 - [ ] Pantalla Puntos: lista, alta, editar, suspender/archivar (confirmación).
 - [ ] Pantalla Equipo: miembros con chips de ubicación→rol; invitar con selección de ubicaciones.
 - [ ] Selector de ubicación en topbar; sidebar filtrado por `permissions.ts`.
 - [ ] `ModuleGuard` por módulo y ubicación activa.
 
 ### 5. Cierre
+
 - [ ] build · lint · format · test · test:rules.
 - [ ] Commit `feat(fase-2): puntos, miembros multi-ubicación y equipo`.

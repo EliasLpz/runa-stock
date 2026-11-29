@@ -7,18 +7,64 @@ runConfig:
   # cpu: 1
   # memoryMiB: 512
 
-# Environment variables and secrets.
-# env:
-  # Configure environment variables.
-  # See https://firebase.google.com/docs/app-hosting/configure#user-defined-environment
-  # - variable: MESSAGE
-  #   value: Hello world!
+# Variables de entorno. La lista completa vive en `.env.example`; regla: toda variable nueva va en
+# el MISMO commit a los dos archivos.
+#
+# Los NEXT_PUBLIC_* se inlinean en el bundle en BUILD: declararlas sólo en RUNTIME las deja vacías
+# en el navegador sin ningún error visible. Por eso todas llevan `availability: [BUILD, RUNTIME]`.
+#
+# PENDIENTE DE ELIAS (no se puede ver desde el repo): API_KEY, STORAGE_BUCKET, APP_ID y la URL
+# pública salen de la consola (Configuración del proyecto -> Tus apps -> Web). Descomentarlas con
+# su valor, o fijarlas en la consola de App Hosting con BUILD + RUNTIME.
+# FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY NO van aquí: en App Hosting el Admin SDK usa la
+# identidad del backend.
+env:
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: runa-stock.firebaseapp.com
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: runa-stock
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "5360005604"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_ENABLE_APP_CHECK
+    value: "false"
+    availability:
+      - BUILD
+      - RUNTIME
+  # - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+  #   value: <de la consola>
   #   availability:
   #     - BUILD
   #     - RUNTIME
-
-  # Grant access to secrets in Cloud Secret Manager.
-  # You can create secrets with the CLI command `firebase apphosting:secrets:set <secretName>`.
-  # See https://firebase.google.com/docs/app-hosting/configure#secret-parameters
-  # - variable: MY_SECRET
-  #   secret: mySecretRef
+  # - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+  #   value: <runa-stock.firebasestorage.app o el que diga la consola>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+  #   value: <de la consola>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+  #   value: <clave de sitio de reCAPTCHA v3, al encender App Check>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: NEXT_PUBLIC_APP_URL
+  #   value: <https://...>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: INITIAL_ADMIN_EMAIL
+  #   value: <correo del super admin>
+  #   availability:
+  #     - RUNTIME

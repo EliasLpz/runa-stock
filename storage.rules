@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Fase 0: todo cerrado. Las rutas reales (products, purchaseOrders, branding) y sus topes por
+// archivo llegan con las fases que las usan (§11 del plan).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -27,6 +27,7 @@ Aquí se corrige el hallazgo de Runa Forge: la suspensión vivía solo en la UI.
 ## Tareas atómicas
 
 ### 1. Datos y reglas
+
 - [ ] `users/{uid}`: email, username, displayName, roles (`admin`), status, legalAcceptedAt/Version,
       memberships (caché), createdAt. Esquema Zod en `entities/user`.
 - [ ] `workspaces/{wid}`: name, ownerId, status, settings, createdAt, approvedAt/By,
@@ -44,6 +45,7 @@ Aquí se corrige el hallazgo de Runa Forge: la suspensión vivía solo en la UI.
       un usuario `suspended` no lee nada; el super admin lee todo.
 
 ### 2. Servidor
+
 - [ ] `verifyRequestUser` rechaza usuarios `suspended` (403).
 - [ ] `POST /api/admin/workspaces/{wid}/status` (`approve | suspend | reactivate`, con motivo):
       actualiza la bodega y, en el mismo batch, `workspaceStatus` de todos sus miembros. Solo super admin.
@@ -52,12 +54,14 @@ Aquí se corrige el hallazgo de Runa Forge: la suspensión vivía solo en la UI.
 - [ ] `tests/server-routes/`: un no-admin recibe 403; suspender bodega propaga a miembros.
 
 ### 3. Sesión y alta
+
 - [ ] `SessionProvider` + `ensureUserProfile` (crea `users` + `workspaces` en el primer login).
 - [ ] `useCurrentWorkspaceId()` y selector de workspace persistido (de Runa).
 - [ ] `AuthGuard` + `AppLayout` en `/[slug]/(private)/…`.
 - [ ] `LegalAcceptanceGate` con `LEGAL_TERMS_VERSION = '2026-12-01.1'` y textos `[CONFIRMAR]`.
 
 ### 4. UI
+
 - [ ] `/login`, `/reset-password` (correo nativo de Firebase Auth), registro.
 - [ ] Pantalla "Tu bodega está en revisión" para `pending`, y "Bodega suspendida" para `suspended`.
 - [ ] `/admin`: tabla de bodegas (filtro por estado, aprobar/suspender/reactivar con motivo y
@@ -65,6 +69,7 @@ Aquí se corrige el hallazgo de Runa Forge: la suspensión vivía solo en la UI.
 - [ ] Sidebar y topbar base; insignia de rol.
 
 ### 5. Cierre
+
 - [ ] build · lint · format · test · test:rules (Elias).
 - [ ] Commit `feat(fase-1): identidad, bodegas con aprobación y super admin`.
 - [ ] Queda abierto y es del titular: desplegar reglas; configurar `INITIAL_ADMIN_EMAIL` en App

@@ -27,6 +27,7 @@ con su condición, y el sistema sabe cuánto le costó cada cosa.
 ## Tareas atómicas
 
 ### 1. Datos y reglas
+
 - [ ] `purchaseOrders/{id}`: folio, supplierId, purchasedAt, totalPaidCents, status
       (`draft | receiving | closed`), lines[{lineId, kind, productId?, qty?, unitCostCents?,
       bundleTotalCents?, label}], photos[], notes.
@@ -41,6 +42,7 @@ con su condición, y el sistema sabe cuánto le costó cada cosa.
 - [ ] Índices: `stock` por `locationId`; `stockMovements` por `purchaseOrderId` + `at`.
 
 ### 2. Servidor
+
 - [ ] `POST /api/inventory/receive` — una pieza o N iguales: valida línea, crea movimiento,
       actualiza `stock`, crea `unit` si es serializado (serie única por bodega).
 - [ ] `POST /api/inventory/purchase-orders/{id}/close-bundle` — prorrateo D-4.2.
@@ -49,6 +51,7 @@ con su condición, y el sistema sabe cuánto le costó cada cosa.
 - [ ] `tests/server-routes/`: ops de punto no puede recibir en `main`; cross-tenant; serie duplicada.
 
 ### 3. Features
+
 - [ ] `features/purchase-orders`: crear/editar borrador, líneas mixtas, fotos.
 - [ ] `features/receiving`: pantalla de recepción con escaneo continuo, botones grandes de condición,
       alta rápida de producto si el código no existe (con el código precargado), contador por línea.
@@ -56,11 +59,13 @@ con su condición, y el sistema sabe cuánto le costó cada cosa.
       por dispositivo, manejo de permiso negado.
 
 ### 4. UI
+
 - [ ] Lista de órdenes con estado y avance de recepción.
 - [ ] Recepción usable en teléfono (una mano) y escritorio.
 - [ ] Resumen al cerrar caja: piezas, merma, costo asignado por pieza.
 
 ### 5. Cierre
+
 - [ ] build · lint · format · test · test:rules.
 - [ ] Commit `feat(fase-4): órdenes de compra, recepción y prorrateo`.
 - [ ] Queda abierto y es del titular: probar la cámara en el teléfono real de un punto (iPhone y Android).
