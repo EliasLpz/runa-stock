@@ -351,6 +351,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   ventas: "ventas",
   cotizaciones: "cotizaciones",
   documentos: "cotizaciones",
+  ajustes: "tienda",
   directorio: "primeros-pasos",
   clientes: "primeros-pasos",
   cuentas: "cuentas",

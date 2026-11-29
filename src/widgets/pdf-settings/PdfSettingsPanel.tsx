@@ -1,11 +1,13 @@
 "use client";
 
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
-import { usePdfConditions, usePdfSettings } from "@/entities/pdf-settings";
+import { useState } from "react";
+import { defaultTerms, usePdfConditions, usePdfSettings } from "@/entities/pdf-settings";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { parseTheme, useWorkspace } from "@/entities/workspace";
 import { PdfConditionsManager, PdfSettingsForm } from "@/features/pdf-settings";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { PdfPreviewDialog } from "./PdfPreviewDialog";
 
 /**
  * Documentos PDF (Ajustes 2): encabezado, pie y vigencia de la cotización, la nota de venta y la
@@ -20,6 +22,11 @@ export function PdfSettingsPanel() {
   const { workspace } = useWorkspace(wid);
   const { settings, isLoading } = usePdfSettings(wid);
   const { conditions } = usePdfConditions(wid);
+  const [preview, setPreview] = useState<{
+    workspaceId: string;
+    validDays: number;
+    terms: string;
+  } | null>(null);
 
   if (!allowed) {
     return (
@@ -45,12 +52,15 @@ export function PdfSettingsPanel() {
           key={settings.updatedAt ?? 0}
           workspaceId={workspaceId}
           settings={settings}
-          workspaceName={workspace?.name ?? "Tu bodega"}
           brandHref={`/${slug}/marca`}
           hasLogo={Boolean(parseTheme(workspace?.theme).logoUrl)}
+          onPreview={(validDays) =>
+            setPreview({ workspaceId, validDays, terms: defaultTerms(conditions) })
+          }
         />
       )}
       <PdfConditionsManager workspaceId={workspaceId} conditions={conditions} />
+      <PdfPreviewDialog request={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

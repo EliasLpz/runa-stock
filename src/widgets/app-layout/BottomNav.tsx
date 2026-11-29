@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
-import { navHref } from "./nav-items";
+import { isNavItemActive, navHref } from "./nav-items";
 import { NavList } from "./NavList";
 import { useNavItems } from "./useNavItems";
 
@@ -27,8 +27,7 @@ export function BottomNav({ slug }: { slug: string }) {
   const moreActive =
     overflow &&
     allItems.slice(MAX_TABS - 1).some((item) => {
-      const href = navHref(item, slug);
-      return pathname === href || pathname.startsWith(`${href}/`);
+      return isNavItemActive(item, slug, pathname);
     });
 
   const moreBadge = overflow && allItems.slice(MAX_TABS - 1).some((item) => item.badge);
@@ -40,7 +39,7 @@ export function BottomNav({ slug }: { slug: string }) {
     >
       {items.map((item) => {
         const href = navHref(item, slug);
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+        const active = isNavItemActive(item, slug, pathname);
         const Icon = item.icon;
         return (
           <Link

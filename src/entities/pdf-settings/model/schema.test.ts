@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { appendCondition, defaultTerms, parsePdfSettings, type PdfCondition } from "./schema";
+import {
+  appendCondition,
+  defaultTerms,
+  parsePdfSettings,
+  pdfConditionSchema,
+  pdfContactLine,
+  type PdfCondition,
+} from "./schema";
 
-const condition = (title: string, defaultOn: boolean, archivedAt: number | null = null) =>
-  ({ id: title, title, body: "texto", defaultOn, createdAt: 1, archivedAt }) as PdfCondition;
+const condition = (
+  title: string,
+  defaultOn: boolean,
+  archivedAt: number | null = null,
+  category: PdfCondition["category"] = "other",
+) =>
+  ({
+    id: title,
+    title,
+    body: "texto",
+    category,
+    defaultOn,
+    createdAt: 1,
+    archivedAt,
+  }) as PdfCondition;
 
 describe("documentos PDF", () => {
   it("sin configurar, valores de siempre", () => {
@@ -18,6 +38,42 @@ describe("documentos PDF", () => {
         condition("Viejo", true, 5),
       ]),
     ).toBe("Pago: texto");
+  });
+
+  it("las 'siempre' salen en el orden de sus grupos", () => {
+    expect(
+      defaultTerms([
+        condition("Garantía", true, null, "policies"),
+        condition("Entrega", true, null, "delivery"),
+        condition("Pago", true, null, "payment"),
+      ]),
+    ).toBe("Entrega: texto\nPago: texto\nGarantía: texto");
+  });
+
+  it("una condición de antes, sin grupo, cae en 'Otras'", () => {
+    const parsed = pdfConditionSchema.parse({
+      id: "c",
+      title: "Pago",
+      body: "texto",
+      createdAt: 1,
+    });
+    expect(parsed.category).toBe("other");
+    expect(pdfConditionSchema.parse({ ...parsed, category: "colores" }).category).toBe("other");
+  });
+
+  it("la línea de contacto junta lo que esté lleno", () => {
+    expect(
+      pdfContactLine({
+        phone: "55 1234 5678",
+        email: "ventas@negocio.com",
+        address: null,
+        website: "",
+        taxId: "XAXX010101000",
+      }),
+    ).toBe("55 1234 5678 · ventas@negocio.com · RFC XAXX010101000");
+    expect(
+      pdfContactLine({ phone: null, email: null, address: null, website: null, taxId: null }),
+    ).toBeNull();
   });
 
   it("agregar una condición no la repite", () => {

@@ -24,6 +24,8 @@ import {
 import {
   appendCondition,
   defaultTerms,
+  groupByCategory,
+  PDF_CONDITION_CATEGORY_LABELS,
   usePdfConditions,
   usePdfSettings,
 } from "@/entities/pdf-settings";
@@ -37,6 +39,7 @@ import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -434,16 +437,40 @@ export function QuotationEditor({
                     <ChevronDown />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-w-72">
-                  <DropdownMenuLabel>Condiciones guardadas</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {savedConditions.map((condition) => (
-                    <DropdownMenuItem
-                      key={condition.id}
-                      onSelect={() => setTerms((current) => appendCondition(current, condition))}
-                    >
-                      <span className="truncate">{condition.title}</span>
-                    </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="max-h-80 max-w-80 overflow-y-auto">
+                  {groupByCategory(savedConditions).map((group, index) => (
+                    <DropdownMenuGroup key={group.category}>
+                      {index > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel className="flex items-center justify-between gap-2">
+                        {PDF_CONDITION_CATEGORY_LABELS[group.category]}
+                        {group.items.length > 1 && (
+                          <button
+                            type="button"
+                            className="text-xs font-normal text-primary-text hover:underline"
+                            onClick={() =>
+                              setTerms((current) =>
+                                group.items.reduce(
+                                  (text, condition) => appendCondition(text, condition),
+                                  current,
+                                ),
+                              )
+                            }
+                          >
+                            Todas
+                          </button>
+                        )}
+                      </DropdownMenuLabel>
+                      {group.items.map((condition) => (
+                        <DropdownMenuItem
+                          key={condition.id}
+                          onSelect={() =>
+                            setTerms((current) => appendCondition(current, condition))
+                          }
+                        >
+                          <span className="truncate">{condition.title}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>

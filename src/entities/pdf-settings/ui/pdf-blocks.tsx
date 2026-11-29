@@ -21,6 +21,18 @@ const styles = StyleSheet.create({
   muted: { color: "#555555" },
   mono: { fontFamily: "Courier" },
   right: { alignItems: "flex-end" },
+  watermark: {
+    position: "absolute",
+    top: 330,
+    left: 0,
+    right: 0,
+    textAlign: "center",
+    fontSize: 64,
+    fontFamily: "Helvetica-Bold",
+    color: "#e4e4e7",
+    opacity: 0.6,
+    transform: "rotate(-30deg)",
+  },
   footer: {
     position: "absolute",
     bottom: 24,
@@ -54,7 +66,7 @@ export function PdfHeader({
         {/* eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf, no un <img> del DOM. */}
         {brand.logo ? <Image src={brand.logo} style={styles.logo} /> : null}
         <View>
-          <Text style={styles.business}>{brand.businessName}</Text>
+          {brand.businessName ? <Text style={styles.business}>{brand.businessName}</Text> : null}
           <Text style={styles.muted}>{subtitle}</Text>
           {brand.contactLine ? <Text style={styles.muted}>{brand.contactLine}</Text> : null}
         </View>
@@ -65,6 +77,16 @@ export function PdfHeader({
         <Text style={styles.muted}>{date}</Text>
       </View>
     </View>
+  );
+}
+
+/** Marca de agua: va como primer hijo de cada `<Page>` para quedar debajo del contenido. */
+export function PdfWatermark({ brand }: { brand: PdfBrand }) {
+  if (!brand.watermark) return null;
+  return (
+    <Text style={styles.watermark} fixed>
+      {brand.watermark}
+    </Text>
   );
 }
 

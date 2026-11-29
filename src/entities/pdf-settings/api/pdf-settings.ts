@@ -39,10 +39,16 @@ export async function getPdfSettings(workspaceId: string): Promise<PdfSettings> 
 export async function savePdfSettings(workspaceId: string, input: PdfSettingsInput) {
   await setDoc(doc(firestore, "workspaces", workspaceId, "pdfSettings", PDF_SETTINGS_DOC_ID), {
     businessName: toNullableText(input.businessName),
-    contactLine: toNullableText(input.contactLine),
+    phone: toNullableText(input.phone),
+    email: toNullableText(input.email)?.toLowerCase() ?? null,
+    address: toNullableText(input.address),
+    website: toNullableText(input.website),
+    taxId: toNullableText(input.taxId)?.toUpperCase() ?? null,
     footer: toNullableText(input.footer),
     validDays: Number(input.validDays),
     showLogo: input.showLogo,
+    watermarkEnabled: input.watermarkEnabled,
+    watermarkText: toNullableText(input.watermarkText),
     updatedAt: Date.now(),
   });
 }
@@ -71,7 +77,12 @@ export function subscribePdfConditions(
 }
 
 function toDoc(input: PdfConditionInput) {
-  return { title: input.title.trim(), body: input.body.trim(), defaultOn: input.defaultOn };
+  return {
+    title: input.title.trim(),
+    body: input.body.trim(),
+    category: input.category,
+    defaultOn: input.defaultOn,
+  };
 }
 
 export function createPdfCondition(workspaceId: string, input: PdfConditionInput) {

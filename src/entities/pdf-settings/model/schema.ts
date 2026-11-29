@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PDF_CONDITION_CATEGORIES } from "./categories";
 
 /**
  * Documentos PDF (Ajustes 2, patrón de Runa Forge): lo que la cotización, la nota de venta y la
@@ -11,15 +12,22 @@ export const PDF_SETTINGS_DOC_ID = "main";
 export const DEFAULT_PDF_VALID_DAYS = 15;
 
 export const pdfSettingsSchema = z.object({
-  /** Nombre que sale en los documentos; vacío = el de la bodega. */
+  /** Nombre del negocio en los documentos; vacío = sólo el logo. */
   businessName: z.string().max(80).nullable().default(null),
-  /** Teléfono, correo, dirección, RFC… en una o dos líneas bajo el nombre. */
-  contactLine: z.string().max(200).nullable().default(null),
+  /** Datos de contacto, cada uno en su campo; salen en una línea bajo el nombre. */
+  phone: z.string().max(30).nullable().default(null),
+  email: z.string().max(120).nullable().default(null),
+  address: z.string().max(200).nullable().default(null),
+  website: z.string().max(120).nullable().default(null),
+  taxId: z.string().max(20).nullable().default(null),
   /** Pie de todos los documentos (políticas, cuentas para transferir, agradecimiento). */
   footer: z.string().max(500).nullable().default(null),
   /** Vigencia que se propone al crear una cotización. */
   validDays: z.number().int().min(1).max(365).default(DEFAULT_PDF_VALID_DAYS),
   showLogo: z.boolean().default(true),
+  /** Texto de fondo, en diagonal, en todas las páginas (patrón de Runa Forge). */
+  watermarkEnabled: z.boolean().default(false),
+  watermarkText: z.string().max(40).nullable().default(null),
   updatedAt: z.number().nullable().optional(),
 });
 export type PdfSettings = z.infer<typeof pdfSettingsSchema>;
@@ -31,9 +39,22 @@ export function parsePdfSettings(data: unknown): PdfSettings {
   return parsed.success ? parsed.data : DEFAULT_PDF_SETTINGS;
 }
 
+const emailInput = z
+  .string()
+  .trim()
+  .max(120, "Máximo 120 caracteres")
+  .refine(
+    (value) => value === "" || z.string().email().safeParse(value).success,
+    "Correo inválido",
+  );
+
 export const pdfSettingsInputSchema = z.object({
   businessName: z.string().trim().max(80, "Máximo 80 caracteres"),
-  contactLine: z.string().trim().max(200, "Máximo 200 caracteres"),
+  phone: z.string().trim().max(30, "Máximo 30 caracteres"),
+  email: emailInput,
+  address: z.string().trim().max(200, "Máximo 200 caracteres"),
+  website: z.string().trim().max(120, "Máximo 120 caracteres"),
+  taxId: z.string().trim().max(20, "Máximo 20 caracteres"),
   footer: z.string().trim().max(500, "Máximo 500 caracteres"),
   validDays: z
     .string()
@@ -41,6 +62,8 @@ export const pdfSettingsInputSchema = z.object({
     .regex(/^\d{1,3}$/, "Días enteros")
     .refine((value) => Number(value) >= 1 && Number(value) <= 365, "De 1 a 365 días"),
   showLogo: z.boolean(),
+  watermarkEnabled: z.boolean(),
+  watermarkText: z.string().trim().max(40, "Máximo 40 caracteres"),
 });
 export type PdfSettingsInput = z.infer<typeof pdfSettingsInputSchema>;
 
@@ -48,6 +71,8 @@ export const pdfConditionSchema = z.object({
   id: z.string(),
   title: z.string().min(1).max(80),
   body: z.string().min(1).max(1000),
+  /** Grupo en el que sale (sin el campo, "Otras"). */
+  category: z.enum(PDF_CONDITION_CATEGORIES).catch("other").default("other"),
   /** Se pone sola en cada cotización nueva. */
   defaultOn: z.boolean().default(false),
   createdAt: z.number(),
@@ -59,9 +84,24 @@ export type PdfCondition = z.infer<typeof pdfConditionSchema>;
 export const pdfConditionInputSchema = z.object({
   title: z.string().trim().min(1, "Ponle un título").max(80, "Máximo 80 caracteres"),
   body: z.string().trim().min(1, "Escribe la condición").max(1000, "Máximo 1000 caracteres"),
+  category: z.enum(PDF_CONDITION_CATEGORIES),
   defaultOn: z.boolean(),
 });
 export type PdfConditionInput = z.infer<typeof pdfConditionInputSchema>;
+
+/** Línea de contacto del encabezado: lo que esté lleno, en orden y separado por puntos. */
+export function pdfContactLine(
+  settings: Pick<PdfSettings, "phone" | "email" | "address" | "website" | "taxId">,
+): string | null {
+  const parts = [
+    settings.phone,
+    settings.email,
+    settings.website,
+    settings.address,
+    settings.taxId ? `RFC ${settings.taxId}` : null,
+  ].filter((part): part is string => Boolean(part && part.trim()));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
 
 /** Cómo entra una condición al texto de la cotización. */
 export function conditionText(condition: Pick<PdfCondition, "title" | "body">): string {
@@ -70,8 +110,10 @@ export function conditionText(condition: Pick<PdfCondition, "title" | "body">): 
 
 /** Texto inicial de las condiciones de una cotización nueva: las marcadas "siempre". */
 export function defaultTerms(conditions: PdfCondition[]): string {
+  const order = (condition: PdfCondition) => PDF_CONDITION_CATEGORIES.indexOf(condition.category);
   return conditions
     .filter((condition) => condition.defaultOn && !condition.archivedAt)
+    .sort((a, b) => order(a) - order(b))
     .map(conditionText)
     .join("\n");
 }

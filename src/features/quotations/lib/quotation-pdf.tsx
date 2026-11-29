@@ -1,6 +1,11 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
-import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
+import {
+  FOOTER_SPACE,
+  PdfFooter,
+  PdfHeader,
+  PdfWatermark,
+} from "@/entities/pdf-settings/ui/pdf-blocks";
 import { CONDITION_LABELS, type Condition } from "@/entities/inventory/model/schema";
 import {
   QUOTABLE_CONDITIONS,
@@ -103,6 +108,7 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
   return (
     <Document title={`Cotización ${quotation.folio}`}>
       <Page size="LETTER" style={styles.page}>
+        <PdfWatermark brand={brand} />
         <PdfHeader
           brand={brand}
           title="Cotización"
@@ -159,6 +165,88 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
       </Page>
     </Document>
   );
+}
+
+/** El PDF como `Blob` (vista previa de Documentos PDF). */
+export async function quotationPdfBlob(quotation: Quotation, workspaceId: string): Promise<Blob> {
+  const brand = await loadPdfBrand(workspaceId);
+  return pdf(<QuotationDocument quotation={quotation} brand={brand} />).toBlob();
+}
+
+/** Cotización de ejemplo para ver cómo sale el documento sin tocar datos reales. */
+export function sampleQuotation(input: {
+  terms: string;
+  validDays: number;
+  locationName: string;
+}): Quotation {
+  const now = Date.now();
+  const lines: QuotationLine[] = [
+    {
+      lineId: "ejemplo-1",
+      kind: "product",
+      productId: "ejemplo-1",
+      condition: "good",
+      description: "Producto de ejemplo",
+      qty: 2,
+      serialized: false,
+      unitPriceCents: 125000,
+    },
+    {
+      lineId: "ejemplo-2",
+      kind: "product",
+      productId: "ejemplo-2",
+      condition: "detail",
+      description: "Otro producto (con detalle)",
+      qty: 1,
+      serialized: false,
+      unitPriceCents: 89000,
+    },
+    {
+      lineId: "ejemplo-3",
+      kind: "free",
+      productId: null,
+      condition: null,
+      description: "Envío",
+      qty: 1,
+      serialized: false,
+      unitPriceCents: 15000,
+    },
+  ];
+  const subtotalCents = lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+  return {
+    id: "ejemplo",
+    folio: "C-0000",
+    locationId: "main",
+    locationName: input.locationName,
+    status: "sent",
+    customerId: "ejemplo",
+    customerName: "Cliente de ejemplo",
+    customerPhone: null,
+    lines,
+    subtotalCents,
+    discountCents: 0,
+    discountReason: null,
+    totalCents: subtotalCents,
+    validDays: input.validDays,
+    validUntil: now + input.validDays * 24 * 60 * 60 * 1000,
+    terms: input.terms || null,
+    notes: null,
+    paidCents: 0,
+    payments: [],
+    saleId: null,
+    saleFolio: null,
+    ticketId: null,
+    createdBy: "ejemplo",
+    createdByName: "Tu nombre",
+    createdAt: now,
+    issuedAt: now,
+    issuedByName: "Tu nombre",
+    approvedAt: null,
+    approvedByName: null,
+    rejectedAt: null,
+    rejectedByName: null,
+    rejectReason: null,
+  };
 }
 
 export async function downloadQuotationPdf(

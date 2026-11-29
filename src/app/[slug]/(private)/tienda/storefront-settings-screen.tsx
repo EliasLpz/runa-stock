@@ -1,12 +1,15 @@
 "use client";
 
-import { ModuleGuard } from "@/widgets/app-layout";
+import { ModuleGuard, SettingsTabs } from "@/widgets/app-layout";
 import { StorefrontSettingsPanel } from "@/widgets/storefront-settings";
 
 export function StorefrontSettingsScreen() {
   return (
     <ModuleGuard module="settings">
-      <StorefrontSettingsPanel />
+      <div className="flex flex-col gap-6">
+        <SettingsTabs />
+        <StorefrontSettingsPanel />
+      </div>
     </ModuleGuard>
   );
 }

@@ -5,7 +5,6 @@ import {
   ChartColumn,
   ClipboardList,
   Contact,
-  FileCog,
   FileText,
   Inbox,
   House,
@@ -13,9 +12,8 @@ import {
   PackageOpen,
   Receipt,
   Send,
+  Settings,
   ShieldCheck,
-  Palette,
-  ShoppingBag,
   Store,
   Ticket,
   Warehouse,
@@ -56,6 +54,8 @@ export type NavItem = {
   branchOnly?: boolean;
   /** Sólo en la bodega principal (lo de toda la bodega, como la marca). */
   mainOnly?: boolean;
+  /** Otras rutas en las que el enlace cuenta como activo (las pestañas de Ajustes). */
+  matchPaths?: string[];
   /** Pendientes que pide atención (lo llena `useNavItems`). */
   badge?: number;
 };
@@ -212,31 +212,14 @@ export const NAV_ITEMS: NavItem[] = [
     module: "team",
   },
   {
-    key: "tienda",
+    // Tienda en línea, Marca y Documentos PDF viven juntos, en pestañas (`SettingsTabs`).
+    key: "ajustes",
     group: "ajustes",
-    label: "Tienda en línea",
-    icon: ShoppingBag,
-    path: "/tienda",
+    label: "Ajustes",
+    icon: Settings,
+    path: "/ajustes",
     module: "settings",
-    flag: "enableStorefronts",
-  },
-  {
-    key: "marca",
-    group: "ajustes",
-    label: "Marca",
-    icon: Palette,
-    path: "/marca",
-    module: "settings",
-    mainOnly: true,
-  },
-  {
-    key: "documentos",
-    group: "ajustes",
-    label: "Documentos PDF",
-    icon: FileCog,
-    path: "/documentos",
-    module: "settings",
-    mainOnly: true,
+    matchPaths: ["/tienda", "/marca", "/documentos"],
   },
   { key: "guia", group: "ayuda", label: "Guía", icon: BookOpen, path: "/guia", absolute: true },
   {
@@ -251,4 +234,10 @@ export const NAV_ITEMS: NavItem[] = [
 
 export function navHref(item: NavItem, slug: string): string {
   return item.absolute ? item.path : `/${slug}${item.path}`;
+}
+
+/** ¿El enlace corresponde a la pantalla abierta? (también sus subrutas y `matchPaths`). */
+export function isNavItemActive(item: NavItem, slug: string, pathname: string): boolean {
+  const hrefs = [navHref(item, slug), ...(item.matchPaths ?? []).map((path) => `/${slug}${path}`)];
+  return hrefs.some((href) => pathname === href || pathname.startsWith(`${href}/`));
 }

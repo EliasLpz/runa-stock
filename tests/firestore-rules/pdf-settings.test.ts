@@ -32,7 +32,13 @@ function member(uid: string, access: Record<string, string>) {
 
 const settings = (overrides: Record<string, unknown> = {}) => ({
   businessName: "Mi negocio",
-  contactLine: "55 1234 5678 · ventas@ejemplo.com",
+  phone: "55 1234 5678",
+  email: "ventas@ejemplo.com",
+  address: null,
+  website: null,
+  taxId: null,
+  watermarkEnabled: true,
+  watermarkText: "Mi negocio",
   footer: null,
   validDays: 15,
   showLogo: true,
@@ -43,6 +49,7 @@ const settings = (overrides: Record<string, unknown> = {}) => ({
 const condition = (overrides: Record<string, unknown> = {}) => ({
   title: "Pago",
   body: "50% de anticipo",
+  category: "payment",
   defaultOn: true,
   createdAt: 1,
   archivedAt: null,
@@ -91,6 +98,7 @@ describe("Ajustes 2 · documentos PDF", () => {
     await assertSucceeds(setDoc(doc(db, CONDITION), condition()));
     await assertSucceeds(updateDoc(doc(db, CONDITION), { archivedAt: 5, updatedAt: 5 }));
     await assertFails(updateDoc(doc(db, CONDITION), { title: "" }));
+    await assertFails(updateDoc(doc(db, CONDITION), { category: "colores" }));
     await assertFails(deleteDoc(doc(db, CONDITION)));
     await assertFails(
       setDoc(doc(asUser(env, "vendedor"), `workspaces/${WID}/pdfConditions/c2`), condition()),

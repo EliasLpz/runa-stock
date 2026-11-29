@@ -376,3 +376,24 @@ Directorio y contactos:
       con un contacto (encargados primero). Se puede seguir escribiendo a mano.
 - [ ] Un vendedor o el admin de un punto no ven el Directorio.
 - [ ] **Requiere desplegar `firestore.rules`** (`contacts`).
+
+## Ajustes 3 · Tercera tanda (29-nov-2026)
+
+- [ ] Invitado nuevo que se da de alta con correo y contraseña: no se le crea bodega propia; ve
+      "Verifica tu correo para entrar" (reenviar enlace / "Ya lo verifiqué") y al verificar entra
+      a la bodega que lo invitó. Con Google entra directo.
+- [ ] Una cuenta que ya tenía bodega propia en revisión y acepta una invitación aterriza en la
+      bodega que la invitó.
+- [ ] Tienda en línea: "Enlaces de tu tienda" con el enlace completo, copiar y abrir, aun antes de
+      guardar la tienda por primera vez.
+- [ ] Botón sol/luna junto al "?": Claro, Oscuro o Como el dispositivo (se recuerda en este
+      dispositivo).
+- [ ] Menú "Ajustes" único con pestañas Tienda en línea / Marca / Documentos PDF (en un punto sólo
+      Tienda).
+- [ ] Documentos PDF: nombre del negocio (vacío = sólo logo), RFC, teléfono, correo, sitio y
+      dirección en campos separados; marca de agua opcional con su texto; "Guardar y ver ejemplo"
+      abre una cotización de muestra con lo guardado.
+- [ ] Condiciones guardadas con grupo (tiempos de entrega, pago, envíos, cambios y devoluciones,
+      garantías y políticas, otras), agrupadas en la lista y en "Agregar guardada" de la
+      cotización (con "Todas" por grupo).
+- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`).

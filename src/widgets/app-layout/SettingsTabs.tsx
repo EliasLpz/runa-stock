@@ -1,0 +1,86 @@
+"use client";
+
+import { FileCog, Palette, ShoppingBag, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
+import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
+import { canSeeModule } from "@/entities/team";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
+import { cn } from "@/shared/lib/utils";
+
+type SettingsTab = {
+  key: string;
+  label: string;
+  short: string;
+  icon: LucideIcon;
+  path: string;
+};
+
+/**
+ * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Marca y Documentos PDF en un solo lugar del
+ * menú. En un punto sólo hay tienda (la marca y los documentos son de toda la bodega).
+ */
+export function useSettingsTabs(): SettingsTab[] {
+  const workspaceId = useCurrentWorkspaceId();
+  const { locationId, role } = useActiveLocation();
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
+  if (locationId === null || !canSeeModule("settings", locationId, role)) return [];
+  const atMain = locationId === MAIN_LOCATION_ID;
+  const tabs: SettingsTab[] = [];
+  if (flags.enableStorefronts) {
+    tabs.push({
+      key: "tienda",
+      label: "Tienda en línea",
+      short: "Tienda",
+      icon: ShoppingBag,
+      path: "/tienda",
+    });
+  }
+  if (atMain) {
+    tabs.push({ key: "marca", label: "Marca", short: "Marca", icon: Palette, path: "/marca" });
+    tabs.push({
+      key: "documentos",
+      label: "Documentos PDF",
+      short: "PDF",
+      icon: FileCog,
+      path: "/documentos",
+    });
+  }
+  return tabs;
+}
+
+export function SettingsTabs() {
+  const slug = useCurrentWorkspaceSlug();
+  const pathname = usePathname();
+  const tabs = useSettingsTabs();
+  if (tabs.length < 2) return null;
+
+  return (
+    <nav
+      aria-label="Ajustes"
+      className="mx-auto flex w-full max-w-3xl gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+    >
+      {tabs.map((tab) => {
+        const href = `/${slug}${tab.path}`;
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        const Icon = tab.icon;
+        return (
+          <Link
+            key={tab.key}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+              active && "bg-background font-medium text-foreground shadow-sm",
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            <span className="hidden sm:inline">{tab.label}</span>
+            <span className="sm:hidden">{tab.short}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

@@ -1,6 +1,11 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
-import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
+import {
+  FOOTER_SPACE,
+  PdfFooter,
+  PdfHeader,
+  PdfWatermark,
+} from "@/entities/pdf-settings/ui/pdf-blocks";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import { PAYMENT_METHOD_LABELS, saleBalanceCents, type Sale } from "@/entities/sale";
 import { formatCents } from "@/shared/lib/format";
@@ -41,6 +46,7 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
   return (
     <Document title={`Nota ${sale.folio}`}>
       <Page size="LETTER" style={styles.page}>
+        <PdfWatermark brand={brand} />
         <PdfHeader
           brand={brand}
           title="Nota de venta"

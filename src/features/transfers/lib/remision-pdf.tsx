@@ -1,6 +1,11 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
-import { FOOTER_SPACE, PdfFooter, PdfHeader } from "@/entities/pdf-settings/ui/pdf-blocks";
+import {
+  FOOTER_SPACE,
+  PdfFooter,
+  PdfHeader,
+  PdfWatermark,
+} from "@/entities/pdf-settings/ui/pdf-blocks";
 import { PAYMENT_MODE_LABELS } from "@/entities/branch";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import type { Transfer } from "@/entities/transfer";
@@ -58,6 +63,7 @@ function RemisionDocument({
   return (
     <Document title={`Remisión ${transfer.folio}`}>
       <Page size="LETTER" style={styles.page}>
+        <PdfWatermark brand={brand} />
         <PdfHeader
           brand={brand}
           title="Remisión"

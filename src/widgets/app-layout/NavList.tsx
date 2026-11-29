@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
-import { NAV_GROUPS, navHref } from "./nav-items";
+import { NAV_GROUPS, isNavItemActive, navHref } from "./nav-items";
 import { useNavItems } from "./useNavItems";
 
 /**
@@ -42,7 +42,7 @@ export function NavList({
           </span>
           {group.items.map((item) => {
             const href = navHref(item, slug);
-            const active = pathname === href || pathname.startsWith(`${href}/`);
+            const active = isNavItemActive(item, slug, pathname);
             const Icon = item.icon;
             return (
               <Link

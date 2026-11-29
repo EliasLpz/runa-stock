@@ -2,11 +2,15 @@ import { doc, getDoc } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
 import { parseTheme } from "@/entities/workspace/model/theme";
 import { getPdfSettings } from "../api/pdf-settings";
+import { pdfContactLine } from "../model/schema";
 
 /** Lo que cada PDF pinta de la bodega. `logo` ya viene como data URL (o `null`). */
 export type PdfBrand = {
-  businessName: string;
+  /** `null`: no se configuró; el encabezado lleva sólo el logo (nunca el nombre de la cuenta). */
+  businessName: string | null;
   contactLine: string | null;
+  /** Texto de fondo en diagonal, o `null`. */
+  watermark: string | null;
   footer: string | null;
   logo: string | null;
   /** Color de Marca para el título y las líneas; `null` = negro de siempre. */
@@ -40,14 +44,16 @@ export async function loadPdfBrand(workspaceId: string): Promise<PdfBrand> {
     getPdfSettings(workspaceId).catch(() => null),
     getDoc(doc(firestore, "workspaces", workspaceId)).catch(() => null),
   ]);
-  const data = workspace?.data();
-  const theme = parseTheme(data?.theme);
-  const workspaceName = typeof data?.name === "string" && data.name ? data.name : "Runa Stock";
+  const theme = parseTheme(workspace?.data()?.theme);
   const logo =
     settings?.showLogo !== false && theme.logoUrl ? await toDataUrl(theme.logoUrl) : null;
   return {
-    businessName: settings?.businessName || workspaceName,
-    contactLine: settings?.contactLine ?? null,
+    businessName: settings?.businessName || null,
+    contactLine: settings ? pdfContactLine(settings) : null,
+    // Sin texto propio va el nombre del negocio: los tres documentos comparten la marca de agua.
+    watermark: settings?.watermarkEnabled
+      ? settings.watermarkText || settings.businessName || null
+      : null,
     footer: settings?.footer ?? null,
     logo,
     accentHex: theme.primary,

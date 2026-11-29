@@ -306,9 +306,16 @@ service cloud.firestore {
         allow write: if docId == 'main'
           && isMainAdmin(wid)
           && request.resource.data.keys().hasOnly([
-            'businessName', 'contactLine', 'footer', 'validDays', 'showLogo', 'updatedAt'])
+            'businessName', 'phone', 'email', 'address', 'website', 'taxId', 'footer',
+            'validDays', 'showLogo', 'watermarkEnabled', 'watermarkText', 'updatedAt'])
           && isNullableString(request.resource.data.get('businessName', null), 80)
-          && isNullableString(request.resource.data.get('contactLine', null), 200)
+          && isNullableString(request.resource.data.get('phone', null), 30)
+          && isNullableString(request.resource.data.get('email', null), 120)
+          && isNullableString(request.resource.data.get('address', null), 200)
+          && isNullableString(request.resource.data.get('website', null), 120)
+          && isNullableString(request.resource.data.get('taxId', null), 20)
+          && isNullableString(request.resource.data.get('watermarkText', null), 40)
+          && request.resource.data.get('watermarkEnabled', false) is bool
           && isNullableString(request.resource.data.get('footer', null), 500)
           && request.resource.data.validDays is int
           && request.resource.data.validDays >= 1
@@ -642,7 +649,10 @@ service cloud.firestore {
 
     function isValidPdfCondition() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['title', 'body', 'defaultOn', 'createdAt', 'updatedAt', 'archivedAt'])
+      return data.keys().hasOnly([
+          'title', 'body', 'category', 'defaultOn', 'createdAt', 'updatedAt', 'archivedAt'])
+        && data.get('category', 'other')
+          in ['delivery', 'payment', 'shipping', 'changes', 'policies', 'other']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
         && data.defaultOn is bool
