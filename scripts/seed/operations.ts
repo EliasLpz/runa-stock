@@ -34,20 +34,32 @@ export type SeedProduct = {
 export async function writeCatalog(
   ctx: SeedContext,
   products: SeedProduct[],
-  suppliers: Array<{ id: string; name: string }>,
+  suppliers: Array<{
+    id: string;
+    name: string;
+    contact?: string;
+    phone?: string;
+    address?: string;
+  }>,
 ) {
   const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
   const now = Date.now();
   for (const supplier of suppliers) {
-    await root.collection("suppliers").doc(supplier.id).set({
-      name: supplier.name,
-      type: "vendor",
-      contact: null,
-      notes: null,
-      createdAt: now,
-      updatedAt: null,
-      archivedAt: null,
-    });
+    await root
+      .collection("suppliers")
+      .doc(supplier.id)
+      .set({
+        name: supplier.name,
+        type: "vendor",
+        contact: supplier.contact ?? null,
+        phone: supplier.phone ?? null,
+        email: null,
+        address: supplier.address ?? null,
+        notes: null,
+        createdAt: now,
+        updatedAt: null,
+        archivedAt: null,
+      });
   }
   for (const product of products) {
     await root.collection("products").doc(product.id).set({
@@ -237,22 +249,36 @@ export async function openStore(
 
 export async function writeCustomers(
   ctx: SeedContext,
-  customers: Array<{ id: string; name: string; phone: string | null; locationId: string }>,
+  customers: Array<{
+    id: string;
+    name: string;
+    phone: string | null;
+    locationId: string;
+    address?: string;
+    discountPct?: number;
+    discountReason?: string;
+  }>,
 ) {
   const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
   const now = Date.now();
   for (const customer of customers) {
-    await root.collection("customers").doc(customer.id).set({
-      name: customer.name,
-      phone: customer.phone,
-      email: null,
-      notes: null,
-      locationId: customer.locationId,
-      createdAt: now,
-      createdBy: ctx.actorUid,
-      updatedAt: null,
-      archivedAt: null,
-    });
+    await root
+      .collection("customers")
+      .doc(customer.id)
+      .set({
+        name: customer.name,
+        phone: customer.phone,
+        email: null,
+        address: customer.address ?? null,
+        discountPct: customer.discountPct ?? null,
+        discountReason: customer.discountReason ?? null,
+        notes: null,
+        locationId: customer.locationId,
+        createdAt: now,
+        createdBy: ctx.actorUid,
+        updatedAt: null,
+        archivedAt: null,
+      });
   }
 }
 

@@ -2,11 +2,14 @@
 
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import type { Customer } from "../model/schema";
+import { customerDiscountLabel, type Customer } from "../model/schema";
 
 const NO_CUSTOMER = "__none__";
 
-/** Cliente de una venta o cotización (de esa ubicación). `allowNone`: mostrador (opcional). */
+/**
+ * Cliente de una venta o cotización (de esa ubicación). `allowNone`: mostrador (opcional). Si el
+ * cliente tiene descuento acordado lo recuerda debajo; aplicarlo lo decide quien vende.
+ */
 export function CustomerSelect({
   customers,
   value,
@@ -20,6 +23,8 @@ export function CustomerSelect({
   allowNone?: boolean;
   id?: string;
 }) {
+  const selected = customers.find((customer) => customer.id === value) ?? null;
+  const discount = selected ? customerDiscountLabel(selected) : null;
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Cliente{allowNone ? " (opcional)" : ""}</Label>
@@ -39,6 +44,12 @@ export function CustomerSelect({
           ))}
         </SelectContent>
       </Select>
+      {discount && (
+        <p className="text-xs text-primary-text">
+          Tiene descuento acordado: <span className="font-mono">{discount}</span>. Aplícalo si
+          corresponde.
+        </p>
+      )}
     </div>
   );
 }

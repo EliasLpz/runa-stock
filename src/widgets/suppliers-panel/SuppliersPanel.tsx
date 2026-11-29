@@ -39,7 +39,14 @@ export function SuppliersPanel() {
       suppliers.filter(
         (supplier) =>
           Boolean(supplier.archivedAt) === showArchived &&
-          matchesSearch(search, [supplier.name, supplier.contact, supplier.notes]),
+          matchesSearch(search, [
+            supplier.name,
+            supplier.contact,
+            supplier.phone,
+            supplier.email,
+            supplier.address,
+            supplier.notes,
+          ]),
       ),
     [suppliers, search, showArchived],
   );
@@ -104,6 +111,7 @@ export function SuppliersPanel() {
               <TableHead>Nombre</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Contacto</TableHead>
+              <TableHead>Dirección</TableHead>
               {canWrite && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
@@ -115,7 +123,36 @@ export function SuppliersPanel() {
                   <Badge variant="outline">{SUPPLIER_TYPE_LABELS[supplier.type]}</Badge>
                 </TableCell>
                 <TableCell label="Contacto" className="text-muted-foreground">
-                  {supplier.contact ?? "—"}
+                  <span className="flex flex-col">
+                    {supplier.contact && (
+                      <span className="text-foreground">{supplier.contact}</span>
+                    )}
+                    {supplier.phone && (
+                      <a href={`tel:${supplier.phone}`} className="font-mono hover:underline">
+                        {supplier.phone}
+                      </a>
+                    )}
+                    {supplier.email && (
+                      <a href={`mailto:${supplier.email}`} className="hover:underline">
+                        {supplier.email}
+                      </a>
+                    )}
+                    {!supplier.contact && !supplier.phone && !supplier.email && "—"}
+                  </span>
+                </TableCell>
+                <TableCell label="Dirección" className="text-muted-foreground">
+                  {supplier.address ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.address)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline"
+                    >
+                      {supplier.address}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
                 {canWrite && (
                   <TableActionsCell>

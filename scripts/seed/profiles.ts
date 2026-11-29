@@ -134,11 +134,25 @@ export async function seedDemo(options: SeedOptions) {
     actorName: DEMO.owner.displayName,
   };
   await writeCatalog(ctx, DEMO_PRODUCTS, [
-    { id: "mayorista", name: "Mayorista Centro" },
-    { id: "lotes", name: "Saldos y Lotes" },
+    {
+      id: "mayorista",
+      name: "Mayorista Centro",
+      contact: "Mostrador de mayoreo",
+      phone: "5500000010",
+      address: "Av. Central 120, Centro",
+    },
+    { id: "lotes", name: "Saldos y Lotes", phone: "5500000011" },
   ]);
   await writeCustomers(ctx, [
-    { id: "cliente-maria", name: "María López", phone: "5500000001", locationId: "main" },
+    {
+      id: "cliente-maria",
+      name: "María López",
+      phone: "5500000001",
+      locationId: "main",
+      address: "Calle Robles 15, Jardines",
+      discountPct: 10,
+      discountReason: "Cliente frecuente",
+    },
     { id: "cliente-jorge", name: "Jorge Ruiz", phone: "5500000002", locationId: "centro" },
   ]);
 

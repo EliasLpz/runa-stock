@@ -307,3 +307,11 @@ Tienda y ayuda:
 - [ ] Botón "?" en el encabezado de cada módulo: abre la explicación de esa pantalla con su
       captura (en el teléfono como cajón) y un botón para abrirla en la guía.
 - [ ] **Requiere desplegar `firestore.rules`**: la bodega ya puede leer sus dominios activos.
+
+Clientes y proveedores:
+
+- [ ] Cliente: dirección y descuento acordado (porcentaje entero + motivo). En la tabla se ve el
+      descuento; al elegir ese cliente en una venta o cotización aparece el recordatorio debajo
+      (no se aplica solo).
+- [ ] Proveedor: persona de contacto, teléfono, correo y dirección. La dirección abre el mapa.
+- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de clientes y proveedores).

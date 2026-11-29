@@ -246,9 +246,45 @@ describe("Fase 3 · catálogo y clientes", () => {
         }),
       );
     });
+
+    it("guardan teléfono, correo y dirección, con tope de tamaño", async () => {
+      const db = asUser(env, "ops");
+      const detailed = {
+        ...supplier,
+        contact: "Mostrador",
+        phone: "5512345678",
+        email: "ventas@proveedor.com",
+        address: "Calle 1 #23, Centro",
+      };
+      await assertSucceeds(setDoc(doc(db, `workspaces/${WID}/suppliers/s5`), detailed));
+      await assertFails(
+        setDoc(doc(db, `workspaces/${WID}/suppliers/s6`), {
+          ...detailed,
+          address: "x".repeat(201),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db, `workspaces/${WID}/suppliers/s7`), { ...detailed, rfc: "XAXX010101000" }),
+      );
+    });
   });
 
   describe("clientes por ubicación", () => {
+    it("dirección y descuento acordado: porcentaje entero de 0 a 100", async () => {
+      const db = asUser(env, "mama");
+      const path = (id: string) => doc(db, `workspaces/${WID}/customers/${id}`);
+      const base = customer("mama", "papas", { address: "Av. Siempre Viva 742" });
+      await assertSucceeds(
+        setDoc(path("d1"), { ...base, discountPct: 10, discountReason: "Cliente frecuente" }),
+      );
+      await assertSucceeds(
+        setDoc(path("d2"), { ...base, discountPct: null, discountReason: null }),
+      );
+      await assertFails(setDoc(path("d3"), { ...base, discountPct: 120 }));
+      await assertFails(setDoc(path("d4"), { ...base, discountPct: 12.5 }));
+      await assertFails(setDoc(path("d5"), { ...base, discountReason: "x".repeat(81) }));
+    });
+
     it("la mamá da de alta y lista los clientes de su punto, no los de otro", async () => {
       const db = asUser(env, "mama");
       await assertSucceeds(

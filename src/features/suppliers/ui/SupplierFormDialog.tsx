@@ -51,6 +51,9 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
       name: supplier?.name ?? "",
       type: supplier?.type ?? "vendor",
       contact: supplier?.contact ?? "",
+      phone: supplier?.phone ?? "",
+      email: supplier?.email ?? "",
+      address: supplier?.address ?? "",
       notes: supplier?.notes ?? "",
     },
   });
@@ -77,7 +80,7 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{supplier ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
           <DialogDescription>
@@ -119,13 +122,41 @@ export function SupplierFormDialog({ workspaceId, supplier, trigger }: SupplierF
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="supplier-contact">Contacto</Label>
-            <Input
-              id="supplier-contact"
-              placeholder="Teléfono, correo o con quién hablar"
-              {...register("contact")}
-            />
+            <Label htmlFor="supplier-contact">Persona de contacto (opcional)</Label>
+            <Input id="supplier-contact" placeholder="Con quién hablas" {...register("contact")} />
             {errors.contact && <p className="text-xs text-destructive">{errors.contact.message}</p>}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="supplier-phone">Teléfono</Label>
+              <Input
+                id="supplier-phone"
+                type="tel"
+                inputMode="tel"
+                className="font-mono"
+                {...register("phone")}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="supplier-email">Correo</Label>
+              <Input
+                id="supplier-email"
+                type="email"
+                aria-invalid={Boolean(errors.email)}
+                {...register("email")}
+              />
+              {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="supplier-address">Dirección</Label>
+            <Input
+              id="supplier-address"
+              placeholder="Calle, número, colonia, ciudad"
+              aria-invalid={Boolean(errors.address)}
+              {...register("address")}
+            />
+            {errors.address && <p className="text-xs text-destructive">{errors.address.message}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="supplier-notes">Notas</Label>

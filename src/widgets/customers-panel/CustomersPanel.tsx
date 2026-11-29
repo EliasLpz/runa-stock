@@ -2,13 +2,14 @@
 
 import { Contact, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { setCustomerArchived, useCustomers } from "@/entities/customer";
+import { customerDiscountLabel, setCustomerArchived, useCustomers } from "@/entities/customer";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { canWriteModule } from "@/entities/team";
 import { CustomerFormDialog } from "@/features/customers";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -58,7 +59,7 @@ export function CustomersPanel() {
       customers.filter(
         (customer) =>
           Boolean(customer.archivedAt) === showArchived &&
-          matchesSearch(search, [customer.name, customer.phone, customer.email]),
+          matchesSearch(search, [customer.name, customer.phone, customer.email, customer.address]),
       ),
     [customers, search, showArchived],
   );
@@ -93,7 +94,7 @@ export function CustomersPanel() {
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por nombre, teléfono o correo"
+          placeholder="Buscar por nombre, teléfono, correo o dirección"
           className="sm:max-w-xs"
           aria-label="Buscar cliente"
         />
@@ -142,6 +143,7 @@ export function CustomersPanel() {
               <TableHead>Nombre</TableHead>
               <TableHead>Teléfono</TableHead>
               <TableHead>Correo</TableHead>
+              <TableHead>Descuento</TableHead>
               {isMainAdmin && <TableHead>Ubicación</TableHead>}
               {canWrite && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
@@ -149,12 +151,30 @@ export function CustomersPanel() {
           <TableBody>
             {visible.map((customer) => (
               <TableRow key={customer.id}>
-                <TableCell className="font-medium text-foreground">{customer.name}</TableCell>
+                <TableCell className="text-foreground">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-medium">{customer.name}</span>
+                    {customer.address && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {customer.address}
+                      </span>
+                    )}
+                  </span>
+                </TableCell>
                 <TableCell label="Teléfono" className="font-mono text-muted-foreground">
                   {customer.phone ? <a href={`tel:${customer.phone}`}>{customer.phone}</a> : "—"}
                 </TableCell>
                 <TableCell label="Correo" className="text-muted-foreground">
                   {customer.email ?? "—"}
+                </TableCell>
+                <TableCell label="Descuento" className="text-muted-foreground">
+                  {customerDiscountLabel(customer) ? (
+                    <Badge variant="outline" className="font-mono">
+                      {customerDiscountLabel(customer)}
+                    </Badge>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
                 {isMainAdmin && (
                   <TableCell label="Ubicación" className="text-muted-foreground">

@@ -33,6 +33,9 @@ function toDoc(input: SupplierInput) {
     name: input.name.trim(),
     type: input.type,
     contact: toNullableText(input.contact),
+    phone: toNullableText(input.phone),
+    email: toNullableText(input.email)?.toLowerCase() ?? null,
+    address: toNullableText(input.address),
     notes: toNullableText(input.notes),
   };
 }

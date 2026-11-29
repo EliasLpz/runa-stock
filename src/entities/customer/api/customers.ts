@@ -40,6 +40,9 @@ function toDoc(input: CustomerInput) {
     name: input.name.trim(),
     phone: toNullableText(input.phone),
     email: toNullableText(input.email)?.toLowerCase() ?? null,
+    address: toNullableText(input.address),
+    discountPct: input.discountPct.trim() === "" ? null : Number(input.discountPct),
+    discountReason: input.discountPct.trim() === "" ? null : toNullableText(input.discountReason),
     notes: toNullableText(input.notes),
   };
 }

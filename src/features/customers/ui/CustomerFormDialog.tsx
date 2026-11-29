@@ -58,6 +58,9 @@ export function CustomerFormDialog({
       name: customer?.name ?? "",
       phone: customer?.phone ?? "",
       email: customer?.email ?? "",
+      address: customer?.address ?? "",
+      discountPct: customer?.discountPct ? String(customer.discountPct) : "",
+      discountReason: customer?.discountReason ?? "",
       notes: customer?.notes ?? "",
     },
   });
@@ -84,7 +87,7 @@ export function CustomerFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{customer ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
           <DialogDescription>
@@ -121,6 +124,51 @@ export function CustomerFormDialog({
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
             </div>
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="customer-address">Dirección (opcional)</Label>
+            <Input
+              id="customer-address"
+              placeholder="Calle, número, colonia, ciudad"
+              aria-invalid={Boolean(errors.address)}
+              {...register("address")}
+            />
+            {errors.address && <p className="text-xs text-destructive">{errors.address.message}</p>}
+          </div>
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-3">
+            <legend className="px-1 text-sm font-medium text-foreground">Descuento acordado</legend>
+            <p className="text-xs text-muted-foreground">
+              Opcional. Se te recuerda al venderle o cotizarle; tú decides si lo aplicas.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="customer-discount">Porcentaje</Label>
+                <div className="relative">
+                  <Input
+                    id="customer-discount"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="pr-7 font-mono"
+                    aria-invalid={Boolean(errors.discountPct)}
+                    {...register("discountPct")}
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
+                    %
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="customer-discount-reason">Motivo</Label>
+                <Input
+                  id="customer-discount-reason"
+                  placeholder="Cliente frecuente, familia…"
+                  {...register("discountReason")}
+                />
+              </div>
+            </div>
+            {errors.discountPct && (
+              <p className="text-xs text-destructive">{errors.discountPct.message}</p>
+            )}
+          </fieldset>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="customer-notes">Notas</Label>
             <Textarea id="customer-notes" rows={3} {...register("notes")} />
