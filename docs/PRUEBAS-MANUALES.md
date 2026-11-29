@@ -425,3 +425,8 @@ Directorio y contactos:
       mismo id; no borra nada y correrlo dos veces no duplica.
 - [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`, y
       la colección `people` del Directorio).
+- [ ] Puntos con muchos (20 o más): buscador por nombre, encargado o teléfono, paginación de 12 en
+      12 y "Archivados" aparte.
+- [ ] Equipo → Invitar con muchos puntos: buscar ubicación, "Sólo con acceso", "A todos los
+      puntos" con un rol y "Quitar todo". El selector de ubicación del topbar se busca a partir de
+      8 ubicaciones.
