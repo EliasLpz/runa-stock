@@ -31,8 +31,14 @@ export function StorefrontSettingsPanel() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tienda en línea</h1>
         <p className="text-sm text-muted-foreground">{locationName}</p>
       </div>
-      {!isLoading && storefront && (
-        <StoreLinks workspaceId={workspaceId} workspaceSlug={slug} storefront={storefront} />
+      {!isLoading && (
+        <StoreLinks
+          workspaceId={workspaceId}
+          workspaceSlug={slug}
+          atMain={atMain}
+          branchSlug={storefront?.branchSlug ?? null}
+          isOpen={storefront ? storefront.isOpen : null}
+        />
       )}
       {isLoading ? (
         <Skeleton className="h-80 w-full" />

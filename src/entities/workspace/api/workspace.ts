@@ -55,6 +55,13 @@ export async function ensureWorkspace(input: {
   );
 }
 
+/** Estado de la bodega propia (`null` si no existe). Para el dueño: su regla lo permite. */
+export async function getOwnWorkspaceStatus(workspaceId: string): Promise<string | null> {
+  const snapshot = await getDoc(getWorkspaceDocRef(workspaceId));
+  const status = snapshot.data()?.status;
+  return snapshot.exists() ? (typeof status === "string" ? status : "pending") : null;
+}
+
 /** ¿Existe la bodega? Para el dueño: su regla de lectura lo permite aunque no exista. */
 export async function workspaceExists(workspaceId: string): Promise<boolean> {
   return (await getDoc(getWorkspaceDocRef(workspaceId))).exists();

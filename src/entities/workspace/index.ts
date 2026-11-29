@@ -4,6 +4,7 @@ export {
   subscribeAllWorkspaces,
   subscribeWorkspace,
   updateWorkspaceName,
+  getOwnWorkspaceStatus,
   workspaceExists,
 } from "./api/workspace";
 export { useAllWorkspaces } from "./lib/useAllWorkspaces";

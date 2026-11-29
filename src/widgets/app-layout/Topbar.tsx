@@ -11,6 +11,7 @@ import { isPlatformAdmin, useUserProfile } from "@/entities/user";
 import { useWorkspace } from "@/entities/workspace";
 import { Badge } from "@/shared/ui/badge";
 import { BrandMark } from "@/shared/ui/brand-mark";
+import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { LocationSwitcher } from "./LocationSwitcher";
 import { ModuleHelpButton } from "./ModuleHelpButton";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -46,6 +47,7 @@ export function Topbar() {
       </div>
       <div className="flex min-w-0 items-center gap-1">
         <ModuleHelpButton slug={slug} />
+        <ThemeToggle />
         <LocationSwitcher />
         <div className="md:hidden">
           <LogoutButton collapsed />

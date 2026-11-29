@@ -7,7 +7,7 @@ import {
   type Membership,
 } from "@/entities/user";
 import { buildUsernameCandidates, reserveUsername } from "@/entities/username";
-import { ensureWorkspace, workspaceExists } from "@/entities/workspace";
+import { ensureWorkspace, getOwnWorkspaceStatus } from "@/entities/workspace";
 import { authedFetch } from "@/shared/api/authed-fetch";
 import { logger } from "@/shared/lib/logger";
 
@@ -18,6 +18,13 @@ export type EnsuredAccount = {
   memberships: Membership[];
   /** Tiene bodega propia (la creó ahora o ya existía). */
   hasOwnWorkspace: boolean;
+  /** Su bodega propia sigue en revisión: si además lo invitaron, aterriza en la que lo invitó. */
+  ownWorkspacePending: boolean;
+  /**
+   * Hay una invitación para su correo pero el correo no está verificado (alta con correo y
+   * contraseña): la invitación espera y no se le crea bodega propia en revisión.
+   */
+  inviteNeedsVerification: boolean;
 };
 
 /**
@@ -77,22 +84,32 @@ async function ensureAccountUncached(user: User): Promise<EnsuredAccount> {
       isPlatformAdmin: false,
       memberships: [],
       hasOwnWorkspace: false,
+      ownWorkspacePending: false,
+      inviteNeedsVerification: false,
     };
   }
 
-  const accepted = await authedFetch<{ joined: unknown[] }>("/api/workspace/accept-invite", {
-    method: "POST",
-  }).catch((error: unknown) => {
+  const accepted = await authedFetch<{ joined: unknown[]; needsVerification?: boolean }>(
+    "/api/workspace/accept-invite",
+    { method: "POST" },
+  ).catch((error: unknown) => {
     logger.fetchError("ensureAccount.acceptInvite", error, { path: `users/${user.uid}` });
-    return { joined: [] };
+    return { joined: [], needsVerification: false };
   });
+  const inviteNeedsVerification = accepted.needsVerification === true;
   const memberships =
     accepted.joined.length > 0
       ? ((await getUserProfileOnce(user.uid))?.memberships ?? profile.memberships)
       : profile.memberships;
 
-  let hasOwnWorkspace = await workspaceExists(user.uid);
-  if (!hasOwnWorkspace && memberships.length === 0 && loginScopeWorkspaceId === null) {
+  let ownStatus = await getOwnWorkspaceStatus(user.uid);
+  // Quien llega invitado (aunque todavía tenga que verificar su correo) no necesita bodega propia.
+  if (
+    ownStatus === null &&
+    memberships.length === 0 &&
+    !inviteNeedsVerification &&
+    loginScopeWorkspaceId === null
+  ) {
     const flags = await getFeatureFlags();
     await ensureWorkspace({
       uid: user.uid,
@@ -100,7 +117,7 @@ async function ensureAccountUncached(user: User): Promise<EnsuredAccount> {
       name: (user.displayName ?? profile.username).slice(0, 80),
       requireWorkspaceApproval: flags.requireWorkspaceApproval,
     });
-    hasOwnWorkspace = true;
+    ownStatus = flags.requireWorkspaceApproval ? "pending" : "active";
   }
 
   const isPlatformAdmin = await authedFetch<{ isPlatformAdmin: boolean }>(
@@ -115,16 +132,15 @@ async function ensureAccountUncached(user: User): Promise<EnsuredAccount> {
       return profile.roles.includes("admin");
     });
 
-  return { username: profile.username, isPlatformAdmin, memberships, hasOwnWorkspace };
+  return {
+    username: profile.username,
+    isPlatformAdmin,
+    memberships,
+    hasOwnWorkspace: ownStatus !== null,
+    // El super admin aprueba su propia bodega en el bootstrap.
+    ownWorkspacePending: ownStatus === "pending" && !isPlatformAdmin,
+    inviteNeedsVerification,
+  };
 }
 
-/**
- * Bodega donde aterriza la sesión: la última visitada; si no, la propia; si no tiene, la primera
- * a la que pertenece. Si no tiene ninguna, su username (verá "Esta bodega no existe" con la opción
- * de salir; pasa sólo si su invitación caducó).
- */
-export function resolveHomeSlug(account: EnsuredAccount, lastSlug: string | null): string {
-  if (lastSlug) return lastSlug;
-  if (account.hasOwnWorkspace) return account.username;
-  return account.memberships[0]?.workspaceUsername ?? account.username;
-}
+export { resolveHomeSlug } from "../model/home-slug";

@@ -4,7 +4,6 @@ import { Check, Copy, ExternalLink, Link2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useWorkspaceDomains } from "@/entities/domain";
-import type { Storefront } from "@/entities/storefront";
 import { Button } from "@/shared/ui/button";
 
 /** Origen de la plataforma: el de la configuración o, sin él, el del navegador. */
@@ -19,20 +18,39 @@ const subscribeNothing = () => () => {};
 /**
  * Enlaces de la tienda listos para copiar y mandar por WhatsApp: el de la plataforma y, si la
  * bodega tiene dominio propio activo, el de su dominio (Fase 14). Los dos llevan a la misma tienda.
+ * Se enseñan desde antes de guardar la tienda por primera vez, para que se sepa cuál será.
  */
 export function StoreLinks({
   workspaceId,
   workspaceSlug,
-  storefront,
+  atMain,
+  branchSlug,
+  isOpen,
 }: {
   workspaceId: string;
   workspaceSlug: string;
-  storefront: Storefront;
+  atMain: boolean;
+  /** Dirección del punto dentro de la bodega (`/p/{branchSlug}`); `null` en la principal. */
+  branchSlug: string | null;
+  /** `null`: la tienda todavía no se guarda. */
+  isOpen: boolean | null;
 }) {
   const hosts = useWorkspaceDomains(workspaceId);
   const origin = useSyncExternalStore(subscribeNothing, platformOrigin, () => "");
 
-  const branchPath = storefront.branchSlug ? `/p/${storefront.branchSlug}` : "";
+  if (!atMain && !branchSlug) {
+    return (
+      <section className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
+        <Link2 className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
+        <p className="text-sm text-muted-foreground">
+          Elige abajo la dirección de la tienda de este punto y guarda: aquí aparece el enlace
+          completo para copiarlo.
+        </p>
+      </section>
+    );
+  }
+
+  const branchPath = branchSlug ? `/p/${branchSlug}` : "";
   const links = [
     { label: "Enlace de la plataforma", url: `${origin}/${workspaceSlug}${branchPath}` },
     ...hosts.map((host) => ({
@@ -48,9 +66,11 @@ export function StoreLinks({
         <div className="flex flex-col gap-0.5">
           <h2 className="text-sm font-medium text-foreground">Enlaces de tu tienda</h2>
           <p className="text-xs text-muted-foreground">
-            {storefront.isOpen
-              ? "Cópialos y compártelos: WhatsApp, redes, tarjetas."
-              : "La tienda está cerrada: quien abra el enlace verá que no está disponible."}
+            {isOpen === null
+              ? "Así quedará tu tienda. Guarda la configuración de abajo para que el enlace funcione."
+              : isOpen
+                ? "Cópialos y compártelos: WhatsApp, redes, tarjetas."
+                : "La tienda está cerrada: quien abra el enlace verá que no está disponible."}
           </p>
         </div>
       </header>

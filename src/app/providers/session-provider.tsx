@@ -30,6 +30,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           setAccount("ready", {
             username: account.username,
             homeSlug: resolveHomeSlug(account, readLastWorkspaceSlug(user.uid)),
+            inviteNeedsVerification: account.inviteNeedsVerification,
           });
         })
         .catch((error: unknown) => {

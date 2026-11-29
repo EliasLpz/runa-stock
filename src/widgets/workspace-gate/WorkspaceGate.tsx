@@ -3,7 +3,7 @@
 import { Ban, Clock, SearchX, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { LogoutButton } from "@/features/auth";
+import { LogoutButton, VerifyInviteScreen } from "@/features/auth";
 import {
   CurrentWorkspaceContext,
   useCurrentUserId,
@@ -35,6 +35,7 @@ type Resolution = { slug: string; workspaceId: string | null };
 export function WorkspaceGate({ slug, children }: { slug: string; children: React.ReactNode }) {
   const uid = useCurrentUserId();
   const ownUsername = useSessionStore((state) => state.homeSlug);
+  const inviteNeedsVerification = useSessionStore((state) => state.inviteNeedsVerification);
   const { profile, isLoading: isProfileLoading } = useUserProfile(uid);
   const [resolution, setResolution] = useState<Resolution | null>(null);
 
@@ -97,6 +98,15 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   }
 
   if (!current || isLoading) return <FullScreenLoader label="Abriendo bodega…" />;
+
+  // Invitado que se dio de alta con correo y aún no lo verifica: su "bodega" es la que lo invitó.
+  if (
+    inviteNeedsVerification &&
+    current.workspaceId === uid &&
+    (!workspace || workspace.status === "pending")
+  ) {
+    return <VerifyInviteScreen />;
+  }
 
   const ownHref = ownUsername && ownUsername !== slug ? `/${ownUsername}/inicio` : null;
   const goHome = ownHref && (

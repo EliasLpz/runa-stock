@@ -18,10 +18,12 @@ type SessionState = {
   username: string | null;
   /** Slug donde aterriza la sesión (`resolveHomeSlug`). */
   homeSlug: string | null;
+  /** Lo invitaron a una bodega pero falta verificar su correo para que la invitación aplique. */
+  inviteNeedsVerification: boolean;
   setUser: (user: User | null) => void;
   setAccount: (
     account: AccountStatus,
-    identity?: { username: string; homeSlug: string } | null,
+    identity?: { username: string; homeSlug: string; inviteNeedsVerification?: boolean } | null,
   ) => void;
 };
 
@@ -31,22 +33,36 @@ export const useSessionStore = create<SessionState>((set) => ({
   account: "idle",
   username: null,
   homeSlug: null,
+  inviteNeedsVerification: false,
   setUser: (user) =>
     set(
       user
-        ? { user, status: "authenticated", account: "preparing", username: null, homeSlug: null }
+        ? {
+            user,
+            status: "authenticated",
+            account: "preparing",
+            username: null,
+            homeSlug: null,
+            inviteNeedsVerification: false,
+          }
         : {
             user: null,
             status: "unauthenticated",
             account: "idle",
             username: null,
             homeSlug: null,
+            inviteNeedsVerification: false,
           },
     ),
   setAccount: (account, identity) =>
     set(
       identity === undefined
         ? { account }
-        : { account, username: identity?.username ?? null, homeSlug: identity?.homeSlug ?? null },
+        : {
+            account,
+            username: identity?.username ?? null,
+            homeSlug: identity?.homeSlug ?? null,
+            inviteNeedsVerification: identity?.inviteNeedsVerification ?? false,
+          },
     ),
 }));

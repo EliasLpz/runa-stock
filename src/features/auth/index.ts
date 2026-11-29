@@ -7,3 +7,4 @@ export { LoginForm, type LoginScope } from "./ui/LoginForm";
 export { LoginSessionGate } from "./ui/LoginSessionGate";
 export { LogoutButton } from "./ui/LogoutButton";
 export { ResetPasswordForm } from "./ui/ResetPasswordForm";
+export { VerifyInviteScreen } from "./ui/VerifyInviteScreen";
