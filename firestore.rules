@@ -7,7 +7,7 @@ rules_version = '2';
 // de bodegas y cuentas, va por rutas `/api/*` que validan con `authorizeRequest`.
 //
 // Fase 1: identidad (users, usernames), bodega raíz (workspaces/{wid}), banderas globales.
-// Las subcolecciones de una bodega siguen cerradas hasta la Fase 2 (puntos y miembros).
+// Fase 2: puntos, miembros con acceso por ubicación (`access`) e invitaciones.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -62,6 +62,46 @@ service cloud.firestore {
       let flagsPath = /databases/$(database)/documents/appConfig/featureFlags;
       return !exists(flagsPath)
         || get(flagsPath).data.get('requireWorkspaceApproval', true) != false;
+    }
+
+    // ------------------------------------------------------------------ helpers de miembro (Fase 2)
+
+    function memberPath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/members/$(request.auth.uid);
+    }
+
+    // Una sola lectura del documento de miembro: acceso por ubicación y copias de estado.
+    function myMember(wid) {
+      return get(memberPath(wid)).data;
+    }
+
+    function hasMemberDoc(wid) {
+      return isActiveUser() && exists(memberPath(wid)) && myMember(wid).status == 'active';
+    }
+
+    // Puede trabajar en la bodega: dueño con bodega activa, o miembro activo de una bodega activa
+    // (D-1.4: el estado viene copiado en su documento).
+    function canUseWorkspace(wid) {
+      return isActiveUser()
+        && ((isOwner(wid) && isWorkspaceActive(wid))
+          || (hasMemberDoc(wid) && myMember(wid).workspaceStatus == 'active'));
+    }
+
+    // Rol en una ubicación. El dueño es admin en todas; un punto suspendido o archivado no da
+    // rol a sus miembros (D-2.6).
+    function roleAt(wid, loc) {
+      return isOwner(wid)
+        ? 'admin'
+        : (loc in myMember(wid).suspendedLocations ? null : myMember(wid).access.get(loc, null));
+    }
+
+    function canAccessLocation(wid, loc) {
+      return canUseWorkspace(wid) && roleAt(wid, loc) != null;
+    }
+
+    // Dueño o admin de la bodega principal.
+    function isMainAdmin(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') == 'admin';
     }
 
     function isValidSlug(slug) {
@@ -142,9 +182,9 @@ service cloud.firestore {
     // ------------------------------------------------------------------ workspaces/{wid}
 
     match /workspaces/{wid} {
-      // El dueño lee su bodega en cualquier estado (para ver "en revisión" o "suspendida"),
-      // siempre que su cuenta esté activa. Los miembros llegan en la Fase 2.
-      allow get: if isPlatformAdmin() || (isOwner(wid) && isActiveUser());
+      // Dueño y miembros leen la bodega en cualquier estado (para ver "en revisión" o
+      // "suspendida"), siempre que su cuenta esté activa.
+      allow get: if isPlatformAdmin() || (isOwner(wid) && isActiveUser()) || hasMemberDoc(wid);
       allow list: if isPlatformAdmin();
 
       // Alta de la bodega propia: `pending` mientras el super admin exija aprobación (D-9),
@@ -182,10 +222,60 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // Subcolecciones: cerradas hasta la Fase 2.
+      // Puntos (Fase 2). Los ve quien trabaja en la bodega principal y, cada uno, quien tiene
+      // acceso a ese punto. Alta y edición de datos: dueño o admin de la bodega principal. El
+      // estado (suspender, archivar, reactivar) va por /api: hay que copiarlo a los miembros.
+      match /branches/{branchId} {
+        allow get: if isPlatformAdmin() || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, branchId);
+        allow list: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow create: if isMainAdmin(wid)
+          && request.resource.data.keys().hasOnly([
+            'name', 'contactName', 'phone', 'status', 'defaultPaymentMode', 'createdAt',
+            'updatedAt', 'archivedAt'])
+          && isValidBranchFields()
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if isMainAdmin(wid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'contactName', 'phone', 'defaultPaymentMode', 'updatedAt'])
+          && isValidBranchFields();
+        allow delete: if false;
+      }
+
+      // Miembros: cada quien lee el suyo (aunque la bodega esté suspendida, para ver el aviso);
+      // dueño, admin de la bodega principal y super admin leen todos. Escritura sólo por /api.
+      match /members/{memberId} {
+        allow get: if (isSelf(memberId) && isActiveUser()) || isMainAdmin(wid) || isPlatformAdmin();
+        allow list: if isMainAdmin(wid) || isPlatformAdmin();
+        allow write: if false;
+      }
+
+      // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {
         allow read, write: if false;
       }
+    }
+
+    function isValidBranchFields() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && isNullableString(request.resource.data.get('contactName', null), 80)
+        && isNullableString(request.resource.data.get('phone', null), 30)
+        && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid'];
+    }
+
+    // ------------------------------------------------------------------ invites/{id}
+
+    // Invitaciones pendientes (D-2.5). Raíz para buscarlas por correo al aceptar. Las lee el
+    // admin de la bodega principal y quien invitó; las escribe sólo /api/workspace/members.
+    match /invites/{inviteId} {
+      allow read: if isPlatformAdmin()
+        || isMainAdmin(resource.data.workspaceId)
+        || (isActiveUser() && resource.data.invitedBy == request.auth.uid);
+      allow write: if false;
     }
 
     // ------------------------------------------------------------------ appConfig

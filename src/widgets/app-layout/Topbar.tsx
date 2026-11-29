@@ -1,49 +1,45 @@
 "use client";
 
 import { LogoutButton } from "@/features/auth";
+import { LOCATION_ROLE_LABELS, useActiveLocation } from "@/entities/location";
 import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
 import { isPlatformAdmin, useUserProfile } from "@/entities/user";
 import { useWorkspace } from "@/entities/workspace";
 import { Badge } from "@/shared/ui/badge";
 import { BrandMark } from "@/shared/ui/brand-mark";
+import { LocationSwitcher } from "./LocationSwitcher";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
-/**
- * Rol con el que se está viendo la bodega. Fase 1: dueño o super admin; desde la Fase 2 el rol de
- * la ubicación (`members/{uid}.access`).
- */
+/** Rol con el que se ve la ubicación activa: dueño, super admin o el rol de `members.access`. */
 function useRoleLabel(): string | null {
   const uid = useCurrentUserId();
   const workspaceId = useCurrentWorkspaceId();
   const { profile } = useUserProfile(uid);
+  const { role } = useActiveLocation();
   if (uid === workspaceId) return "Dueño";
+  if (role && !isPlatformAdmin(profile)) return LOCATION_ROLE_LABELS[role];
   if (isPlatformAdmin(profile)) return "Super admin";
   return null;
 }
 
 export function Topbar() {
-  const uid = useCurrentUserId();
   const workspaceId = useCurrentWorkspaceId();
-  const { profile } = useUserProfile(uid);
   const { workspace } = useWorkspace(workspaceId);
   const roleLabel = useRoleLabel();
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/95 px-3 backdrop-blur md:px-6">
+      <div className="flex min-w-0 items-center gap-2">
         <BrandMark className="md:hidden" />
-        <span className="truncate text-sm font-semibold text-foreground">
-          {workspace?.name ?? "Bodega"}
-        </span>
+        <WorkspaceSwitcher currentName={workspace?.name ?? "Bodega"} />
         {roleLabel && (
-          <Badge variant="outline" className="shrink-0">
+          <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
             {roleLabel}
           </Badge>
         )}
       </div>
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-          {profile?.email ?? profile?.username}
-        </span>
+      <div className="flex min-w-0 items-center gap-1">
+        <LocationSwitcher />
         <div className="md:hidden">
           <LogoutButton collapsed />
         </div>

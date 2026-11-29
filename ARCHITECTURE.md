@@ -75,8 +75,12 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     `active` si `requireWorkspaceApproval` está apagado); edita nombre y ajustes sólo si está
     `active`. Estado y sellos: sólo servidor. Subcolecciones cerradas hasta la Fase 2.
   - `appConfig/featureFlags`: lectura pública; escritura del super admin, sólo booleanos conocidos.
+- **Fase 2** (`tests/firestore-rules/branches-members.test.ts`): helpers `myMember`,
+  `canUseWorkspace`, `roleAt`, `canAccessLocation`, `isMainAdmin`. `branches`: los ve quien trabaja
+  en la principal o en ese punto; alta y edición de datos sólo admin de la principal; estado por
+  `/api`. `members` e `invites`: lectura acotada, escritura sólo por `/api/workspace/members`.
 - `storage.rules` sigue cerrado (`tests/storage-rules/closed.test.ts`).
-- Fase 2: matriz de roles por ubicación (§9.2 del plan).
+- Matriz de visibilidad §9.2: `entities/team/model/permissions.ts` (`ModuleGuard`, navegación).
 
 ### Identidad y alta de cuenta
 

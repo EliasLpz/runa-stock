@@ -1,4 +1,5 @@
-import { House, ShieldCheck, type LucideIcon } from "lucide-react";
+import { House, ShieldCheck, Store, Users, type LucideIcon } from "lucide-react";
+import type { AppModule } from "@/entities/team";
 
 export type NavItem = {
   key: string;
@@ -8,6 +9,8 @@ export type NavItem = {
   path: string;
   absolute?: boolean;
   platformAdminOnly?: boolean;
+  /** Módulo de la matriz §9.2 que decide si se ve en la ubicación activa. */
+  module?: AppModule;
 };
 
 /**
@@ -15,7 +18,9 @@ export type NavItem = {
  * con su bandera y su permiso por ubicación desde la Fase 2.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { key: "inicio", label: "Inicio", icon: House, path: "/inicio" },
+  { key: "inicio", label: "Inicio", icon: House, path: "/inicio", module: "dashboard" },
+  { key: "puntos", label: "Puntos", icon: Store, path: "/puntos", module: "branches" },
+  { key: "equipo", label: "Equipo", icon: Users, path: "/equipo", module: "team" },
   {
     key: "admin",
     label: "Super admin",

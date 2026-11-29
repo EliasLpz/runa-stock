@@ -14,10 +14,15 @@ type SessionState = {
   user: User | null;
   status: SessionStatus;
   account: AccountStatus;
-  /** Username de la cuenta (= slug de su bodega propia). `null` hasta que el alta termina. */
+  /** Username de la cuenta (= slug de su bodega propia, si la tiene). `null` hasta el alta. */
   username: string | null;
+  /** Slug donde aterriza la sesión (`resolveHomeSlug`). */
+  homeSlug: string | null;
   setUser: (user: User | null) => void;
-  setAccount: (account: AccountStatus, username?: string | null) => void;
+  setAccount: (
+    account: AccountStatus,
+    identity?: { username: string; homeSlug: string } | null,
+  ) => void;
 };
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -25,12 +30,23 @@ export const useSessionStore = create<SessionState>((set) => ({
   status: "loading",
   account: "idle",
   username: null,
+  homeSlug: null,
   setUser: (user) =>
     set(
       user
-        ? { user, status: "authenticated", account: "preparing", username: null }
-        : { user: null, status: "unauthenticated", account: "idle", username: null },
+        ? { user, status: "authenticated", account: "preparing", username: null, homeSlug: null }
+        : {
+            user: null,
+            status: "unauthenticated",
+            account: "idle",
+            username: null,
+            homeSlug: null,
+          },
     ),
-  setAccount: (account, username) =>
-    set((state) => ({ account, username: username === undefined ? state.username : username })),
+  setAccount: (account, identity) =>
+    set(
+      identity === undefined
+        ? { account }
+        : { account, username: identity?.username ?? null, homeSlug: identity?.homeSlug ?? null },
+    ),
 }));

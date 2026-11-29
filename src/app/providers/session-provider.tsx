@@ -2,8 +2,8 @@
 
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect } from "react";
-import { ensureAccount } from "@/features/auth";
-import { useSessionStore } from "@/entities/session";
+import { ensureAccount, resolveHomeSlug } from "@/features/auth";
+import { readLastWorkspaceSlug, useSessionStore } from "@/entities/session";
 import { auth } from "@/shared/api/firebase";
 import { logger } from "@/shared/lib/logger";
 
@@ -25,8 +25,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!user) return;
 
       ensureAccount(user)
-        .then(({ username }) => {
-          if (token === currentToken) setAccount("ready", username);
+        .then((account) => {
+          if (token !== currentToken) return;
+          setAccount("ready", {
+            username: account.username,
+            homeSlug: resolveHomeSlug(account, readLastWorkspaceSlug(user.uid)),
+          });
         })
         .catch((error: unknown) => {
           logger.firestoreError("SessionProvider.ensureAccount", error, {

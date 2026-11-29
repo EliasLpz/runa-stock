@@ -55,6 +55,11 @@ export async function ensureWorkspace(input: {
   );
 }
 
+/** ¿Existe la bodega? Para el dueño: su regla de lectura lo permite aunque no exista. */
+export async function workspaceExists(workspaceId: string): Promise<boolean> {
+  return (await getDoc(getWorkspaceDocRef(workspaceId))).exists();
+}
+
 export function subscribeWorkspace(
   workspaceId: string,
   onChange: (workspace: Workspace | null) => void,

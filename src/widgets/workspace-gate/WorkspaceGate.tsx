@@ -34,7 +34,7 @@ type Resolution = { slug: string; workspaceId: string | null };
  */
 export function WorkspaceGate({ slug, children }: { slug: string; children: React.ReactNode }) {
   const uid = useCurrentUserId();
-  const ownUsername = useSessionStore((state) => state.username);
+  const ownUsername = useSessionStore((state) => state.homeSlug);
   const { profile, isLoading: isProfileLoading } = useUserProfile(uid);
   const setCurrentWorkspace = useCurrentWorkspaceStore((state) => state.setCurrentWorkspace);
   const [resolution, setResolution] = useState<Resolution | null>(null);
@@ -103,7 +103,7 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   const ownHref = ownUsername && ownUsername !== slug ? `/${ownUsername}/inicio` : null;
   const goHome = ownHref && (
     <Button asChild variant="outline">
-      <Link href={ownHref}>Ir a mi bodega</Link>
+      <Link href={ownHref}>Ir a mi inicio</Link>
     </Button>
   );
 
@@ -151,6 +151,13 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
           </>
         }
       >
+        {profile?.memberships.map((membership) => (
+          <Button key={membership.workspaceId} asChild variant="outline">
+            <Link href={`/${membership.workspaceUsername}/inicio`}>
+              Ir a {membership.workspaceName}
+            </Link>
+          </Button>
+        ))}
         <LogoutButton />
       </StatusScreen>
     );

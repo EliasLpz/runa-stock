@@ -12,7 +12,7 @@ import { StatusScreen } from "@/shared/ui/status-screen";
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const uid = useCurrentUserId();
-  const username = useSessionStore((state) => state.username);
+  const username = useSessionStore((state) => state.homeSlug);
   const { profile, isLoading } = useUserProfile(uid);
 
   if (isLoading) return <FullScreenLoader />;

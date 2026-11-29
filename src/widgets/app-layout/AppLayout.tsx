@@ -3,6 +3,7 @@
 import { LegalAcceptanceGate } from "@/features/legal-acceptance";
 import { useCurrentUserId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { BottomNav } from "./BottomNav";
+import { LocationProvider } from "./LocationProvider";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
@@ -12,14 +13,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const slug = useCurrentWorkspaceSlug();
 
   return (
-    <div className="flex min-h-svh bg-background text-foreground">
-      <LegalAcceptanceGate userId={userId} />
-      <Sidebar slug={slug} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
-        <BottomNav slug={slug} />
+    <LocationProvider>
+      <div className="flex min-h-svh bg-background text-foreground">
+        <LegalAcceptanceGate userId={userId} />
+        <Sidebar slug={slug} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar />
+          <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+          <BottomNav slug={slug} />
+        </div>
       </div>
-    </div>
+    </LocationProvider>
   );
 }

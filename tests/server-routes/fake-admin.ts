@@ -41,6 +41,7 @@ function matches(data: FakeDocData, filter: FakeFilter): boolean {
   const value = readField(data, filter.field);
   if (filter.op === "==") return value === filter.value;
   if (filter.op === "!=") return value !== filter.value;
+  if (filter.op === "array-contains") return Array.isArray(value) && value.includes(filter.value);
   if (filter.op === "<" || filter.op === "<=" || filter.op === ">" || filter.op === ">=") {
     if (typeof value !== "number" || typeof filter.value !== "number") return false;
     if (filter.op === "<") return value < filter.value;
@@ -277,10 +278,12 @@ export class FakeDocRef {
   /** Siempre fusiona. Las rutas que llegan aquí usan `{ merge: true }` sin excepción; un `set`
    * destructivo sería un cambio de comportamiento que esta prueba debería notar, no absorber. */
   async set(data: FakeDocData, options?: { merge?: boolean }): Promise<void> {
-    if (options && options.merge !== true) {
-      throw new Error("FakeAdminFirestore: sólo se soporta set(..., { merge: true })");
-    }
+    if (!options?.merge) this.db.applyWrite({ kind: "delete", path: this.path });
     this.db.applyWrite({ kind: "set", path: this.path, data });
+  }
+
+  async delete(): Promise<void> {
+    this.db.applyWrite({ kind: "delete", path: this.path });
   }
 
   async update(data: FakeDocData): Promise<void> {
@@ -323,7 +326,9 @@ class FakeWriteBatch {
 
   constructor(private readonly db: FakeAdminFirestore) {}
 
-  set(ref: FakeDocRef, data: FakeDocData): void {
+  set(ref: FakeDocRef, data: FakeDocData, options?: { merge?: boolean }): void {
+    // Un `set` sin merge reemplaza el documento: se registra como borrado + escritura.
+    if (!options?.merge) this.ops.push({ kind: "delete", path: ref.path });
     this.ops.push({ kind: "set", path: ref.path, data });
   }
 

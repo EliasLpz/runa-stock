@@ -16,7 +16,7 @@ import { Label } from "@/shared/ui/label";
 import { Separator } from "@/shared/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { signInWithEmail, signInWithGoogle, signUpWithEmail } from "../api/auth";
-import { ensureAccount } from "../api/ensure-account";
+import { ensureAccount, resolveHomeSlug } from "../api/ensure-account";
 import { getAuthErrorMessage } from "../lib/error-messages";
 import {
   authCredentialsSchema,
@@ -207,9 +207,8 @@ export function LoginForm() {
   async function completeSignIn(user: User) {
     // Se resuelve aquí (y no esperando a la sesión) para redirigir con el slug correcto desde el
     // primer login. `SessionProvider` corre lo mismo y la llamada se deduplica.
-    const { username } = await ensureAccount(user);
-    const landingSlug = readLastWorkspaceSlug(user.uid) ?? username;
-    router.push(`/${landingSlug}/inicio`);
+    const account = await ensureAccount(user);
+    router.push(`/${resolveHomeSlug(account, readLastWorkspaceSlug(user.uid))}/inicio`);
   }
 
   async function onGoogleClick() {

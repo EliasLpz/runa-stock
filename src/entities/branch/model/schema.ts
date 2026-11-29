@@ -1,0 +1,61 @@
+import { z } from "zod";
+
+/** Estados de un punto (D-2.6). `suspended` y `archived` los escribe sólo el servidor, que copia
+ * el corte a `members/{uid}.suspendedLocations`. Archivar no borra nada. */
+export const BRANCH_STATUSES = ["active", "suspended", "archived"] as const;
+export type BranchStatus = (typeof BRANCH_STATUSES)[number];
+
+export const BRANCH_STATUS_LABELS: Record<BranchStatus, string> = {
+  active: "Activo",
+  suspended: "Suspendido",
+  archived: "Archivado",
+};
+
+/** Cómo paga el punto lo que se le asigna (§4.7). Es el valor por defecto de cada asignación. */
+export const PAYMENT_MODES = ["credit", "consignment", "prepaid"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
+  credit: "Crédito (se le carga al asignar)",
+  consignment: "Consignación (se le carga al vender)",
+  prepaid: "Pago por adelantado",
+};
+
+export const branchSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  contactName: z.string().max(80).nullable(),
+  phone: z.string().max(30).nullable(),
+  status: z.enum(BRANCH_STATUSES),
+  defaultPaymentMode: z.enum(PAYMENT_MODES),
+  createdAt: z.number(),
+  updatedAt: z.number().nullable().optional(),
+  archivedAt: z.number().nullable(),
+});
+export type Branch = z.infer<typeof branchSchema>;
+
+/** Lo que el dueño o admin de la bodega captura en el formulario. */
+export const branchInputSchema = z.object({
+  name: z.string().trim().min(1, "Ponle un nombre").max(80, "Máximo 80 caracteres"),
+  contactName: z.string().trim().max(80, "Máximo 80 caracteres"),
+  phone: z.string().trim().max(30, "Máximo 30 caracteres"),
+  defaultPaymentMode: z.enum(PAYMENT_MODES),
+});
+export type BranchInput = z.infer<typeof branchInputSchema>;
+
+export const BRANCH_STATUS_ACTIONS = ["suspend", "reactivate", "archive"] as const;
+export type BranchStatusAction = (typeof BRANCH_STATUS_ACTIONS)[number];
+
+const TRANSITIONS: Record<BranchStatusAction, { from: BranchStatus[]; to: BranchStatus }> = {
+  suspend: { from: ["active"], to: "suspended" },
+  reactivate: { from: ["suspended", "archived"], to: "active" },
+  archive: { from: ["active", "suspended"], to: "archived" },
+};
+
+export function nextBranchStatus(
+  current: BranchStatus,
+  action: BranchStatusAction,
+): BranchStatus | null {
+  const transition = TRANSITIONS[action];
+  return transition.from.includes(current) ? transition.to : null;
+}

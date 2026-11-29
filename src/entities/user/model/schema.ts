@@ -14,14 +14,16 @@ export const USER_STATUS_LABELS: Record<UserStatus, string> = {
 };
 
 /**
- * Caché de conveniencia de las bodegas AJENAS a las que esta cuenta pertenece (la llena el
- * servidor al aceptar una invitación, Fase 2). La fuente de verdad de acceso es
- * `workspaces/{wid}/members/{uid}`; esto sólo evita una consulta `collectionGroup` para el
- * selector de bodega.
+ * Caché de conveniencia de las bodegas AJENAS a las que esta cuenta pertenece. La escribe sólo el
+ * servidor (al aceptar una invitación, al cambiar o quitar el acceso). La fuente de verdad del
+ * acceso es `workspaces/{wid}/members/{uid}`; esto alimenta el selector de bodega y el aterrizaje
+ * al iniciar sesión sin leer cada bodega.
  */
 export const membershipSchema = z.object({
   workspaceId: z.string().min(1),
-  status: z.enum(["active", "pending"]),
+  workspaceName: z.string(),
+  workspaceUsername: z.string(),
+  status: z.literal("active"),
 });
 export type Membership = z.infer<typeof membershipSchema>;
 
