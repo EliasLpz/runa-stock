@@ -2,7 +2,7 @@
  * Ruteo por dominio propio (Fase 14, D-14.2), sin dependencias para probarlo solo.
  *
  * En `cdr.com` todo lo que no lleva ya la bodega se sirve como `/{slug}/…`: `/` es la tienda,
- * `/p/papas` la del punto, `/pedido/…` el seguimiento y `/login` el login con la marca de la
+ * `/p/norte` la del punto, `/pedido/…` el seguimiento y `/login` el login con la marca de la
  * bodega (`/{slug}/acceso`). Lo que ya empieza con `/{slug}` pasa tal cual: los enlaces internos
  * del panel siguen siendo `/{slug}/inicio` y funcionan igual en los dos dominios.
  */

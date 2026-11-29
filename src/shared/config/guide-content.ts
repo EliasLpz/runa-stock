@@ -38,8 +38,8 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "En Puntos registras cada lugar que revende, con su forma de pago por defecto. En Equipo invitas a cada persona por correo y le das un rol por ubicación: admin, ventas u operaciones.",
       },
       {
-        title: "Sigue con el catálogo y tu primera compra",
-        body: "Con el catálogo y una orden de compra recibida ya tienes inventario para asignar y vender.",
+        title: "Carga el catálogo y lo que ya tienes",
+        body: "Da de alta tus productos y, si ya tienes la mercancía, usa Entrada de inventario (en Inventario o en la ficha del producto): pones cantidades o series y, si lo sabes, el costo. Lo que compres de aquí en adelante entra con una orden de compra.",
       },
     ],
     tips: [
@@ -99,6 +99,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [
+      "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Entrada de inventario.",
       "Una pieza por unidad pide su número de serie al recibirla.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],

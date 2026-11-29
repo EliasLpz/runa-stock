@@ -336,3 +336,15 @@ Tienda en línea desde el catálogo:
 - [ ] Duplicar un producto: la copia nace oculta de la tienda en línea (lo dice la confirmación).
 - [ ] Productos de antes siguen saliendo igual (sin el campo cuentan como "se vende en línea").
 - [ ] **Requiere desplegar `firestore.rules`** (campo nuevo del producto).
+
+Entrada de inventario directa:
+
+- [ ] Inventario (como admin de la principal): botón "Entrada de inventario". Busca productos por
+      nombre o código (Enter agrega el primero), pon cantidad o series (una por renglón), estado y
+      costo por pieza (vacío = "no lo sé", cuenta como $0 y lo avisa). "Dar entrada" los deja en
+      la bodega principal, listos para vender con Venta rápida o asignar.
+- [ ] Desde la ficha de un producto: "Dar entrada" abre lo mismo con ese producto ya puesto y su
+      costo promedio propuesto.
+- [ ] En Órdenes de compra queda una orden cerrada con proveedor "Entrada de inventario" (folio y
+      costo, para que reportes y rentabilidad la cuenten igual).
+- [ ] Una serie que ya existe rechaza la entrada completa sin dejar nada a medias.

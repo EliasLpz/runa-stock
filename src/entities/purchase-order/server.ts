@@ -160,7 +160,13 @@ function orderWarnings(order: { totalPaidCents: number; lines: PurchaseOrderLine
 
 export async function createPurchaseOrder(
   db: Firestore,
-  input: { workspaceId: string; order: PurchaseOrderInput; actorUid: string },
+  input: {
+    workspaceId: string;
+    order: PurchaseOrderInput;
+    actorUid: string;
+    /** `entry`: la armó una entrada de inventario directa (Ajustes 2), no una compra capturada. */
+    origin?: "entry";
+  },
 ): Promise<{ orderId: string; folio: string; warnings: string[] }> {
   const r = refs(db, input.workspaceId);
   const orderRef = r.order(randomUUID().replace(/-/g, "").slice(0, 20));
@@ -184,6 +190,7 @@ export async function createPurchaseOrder(
       createdBy: input.actorUid,
       updatedAt: null,
       closedAt: null,
+      ...(input.origin ? { origin: input.origin } : {}),
     };
     transaction.set(r.counter(), { next: sequence + 1 }, { merge: true });
     writeOrder(transaction, orderRef, r.view(orderRef.id), order);
@@ -769,3 +776,135 @@ export async function closePurchaseOrder(
 }
 
 export { lineCostCents };
+
+// ---------------------------------------------------------------------- entrada de inventario
+
+export type EntryLine = {
+  productId: string;
+  condition: ReceiveCondition;
+  /** Por cantidad. En un producto por unidad manda `serials` (la cantidad sale de ahí). */
+  qty: number;
+  serials: string[];
+  /** Costo por pieza; `null` = no se sabe (cuenta como $0). */
+  unitCostCents: number | null;
+};
+
+export const ENTRY_NOTE = "Entrada de inventario";
+
+/**
+ * Entrada de inventario directa (Ajustes 2): mercancía que ya está en la bodega, sin orden de
+ * compra que capturar ni recibir. Por dentro es una orden "de una sola vez" (folio, costo y
+ * movimientos como cualquier compra, así reportes y rentabilidad no distinguen), que nace, se
+ * recibe completa en la principal y se cierra. Se valida todo antes de escribir nada: una serie
+ * repetida a medio camino dejaría la entrada a la mitad.
+ */
+export async function createInventoryEntry(
+  db: Firestore,
+  input: {
+    workspaceId: string;
+    lines: EntryLine[];
+    notes: string;
+    actorUid: string;
+    actorName: string | null;
+  },
+): Promise<{ orderId: string; folio: string; pieces: number; warnings: string[] }> {
+  const r = refs(db, input.workspaceId);
+  const seen = new Set<string>();
+  const lines: Array<EntryLine & { serials: string[]; label: string }> = [];
+  for (const line of input.lines) {
+    const snapshot = await r.product(line.productId).get();
+    const product = snapshot.data();
+    if (!snapshot.exists || !product) throw new InventoryError(404, "Un producto no existe");
+    if (product.archivedAt)
+      throw new InventoryError(409, `“${productName(product)}” está archivado`);
+    const serialized = product.serialized === true;
+    const serials: string[] = [];
+    if (serialized) {
+      for (const raw of line.serials) {
+        const serial = normalizeSerial(raw);
+        if (!serial) throw new InventoryError(400, `Serie inválida: ${raw}`);
+        if (seen.has(serial)) throw new InventoryError(409, `La serie ${serial} viene repetida`);
+        seen.add(serial);
+        serials.push(serial);
+      }
+      if (serials.length === 0) {
+        throw new InventoryError(
+          400,
+          `“${productName(product)}” se rastrea por unidad: captura sus números de serie`,
+        );
+      }
+    } else if (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > 10_000) {
+      throw new InventoryError(400, `Cantidad inválida en “${productName(product)}”`);
+    }
+    lines.push({
+      ...line,
+      serials,
+      qty: serialized ? serials.length : line.qty,
+      label: productName(product),
+    });
+  }
+  const taken = await Promise.all([...seen].map((serial) => r.serial(serial).get()));
+  const repeated = taken.find((snapshot) => snapshot.exists);
+  if (repeated) {
+    throw new InventoryError(409, `La serie ${repeated.id} ya está registrada en la bodega`);
+  }
+
+  const totalCents = lines.reduce((sum, line) => sum + line.qty * (line.unitCostCents ?? 0), 0);
+  const created = await createPurchaseOrder(db, {
+    workspaceId: input.workspaceId,
+    actorUid: input.actorUid,
+    origin: "entry",
+    order: {
+      supplierId: null,
+      purchasedAt: Date.now(),
+      totalPaidCents: totalCents,
+      notes: input.notes ? `${ENTRY_NOTE}. ${input.notes}` : ENTRY_NOTE,
+      photos: [],
+      lines: lines.map((line) => ({
+        kind: "item" as const,
+        label: line.label,
+        productId: line.productId,
+        qty: line.qty,
+        unitCostCents: line.unitCostCents ?? 0,
+      })),
+    },
+  });
+  const order = (await r.order(created.orderId).get()).data();
+  const orderLines = asLines(order?.lines);
+
+  const warnings: string[] = [];
+  for (const [index, line] of lines.entries()) {
+    const lineId = orderLines[index]?.lineId;
+    if (!lineId) throw new InventoryError(500, "No se pudo armar la entrada");
+    const receive = (qty: number, serial: string | null) =>
+      receiveIntoOrder(db, {
+        workspaceId: input.workspaceId,
+        orderId: created.orderId,
+        lineId,
+        productId: line.productId,
+        condition: line.condition,
+        qty,
+        serial,
+        actorUid: input.actorUid,
+        actorName: input.actorName,
+      });
+    if (line.serials.length > 0) {
+      for (const serial of line.serials) await receive(1, serial);
+    } else {
+      await receive(line.qty, null);
+    }
+  }
+  await closePurchaseOrder(db, { workspaceId: input.workspaceId, orderId: created.orderId });
+  const unknown = lines.filter((line) => line.unitCostCents === null);
+  if (unknown.length > 0) {
+    warnings.push(
+      `Sin costo: ${unknown.map((line) => `“${line.label}”`).join(", ")}. Su ganancia saldrá completa hasta que lo corrijas.`,
+    );
+  }
+  return {
+    orderId: created.orderId,
+    folio: created.folio,
+    pieces: lines.reduce((sum, line) => sum + line.qty, 0),
+    warnings,
+  };
+}

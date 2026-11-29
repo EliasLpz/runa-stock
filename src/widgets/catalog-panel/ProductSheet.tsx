@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Barcode, Copy, ImageOff, Pencil } from "lucide-react";
+import { ArrowLeft, Barcode, Copy, ImageOff, PackagePlus, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { useProductCost } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { SUPPLIER_TYPE_LABELS } from "@/entities/supplier";
 import { DirectPriceDialog, ProductFormDialog } from "@/features/products";
+import { InventoryEntryDialog } from "@/features/receiving";
 import { formatCents } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
@@ -84,6 +85,21 @@ export function ProductSheet({ productId }: { productId: string }) {
               workspaceId={workspaceId}
               productId={product.id}
               currentCents={directPriceCents}
+            />
+          )}
+          {/* Mismo permiso que la ruta: admin de la principal (la entrada lleva costo). */}
+          {access.canSeeCost && !product.archivedAt && (
+            <InventoryEntryDialog
+              workspaceId={workspaceId}
+              products={products}
+              initialProductId={product.id}
+              avgCostCents={{ [product.id]: cost?.avgCostCents ?? null }}
+              trigger={
+                <Button size="sm" variant="outline">
+                  <PackagePlus />
+                  Dar entrada
+                </Button>
+              }
             />
           )}
           {access.canEdit && (

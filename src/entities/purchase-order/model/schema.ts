@@ -67,6 +67,8 @@ export const purchaseOrderSchema = z.object({
   createdBy: z.string(),
   updatedAt: z.number().nullable(),
   closedAt: z.number().nullable(),
+  /** `entry`: la armó una entrada de inventario directa (Ajustes 2), no una compra capturada. */
+  origin: z.literal("entry").optional(),
 });
 /** Orden leída por el cliente: completa (admin) o espejo sin costos (operaciones). */
 export type PurchaseOrder = z.infer<typeof purchaseOrderSchema>;

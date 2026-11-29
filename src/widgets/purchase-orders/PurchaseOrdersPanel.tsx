@@ -105,7 +105,9 @@ export function PurchaseOrdersPanel() {
                   </Link>
                 </TableCell>
                 <TableCell label="Proveedor" className="text-muted-foreground">
-                  {(order.supplierId && supplierNames[order.supplierId]) || "—"}
+                  {order.origin === "entry"
+                    ? "Entrada de inventario"
+                    : (order.supplierId && supplierNames[order.supplierId]) || "—"}
                 </TableCell>
                 <TableCell label="Fecha" className="font-mono text-muted-foreground">
                   {new Date(order.purchasedAt).toLocaleDateString("es-MX")}

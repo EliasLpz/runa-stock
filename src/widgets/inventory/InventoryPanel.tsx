@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Search, Send, Warehouse, Wrench, X } from "lucide-react";
+import { Camera, PackagePlus, Search, Send, Warehouse, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -31,6 +31,7 @@ import {
   writeScannerMode,
   type ScannerMode,
 } from "@/features/scanner";
+import { InventoryEntryDialog } from "@/features/receiving";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
@@ -246,6 +247,21 @@ export function InventoryPanel() {
   }
 
   const closeRequest = () => setRequest(null);
+  // Entrada directa (Ajustes 2): lo que ya está en la bodega, sin orden de compra. Sólo el admin
+  // de la principal, como la ruta (lleva costo).
+  const entryProducts = Object.values(productsById).filter((p) => p !== undefined);
+  const entryButton = access.seesCosts ? (
+    <InventoryEntryDialog
+      workspaceId={data.workspaceId}
+      products={entryProducts}
+      trigger={
+        <Button>
+          <PackagePlus />
+          Entrada de inventario
+        </Button>
+      }
+    />
+  ) : null;
   const forAction = (action: PieceAction) =>
     request?.action === action ? request.selection : null;
 
@@ -258,14 +274,17 @@ export function InventoryPanel() {
             Todo lo que hay, dónde está y en qué estado.
           </p>
         </div>
-        {access.canMove && (
-          <Button asChild variant="outline">
-            <Link href={`/${slug}/reparaciones`}>
-              <Wrench />
-              Reparaciones
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {access.canMove && (
+            <Button asChild variant="outline">
+              <Link href={`/${slug}/reparaciones`}>
+                <Wrench />
+                Reparaciones
+              </Link>
+            </Button>
+          )}
+          {entryButton}
+        </div>
       </div>
 
       <div className="flex flex-col gap-3">
@@ -382,12 +401,16 @@ export function InventoryPanel() {
               ) : (
                 <>
                   <p className="max-w-sm text-sm text-muted-foreground">
-                    Todavía no hay inventario. Lo que das de alta en el catálogo entra aquí al
-                    recibir una orden de compra; desde aquí lo vendes o lo asignas a un punto.
+                    Todavía no hay inventario. Si ya tienes la mercancía, dale entrada directa; si
+                    la vas a comprar, entra al recibir su orden de compra. Desde aquí la vendes o la
+                    asignas a un punto.
                   </p>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/${slug}/compras`}>Ir a órdenes de compra</Link>
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {entryButton}
+                    <Button asChild variant="outline">
+                      <Link href={`/${slug}/compras`}>Órdenes de compra</Link>
+                    </Button>
+                  </div>
                 </>
               )}
             </div>
