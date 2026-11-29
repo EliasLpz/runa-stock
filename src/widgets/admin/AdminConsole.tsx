@@ -2,7 +2,9 @@
 
 import { FeatureFlagsPanel } from "@/features/feature-flags";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { AdminDomainsPanel, AdminUsersTable, AdminWorkspacesTable } from "@/widgets/admin";
+import { AdminDomainsPanel } from "./AdminDomainsPanel";
+import { AdminUsersTable } from "./AdminUsersTable";
+import { AdminWorkspacesTable } from "./AdminWorkspacesTable";
 
 export function AdminConsole() {
   return (

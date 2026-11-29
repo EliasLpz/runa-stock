@@ -2,11 +2,11 @@
 
 import { Ban, Clock, SearchX, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LogoutButton } from "@/features/auth";
 import {
+  CurrentWorkspaceContext,
   useCurrentUserId,
-  useCurrentWorkspaceStore,
   useSessionStore,
   writeLastWorkspaceSlug,
 } from "@/entities/session";
@@ -36,7 +36,6 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   const uid = useCurrentUserId();
   const ownUsername = useSessionStore((state) => state.homeSlug);
   const { profile, isLoading: isProfileLoading } = useUserProfile(uid);
-  const setCurrentWorkspace = useCurrentWorkspaceStore((state) => state.setCurrentWorkspace);
   const [resolution, setResolution] = useState<Resolution | null>(null);
 
   useEffect(() => {
@@ -63,17 +62,16 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   );
   const canOperate =
     workspace !== null && (workspace.status === "active" || isPlatformAdmin(profile));
-  // Los hijos leen `useCurrentWorkspaceId()`: no se montan hasta que el store ya apunta aquí.
-  const isPublished = useCurrentWorkspaceStore(
-    (state) => state.workspaceId === workspace?.workspaceId && state.slug === slug,
+  const workspaceId = canOperate && workspace ? workspace.workspaceId : null;
+  // Los hijos leen `useCurrentWorkspaceId()` de este contexto (ver `current-workspace-context`).
+  const currentWorkspace = useMemo(
+    () => (workspaceId ? { workspaceId, slug } : null),
+    [workspaceId, slug],
   );
 
   useEffect(() => {
-    if (!canOperate || !workspace) return;
-    setCurrentWorkspace({ workspaceId: workspace.workspaceId, slug });
-    writeLastWorkspaceSlug(uid, slug);
-    return () => setCurrentWorkspace(null);
-  }, [canOperate, workspace, slug, uid, setCurrentWorkspace]);
+    if (workspaceId) writeLastWorkspaceSlug(uid, slug);
+  }, [workspaceId, slug, uid]);
 
   if (isProfileLoading) return <FullScreenLoader />;
 
@@ -185,12 +183,11 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
     );
   }
 
-  if (!isPublished) return <FullScreenLoader label="Abriendo bodega…" />;
   return (
-    <>
+    <CurrentWorkspaceContext value={currentWorkspace}>
       {/* Marca de la bodega (Fase 13) sobre los tokens del panel. */}
       <BrandStyle theme={workspace.theme} />
       {children}
-    </>
+    </CurrentWorkspaceContext>
   );
 }

@@ -58,8 +58,8 @@ function AdminGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** `/admin` vive fuera de una bodega: lo protege la sesión y el rol, y las reglas/rutas lo
- * vuelven a exigir. */
+/** `/admin` suelto: redirige al panel (`/{slug}/admin`) y sólo se queda aquí si la cuenta no tiene
+ * bodega. Lo protege la sesión y el rol, y las reglas/rutas lo vuelven a exigir. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard>

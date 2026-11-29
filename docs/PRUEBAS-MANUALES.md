@@ -268,3 +268,14 @@ Dominio propio:
 
 - [ ] En la tienda (`/{slug}` y `dominio.com/`) aparece "Entrar" arriba a la derecha y lleva al
       login con la marca de la bodega; con una cuenta de la bodega entra a su panel.
+
+## Ajustes 2 · Correcciones de tus pruebas (29-nov-2026)
+
+Errores:
+
+- [ ] Dentro de tu bodega abre la Guía desde el menú y regresa con "atrás" del navegador (y con el
+      gesto de atrás en el teléfono): vuelves al panel sin la pantalla de error de
+      `useCurrentWorkspaceSlug`. Repetirlo dos o tres veces seguidas.
+- [ ] Super admin: "Super admin" en el menú abre la consola con el menú lateral, como cualquier
+      otro módulo. Entrar a `/admin` directo te manda a `/{tu-bodega}/admin`.
+- [ ] Con una cuenta que no es super admin, `/{slug}/admin` dice "Sólo super admin".

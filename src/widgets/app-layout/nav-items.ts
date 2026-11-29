@@ -155,7 +155,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Super admin",
     icon: ShieldCheck,
     path: "/admin",
-    absolute: true,
     platformAdminOnly: true,
   },
 ];

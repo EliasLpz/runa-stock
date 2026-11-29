@@ -1,23 +1,17 @@
-import { useCurrentWorkspaceStore } from "../model/current-workspace-store";
+import { useOptionalCurrentWorkspace } from "../model/current-workspace-context";
+
+const OUTSIDE_GATE = "debe usarse dentro de un árbol protegido por WorkspaceGate.";
 
 /** Sólo dentro del árbol protegido por `WorkspaceGate`, que resuelve la bodega de la URL. */
 export function useCurrentWorkspaceId(): string {
-  const workspaceId = useCurrentWorkspaceStore((state) => state.workspaceId);
-  if (!workspaceId) {
-    throw new Error(
-      "useCurrentWorkspaceId debe usarse dentro de un árbol protegido por WorkspaceGate.",
-    );
-  }
-  return workspaceId;
+  const current = useOptionalCurrentWorkspace();
+  if (!current) throw new Error(`useCurrentWorkspaceId ${OUTSIDE_GATE}`);
+  return current.workspaceId;
 }
 
 /** Slug de la bodega actual (primer segmento de la URL del panel). */
 export function useCurrentWorkspaceSlug(): string {
-  const slug = useCurrentWorkspaceStore((state) => state.slug);
-  if (!slug) {
-    throw new Error(
-      "useCurrentWorkspaceSlug debe usarse dentro de un árbol protegido por WorkspaceGate.",
-    );
-  }
-  return slug;
+  const current = useOptionalCurrentWorkspace();
+  if (!current) throw new Error(`useCurrentWorkspaceSlug ${OUTSIDE_GATE}`);
+  return current.slug;
 }
