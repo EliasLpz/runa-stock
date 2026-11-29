@@ -1,13 +1,14 @@
 "use client";
 
-import { ImageOff, Package, Plus, Search } from "lucide-react";
+import { ImageOff, Package, Pencil, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { productDisplayName } from "@/entities/product";
+import { productDisplayName, setProductArchived, type Product } from "@/entities/product";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
-import { ProductFormDialog } from "@/features/products";
+import { DuplicateProductAction, ProductFormDialog } from "@/features/products";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
+import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -21,7 +22,10 @@ import { useCatalogData } from "./useCatalogData";
 const ALL = "__all__";
 type TrackingFilter = typeof ALL | "serialized" | "quantity";
 
-/** Catálogo: búsqueda (nombre, marca, modelo o código) y filtros por categoría, proveedor y tipo. */
+/**
+ * Catálogo: búsqueda (nombre, marca, modelo o código) y filtros por categoría, proveedor y tipo.
+ * Editar, duplicar y archivar están en cada fila (patrón de Runa Forge), con confirmación.
+ */
 export function CatalogPanel() {
   const slug = useCurrentWorkspaceSlug();
   const {
@@ -40,6 +44,8 @@ export function CatalogPanel() {
   const [supplierId, setSupplierId] = useState<string>(ALL);
   const [tracking, setTracking] = useState<TrackingFilter>(ALL);
   const [showArchived, setShowArchived] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const productNames = useMemo(() => products.map((product) => product.name), [products]);
 
   const visible = useMemo(
     () =>
@@ -174,6 +180,7 @@ export function CatalogPanel() {
               {access.canSeeDirectPrice && (
                 <TableHead className="text-right">Venta directa</TableHead>
               )}
+              {access.canEdit && <TableHead className="w-0 text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -229,11 +236,64 @@ export function CatalogPanel() {
                       {direct === null ? "—" : formatCents(direct)}
                     </TableCell>
                   )}
+                  {access.canEdit && (
+                    <TableCell label="Acciones" className="text-right">
+                      <div className="flex items-center justify-end gap-0.5">
+                        {!product.archivedAt && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Editar ${product.name}`}
+                            title="Editar"
+                            onClick={() => setEditing(product)}
+                          >
+                            <Pencil />
+                          </Button>
+                        )}
+                        <DuplicateProductAction
+                          workspaceId={workspaceId}
+                          product={product}
+                          directPriceCents={direct}
+                          canSetDirectPrice={access.canSetDirectPrice}
+                          existingNames={productNames}
+                        />
+                        <ArchiveToggleButton
+                          iconOnly
+                          archived={Boolean(product.archivedAt)}
+                          noun={`"${product.name}"`}
+                          description="Deja de aparecer en el catálogo y no se puede recibir ni vender. Conserva sus códigos e historial; puedes reactivarlo."
+                          onToggle={(archive) =>
+                            setProductArchived(workspaceId, product.id, archive)
+                          }
+                        />
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
+      )}
+
+      {editing && (
+        <ProductFormDialog
+          key={editing.id}
+          workspaceId={workspaceId}
+          mode={{
+            kind: "edit",
+            product: editing,
+            directPriceCents: pricing[editing.id]?.directPriceCents ?? null,
+          }}
+          canSetDirectPrice={access.canSetDirectPrice}
+          suppliers={suppliers}
+          categories={categories}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditing(null);
+          }}
+        />
       )}
     </div>
   );

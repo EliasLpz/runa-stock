@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  copyName,
   duplicateProductInput,
   normalizeBarcode,
   productDisplayName,
@@ -9,10 +10,10 @@ import {
 
 const product: Product = {
   id: "p1",
-  name: "Laptop",
-  brand: "HP",
-  model: "240 G8",
-  category: "Laptops",
+  name: "Bocina",
+  brand: "Sonora",
+  model: "BX-200",
+  category: "Bocinas",
   barcodes: ["7501234567890"],
   supplierId: "s1",
   images: ["https://x/1.webp"],
@@ -37,7 +38,7 @@ describe("producto", () => {
     const copy = duplicateProductInput(product, 700000);
     expect(copy.barcodes).toEqual([]);
     expect(copy).not.toHaveProperty("images");
-    expect(copy.name).toBe("Laptop (copia)");
+    expect(copy.name).toBe("Bocina (copia)");
     expect(copy.directPriceCents).toBe(700000);
     expect(copy.serialized).toBe(true);
   });
@@ -59,7 +60,17 @@ describe("producto", () => {
   });
 
   it("nombre para mostrar", () => {
-    expect(productDisplayName(product)).toBe("Laptop · HP 240 G8");
+    expect(productDisplayName(product)).toBe("Bocina · Sonora BX-200");
     expect(productDisplayName({ name: "Cable", brand: null, model: null })).toBe("Cable");
+  });
+});
+
+describe("copyName", () => {
+  it("numera las copias para que no se repita el nombre", () => {
+    expect(copyName("Bocina", [])).toBe("Bocina (copia)");
+    expect(copyName("Bocina", ["Bocina (copia)"])).toBe("Bocina (copia 2)");
+    expect(copyName("Bocina (copia)", ["Bocina (copia)", "bocina (copia 2)"])).toBe(
+      "Bocina (copia 3)",
+    );
   });
 });

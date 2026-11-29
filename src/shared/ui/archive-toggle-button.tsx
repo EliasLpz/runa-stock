@@ -26,6 +26,7 @@ export function ArchiveToggleButton({
   description,
   onToggle,
   size = "sm",
+  iconOnly = false,
 }: {
   archived: boolean;
   /** "el producto", "el proveedor"… */
@@ -33,6 +34,8 @@ export function ArchiveToggleButton({
   description: string;
   onToggle: (archive: boolean) => Promise<void>;
   size?: "sm" | "default";
+  /** Sólo el ícono (acciones de una fila de tabla). */
+  iconOnly?: boolean;
 }) {
   const [isSaving, setIsSaving] = useState(false);
 
@@ -50,9 +53,16 @@ export function ArchiveToggleButton({
 
   if (archived) {
     return (
-      <Button size={size} variant="outline" disabled={isSaving} onClick={() => void run(false)}>
+      <Button
+        size={iconOnly ? "icon-sm" : size}
+        variant={iconOnly ? "ghost" : "outline"}
+        disabled={isSaving}
+        onClick={() => void run(false)}
+        aria-label={iconOnly ? "Reactivar" : undefined}
+        title={iconOnly ? "Reactivar" : undefined}
+      >
         {isSaving ? <Loader2 className="animate-spin" /> : <ArchiveRestore />}
-        Reactivar
+        {!iconOnly && "Reactivar"}
       </Button>
     );
   }
@@ -60,9 +70,15 @@ export function ArchiveToggleButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size={size} variant="ghost" disabled={isSaving}>
+        <Button
+          size={iconOnly ? "icon-sm" : size}
+          variant="ghost"
+          disabled={isSaving}
+          aria-label={iconOnly ? "Archivar" : undefined}
+          title={iconOnly ? "Archivar" : undefined}
+        >
           {isSaving ? <Loader2 className="animate-spin" /> : <Archive />}
-          Archivar
+          {!iconOnly && "Archivar"}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

@@ -288,3 +288,13 @@ Venta rápida y menú:
 - [ ] Menú lateral por secciones (Operación, Mercancía, Dinero, Personas, Ajustes, Ayuda,
       Plataforma). Con un rol que no ve módulos de una sección, la sección desaparece con su título.
 - [ ] "Compras" ahora se llama "Órdenes de compra" en el menú y en el título de la pantalla.
+
+Inicio y catálogo:
+
+- [ ] Inicio como dueño en la principal: ventas de hoy y del mes, ganancia neta del mes, lo que te
+      deben los puntos, lo que se está acabando (3 piezas o menos), cotizaciones pendientes,
+      órdenes por recibir y tickets/solicitudes por atender. Cada tarjeta lleva a su pantalla.
+- [ ] Inicio desde un punto (cambia de ubicación arriba): sólo lo de ese punto y su saldo con la
+      bodega. Con rol de ventas no aparece la ganancia.
+- [ ] Catálogo: en cada fila, lápiz (edita sin salir de la tabla, conserva las fotos), duplicar
+      (pregunta y dice el nombre de la copia: "X (copia)", "X (copia 2)") y archivar (pregunta).

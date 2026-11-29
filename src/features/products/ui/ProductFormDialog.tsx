@@ -128,8 +128,12 @@ export function ProductFormDialog({
     setInternalOpen(next);
     onOpenChange?.(next);
   };
-  const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const editing = mode.kind === "edit" ? mode.product : null;
+  // Nace con las fotos del producto: abierto sin `trigger` (montado con `key`) no pasa por
+  // `prepare`, y una edición con la galería vacía borraría las fotos al guardar.
+  const [gallery, setGallery] = useState<GalleryItem[]>(() =>
+    editing ? urlsToGallery(editing.images) : [],
+  );
   const {
     register,
     control,

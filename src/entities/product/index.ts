@@ -11,6 +11,7 @@ export {
 export { useProduct, useProducts } from "./lib/useProducts";
 export {
   BARCODE_PATTERN,
+  copyName,
   duplicateProductInput,
   MAX_BARCODES_PER_PRODUCT,
   MAX_PRODUCT_IMAGES,

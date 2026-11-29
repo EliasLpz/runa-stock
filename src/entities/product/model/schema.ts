@@ -64,12 +64,13 @@ export type ProductInput = z.infer<typeof productInputSchema>;
 export function duplicateProductInput(
   product: Product,
   directPriceCents: number | null,
+  name: string = copyName(product.name, []),
 ): Omit<ProductInput, "publicPrice" | "directPrice"> & {
   publicPriceCents: number | null;
   directPriceCents: number | null;
 } {
   return {
-    name: `${product.name} (copia)`.slice(0, 120),
+    name,
     brand: product.brand ?? "",
     model: product.model ?? "",
     category: product.category ?? "",
@@ -86,4 +87,18 @@ export function duplicateProductInput(
 export function productDisplayName(product: Pick<Product, "name" | "brand" | "model">): string {
   const detail = [product.brand, product.model].filter(Boolean).join(" ");
   return detail ? `${product.name} · ${detail}` : product.name;
+}
+
+/**
+ * Nombre de la copia: "X (copia)", y "X (copia 2)", "X (copia 3)"… si ya existe, para que se
+ * encuentre en la tabla justo después de duplicar (patrón de Runa Forge).
+ */
+export function copyName(name: string, existingNames: string[]): string {
+  const taken = new Set(existingNames.map((value) => value.trim().toLowerCase()));
+  const base = name.replace(/ \(copia(?: \d+)?\)$/, "");
+  for (let index = 1; ; index += 1) {
+    const suffix = index === 1 ? " (copia)" : ` (copia ${index})`;
+    const candidate = `${base.slice(0, 120 - suffix.length)}${suffix}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
 }
