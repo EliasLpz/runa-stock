@@ -130,6 +130,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `open` y sin respuesta ni asignación ligada. Admin o ventas de la principal las contestan o dicen
   que no (`answered`/`declined`, sólo esos campos, mientras sigan abiertas). `fulfilled` y
   `transferId` sólo los pone `/api/transfers` al enviar la asignación que la surte. Sin borrar.
+- **Fase 15** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.featureOverrides` no
+  lo escribe ningún cliente (ni el super admin); lo pone `/api/admin/workspaces/{wid}/features`. Las
+  rutas lo resuelven encima de `appConfig/featureFlags` (D-15.1).
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

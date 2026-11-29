@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseFeatureOverrides } from "@/entities/feature-flags/model/feature-flags";
 import { workspaceThemeSchema } from "./theme";
 
 /**
@@ -27,6 +28,12 @@ export const workspaceSchema = z.object({
   settings: z.record(z.unknown()),
   /** Marca (Fase 13). La pone `POST /api/workspace/theme`; no existe hasta la primera vez. */
   theme: workspaceThemeSchema.optional(),
+  /** Banderas propias (Fase 15, D-15.1). Sólo las escribe el super admin por
+   * `/api/admin/workspaces/{wid}/features`; sin llave = hereda la global. */
+  featureOverrides: z
+    .unknown()
+    .optional()
+    .transform((value) => parseFeatureOverrides(value)),
   createdAt: z.number(),
   /** Último cambio del dueño (nombre, ajustes). Lo que cambia el servidor lleva su propio sello. */
   updatedAt: z.number().optional(),
@@ -77,7 +84,7 @@ export function buildNewWorkspace(input: {
   name: string;
   status: WorkspaceStatus;
   now?: number;
-}): Workspace {
+}): Omit<Workspace, "featureOverrides"> {
   return {
     workspaceId: input.uid,
     ownerId: input.uid,

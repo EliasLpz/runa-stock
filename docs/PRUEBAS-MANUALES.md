@@ -187,3 +187,13 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] "No se surte" con un motivo: queda cerrada y ya no ofrece acciones.
 - [ ] Como operaciones de la principal se ve la bandeja pero sin botones; otro punto no ve las
       solicitudes ajenas.
+
+## Fase 15 · Módulos por bodega
+
+- [ ] En `/admin` → Bodegas → "Módulos" de una bodega: apagar "Ventas". En esa bodega desaparece
+      Ventas de la navegación y el botón de venta rápida; otra bodega sigue igual.
+- [ ] Con Ventas apagada en la bodega, intentar vender (pestaña vieja abierta): el servidor lo
+      rechaza.
+- [ ] Apagar "Tiendas públicas" a la bodega: `/{bodega}` da 404; regresarla a "Como la global" la
+      vuelve a mostrar.
+- [ ] Apagar una bandera global y encenderla sólo para una bodega: esa bodega la ve y las demás no.

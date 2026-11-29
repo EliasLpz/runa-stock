@@ -22,10 +22,11 @@ export async function loadPublicStore(
   await connection();
   const db = getAdminFirestore();
   if (!db) return null;
-  const flags = await getFeatureFlagsOnServer();
-  if (flags && !flags.enableStorefronts) return null;
   const found: PublicStore | null = await resolvePublicStore(db, slug, branchSlug);
   if (!found) return null;
+  // D-15.1: la bandera de la bodega gana sobre la global.
+  const flags = await getFeatureFlagsOnServer(found.featureOverrides);
+  if (flags && !flags.enableStorefronts) return null;
   const { storefront } = found;
   let listings: Listing[] = [];
   if (storefront.isOpen) {

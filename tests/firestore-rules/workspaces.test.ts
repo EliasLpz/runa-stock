@@ -111,6 +111,13 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertFails(
         updateDoc(doc(db, "workspaces/charly"), { theme: { primary: "#ff0000" }, updatedAt: 3 }),
       );
+      // Las banderas por bodega (Fase 15) sólo las pone el super admin por /api.
+      await assertFails(
+        updateDoc(doc(db, "workspaces/charly"), {
+          featureOverrides: { enableSales: true },
+          updatedAt: 4,
+        }),
+      );
     });
 
     it("el dueño de una bodega suspendida la ve pero no la reactiva", async () => {
@@ -140,6 +147,9 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertSucceeds(getDocs(collection(admin, "workspaces")));
       // Aprobar o suspender va por /api: ni el super admin cambia el estado desde el cliente.
       await assertFails(updateDoc(doc(admin, "workspaces/hector"), { status: "suspended" }));
+      await assertFails(
+        updateDoc(doc(admin, "workspaces/hector"), { featureOverrides: { enableSales: false } }),
+      );
     });
   });
 

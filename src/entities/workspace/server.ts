@@ -8,6 +8,12 @@ import {
   type WorkspaceStatusAction,
 } from "./model/schema";
 import { workspaceLabelsSchema, workspaceThemeSchema } from "./model/theme";
+import {
+  parseFeatureOverrides,
+  WORKSPACE_FLAG_KEYS,
+  type FeatureOverrides,
+  type WorkspaceFlagKey,
+} from "@/entities/feature-flags/model/feature-flags";
 
 /**
  * Punto de entrada **sólo de servidor** (FIX-2018): nada de aquí importa el SDK de cliente.
@@ -142,4 +148,41 @@ export async function changeWorkspaceStatus(
   await batch.commit();
 
   return { ok: true, status: next, membersUpdated: memberRefs.length };
+}
+
+// ------------------------------------------------------------------------------ banderas
+
+/** Lo que manda el super admin: `true`/`false` fija, `null` vuelve a heredar la global. */
+export const featureOverridesInputSchema = z
+  .object(
+    Object.fromEntries(
+      WORKSPACE_FLAG_KEYS.map((key) => [key, z.boolean().nullable().optional()]),
+    ) as Record<WorkspaceFlagKey, z.ZodOptional<z.ZodNullable<z.ZodBoolean>>>,
+  )
+  .strict();
+export type FeatureOverridesInput = z.infer<typeof featureOverridesInputSchema>;
+
+/**
+ * Banderas propias de una bodega (Fase 15, D-15.2: sólo el super admin, por su ruta). Mezcla con
+ * lo que ya tenía; `null` borra la llave. `null` si la bodega no existe.
+ */
+export async function setWorkspaceFeatureOverrides(
+  db: Firestore,
+  input: { workspaceId: string; changes: FeatureOverridesInput; actorUid: string; now?: number },
+): Promise<FeatureOverrides | null> {
+  const workspaceRef = db.collection("workspaces").doc(input.workspaceId);
+  const snapshot = await workspaceRef.get();
+  if (!snapshot.exists) return null;
+  const next = parseFeatureOverrides(snapshot.data()?.featureOverrides);
+  for (const key of WORKSPACE_FLAG_KEYS) {
+    const value = input.changes[key];
+    if (value === null) delete next[key];
+    else if (typeof value === "boolean") next[key] = value;
+  }
+  await workspaceRef.update({
+    featureOverrides: next,
+    featureOverridesUpdatedAt: input.now ?? Date.now(),
+    featureOverridesUpdatedBy: input.actorUid,
+  });
+  return next;
 }

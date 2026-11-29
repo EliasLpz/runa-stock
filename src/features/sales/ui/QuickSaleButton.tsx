@@ -2,15 +2,16 @@
 
 import { ShoppingCart } from "lucide-react";
 import { useState } from "react";
-import { useFeatureFlags } from "@/entities/feature-flags";
+import { useCurrentWorkspaceId } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { Button } from "@/shared/ui/button";
 import { QuickSaleDrawer } from "./QuickSaleDrawer";
 
 /** Botón flotante de venta rápida: sólo quien vende en la ubicación activa. */
 export function QuickSaleButton() {
   const access = useSaleAccess();
-  const { flags } = useFeatureFlags();
+  const { flags } = useWorkspaceFeatureFlags(useCurrentWorkspaceId());
   const [open, setOpen] = useState(false);
   if (!access.canSell || !flags.enableSales) return null;
   return (

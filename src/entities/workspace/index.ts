@@ -8,6 +8,7 @@ export {
 } from "./api/workspace";
 export { useAllWorkspaces } from "./lib/useAllWorkspaces";
 export { useWorkspace } from "./lib/useWorkspace";
+export { useWorkspaceFeatureFlags } from "./lib/useWorkspaceFeatureFlags";
 export {
   buildNewWorkspace,
   initialWorkspaceStatus,

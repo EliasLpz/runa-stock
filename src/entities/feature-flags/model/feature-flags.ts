@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 /**
- * Banderas globales de `appConfig/featureFlags` (las edita el super admin desde `/admin`). Los
- * overrides por bodega (`featureOverrides`) llegan en la Fase 15.
+ * Banderas globales de `appConfig/featureFlags` (las edita el super admin desde `/admin`). Cada
+ * bodega puede tener las suyas en `workspaces/{wid}.featureOverrides` (Fase 15, D-15.1): lo que la
+ * bodega diga gana; lo que no diga, hereda la global.
  *
  * - `requireWorkspaceApproval` (D-9): una bodega nueva nace `pending` hasta que el super admin la
  *   aprueba. `firestore.rules` lee este mismo campo al validar el alta.
@@ -85,4 +86,61 @@ export function parseFeatureFlags(data: Record<string, unknown> | undefined): Fe
     if (typeof data?.[key] === "boolean") flags[key] = data[key] as boolean;
   }
   return flags;
+}
+
+// ------------------------------------------------------------------------------ por bodega
+
+/** Las que se pueden ajustar por bodega: todas menos la aprobación de bodegas nuevas, que es de
+ * la plataforma (decide cómo nace una bodega que todavía no existe). */
+export const WORKSPACE_FLAG_KEYS = FEATURE_FLAG_KEYS.filter(
+  (key): key is Exclude<FeatureFlagKey, "requireWorkspaceApproval"> =>
+    key !== "requireWorkspaceApproval",
+);
+export type WorkspaceFlagKey = (typeof WORKSPACE_FLAG_KEYS)[number];
+
+/** `true`/`false` fija la bandera para esa bodega; sin la llave, hereda la global. */
+export type FeatureOverrides = Partial<Record<WorkspaceFlagKey, boolean>>;
+
+export const featureOverridesSchema = z
+  .object(
+    Object.fromEntries(WORKSPACE_FLAG_KEYS.map((key) => [key, z.boolean().optional()])) as Record<
+      WorkspaceFlagKey,
+      z.ZodOptional<z.ZodBoolean>
+    >,
+  )
+  .strict();
+
+function isWorkspaceFlagKey(key: string): key is WorkspaceFlagKey {
+  return (WORKSPACE_FLAG_KEYS as readonly string[]).includes(key);
+}
+
+/** Lee `featureOverrides` crudo: sólo llaves conocidas con booleano; lo demás se ignora. */
+export function parseFeatureOverrides(data: unknown): FeatureOverrides {
+  const overrides: FeatureOverrides = {};
+  if (!data || typeof data !== "object") return overrides;
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (isWorkspaceFlagKey(key) && typeof value === "boolean") overrides[key] = value;
+  }
+  return overrides;
+}
+
+/** D-15.1: `featureOverrides[key] ?? appConfig.featureFlags[key]`. */
+export function resolveFeatureFlags(
+  global: FeatureFlags,
+  overrides: FeatureOverrides | null | undefined,
+): FeatureFlags {
+  const flags = { ...global };
+  for (const key of WORKSPACE_FLAG_KEYS) {
+    const value = overrides?.[key];
+    if (typeof value === "boolean") flags[key] = value;
+  }
+  return flags;
+}
+
+export type FlagSource = "inherited" | "on" | "off";
+
+/** Cómo está una bandera en una bodega, para el panel del super admin. */
+export function overrideState(overrides: FeatureOverrides, key: WorkspaceFlagKey): FlagSource {
+  const value = overrides[key];
+  return value === undefined ? "inherited" : value ? "on" : "off";
 }

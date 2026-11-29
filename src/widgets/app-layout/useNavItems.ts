@@ -1,12 +1,11 @@
 "use client";
 
 import { isPending, useBranchRequests } from "@/entities/branch-request";
-import { useFeatureFlags } from "@/entities/feature-flags";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
 import { canSeeModule } from "@/entities/team";
 import { isPlatformAdmin, useUserProfile } from "@/entities/user";
-import { branchLabels, useWorkspace } from "@/entities/workspace";
+import { branchLabels, useWorkspace, useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { NAV_ITEMS } from "./nav-items";
 
 /** Navegación visible: módulos permitidos en la ubicación activa y con su bandera encendida, más
@@ -16,9 +15,9 @@ export function useNavItems() {
   const uid = useCurrentUserId();
   const { profile } = useUserProfile(uid);
   const { locationId, role } = useActiveLocation();
-  const { flags } = useFeatureFlags();
   const workspaceId = useCurrentWorkspaceId();
   const { workspace } = useWorkspace(workspaceId);
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
   const admin = isPlatformAdmin(profile);
   const branchesLabel = branchLabels(workspace?.settings).plural;
   const inbox =

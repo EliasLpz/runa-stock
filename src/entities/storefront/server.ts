@@ -2,6 +2,10 @@ import "server-only";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { InventoryError, num, productLabel, text, type Actor } from "@/entities/inventory/server";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import {
+  parseFeatureOverrides,
+  type FeatureOverrides,
+} from "@/entities/feature-flags/model/feature-flags";
 import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
   isListed,
@@ -179,6 +183,8 @@ export type PublicStore = {
   locationName: string;
   /** Marca de la bodega (D-13.5): los puntos la heredan. */
   theme: WorkspaceTheme;
+  /** Banderas propias de la bodega (D-15.1), para apagar su tienda aunque la global siga. */
+  featureOverrides: FeatureOverrides;
 };
 
 /**
@@ -224,6 +230,7 @@ export async function resolvePublicStore(
     businessName: text(workspace.name) ?? "Tienda",
     locationName,
     theme: parseTheme(workspace.theme),
+    featureOverrides: parseFeatureOverrides(workspace.featureOverrides),
   };
 }
 

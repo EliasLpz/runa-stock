@@ -5,6 +5,17 @@ export {
   FEATURE_FLAG_KEYS,
   FEATURE_FLAG_META,
   featureFlagsSchema,
+  featureOverridesSchema,
+  overrideState,
   parseFeatureFlags,
+  parseFeatureOverrides,
+  resolveFeatureFlags,
+  WORKSPACE_FLAG_KEYS,
 } from "./model/feature-flags";
-export type { FeatureFlagKey, FeatureFlags } from "./model/feature-flags";
+export type {
+  FeatureFlagKey,
+  FeatureFlags,
+  FeatureOverrides,
+  FlagSource,
+  WorkspaceFlagKey,
+} from "./model/feature-flags";

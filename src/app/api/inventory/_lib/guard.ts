@@ -25,8 +25,9 @@ export type InventoryContext = {
 
 /**
  * Guardia común de las rutas de compras, inventario y asignaciones: sesión válida, bandera (por
- * omisión `enablePurchaseOrders`; `null` para el inventario, que no se apaga), bodega activa y rol
- * en la bodega principal dentro de `roles` (o lo que diga `authorize`).
+ * omisión `enablePurchaseOrders`; `null` para el inventario, que no se apaga) resuelta con los
+ * overrides de la bodega (Fase 15), bodega activa y rol en la bodega principal dentro de `roles`
+ * (o lo que diga `authorize`).
  */
 export async function guardInventory(
   request: Request,
@@ -42,8 +43,6 @@ export async function guardInventory(
   const auth = await authorizeRequest(request);
   if (!auth.ok) return auth;
   const flag = options.flag === undefined ? "enablePurchaseOrders" : options.flag;
-  const disabled = flag ? await assertFeatureEnabled(flag) : null;
-  if (disabled) return { ok: false, response: disabled };
   const db = getAdminFirestore();
   if (!db) {
     return {
@@ -58,6 +57,9 @@ export async function guardInventory(
       response: NextResponse.json({ error: "La bodega no existe" }, { status: 404 }),
     };
   }
+  // D-15.1: la bandera de esta bodega gana sobre la global (404, como si la ruta no existiera).
+  const disabled = flag ? await assertFeatureEnabled(flag, actor.workspace.featureOverrides) : null;
+  if (disabled) return { ok: false, response: disabled };
   const role = roleAtLocation(actor, "main");
   const allowed = options.authorize
     ? await options.authorize(actor, db)

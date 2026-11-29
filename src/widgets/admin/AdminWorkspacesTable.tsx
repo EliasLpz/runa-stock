@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { WorkspaceStatusActions } from "@/features/admin";
+import { WorkspaceFlagsDialog } from "@/features/feature-flags";
 import {
   useAllWorkspaces,
   WORKSPACE_STATUS_LABELS,
@@ -105,7 +106,10 @@ export function AdminWorkspacesTable() {
                     {dateFormatter.format(workspace.createdAt)}
                   </TableCell>
                   <TableCell>
-                    <WorkspaceStatusActions workspace={workspace} />
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <WorkspaceFlagsDialog workspace={workspace} />
+                      <WorkspaceStatusActions workspace={workspace} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

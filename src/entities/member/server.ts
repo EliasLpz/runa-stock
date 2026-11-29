@@ -1,5 +1,9 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import {
+  parseFeatureOverrides,
+  type FeatureOverrides,
+} from "@/entities/feature-flags/model/feature-flags";
 import { MAIN_LOCATION_ID, type LocationAccess, type LocationRole } from "@/entities/location";
 
 /** Punto de entrada **sólo de servidor** (FIX-2018). */
@@ -12,7 +16,14 @@ export type WorkspaceActor = {
   /** Acceso efectivo por ubicación. El dueño y el super admin no lo usan: son admin en todo. */
   access: LocationAccess;
   suspendedLocations: string[];
-  workspace: { status: string; name: string; username: string; ownerId: string };
+  workspace: {
+    status: string;
+    name: string;
+    username: string;
+    ownerId: string;
+    /** Banderas propias de la bodega (Fase 15); las rutas las resuelven sobre la global. */
+    featureOverrides: FeatureOverrides;
+  };
 };
 
 /**
@@ -33,6 +44,7 @@ export async function loadWorkspaceActor(
     name: String(data.name ?? ""),
     username: String(data.username ?? ""),
     ownerId: String(data.ownerId ?? workspaceId),
+    featureOverrides: parseFeatureOverrides(data.featureOverrides),
   };
 
   const isOwner = user.uid === workspaceId;
