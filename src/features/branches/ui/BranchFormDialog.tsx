@@ -116,7 +116,7 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="branch-payment">Cómo te paga</Label>
+            <Label htmlFor="branch-payment">Forma de pago por defecto</Label>
             <Controller
               control={control}
               name="defaultPaymentMode"

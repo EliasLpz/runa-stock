@@ -377,11 +377,19 @@ export function InventoryPanel() {
           {!isLoading && rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center">
               <Warehouse className="size-6 text-muted-foreground" aria-hidden />
-              <p className="text-sm text-muted-foreground">
-                {data.stock.some((entry) => entry.qty > 0)
-                  ? "Nada coincide con los filtros."
-                  : "Todavía no hay inventario: llega al recibir una orden de compra."}
-              </p>
+              {data.stock.some((entry) => entry.qty > 0) ? (
+                <p className="text-sm text-muted-foreground">Nada coincide con los filtros.</p>
+              ) : (
+                <>
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    Todavía no hay inventario. Lo que das de alta en el catálogo entra aquí al
+                    recibir una orden de compra; desde aquí lo vendes o lo asignas a un punto.
+                  </p>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/${slug}/compras`}>Ir a órdenes de compra</Link>
+                  </Button>
+                </>
+              )}
             </div>
           )}
           {rows.length > 0 && (
