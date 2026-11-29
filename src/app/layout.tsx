@@ -45,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       // `next-themes` muta la clase de <html> antes de que React hidrate.
       suppressHydrationWarning
     >
-      <body className="bg-background text-foreground flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col bg-background text-foreground">
         <ThemeProvider>
           <QueryProvider>{children}</QueryProvider>
           <Toaster />

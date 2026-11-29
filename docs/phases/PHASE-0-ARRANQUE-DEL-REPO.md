@@ -138,8 +138,9 @@ Desvíos respecto a la lista blanca, todos para respetar FSD o el alcance:
   `setSessionContext`, que sólo servía a Sentry.
 - **`format.ts`** conserva `formatCurrency`/`formatPercent`; `formatGrams`/`formatHours` (3D) se
   quitaron.
-- **Prettier sin `prettier-plugin-tailwindcss`**: Runa lo usa, pero no está en la D-10. Si Elias lo
-  autoriza, se instala y se agrega a `.prettierrc.json` (reordena clases de Tailwind).
+- **`prettier-plugin-tailwindcss` 0.8.1**: no estaba en la D-10; Elias lo autorizó el 29-nov-2026
+  junto con cualquier herramienta de Runa Forge que mejore el proyecto. Reordena las clases de
+  Tailwind al formatear.
 - **Theming** con `next-themes` (como pide la fase) en lugar del script anti-FOUC propio de Runa.
   Primario teal (`#0f766e` / `#14b8a6`) para distinguir la marca; cada bodega lo cambia en la
   Fase 13.

@@ -11,13 +11,13 @@ export default function Home() {
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-lg font-mono text-lg font-semibold"
+          className="grid size-10 place-items-center rounded-lg bg-primary font-mono text-lg font-semibold text-primary-foreground"
         >
           RS
         </span>
         <h1 className="text-3xl font-semibold tracking-tight">Runa Stock</h1>
       </div>
-      <p className="text-muted-foreground max-w-md text-balance">
+      <p className="max-w-md text-balance text-muted-foreground">
         Inventario para bodegas y sus puntos de venta: compras, asignaciones, ventas y cuenta
         corriente.
       </p>
