@@ -3,10 +3,17 @@ import { formatCents } from "@/shared/lib/format";
 
 /** Texto de la nota para mandarla por WhatsApp (sin correo, §4.6). */
 export function saleNoteText(sale: Sale, business: string): string {
-  const lines = sale.lines.map(
-    (line) =>
-      `${line.qty} × ${line.productName}${line.serials.length ? ` (${line.serials.join(", ")})` : ""} · ${formatCents(line.qty * line.unitPriceCents)}`,
-  );
+  const lines = [
+    ...sale.lines.map(
+      (line) =>
+        `${line.qty} × ${line.productName}${line.serials.length ? ` (${line.serials.join(", ")})` : ""} · ${formatCents(line.qty * line.unitPriceCents)}`,
+    ),
+    ...sale.extraLines.map(
+      (line) =>
+        `${line.qty} × ${line.description} · ${formatCents(line.qty * line.unitPriceCents)}`,
+    ),
+    sale.discountCents > 0 ? `Descuento −${formatCents(sale.discountCents)}` : null,
+  ];
   const balance = saleBalanceCents(sale);
   return [
     `Nota ${sale.folio} · ${business}`,

@@ -3,7 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { saleBalanceCents, type PaymentMethod, type Sale } from "@/entities/sale";
+import { MethodSelect, saleBalanceCents, type PaymentMethod, type Sale } from "@/entities/sale";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -20,7 +20,6 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { addSalePayment, cancelSale } from "../api/sales";
-import { MethodSelect } from "./SaleFields";
 
 /** Cancelar (D-7.6): pide motivo; las piezas regresan y se revierte la consignación. */
 export function CancelSaleDialog({

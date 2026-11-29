@@ -3,7 +3,8 @@
 import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { changeCents, type PaymentMethod } from "@/entities/sale";
+import { CustomerSelect } from "@/entities/customer";
+import { changeCents, MethodSelect, type PaymentMethod } from "@/entities/sale";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -22,7 +23,6 @@ import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
 import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
 import { CartEditor } from "./CartEditor";
-import { CustomerSelect, MethodSelect } from "./SaleFields";
 
 /**
  * Venta rápida (D-7.3): cajón de mostrador con escáner. "Cobrado" es el total; "Paga con" sólo

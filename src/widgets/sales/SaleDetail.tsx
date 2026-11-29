@@ -69,6 +69,14 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
             {sale.locationName} · {SALE_ORIGIN_LABELS[sale.origin]} ·{" "}
             <span className="text-foreground">{sale.customerName ?? "Mostrador"}</span>
           </p>
+          {sale.origin === "quotation" && sale.originId && (
+            <Link
+              href={`${backHref.replace(/\/ventas$/, "/cotizaciones")}/${sale.originId}`}
+              className="text-sm text-primary-text underline-offset-4 hover:underline"
+            >
+              Ver la cotización
+            </Link>
+          )}
         </div>
         <Badge variant={sale.status === "cancelled" ? "outline" : "secondary"}>
           {sale.status === "cancelled"
@@ -122,8 +130,30 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
             </div>
           </li>
         ))}
+        {sale.extraLines.map((line) => (
+          <li
+            key={line.lineId}
+            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3"
+          >
+            <span className="min-w-0 font-medium text-foreground">{line.description}</span>
+            <div className="flex flex-col items-end">
+              <span className="font-mono text-foreground">
+                {line.qty} × {formatCents(line.unitPriceCents)}
+              </span>
+              <span className="font-mono text-sm text-muted-foreground">
+                {formatCents(line.qty * line.unitPriceCents)}
+              </span>
+            </div>
+          </li>
+        ))}
       </ul>
       <div className="flex flex-col items-end gap-1 text-sm text-muted-foreground">
+        {sale.discountCents > 0 && (
+          <span>
+            Descuento{sale.discountReason ? ` (${sale.discountReason})` : ""}{" "}
+            <span className="font-mono text-foreground">−{formatCents(sale.discountCents)}</span>
+          </span>
+        )}
         <span>
           Total{" "}
           <span className="font-mono text-lg text-foreground">{formatCents(sale.totalCents)}</span>

@@ -1,13 +1,12 @@
 "use client";
 
-import type { Customer } from "@/entities/customer";
-import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type PaymentMethod } from "@/entities/sale";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import type { Customer } from "../model/schema";
 
 const NO_CUSTOMER = "__none__";
 
-/** Cliente de la venta (de esa ubicación). `allowNone` para la venta rápida (opcional). */
+/** Cliente de una venta o cotización (de esa ubicación). `allowNone`: mostrador (opcional). */
 export function CustomerSelect({
   customers,
   value,
@@ -36,34 +35,6 @@ export function CustomerSelect({
           {customers.map((customer) => (
             <SelectItem key={customer.id} value={customer.id}>
               {customer.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-export function MethodSelect({
-  value,
-  onChange,
-  id = "sale-method",
-}: {
-  value: PaymentMethod;
-  onChange: (method: PaymentMethod) => void;
-  id?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Método</Label>
-      <Select value={value} onValueChange={(next) => onChange(next as PaymentMethod)}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {PAYMENT_METHODS.map((method) => (
-            <SelectItem key={method} value={method}>
-              {PAYMENT_METHOD_LABELS[method]}
             </SelectItem>
           ))}
         </SelectContent>

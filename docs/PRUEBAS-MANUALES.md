@@ -94,6 +94,19 @@ el debug token en `.env.local` para `npm run dev`.
 - [ ] Descargar la nota PDF y mandarla por WhatsApp al teléfono del cliente.
 - [ ] Sin conexión: el botón de cobrar se deshabilita.
 
+## Fase 8 · Cotizaciones
+
+- [ ] Nueva cotización con cliente, dos productos (uno por serie), un concepto libre y descuento
+      con motivo: guardar borrador, editarlo y emitirlo.
+- [ ] Emitida ya no se edita; descargar el PDF (agrupado por condición) y mandarla por WhatsApp.
+- [ ] Registrar un anticipo y aprobar: pide las series; si no alcanzan las piezas por cantidad,
+      avisa y deja aprobar; se abre la venta con el anticipo y el inventario queda en negativo.
+- [ ] Abonar el resto desde la cotización y desde la venta: ambas muestran lo mismo; "Por cobrar"
+      de la lista baja.
+- [ ] Cancelar esa venta: la cotización vuelve a "Emitida". Rechazarla y descongelarla como admin;
+      como ventas no aparece "Descongelar".
+- [ ] En un punto: sólo ve sus cotizaciones; operaciones no ve "Cotizaciones".
+
 ## Fase 9 · Cuenta corriente y reportes
 
 - [ ] Asignar a crédito a un punto: en "Cuentas" aparece debiendo el precio a punto; devolver

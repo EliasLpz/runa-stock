@@ -4,7 +4,8 @@ import { Loader2, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PaymentMethod } from "@/entities/sale";
+import { CustomerSelect } from "@/entities/customer";
+import { MethodSelect, type PaymentMethod } from "@/entities/sale";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -16,7 +17,6 @@ import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
 import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
 import { CartEditor } from "./CartEditor";
-import { CustomerSelect, MethodSelect } from "./SaleFields";
 
 /**
  * Venta normal (Fase 7): con cliente, varias líneas, nota y pago parcial; lo que no se cobra queda

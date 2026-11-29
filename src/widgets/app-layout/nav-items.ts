@@ -3,6 +3,7 @@ import {
   ChartColumn,
   ClipboardList,
   Contact,
+  FileText,
   House,
   Package,
   PackageOpen,
@@ -47,6 +48,14 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/ventas",
     module: "sales",
     flag: "enableSales",
+  },
+  {
+    key: "cotizaciones",
+    label: "Cotizaciones",
+    icon: FileText,
+    path: "/cotizaciones",
+    module: "quotations",
+    flag: "enableQuotations",
   },
   {
     key: "existencias",

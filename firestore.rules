@@ -447,6 +447,16 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 8. Cotizaciones: las lee quien cotiza en su ubicación (admin o ventas) y el admin de
+      // la principal. Las escribe sólo `/api/quotations/*`: el borrador se edita ahí y lo emitido,
+      // aprobado o rechazado queda congelado (D-8.1, D-8.6).
+      match /quotations/{quotationId} {
+        allow read: if isPlatformAdmin()
+          || isMainAdmin(wid)
+          || canSellAt(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
       // Cuenta corriente (Fase 9, §9.2): la ve admin y ventas de la principal y el admin del punto
       // dueño. Libro inmutable y saldo denormalizado: sólo los escribe el servidor.
       function canReadLedger(wid, branchId) {

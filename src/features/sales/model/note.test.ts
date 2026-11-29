@@ -10,6 +10,8 @@ const sale = {
     { lineId: "a", productName: "Cable", qty: 2, unitPriceCents: 35000, serials: [] },
     { lineId: "b", productName: "Laptop", qty: 1, unitPriceCents: 900000, serials: ["5CD1"] },
   ],
+  extraLines: [],
+  discountCents: 0,
   totalCents: 970000,
   paidCents: 500000,
 } as unknown as Sale;

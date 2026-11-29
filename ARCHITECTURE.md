@@ -108,6 +108,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 7** (`tests/firestore-rules/sales.test.ts`): `sales` las lee quien vende en su
   `locationId` (admin o ventas) y el admin de la principal; `saleCosts` (costo de lo vendido) sólo
   el admin de la principal. Todo `write: false`: lo escribe `/api/sales/*` en transacción.
+- **Fase 8** (`tests/firestore-rules/quotations.test.ts`): `quotations` las lee quien cotiza en su
+  `locationId` (admin o ventas) y el admin de la principal. `write: false`, también el borrador:
+  lo escribe `/api/quotations/*` en transacción (D-8.6).
 - **Fase 9** (`tests/firestore-rules/ledger.test.ts`): `branchLedger` y `branchBalances` los lee
   el admin o ventas de la principal y el admin del punto dueño (`canReadLedger`). Todo
   `write: false`: lo escriben `/api/ledger/*`, `/api/transfers/*` y `/api/sales/*` en transacción.

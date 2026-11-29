@@ -1,5 +1,5 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
 import {
   isStockLocation,
   SOLD_LOCATION_ID,
@@ -36,8 +36,10 @@ import {
   saleTotalCents,
   type PaymentMethod,
   type SaleConsumption,
+  type SaleExtraLine,
   type SaleInput,
   type SaleLine,
+  type SalePayment,
   type SaleStatus,
 } from "./model/schema";
 
@@ -54,6 +56,7 @@ function saleRefs(db: Firestore, workspaceId: string) {
     pricing: (id: string) => root.collection("productPricing").doc(id),
     transfer: (id: string) => root.collection("transfers").doc(id),
     transfers: () => root.collection("transfers"),
+    quotation: (id: string) => root.collection("quotations").doc(id),
   };
 }
 
@@ -87,6 +90,24 @@ type SaleCostLine = { lineId: string; productId: string; costCents: number; port
 export type CreateSaleInput = Actor & { workspaceId: string; sale: SaleInput };
 
 /**
+ * Lo que agrega una cotización al volverse venta (Fase 8): conceptos libres, descuento, sus
+ * anticipos y su propio documento, que se lee y se escribe dentro de la misma transacción. Si no
+ * alcanza el stock por cantidad, avisa y deja el inventario en negativo (D-8.3).
+ */
+export type SaleFromQuotation = {
+  quotationId: string;
+  extraLines: SaleExtraLine[];
+  discountCents: number;
+  discountReason: string | null;
+  payments: SalePayment[];
+  read: (transaction: Transaction) => Promise<void>;
+  write: (transaction: Transaction, sale: { saleId: string; folio: string; now: number }) => void;
+};
+
+export const shortageWarning = (name: string, missing: number) =>
+  `Faltaban ${pieces(missing)} de “${name}”: el inventario de aquí quedó en negativo.`;
+
+/**
  * Vende (D-7.1 a D-7.5): descuenta de la ubicación activa (stock, unidades `sold`, capas de costo
  * consumidas FIFO) y deja un movimiento `sale` por línea. En un punto, cada pieza se ata a la
  * asignación de donde salió (series por su `transferId`, piezas por cantidad FIFO) y lo que vino en
@@ -96,6 +117,7 @@ export type CreateSaleInput = Actor & { workspaceId: string; sale: SaleInput };
 export async function createSale(
   db: Firestore,
   input: CreateSaleInput,
+  quotation?: SaleFromQuotation,
 ): Promise<{ saleId: string; folio: string; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const s = saleRefs(db, input.workspaceId);
@@ -117,8 +139,17 @@ export async function createSale(
   if (new Set(allUnitIds).size !== allUnitIds.length) {
     throw new InventoryError(400, "Una serie aparece en dos líneas");
   }
-  const totalCents = saleTotalCents(sale.lines);
-  if (sale.paidCents > totalCents) {
+  const extraLines = quotation?.extraLines ?? [];
+  const discountCents = quotation?.discountCents ?? 0;
+  const totalCents = saleTotalCents([...sale.lines, ...extraLines]) - discountCents;
+  const payments: SalePayment[] = quotation
+    ? quotation.payments
+    : sale.paidCents > 0
+      ? [{ at: 0, amountCents: sale.paidCents, method: sale.method, byName: input.actorName }]
+      : [];
+  const paidCents = payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+  if (totalCents < 0) throw new InventoryError(400, "El descuento no puede pasar del total");
+  if (paidCents > totalCents) {
     throw new InventoryError(400, "Lo cobrado no puede pasar del total");
   }
 
@@ -142,6 +173,7 @@ export async function createSale(
   return db.runTransaction(async (transaction) => {
     // --- lecturas
     const counter = await transaction.get(s.counter());
+    if (quotation) await quotation.read(transaction);
     let locationName = "Bodega principal";
     if (atBranch) {
       const branchSnapshot = await transaction.get(r.branch(locationId));
@@ -239,8 +271,15 @@ export async function createSale(
         }
         return serial;
       });
+      let short = 0;
       if (!serialized) {
-        assertAvailable(stock, stockKeyOf(line.productId, line.condition), line.qty, product);
+        const key = stockKeyOf(line.productId, line.condition);
+        if (quotation) {
+          short = Math.max(0, line.qty - Math.max(0, stock.qty(key)));
+          if (short > 0) warnings.push(shortageWarning(name, short));
+        } else {
+          assertAvailable(stock, key, line.qty, product);
+        }
       }
 
       // Costo: lo de la serie o FIFO de capas.
@@ -258,8 +297,11 @@ export async function createSale(
         );
         portions = taken.portions;
         costCents = portions.reduce((sum, portion) => sum + portion.costCents, 0);
-        if (taken.covered < line.qty) warnings.push(MISSING_LAYER_WARNING);
-        if (portions.some((portion) => book.isPending(portion.layerId))) pendingCost = true;
+        if (taken.covered < line.qty - short) warnings.push(MISSING_LAYER_WARNING);
+        // Lo que faltó no tiene costo todavía: la utilidad queda provisional.
+        if (short > 0 || portions.some((portion) => book.isPending(portion.layerId))) {
+          pendingCost = true;
+        }
       }
       costLines.push({ lineId, productId: line.productId, costCents, portions });
 
@@ -322,7 +364,7 @@ export async function createSale(
           }
           uncovered = left;
         }
-        if (uncovered > 0) warnings.push(NO_TRANSFER_WARNING);
+        if (uncovered > short) warnings.push(NO_TRANSFER_WARNING);
       }
 
       const refPriceCents = atBranch
@@ -451,19 +493,19 @@ export async function createSale(
       folio,
       locationId,
       locationName,
-      origin: sale.origin,
-      originId: null,
+      origin: quotation ? "quotation" : sale.origin,
+      originId: quotation?.quotationId ?? null,
       status: "completed",
       customerId: sale.customerId,
       customerName: customer ? (text(customer.name) ?? null) : null,
       customerPhone: customer ? (text(customer.phone) ?? null) : null,
       lines,
+      extraLines,
+      discountCents,
+      discountReason: quotation?.discountReason ?? null,
       totalCents,
-      paidCents: sale.paidCents,
-      payments:
-        sale.paidCents > 0
-          ? [{ at: now, amountCents: sale.paidCents, method: sale.method, byName: input.actorName }]
-          : [],
+      paidCents,
+      payments: payments.map((payment) => ({ ...payment, at: payment.at || now })),
       notes: sale.notes,
       soldBy: input.actorUid,
       soldByName: input.actorName,
@@ -474,8 +516,15 @@ export async function createSale(
       cancelReason: null,
       updatedAt: now,
     });
+    quotation?.write(transaction, { saleId, folio, now });
     return { saleId, folio, warnings: [...new Set(warnings)] };
   });
+}
+
+/** La cotización de la que salió una venta, si salió de una. */
+function quotationOf(sale: Data, s: ReturnType<typeof saleRefs>) {
+  const id = sale.origin === "quotation" ? text(sale.originId) : null;
+  return id ? s.quotation(id) : null;
 }
 
 // ------------------------------------------------------------------------------ cancelar
@@ -526,6 +575,8 @@ export async function cancelSale(
       ...new Set(lines.flatMap((line) => line.consumption.map((entry) => entry.transferId))),
     ];
     const transfers = await readMany(transaction, transferIds, s.transfer);
+    const quotationRef = quotationOf(sale, s);
+    const quotationSnapshot = quotationRef ? await transaction.get(quotationRef) : null;
 
     // --- escrituras
     const now = Date.now();
@@ -617,6 +668,17 @@ export async function cancelSale(
     if (costSnapshot.exists) {
       transaction.update(s.saleCost(input.saleId), { cancelledAt: now });
     }
+    // La cotización vuelve a "emitida" con sus anticipos: se puede volver a aprobar o rechazar.
+    if (quotationRef && quotationSnapshot?.data()?.saleId === input.saleId) {
+      transaction.update(quotationRef, {
+        status: "sent",
+        saleId: null,
+        saleFolio: null,
+        approvedAt: null,
+        approvedByName: null,
+        updatedAt: now,
+      });
+    }
     transaction.update(s.sale(input.saleId), {
       status: "cancelled",
       cancelledAt: now,
@@ -649,6 +711,8 @@ export async function addSalePayment(
     const sale = snapshot.data();
     if (!snapshot.exists || !sale) throw new InventoryError(404, "La venta no existe");
     if (sale.status !== "completed") throw new InventoryError(409, "La venta está cancelada");
+    const quotationRef = quotationOf(sale, s);
+    const quotationSnapshot = quotationRef ? await transaction.get(quotationRef) : null;
     const balance = num(sale.totalCents) - num(sale.paidCents);
     if (input.amountCents < 1 || input.amountCents > balance) {
       throw new InventoryError(409, "El abono no puede pasar de lo que falta por cobrar", {
@@ -657,14 +721,26 @@ export async function addSalePayment(
     }
     const now = Date.now();
     const paidCents = num(sale.paidCents) + input.amountCents;
+    const payment = {
+      at: now,
+      amountCents: input.amountCents,
+      method: input.method,
+      byName: input.actorName,
+    };
     transaction.update(s.sale(input.saleId), {
       paidCents,
-      payments: [
-        ...(Array.isArray(sale.payments) ? sale.payments : []),
-        { at: now, amountCents: input.amountCents, method: input.method, byName: input.actorName },
-      ],
+      payments: [...(Array.isArray(sale.payments) ? sale.payments : []), payment],
       updatedAt: now,
     });
+    // Venta de una cotización: el abono también se ve en la cotización.
+    const quotation = quotationSnapshot?.data();
+    if (quotationRef && quotation?.saleId === input.saleId) {
+      transaction.update(quotationRef, {
+        paidCents: num(quotation.paidCents) + input.amountCents,
+        payments: [...(Array.isArray(quotation.payments) ? quotation.payments : []), payment],
+        updatedAt: now,
+      });
+    }
     return { paidCents };
   });
 }

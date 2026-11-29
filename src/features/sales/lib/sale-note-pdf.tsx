@@ -72,8 +72,24 @@ function SaleNoteDocument({ sale, business }: { sale: Sale; business: string }) 
               </Text>
             </View>
           ))}
+          {sale.extraLines.map((line) => (
+            <View key={line.lineId} style={styles.row} wrap={false}>
+              <Text style={styles.product}>{line.description}</Text>
+              <Text style={[styles.qty, styles.mono]}>{line.qty}</Text>
+              <Text style={[styles.price, styles.mono]}>{formatCents(line.unitPriceCents)}</Text>
+              <Text style={[styles.subtotal, styles.mono]}>
+                {formatCents(line.qty * line.unitPriceCents)}
+              </Text>
+            </View>
+          ))}
         </View>
         <View style={styles.totals}>
+          {sale.discountCents > 0 ? (
+            <Text style={styles.muted}>
+              Descuento{sale.discountReason ? ` (${sale.discountReason})` : ""} −
+              {formatCents(sale.discountCents)}
+            </Text>
+          ) : null}
           <Text style={styles.total}>Total {formatCents(sale.totalCents)}</Text>
           {sale.payments.map((payment, index) => (
             <Text key={index} style={styles.muted}>

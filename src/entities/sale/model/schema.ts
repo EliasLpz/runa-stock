@@ -62,6 +62,15 @@ export const saleLineSchema = z.object({
 });
 export type SaleLine = z.infer<typeof saleLineSchema>;
 
+/** Concepto libre (de una cotización): no mueve inventario ni tiene costo. */
+export const saleExtraLineSchema = z.object({
+  lineId: z.string(),
+  description: z.string(),
+  qty: z.number().int(),
+  unitPriceCents: z.number().int(),
+});
+export type SaleExtraLine = z.infer<typeof saleExtraLineSchema>;
+
 export const salePaymentSchema = z.object({
   at: z.number(),
   amountCents: z.number().int(),
@@ -82,6 +91,10 @@ export const saleSchema = z.object({
   customerName: z.string().nullable(),
   customerPhone: z.string().nullable(),
   lines: z.array(saleLineSchema),
+  /** Conceptos libres y descuento: sólo las ventas que vienen de una cotización (Fase 8). */
+  extraLines: z.array(saleExtraLineSchema).default([]),
+  discountCents: z.number().int().default(0),
+  discountReason: z.string().nullable().default(null),
   totalCents: z.number().int(),
   paidCents: z.number().int(),
   payments: z.array(salePaymentSchema),
