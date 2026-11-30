@@ -229,8 +229,15 @@ Nunca se registran payloads con datos de clientes de una bodega.
 Resend por su API REST con `fetch` (`shared/api/email/server.ts`, sin SDK). `RESEND_API_KEY` es un
 secreto de App Hosting; sin ella no se envía nada y la operación sigue. Remitente
 `stock@runaforge.app` con nombre "{Bodega} vía Runa Stock" y `Reply-To` de quien actúa.
-`sendWorkspaceEmail` lleva la cuenta diaria por bodega (`emailUsage`), aplica el tope opcional `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (sin definir = sin tope; el Free de Resend se comparte con Runa Forge) y deja bitácora en `workspaces/{wid}/emailLog`. Correos hoy: invitación al equipo y
-bodega aprobada. Plantillas en `shared/api/email/layout.ts` (HTML de tablas, sin `react-email`).
+`sendWorkspaceEmail` lleva la cuenta diaria por bodega (`emailUsage`), aplica el tope opcional `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (sin definir = sin tope; el Free de Resend se comparte con Runa Forge) y deja bitácora en `workspaces/{wid}/emailLog`. Correos hoy: invitación al equipo,
+bodega aprobada y, si quien pide en la tienda deja su correo (`tickets.customerEmail`, opcional),
+pedido recibido, listo y cancelado (`entities/ticket/api/customer-email.server.ts`). Esos tres salen
+de `/api/push/notify` (eventos `ticket` y `ticket-status`) y de la ruta de cancelar, y sólo si el
+ticket tiene correo, el estado coincide y el cambio es de los últimos 10 minutos; el id fijo de la
+bitácora (`ticket-listo__{id}`) evita repetirlos. Remitente "{Tienda} vía Runa Stock", `Reply-To`
+el correo público de la bodega (`pdfSettings/main`). `/admin` → Pruebas manda cualquier plantilla
+con datos de ejemplo sólo al super admin. Plantillas en `shared/api/email/layout.ts` (HTML de
+tablas, sin `react-email`).
 
 ## 7.1 Mapa y avisos push (Ajustes 3, como Runa Forge)
 

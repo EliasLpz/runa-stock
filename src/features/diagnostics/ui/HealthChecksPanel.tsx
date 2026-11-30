@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { HEALTH_CHECKS, type CheckResult, type HealthCheck } from "../model/checks";
 
 type Outcome = CheckResult & { at: number };
@@ -15,12 +16,13 @@ type Outcome = CheckResult & { at: number };
 export function HealthChecksPanel() {
   const [running, setRunning] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [choices, setChoices] = useState<Record<string, string>>({});
 
   async function run(check: HealthCheck) {
     setRunning(check.id);
     let result: CheckResult;
     try {
-      result = await check.run();
+      result = await check.run(choices[check.id] ?? check.options?.[0]?.value);
     } catch (error) {
       result = {
         ok: false,
@@ -50,6 +52,28 @@ export function HealthChecksPanel() {
                 <h2 className="font-medium text-foreground">{check.title}</h2>
                 <p className="text-sm text-muted-foreground">{check.description}</p>
               </div>
+              {check.options && (
+                <Select
+                  value={choices[check.id] ?? check.options[0]?.value}
+                  onValueChange={(value) =>
+                    setChoices((current) => ({ ...current, [check.id]: value }))
+                  }
+                >
+                  <SelectTrigger
+                    className="w-full sm:w-72"
+                    aria-label={`Variante de ${check.title}`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {check.options.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Button
                 variant="outline"
                 className="self-start"

@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { requestPushNotice } from "@/entities/push";
 import { QUOTATION_STATUS_LABELS, useQuotation } from "@/entities/quotation";
 import {
   cancelTicketWithQuotation,
@@ -81,6 +82,8 @@ function CloseTicketDialog({
         );
       } else {
         await moveTicket(workspaceId, ticket.id, to, byName);
+        // Fase 2: cancelado le avisa al cliente por correo, si dejó uno (lo decide el servidor).
+        if (!delivered) requestPushNotice(workspaceId, "ticket-status", ticket.id);
         toast.success(`${code} ${delivered ? "entregado" : "cancelado"}`);
       }
       onClose();

@@ -120,7 +120,7 @@ service cloud.firestore {
     // Fase 12. Alta anónima de un ticket: forma exacta, tienda abierta y bodega activa.
     function isValidNewTicket(wid, data) {
       return data.keys().hasOnly(['storefrontId', 'locationId', 'status', 'customerName',
-          'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
+          'customerPhone', 'customerEmail', 'note', 'lines', 'totalCents', 'createdAt'])
         && data.keys().hasAll(['storefrontId', 'locationId', 'status', 'customerName',
           'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
         && data.status == 'new'
@@ -131,6 +131,10 @@ service cloud.firestore {
         && data.customerPhone is string && data.customerPhone.size() >= 7
         && data.customerPhone.size() <= 20
         && (data.note == null || (data.note is string && data.note.size() <= 500))
+        // Correo opcional (fase 2): para mandarle el registro de su pedido.
+        && (!('customerEmail' in data) || (data.customerEmail is string
+          && data.customerEmail.size() <= 120
+          && data.customerEmail.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$')))
         && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 30
         && data.totalCents is int && data.totalCents >= 0
         && data.createdAt == request.time

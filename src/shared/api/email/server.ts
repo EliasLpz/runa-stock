@@ -52,7 +52,7 @@ export type SendEmailInput = {
 
 export type SendEmailResult =
   | { status: "sent"; id: string }
-  | { status: "skipped"; reason: "sin-llave" | "tope-diario" }
+  | { status: "skipped"; reason: "sin-llave" | "tope-diario" | "duplicado" }
   | { status: "failed"; error: string };
 
 /** URL pública de la app para los enlaces de los correos. Sin `NEXT_PUBLIC_APP_URL` usa el host de
@@ -142,6 +142,11 @@ export type WorkspaceEmailInput = SendEmailInput & {
   workspaceId: string;
   /** Nombre de la plantilla para la bitácora ("invitacion", "bodega-aprobada"). */
   template: string;
+  /**
+   * Id fijo de la bitácora para mandar **una sola vez** un mismo hecho (`ticket-listo__{id}`): si ya
+   * existe, no se manda y vuelve `duplicado`. Sin él, cada llamada es un envío nuevo.
+   */
+  logId?: string;
   actorUid: string | null;
   now?: number;
 };
@@ -160,6 +165,18 @@ export async function sendWorkspaceEmail(
 
   const now = input.now ?? Date.now();
   const workspaceRef = db.collection("workspaces").doc(input.workspaceId);
+  const logRef = input.logId
+    ? workspaceRef.collection("emailLog").doc(input.logId)
+    : workspaceRef.collection("emailLog").doc();
+
+  // Primero el registro (como `pushLog`): si ya existe, ese hecho ya se mandó.
+  if (input.logId) {
+    try {
+      await logRef.create({ template: input.template, status: "pending", createdAt: now });
+    } catch {
+      return { status: "skipped", reason: "duplicado" };
+    }
+  }
 
   let result: SendEmailResult;
   try {
@@ -179,19 +196,16 @@ export async function sendWorkspaceEmail(
   }
 
   try {
-    await workspaceRef
-      .collection("emailLog")
-      .doc()
-      .set({
-        template: input.template,
-        to: input.to,
-        subject: input.subject,
-        status: result.status,
-        providerId: result.status === "sent" ? result.id : null,
-        detail: result.status === "sent" ? null : "reason" in result ? result.reason : result.error,
-        actorUid: input.actorUid,
-        createdAt: now,
-      });
+    await logRef.set({
+      template: input.template,
+      to: input.to,
+      subject: input.subject,
+      status: result.status,
+      providerId: result.status === "sent" ? result.id : null,
+      detail: result.status === "sent" ? null : "reason" in result ? result.reason : result.error,
+      actorUid: input.actorUid,
+      createdAt: now,
+    });
   } catch (error) {
     logger.serverError("sendWorkspaceEmail.log", error, { workspaceId: input.workspaceId });
   }

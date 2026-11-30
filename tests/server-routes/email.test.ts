@@ -58,7 +58,7 @@ beforeEach(() => {
   });
 
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue(Response.json({ id: "re_123" }));
+  fetchMock.mockImplementation(() => Promise.resolve(Response.json({ id: "re_123" })));
   vi.stubGlobal("fetch", fetchMock);
   process.env.RESEND_API_KEY = "re_test";
   process.env.EMAIL_FROM_ADDRESS = "stock@runaforge.app";
@@ -230,6 +230,25 @@ describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
     );
     expect(response.status).toBe(200);
     expect(resendBody()).toMatchObject({ to: ["elias@test.mx"] });
+  });
+
+  it("manda la plantilla elegida con datos de ejemplo y marcada como prueba", async () => {
+    for (const template of ["invitacion", "bodega-aprobada", "ticket-recibido", "ticket-listo"]) {
+      const response = await diagnostics(
+        authedRequest(url, { uid: ADMIN, body: { check: "email", template } }),
+      );
+      expect(response.status).toBe(200);
+    }
+    const subjects = fetchMock.mock.calls.map(
+      (call) => JSON.parse(String((call[1] as RequestInit).body)).subject as string,
+    );
+    expect(subjects[0]).toMatch(/^\[Prueba\] Te invitaron a Bodega de ejemplo/);
+    expect(subjects[3]).toMatch(/^\[Prueba\] Tu pedido T-PRUEBA está listo/);
+    expect(resendBody(3)).toMatchObject({ to: ["elias@test.mx"] });
+    const unknown = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "otra" } }),
+    );
+    expect(unknown.status).toBe(400);
   });
 
   it("sin llave avisa que falta en vez de fingir que salió", async () => {

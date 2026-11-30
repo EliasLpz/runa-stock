@@ -744,3 +744,16 @@ Directorio y contactos:
       en Google Cloud y a Resend.
 - [ ] Sin `EMAIL_DAILY_LIMIT_PER_WORKSPACE` no hay tope; con `"2"`, la tercera invitación del día
       dice que no se pudo mandar el correo.
+- [ ] `/admin` → Pruebas → correo: el selector manda cada plantilla (básico, invitación, bodega
+      aprobada, pedido recibido, listo y cancelado) con datos de ejemplo y asunto `[Prueba] …`.
+- [ ] Con las reglas desplegadas, pedir en la tienda con "Correo (opcional)": llega "Recibimos tu
+      pedido …" desde "{tienda} vía Runa Stock", con lo pedido, el total aproximado y "Ver mi
+      pedido". Contestarlo llega al correo público de la bodega (Ajustes → PDF).
+- [ ] Mover ese ticket a "Listo": llega "Tu pedido … está listo". Cancelarlo (otro ticket): llega
+      "Tu pedido … se canceló". "Preparando" y "Entregado" no mandan nada, y repetir el movimiento
+      no manda otro.
+- [ ] Pedir sin correo: no llega nada y el ticket se crea igual. Un correo mal escrito no deja
+      enviar el pedido.
+- [ ] En el tablero de tickets, la tarjeta muestra el correo (enlace `mailto:`) y "Guardar
+      cliente" abre Clientes con nombre, teléfono y correo ya llenos.
+- [ ] Aviso de privacidad §5 menciona el correo opcional de quien pide y los avisos del pedido.

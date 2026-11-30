@@ -1,7 +1,7 @@
 # Análisis · Logs y correos (fase 2)
 
 > Modo 1 (Arquitecto). Sólo análisis: no hay código ni dependencias nuevas en este documento.
-> **Estado (30-nov-2026):** F2-1, F2-2, F2-4 y F2-5 implementadas en develop. Ver `ARCHITECTURE.md` §7.
+> **Estado (30-nov-2026):** F2-1, F2-2, F2-4, F2-5 y F2-7 implementadas en develop (F2-7 con correo al pedir, al estar listo y si se cancela). Ver `ARCHITECTURE.md` §7.
 > Fecha: 30-nov-2026. Precios verificados ese día en las páginas oficiales (fuentes al final).
 > Abre lo que el §3.2 del plan dejó fuera ("sin Sentry ni Resend"): este documento propone
 > **qué** reabrir y **en qué orden**. Cada fase se pasa a `docs/phases/` cuando Elias la apruebe.

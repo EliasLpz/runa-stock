@@ -105,6 +105,18 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertFails(setDoc(doc(anon, `${W}/tickets/n7`), ticket({ customerName: "x" })));
   });
 
+  it("el correo del cliente es opcional y, si viene, tiene forma de correo (fase 2)", async () => {
+    const anon = asAnon(env);
+    await assertSucceeds(
+      setDoc(doc(anon, `${W}/tickets/e1`), ticket({ customerEmail: "lupita@correo.mx" })),
+    );
+    await assertFails(setDoc(doc(anon, `${W}/tickets/e2`), ticket({ customerEmail: "no-es" })));
+    await assertFails(setDoc(doc(anon, `${W}/tickets/e3`), ticket({ customerEmail: null })));
+    await assertFails(
+      setDoc(doc(anon, `${W}/tickets/e4`), ticket({ customerEmail: `${"a".repeat(120)}@x.mx` })),
+    );
+  });
+
   it("el visitante no lee tickets ni la tienda; el equipo sí, según su ubicación", async () => {
     const anon = asAnon(env);
     await assertFails(getDoc(doc(anon, `${W}/tickets/t1`)));

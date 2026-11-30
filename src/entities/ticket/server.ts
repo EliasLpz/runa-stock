@@ -10,6 +10,9 @@ import { serverNow } from "@/shared/lib/server-clock";
 import { ticketCode } from "./model/schema";
 
 /** Punto de entrada **sólo de servidor** de los tickets (FIX-2018). */
+export { sendTicketCustomerEmail } from "./api/customer-email.server";
+export { ticketCustomerEmail, TICKET_EMAIL_KINDS } from "./lib/customer-email";
+export type { TicketEmailInput, TicketEmailKind } from "./lib/customer-email";
 export function ticketRef(db: Firestore, workspaceId: string, ticketId: string) {
   return db.collection("workspaces").doc(workspaceId).collection("tickets").doc(ticketId);
 }

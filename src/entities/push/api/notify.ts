@@ -6,7 +6,7 @@ import { auth } from "@/shared/api/firebase";
  */
 export function requestPushNotice(
   workspaceId: string,
-  event: "ticket" | "request" | "request-answered",
+  event: "ticket" | "ticket-status" | "request" | "request-answered",
   id: string,
 ): void {
   void (async () => {

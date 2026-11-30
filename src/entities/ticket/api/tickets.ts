@@ -63,6 +63,8 @@ export async function createTicket(
     status: "new",
     customerName: input.customerName,
     customerPhone: input.customerPhone,
+    // Sólo si lo dejó: las reglas aceptan el campo opcional y los tickets de antes no lo traen.
+    ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
     note: input.note,
     lines,
     totalCents: ticketTotalCents(lines),

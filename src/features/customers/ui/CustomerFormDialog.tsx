@@ -43,6 +43,9 @@ type CustomerFormDialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** Nombre con que nace (lo que se buscó en el selector). */
   defaultName?: string;
+  /** Teléfono y correo con que nace (un pedido de la tienda que se guarda como cliente). */
+  defaultPhone?: string;
+  defaultEmail?: string;
   /** Avisa el id del cliente recién creado (para elegirlo al momento). */
   onCreated?: (customerId: string) => void;
 };
@@ -61,6 +64,8 @@ export function CustomerFormDialog({
   open: controlledOpen,
   onOpenChange,
   defaultName = "",
+  defaultPhone = "",
+  defaultEmail = "",
   onCreated,
 }: CustomerFormDialogProps) {
   const { canUseDirectory } = useDirectoryAccess();
@@ -99,8 +104,8 @@ export function CustomerFormDialog({
     }
     return {
       name: customer?.name ?? defaultName,
-      phone: customer?.phone ?? "",
-      email: customer?.email ?? "",
+      phone: customer?.phone ?? defaultPhone,
+      email: customer?.email ?? defaultEmail,
       address: customer?.address ?? "",
       location: customer?.location ?? null,
       discountPct: customer?.discountPct ? String(customer.discountPct) : "",

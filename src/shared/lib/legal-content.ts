@@ -15,7 +15,8 @@ export type LegalSection = {
  */
 export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
 /** `.2`: la V1 (Fase 16) suma la tienda pública, los dominios propios, la baja y la jurisdicción.
- * `.3` (fase 2): registro de errores en Google Cloud y correos con Resend. */
+ * `.3` (fase 2): registro de errores en Google Cloud, correos con Resend y el correo opcional de
+ * quien pide en la tienda. */
 export const LEGAL_TERMS_VERSION = "2026-12-01.3";
 
 export const TERMS_SECTIONS: LegalSection[] = [
@@ -122,7 +123,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "5. Clientes de tu tienda",
     body: [
-      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, su correo y una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+      "Si deja su correo, Runa Stock le manda por cuenta de la bodega el registro de su pedido y los avisos de que está listo o de que se canceló (a través de Resend). Nada más.",
     ],
   },
   {

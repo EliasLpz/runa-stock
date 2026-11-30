@@ -19,19 +19,31 @@ export type HealthCheck = {
   description: string;
   actionLabel: string;
   icon: LucideIcon;
-  run: () => Promise<CheckResult>;
+  /** Variantes a elegir antes de correrla (p. ej. qué plantilla de correo); la primera, por omisión. */
+  options?: Array<{ value: string; label: string }>;
+  run: (option?: string) => Promise<CheckResult>;
 };
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
 type DiagnosticsResponse = { marker: string; ms?: number };
 
-function callServer(check: "log" | "email" | "firestore") {
+function callServer(check: "log" | "email" | "firestore", template?: string) {
   return authedFetch<DiagnosticsResponse>("/api/admin/diagnostics", {
     method: "POST",
-    body: JSON.stringify({ check }),
+    body: JSON.stringify({ check, ...(template ? { template } : {}) }),
   });
 }
+
+/** Plantillas de correo que se pueden mandar de prueba (mismos valores que la ruta). */
+const EMAIL_TEMPLATES = [
+  { value: "basico", label: "Correo básico" },
+  { value: "invitacion", label: "Invitación al equipo" },
+  { value: "bodega-aprobada", label: "Bodega aprobada" },
+  { value: "ticket-recibido", label: "Pedido de la tienda: recibido" },
+  { value: "ticket-listo", label: "Pedido de la tienda: listo" },
+  { value: "ticket-cancelado", label: "Pedido de la tienda: cancelado" },
+];
 
 export const HEALTH_CHECKS: HealthCheck[] = [
   {
@@ -61,12 +73,14 @@ export const HEALTH_CHECKS: HealthCheck[] = [
     id: "correo",
     title: "Correo",
     description:
-      "Manda un correo de prueba a tu propio correo con Resend. Si falta la llave en el servidor, lo dice y no manda nada.",
-    actionLabel: "Mandarme un correo de prueba",
+      "Manda a tu propio correo la plantilla que elijas, con datos de ejemplo, tal como le llegaría a alguien. Si falta la llave en el servidor, lo dice y no manda nada.",
+    actionLabel: "Mandarme esta plantilla",
     icon: Mail,
-    run: async () => {
-      const { marker } = await callServer("email");
-      return { ok: true, summary: `Enviado. Revisa tu bandeja (y spam): ${marker}` };
+    options: EMAIL_TEMPLATES,
+    run: async (template) => {
+      const { marker } = await callServer("email", template);
+      const label = EMAIL_TEMPLATES.find((item) => item.value === template)?.label ?? "Correo";
+      return { ok: true, summary: `${label}: enviado. Revisa tu bandeja (y spam): ${marker}` };
     },
   },
   {
