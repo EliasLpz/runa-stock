@@ -732,7 +732,7 @@ Directorio y contactos:
       error nuevo.
 - [ ] Una pantalla que truena muestra "Algo salió mal" con un código y botón "Reintentar" (en vez de
       la pantalla genérica), y el error aparece en Error Reporting.
-- [ ] Con el secreto `resend-api-key` creado: "Mandarme un correo de prueba" llega a tu correo desde
+- [ ] Con el secreto `RESEND_API_KEY` cargado en la consola de App Hosting: "Mandarme un correo de prueba" llega a tu correo desde
       "Runa Stock" <stock@runaforge.app>. Sin el secreto dice que falta la llave.
 - [ ] Invitar a alguien: el aviso dice "le mandamos un correo"; le llega "Te invitaron a {bodega}"
       desde "{bodega} vía Runa Stock", y si contesta, la respuesta te llega a ti.

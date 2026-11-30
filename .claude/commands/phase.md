@@ -21,8 +21,8 @@ Ejecuta de punta a punta la fase **$ARGUMENTS** con este protocolo:
      `/api` su prueba de autorización en `tests/server-routes`.
    - Cero dependencias fuera de la D-10. Si la fase necesita otra, **detente y pide el OK** con
      nombre y versión.
-   - TypeScript estricto, sin `any`. Variables nuevas al mismo commit en `.env.example` y
-     `apphosting.yaml`.
+   - TypeScript estricto, sin `any`. Variables nuevas al mismo commit en `.env.example`;
+     nunca en `apphosting.yaml` (Elias las carga en la consola de App Hosting).
    - Marca con `[x]` (y fecha) cada tarea cumplida en el archivo de la fase.
 
 3. **UI**
