@@ -1,8 +1,8 @@
 import { doc, getDoc } from "firebase/firestore";
 import { auth, firestore } from "@/shared/api/firebase";
 import { parseTheme } from "@/entities/workspace/model/theme";
-import { getPdfSettings } from "../api/pdf-settings";
-import { DEFAULT_TAX_PCT, pdfContactLine } from "../model/schema";
+import { getLocationContact, getPdfSettings } from "../api/pdf-settings";
+import { DEFAULT_TAX_PCT, pdfContactLine, withLocationContact } from "../model/schema";
 
 /** Lo que cada PDF pinta de la bodega. `logo` ya viene como data URL (o `null`). */
 export type PdfBrand = {
@@ -75,12 +75,17 @@ async function loadLogo(workspaceId: string): Promise<string | null> {
   }
 }
 
-/** Marca de los PDF: Documentos PDF + Marca. Si algo no se puede leer, sale con lo básico. */
-export async function loadPdfBrand(workspaceId: string): Promise<PdfBrand> {
-  const [settings, workspace] = await Promise.all([
+/**
+ * Marca de los PDF: Documentos PDF + Marca. Con `locationId` de un punto, sus datos de contacto
+ * (1.1.6) reemplazan los de la bodega campo por campo. Si algo no se puede leer, sale con lo básico.
+ */
+export async function loadPdfBrand(workspaceId: string, locationId?: string): Promise<PdfBrand> {
+  const [base, contact, workspace] = await Promise.all([
     getPdfSettings(workspaceId).catch(() => null),
+    locationId ? getLocationContact(workspaceId, locationId).catch(() => null) : null,
     getDoc(doc(firestore, "workspaces", workspaceId)).catch(() => null),
   ]);
+  const settings = base ? withLocationContact(base, contact) : null;
   const theme = parseTheme(workspace?.data()?.theme);
   const logo = settings?.showLogo !== false && theme.logoUrl ? await loadLogo(workspaceId) : null;
   return {

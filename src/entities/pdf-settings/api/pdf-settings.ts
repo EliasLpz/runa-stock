@@ -3,11 +3,14 @@ import { firestore } from "@/shared/api/firebase";
 import { createWorkspaceSubcollectionApi } from "@/shared/api/firestore";
 import { toNullableText } from "@/shared/lib/text";
 import {
+  parsePdfLocationContact,
   parsePdfSettings,
   PDF_SETTINGS_DOC_ID,
   pdfConditionSchema,
   type PdfCondition,
   type PdfConditionInput,
+  type PdfLocationContact,
+  type PdfLocationContactInput,
   type PdfSettings,
   type PdfSettingsInput,
 } from "../model/schema";
@@ -51,6 +54,51 @@ export async function savePdfSettings(workspaceId: string, input: PdfSettingsInp
     watermarkEnabled: input.watermarkEnabled,
     watermarkText: toNullableText(input.watermarkText),
     updatedAt: Date.now(),
+  });
+}
+
+// ------------------------------------------------------------------ contacto por punto (1.1.6)
+
+/** `pdfSettings/{branchId}`. La principal no tiene: usa `main`. */
+export function subscribeLocationContact(
+  workspaceId: string,
+  locationId: string,
+  onChange: (contact: PdfLocationContact | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return settingsApi.subscribeDoc(
+    workspaceId,
+    locationId,
+    (item) => onChange(parsePdfLocationContact(item)),
+    onError,
+  );
+}
+
+export async function getLocationContact(
+  workspaceId: string,
+  locationId: string,
+): Promise<PdfLocationContact | null> {
+  if (locationId === PDF_SETTINGS_DOC_ID) return null;
+  const snapshot = await getDoc(
+    doc(firestore, "workspaces", workspaceId, "pdfSettings", locationId),
+  );
+  return parsePdfLocationContact(snapshot.data());
+}
+
+/** Lo guarda el admin del punto (la regla no deja al dueño ni a la principal). */
+export async function saveLocationContact(
+  workspaceId: string,
+  locationId: string,
+  input: PdfLocationContactInput,
+  actorName: string | null,
+) {
+  await setDoc(doc(firestore, "workspaces", workspaceId, "pdfSettings", locationId), {
+    businessName: toNullableText(input.businessName),
+    phone: toNullableText(input.phone),
+    email: toNullableText(input.email)?.toLowerCase() ?? null,
+    address: toNullableText(input.address),
+    updatedAt: Date.now(),
+    updatedByName: actorName ? actorName.slice(0, 80) : null,
   });
 }
 

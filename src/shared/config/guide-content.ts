@@ -319,7 +319,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [
-      "En Documentos PDF pones tus datos de contacto, el pie de página, la vigencia por defecto y tus condiciones guardadas; el logo y el color salen de Marca. Aplica a cotizaciones, notas de venta y remisiones.",
+      "En Documentos PDF pones tus datos de contacto, el pie de página, la vigencia por defecto y tus condiciones guardadas; el logo y el color salen de Marca. Cada punto puede poner sus propios datos de contacto (ver «Documentos PDF y datos de contacto»).",
       'Las condiciones marcadas como "siempre" ya vienen escritas en cada cotización nueva; las demás las agregas con "Agregar guardada".',
       "Los precios ya traen IVA incluido; el PDF lo desglosa. El cálculo está en «Cómo se calcula».",
     ],
@@ -328,6 +328,36 @@ export const GUIDE_MODULES: GuideModule[] = [
       alt: "Cotizaciones con su estado y lo que falta por cobrar",
     },
     access: ["quotations"],
+  },
+  {
+    slug: "documentos-pdf",
+    title: "Documentos PDF y datos de contacto",
+    who: "Admin de la principal (la bodega) y admin de cada punto (su contacto)",
+    summary:
+      "Cómo salen tus cotizaciones, notas de venta y remisiones, y qué datos de contacto ven tus clientes: los de la bodega o los del punto que los atiende.",
+    steps: [
+      {
+        title: "Los documentos de la bodega",
+        body: "En la bodega principal, Ajustes → Documentos PDF: nombre del negocio, teléfono, correo, dirección, sitio, RFC, pie de página, vigencia de las cotizaciones, IVA y marca de agua, más tus condiciones guardadas. El logo y el color salen de Marca. Es lo que sale en todos los documentos, de la principal y de los puntos.",
+      },
+      {
+        title: "Cada punto, sus datos de contacto",
+        body: "En un punto, su admin abre Ajustes → Contacto en PDF y pone el nombre, teléfono, correo y dirección de ese punto. Lo que deje vacío se toma de la bodega. El logo, los colores, el RFC, el pie y las condiciones siguen siendo de la bodega.",
+      },
+      {
+        title: "Dónde se usan",
+        body: "En las notas de venta y cotizaciones de ese punto, en la página de seguimiento de los pedidos de su tienda y en los correos de esos pedidos: si el cliente contesta, la respuesta llega al correo del punto (o al de la bodega, si el punto no puso uno). Así cada punto atiende a sus clientes.",
+      },
+      {
+        title: "Quién los cambia",
+        body: "Los de la bodega, el admin de la principal. Los de un punto, sólo el admin de ese punto: el dueño los ve, pero no los cambia, porque es el punto quien atiende a sus clientes.",
+      },
+    ],
+    tips: [
+      "Las remisiones salen siempre con los datos de la bodega: es la bodega quien entrega al punto.",
+      "Un documento que ya mandaste no cambia: los datos nuevos salen en lo que generes después.",
+    ],
+    access: ["settings"],
   },
   {
     slug: "directorio",
@@ -573,7 +603,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   asignaciones: "asignaciones",
   ventas: "ventas",
   cotizaciones: "cotizaciones",
-  documentos: "cotizaciones",
+  documentos: "documentos-pdf",
   ajustes: "tienda",
   directorio: "directorio",
   clientes: "directorio",

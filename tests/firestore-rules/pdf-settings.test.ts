@@ -88,6 +88,49 @@ describe("Ajustes 2 · documentos PDF", () => {
     await assertFails(setDoc(doc(asUser(env, "admin"), SETTINGS), settings({ logo: "x" })));
   });
 
+  it("1.1.6 · contacto de un punto: sólo su admin, ni el dueño ni la principal", async () => {
+    await seedDoc(env, `workspaces/${WID}/branches/norte`, { name: "Norte", archivedAt: null });
+    await seedDoc(
+      env,
+      `workspaces/${WID}/members/adminnorte`,
+      member("adminnorte", { norte: "admin" }),
+    );
+    await seedDoc(env, `users/adminnorte`, userDoc("adminnorte"));
+    await seedDoc(
+      env,
+      `workspaces/${WID}/members/ambos`,
+      member("ambos", { main: "admin", norte: "admin" }),
+    );
+    await seedDoc(env, `users/ambos`, userDoc("ambos"));
+    const CONTACT = `workspaces/${WID}/pdfSettings/norte`;
+    const contact = (overrides: Record<string, unknown> = {}) => ({
+      businessName: null,
+      phone: "771 000 0000",
+      email: "norte@ejemplo.com",
+      address: "Av. Norte 1",
+      updatedAt: 1,
+      updatedByName: "Ana",
+      ...overrides,
+    });
+
+    await assertSucceeds(setDoc(doc(asUser(env, "adminnorte"), CONTACT), contact()));
+    // Quien es admin de la principal y también de ese punto, por su acceso al punto.
+    await assertSucceeds(setDoc(doc(asUser(env, "ambos"), CONTACT), contact()));
+    await assertFails(setDoc(doc(asUser(env, WID), CONTACT), contact()));
+    await assertFails(setDoc(doc(asUser(env, "admin"), CONTACT), contact()));
+    await assertFails(setDoc(doc(asUser(env, "punto"), CONTACT), contact()));
+    // Sólo los campos de contacto, y un punto que exista.
+    await assertFails(setDoc(doc(asUser(env, "adminnorte"), CONTACT), contact({ taxId: "X" })));
+    await assertFails(
+      setDoc(doc(asUser(env, "adminnorte"), `workspaces/${WID}/pdfSettings/sur`), contact()),
+    );
+    await assertFails(setDoc(doc(asUser(env, "adminnorte"), SETTINGS), settings()));
+    // Lo lee toda la bodega (la nota de venta del punto lo usa).
+    await assertSucceeds(getDoc(doc(asUser(env, "punto"), CONTACT)));
+    await assertSucceeds(getDoc(doc(asUser(env, WID), CONTACT)));
+    await assertFails(getDoc(doc(asUser(env, "extrano"), CONTACT)));
+  });
+
   it("Ajustes 8 · la tasa de IVA incluido va de 0 a 100", async () => {
     const db = asUser(env, "admin");
     await assertSucceeds(setDoc(doc(db, SETTINGS), settings({ taxPct: 16 })));

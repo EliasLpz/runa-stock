@@ -19,8 +19,8 @@ type SettingsTab = {
 
 /**
  * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Marca y Documentos PDF en un solo lugar del
- * menú. En un punto sólo hay tienda (la marca y los documentos son de toda la bodega). Ventas sólo
- * ve la tienda (Ajustes 4).
+ * menú. En un punto hay tienda y, para su admin, sus datos de contacto en PDF (1.1.6); la marca es
+ * de toda la bodega. Ventas sólo ve la tienda (Ajustes 4).
  */
 export function useSettingsTabs(): SettingsTab[] {
   const workspaceId = useCurrentWorkspaceId();
@@ -41,10 +41,13 @@ export function useSettingsTabs(): SettingsTab[] {
   }
   if (atMain && settings) {
     tabs.push({ key: "marca", label: "Marca", short: "Marca", icon: Palette, path: "/marca" });
+  }
+  // En un punto, "Documentos PDF" son sus datos de contacto (1.1.6); los edita su admin.
+  if (settings) {
     tabs.push({
       key: "documentos",
-      label: "Documentos PDF",
-      short: "PDF",
+      label: atMain ? "Documentos PDF" : "Contacto en PDF",
+      short: atMain ? "PDF" : "Contacto",
       icon: FileCog,
       path: "/documentos",
     });

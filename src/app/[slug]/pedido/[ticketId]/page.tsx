@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import {
   DEFAULT_TAX_PCT,
   parsePdfSettings,
+  parsePdfLocationContact,
   pdfContactLine,
+  withLocationContact,
   PDF_SETTINGS_DOC_ID,
 } from "@/entities/pdf-settings/model/schema";
 import { storefrontId, storefrontSchema } from "@/entities/storefront/model/schema";
@@ -55,12 +57,20 @@ async function Tracking({
     ...(await db.collection("storefronts").doc(sfId).get()).data(),
     id: sfId,
   });
-  const [workspaceSnapshot, settingsSnapshot] = await Promise.all([
+  const pdfSettings = db.collection("workspaces").doc(owner).collection("pdfSettings");
+  const locationId = ticket.data.locationId;
+  const [workspaceSnapshot, settingsSnapshot, contactSnapshot] = await Promise.all([
     db.collection("workspaces").doc(owner).get(),
-    db.collection("workspaces").doc(owner).collection("pdfSettings").doc(PDF_SETTINGS_DOC_ID).get(),
+    pdfSettings.doc(PDF_SETTINGS_DOC_ID).get(),
+    // Contacto del punto que atiende el pedido (1.1.6); lo vacío se toma de la bodega.
+    locationId !== PDF_SETTINGS_DOC_ID ? pdfSettings.doc(locationId).get() : null,
   ]);
   const theme = parseTheme(workspaceSnapshot.data()?.theme);
-  const settings = settingsSnapshot.exists ? parsePdfSettings(settingsSnapshot.data()) : null;
+  const contact = parsePdfLocationContact(contactSnapshot?.data());
+  const settings =
+    settingsSnapshot.exists || contact
+      ? withLocationContact(parsePdfSettings(settingsSnapshot.data()), contact)
+      : null;
   const storeTitle = storefront.success ? storefront.data.title : "Tienda";
   return (
     <BrandFrame theme={theme}>

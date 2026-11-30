@@ -101,6 +101,59 @@ export const pdfConditionInputSchema = z.object({
 });
 export type PdfConditionInput = z.infer<typeof pdfConditionInputSchema>;
 
+// ------------------------------------------------------------------ contacto por punto (1.1.6)
+
+/**
+ * Datos de contacto propios de un punto (`pdfSettings/{branchId}`, 1.1.6): cada punto vende con su
+ * tienda, así que su PDF, el seguimiento de sus pedidos y el `Reply-To` de sus correos de pedido
+ * dicen su teléfono, su correo y su dirección. Lo vacío se toma de la bodega (`pdfSettings/main`);
+ * marca, RFC, pie y condiciones siguen siendo de la bodega.
+ *
+ * Decisión de Elias (30-nov-2026): sólo lo edita el admin de ese punto; ni el dueño ni el admin de
+ * la principal (lo ven, no lo cambian). Espejo en `firestore.rules`.
+ */
+export const pdfLocationContactSchema = z.object({
+  businessName: z.string().max(80).nullable().default(null),
+  phone: z.string().max(30).nullable().default(null),
+  email: z.string().max(120).nullable().default(null),
+  address: z.string().max(200).nullable().default(null),
+  updatedAt: z.number().nullable().optional(),
+  updatedByName: z.string().max(80).nullable().optional(),
+});
+export type PdfLocationContact = z.infer<typeof pdfLocationContactSchema>;
+
+export function parsePdfLocationContact(data: unknown): PdfLocationContact | null {
+  if (!data) return null;
+  const parsed = pdfLocationContactSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
+}
+
+export const pdfLocationContactInputSchema = z.object({
+  businessName: z.string().trim().max(80, "Máximo 80 caracteres"),
+  phone: z.string().trim().max(30, "Máximo 30 caracteres"),
+  email: emailInput,
+  address: z.string().trim().max(200, "Máximo 200 caracteres"),
+});
+export type PdfLocationContactInput = z.infer<typeof pdfLocationContactInputSchema>;
+
+type ContactFields = Pick<PdfSettings, "businessName" | "phone" | "email" | "address">;
+
+/** Los datos de la bodega con los del punto encima: un campo del punto lleno gana; vacío, no. */
+export function withLocationContact<T extends ContactFields>(
+  settings: T,
+  contact: PdfLocationContact | null,
+): T {
+  if (!contact) return settings;
+  const pick = (own: string | null, base: string | null) => (own && own.trim() ? own : base);
+  return {
+    ...settings,
+    businessName: pick(contact.businessName, settings.businessName),
+    phone: pick(contact.phone, settings.phone),
+    email: pick(contact.email, settings.email),
+    address: pick(contact.address, settings.address),
+  };
+}
+
 /** Línea de contacto del encabezado: lo que esté lleno, en orden y separado por puntos. */
 export function pdfContactLine(
   settings: Pick<PdfSettings, "phone" | "email" | "address" | "website" | "taxId">,

@@ -62,10 +62,12 @@ export async function sendTicketCustomerEmail(
     if (ticket.status !== expected.status || !isFresh(ticket[expected.clock], now)) return null;
 
     const locationId = String(ticket.locationId ?? "main");
-    const [workspace, storefront, settings] = await Promise.all([
+    const [workspace, storefront, settings, locationContact] = await Promise.all([
       workspaceRef.get(),
       db.collection("storefronts").doc(`${workspaceId}__${locationId}`).get(),
       workspaceRef.collection("pdfSettings").doc("main").get(),
+      // Contacto del punto que atiende (1.1.6): si tiene correo, la respuesta le llega a él.
+      locationId !== "main" ? workspaceRef.collection("pdfSettings").doc(locationId).get() : null,
     ]);
     if (workspace.data()?.status !== "active") return null;
     const slug = String(workspace.data()?.username ?? "");
@@ -73,11 +75,11 @@ export async function sendTicketCustomerEmail(
       String(storefront.data()?.title ?? "") || String(workspace.data()?.name ?? "") || "La tienda";
     const whatsapp =
       typeof storefront.data()?.whatsapp === "string" ? storefront.data()?.whatsapp : null;
-    // El correo de contacto de la bodega es el que pone en sus PDF: ya es público.
-    const replyTo =
-      typeof settings.data()?.email === "string" && settings.data()?.email
-        ? String(settings.data()?.email)
-        : null;
+    // El correo de contacto es el que sale en sus PDF (ya es público): el del punto si lo tiene,
+    // si no el de la bodega.
+    const contactEmail = (data: Record<string, unknown> | undefined) =>
+      typeof data?.email === "string" && data.email.trim() ? data.email.trim() : null;
+    const replyTo = contactEmail(locationContact?.data()) ?? contactEmail(settings.data());
     const lines = Array.isArray(ticket.lines)
       ? ticket.lines.flatMap((line: unknown) => {
           const parsed = ticketLineSchema.safeParse(line);

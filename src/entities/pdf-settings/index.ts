@@ -1,6 +1,7 @@
 export {
   createPdfCondition,
   getPdfSettings,
+  saveLocationContact,
   savePdfSettings,
   setPdfConditionArchived,
   updatePdfCondition,
@@ -13,7 +14,7 @@ export {
   PDF_CONDITION_CATEGORY_LABELS,
   type PdfConditionCategory,
 } from "./model/categories";
-export { usePdfConditions, usePdfSettings } from "./lib/usePdfSettings";
+export { useLocationContact, usePdfConditions, usePdfSettings } from "./lib/usePdfSettings";
 export {
   appendCondition,
   conditionText,
@@ -23,12 +24,17 @@ export {
   defaultTerms,
   includedTaxCents,
   pdfConditionInputSchema,
+  parsePdfLocationContact,
   pdfContactLine,
+  pdfLocationContactInputSchema,
   pdfSettingsInputSchema,
+  withLocationContact,
 } from "./model/schema";
 export type {
   PdfCondition,
   PdfConditionInput,
+  PdfLocationContact,
+  PdfLocationContactInput,
   PdfSettings,
   PdfSettingsInput,
 } from "./model/schema";

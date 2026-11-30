@@ -177,7 +177,7 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
 
 /** El PDF como `Blob` (vista previa de Documentos PDF). */
 export async function quotationPdfBlob(quotation: Quotation, workspaceId: string): Promise<Blob> {
-  const brand = await loadPdfBrand(workspaceId);
+  const brand = await loadPdfBrand(workspaceId, quotation.locationId);
   return pdf(<QuotationDocument quotation={quotation} brand={brand} />).toBlob();
 }
 

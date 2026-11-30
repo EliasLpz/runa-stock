@@ -92,6 +92,28 @@ describe("correo del pedido de la tienda", () => {
     expect(firestore.raw(`${W}/emailLog/ticket-recibido__t1`)).toMatchObject({ status: "sent" });
   });
 
+  it("1.1.6 · el pedido de un punto contesta al correo del punto; sin él, al de la bodega", async () => {
+    firestore.seed(`storefronts/${WID}__norte`, { title: "CDR Norte" });
+    firestore.seed(`${W}/pdfSettings/norte`, { email: "norte@cdr.mx", phone: null });
+    seedTicket({ locationId: "norte" });
+    await call("ticket");
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
+    expect(body).toMatchObject({
+      from: '"CDR Norte vía Runa Stock" <stock@runaforge.app>',
+      reply_to: "norte@cdr.mx",
+    });
+
+    firestore.seed(`${W}/pdfSettings/norte`, { email: null, phone: "771" });
+    firestore.seed(`${W}/tickets/t2`, {
+      ...firestore.raw(`${W}/tickets/t1`),
+      status: "ready",
+      updatedAt: Date.now(),
+    });
+    await call("ticket-status", "t2");
+    const second = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
+    expect(second.reply_to).toBe("ventas@cdr.mx");
+  });
+
   it("sin correo no manda nada", async () => {
     seedTicket({ customerEmail: undefined });
     await call("ticket");
