@@ -4,7 +4,7 @@ import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { MethodSelect, type PaymentMethod } from "@/entities/sale";
-import { ticketCode, useTicket } from "@/entities/ticket";
+import { ticketCode, ticketLineName, useTicket } from "@/entities/ticket";
 import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -52,16 +52,17 @@ export function SaleForm({
     const missing: string[] = [];
     for (const line of ticket.lines) {
       for (let piece = 0; piece < line.qty; piece += 1) {
-        const result = addProduct(next, context, line.productId);
+        const result = addProduct(next, context, line.productId, line.condition ?? undefined);
         if (result.error) {
-          missing.push(line.name);
+          missing.push(ticketLineName(line));
           break;
         }
         next = result.lines;
       }
       if (line.priceCents !== null) {
         next = next.map((cartLine) =>
-          cartLine.productId === line.productId
+          cartLine.productId === line.productId &&
+          (line.condition === null || cartLine.condition === line.condition)
             ? { ...cartLine, price: centsToInput(line.priceCents) }
             : cartLine,
         );

@@ -31,6 +31,8 @@ import {
   TICKET_STATUS_LABELS,
   TICKET_STATUSES,
   ticketCode,
+  ticketLineKey,
+  ticketLineName,
   useTickets,
   type Ticket,
   type TicketStatus,
@@ -148,8 +150,8 @@ function Card({
       </div>
       <ul className="flex flex-col text-xs text-muted-foreground">
         {ticket.lines.map((line) => (
-          <li key={line.productId} className="truncate">
-            <span className="font-mono">{line.qty}</span> × {line.name}
+          <li key={ticketLineKey(line)} className="truncate">
+            <span className="font-mono">{line.qty}</span> × {ticketLineName(line)}
           </li>
         ))}
       </ul>

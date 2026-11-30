@@ -26,9 +26,9 @@ import { saveStorefront } from "../api/storefront";
 
 /**
  * Tienda de la ubicación activa (D-12.4): abrir o cerrar, nombre en el enlace (puntos), WhatsApp,
- * mensaje, qué condiciones ofrece y el modo de publicar. Qué producto sale ya no se elige aquí
- * (séptima tanda): cada lugar lo marca en su pantalla, el punto en Existencias y la principal en
- * Catálogo, junto al precio. Nunca se publica costo ni precio a punto.
+ * mensaje, qué calidades ofrece por defecto y el modo de publicar. Qué producto sale ya no se
+ * elige aquí: cada lugar lo marca en su Existencias, por calidad y junto al precio (Ajustes 9).
+ * Nunca se publica costo ni precio a punto.
  */
 export function StorefrontSettingsForm({
   workspaceId,
@@ -46,7 +46,7 @@ export function StorefrontSettingsForm({
   storefront: Storefront | null;
 }) {
   const { isOffline } = useNetworkStatus();
-  const productsHref = `/${workspaceSlug}/${atMain ? "catalogo" : "existencias"}`;
+  const productsHref = `/${workspaceSlug}/existencias`;
   const [title, setTitle] = useState(storefront?.title ?? locationName);
   const [isOpen, setIsOpen] = useState(storefront?.isOpen ?? false);
   const [branchSlug, setBranchSlug] = useState(storefront?.branchSlug ?? "");
@@ -167,9 +167,7 @@ export function StorefrontSettingsForm({
         </div>
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium text-foreground">
-          Qué condiciones ofrece
-        </legend>
+        <legend className="mb-1.5 text-sm font-medium text-foreground">Qué calidades ofrece</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {STOREFRONT_CONDITIONS.map((condition) => (
             <label key={condition} className="flex items-center gap-2 text-sm text-foreground">
@@ -184,7 +182,7 @@ export function StorefrontSettingsForm({
         <p className="text-xs text-muted-foreground">
           {conditions.length === 0
             ? "Elige al menos una."
-            : 'El público ve cuántas hay de cada una (por ejemplo, "2 para piezas"). Lo que está en reparación nunca sale.'}
+            : "Cada calidad sale como un artículo aparte, con su precio. Es lo de por defecto: lo que prendas o apagues en Existencias manda. Lo que está en reparación nunca sale."}
         </p>
       </fieldset>
       <div className="flex flex-col gap-1.5">
@@ -219,14 +217,15 @@ export function StorefrontSettingsForm({
             href={productsHref}
             className="text-primary-text underline-offset-4 hover:underline"
           >
-            {atMain ? "Catálogo" : "Existencias"}
+            Existencias
           </Link>
-          , producto por producto, con el interruptor «En línea»:{" "}
+          , por producto y calidad, con el interruptor «En línea»:{" "}
           {mode === "all"
             ? "con «Todo lo que hay en existencia», sale todo lo que no hayas apagado."
             : "con «Sólo lo que yo elija», sale sólo lo que prendas."}{" "}
-          El precio es el {atMain ? "directo de Productos" : "del punto en Existencias"} (sin
-          precio, el público del catálogo), así la tienda y la venta dicen lo mismo.
+          El precio es el de esa calidad en Existencias (sin él,{" "}
+          {atMain ? "el directo o el público del catálogo" : "el público del catálogo"}), así la
+          tienda y la venta dicen lo mismo.
         </p>
       </section>
 

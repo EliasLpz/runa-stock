@@ -13,11 +13,12 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { conditionBreakdown, struckPrice, type Listing } from "@/entities/storefront";
+import { publicConditionLabel, struckPrice, type Listing } from "@/entities/storefront";
 import { whatsAppNumber } from "@/entities/sale";
 import { BrandFrame, type WorkspaceTheme } from "@/entities/workspace";
 import {
   addToCart,
+  cartKey,
   cartCount,
   cartTotal,
   setQty,
@@ -26,6 +27,7 @@ import {
 } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
@@ -137,8 +139,8 @@ export function StorefrontView({
             ) : (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {visible.map((listing) => {
-                  const inCart =
-                    lines.find((line) => line.productId === listing.productId)?.qty ?? 0;
+                  const inCart = lines.find((line) => line.key === cartKey(listing))?.qty ?? 0;
+                  const quality = publicConditionLabel(listing.condition);
                   const struck = struckPrice(listing);
                   return (
                     <li
@@ -157,21 +159,13 @@ export function StorefrontView({
                         <span className="line-clamp-2 text-sm font-medium text-foreground">
                           {listing.name}
                         </span>
+                        {quality && (
+                          <Badge variant="outline" className="w-fit">
+                            {quality}
+                          </Badge>
+                        )}
                         <span className="text-xs text-muted-foreground">
                           Hay <span className="font-mono">{listing.qty}</span>
-                          {conditionBreakdown(listing).length > 0 && (
-                            <>
-                              {" "}
-                              (
-                              {conditionBreakdown(listing).map((part, index) => (
-                                <span key={part.text}>
-                                  {index > 0 && ", "}
-                                  <span className="font-mono">{part.qty}</span> {part.text}
-                                </span>
-                              ))}
-                              )
-                            </>
-                          )}
                         </span>
                         <span className="mt-auto flex items-baseline gap-2">
                           <span className="font-mono text-foreground">
@@ -228,11 +222,19 @@ export function StorefrontView({
             <ul className="flex flex-col gap-2">
               {lines.map((line) => (
                 <li
-                  key={line.productId}
+                  key={line.key}
                   className="flex items-center justify-between gap-2 rounded-lg border border-border p-2"
                 >
                   <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm text-foreground">{line.name}</span>
+                    <span className="truncate text-sm text-foreground">
+                      {line.name}
+                      {publicConditionLabel(line.condition) && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {publicConditionLabel(line.condition)}
+                        </span>
+                      )}
+                    </span>
                     <span className="font-mono text-xs text-muted-foreground">
                       {line.priceCents !== null
                         ? formatCents(line.priceCents)
@@ -244,7 +246,7 @@ export function StorefrontView({
                       size="icon"
                       variant="outline"
                       aria-label="Una menos"
-                      onClick={() => update(setQty(lines, line.productId, line.qty - 1))}
+                      onClick={() => update(setQty(lines, line.key, line.qty - 1))}
                     >
                       <Minus />
                     </Button>
@@ -254,7 +256,7 @@ export function StorefrontView({
                       variant="outline"
                       aria-label="Una más"
                       disabled={line.qty >= line.max}
-                      onClick={() => update(setQty(lines, line.productId, line.qty + 1))}
+                      onClick={() => update(setQty(lines, line.key, line.qty + 1))}
                     >
                       <Plus />
                     </Button>

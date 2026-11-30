@@ -6,7 +6,7 @@ import {
   PdfHeader,
   PdfWatermark,
 } from "@/entities/pdf-settings/ui/pdf-blocks";
-import type { TicketLine } from "@/entities/ticket/model/schema";
+import { ticketLineName, type TicketLine } from "@/entities/ticket/model/schema";
 import { formatCents } from "@/shared/lib/format";
 
 /**
@@ -89,8 +89,12 @@ function OrderDocument({ order }: { order: OrderPdfInput }) {
             <Text style={styles.subtotal}>Importe</Text>
           </View>
           {order.lines.map((line) => (
-            <View key={line.productId} style={styles.row} wrap={false}>
-              <Text style={styles.product}>{line.name}</Text>
+            <View
+              key={`${line.productId}-${line.condition ?? "good"}`}
+              style={styles.row}
+              wrap={false}
+            >
+              <Text style={styles.product}>{ticketLineName(line)}</Text>
               <Text style={[styles.qty, styles.mono]}>{line.qty}</Text>
               <Text style={[styles.price, styles.mono]}>
                 {line.priceCents !== null ? formatCents(line.priceCents) : "Por confirmar"}

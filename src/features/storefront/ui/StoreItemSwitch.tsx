@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { setStorefrontItems } from "@/entities/storefront";
+import { setStorefrontItems, type StorefrontCondition } from "@/entities/storefront";
 import { Badge } from "@/shared/ui/badge";
 import { Switch } from "@/shared/ui/switch";
 
 /**
- * "En línea" de un producto en la tienda de una ubicación (séptima tanda: cada lugar en su
- * pantalla). Cambia al tocarlo y se regresa si el servidor lo rechaza.
+ * "En línea" de un producto, en una calidad, en la tienda de una ubicación (Existencias de cada
+ * lugar). Cambia al tocarlo y se regresa si el servidor lo rechaza.
  */
 export function StoreItemSwitch({
   workspaceId,
@@ -17,6 +17,7 @@ export function StoreItemSwitch({
   productName,
   published,
   canEdit,
+  condition = null,
 }: {
   workspaceId: string;
   locationId: string;
@@ -24,6 +25,8 @@ export function StoreItemSwitch({
   productName: string;
   published: boolean;
   canEdit: boolean;
+  /** La calidad (Ajustes 9: en la tienda cada calidad es su artículo). */
+  condition?: StorefrontCondition | null;
 }) {
   // Lo pedido vale mientras la suscripción no traiga el cambio (`base` es lo que había al pedir).
   const [pending, setPending] = useState<{ value: boolean; base: boolean } | null>(null);
@@ -36,7 +39,7 @@ export function StoreItemSwitch({
     setPending({ value: next, base: published });
     setBusy(true);
     try {
-      await setStorefrontItems(workspaceId, locationId, [productId], next);
+      await setStorefrontItems(workspaceId, locationId, [productId], next, condition);
     } catch (error) {
       setPending(null);
       toast.error(error instanceof Error ? error.message : "No se pudo cambiar la tienda en línea");

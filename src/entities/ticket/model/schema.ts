@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONDITION_LABELS } from "@/entities/inventory/model/schema";
 
 /**
  * Tickets de la tienda (§7, D-12.2, D-12.3): el cliente lo levanta sin cuenta (reglas validan el
@@ -29,14 +30,31 @@ export const TERMINAL_TICKET_STATUSES: TicketStatus[] = ["delivered", "cancelled
 
 export const MAX_TICKET_LINES = 30;
 
+/** Las calidades que una tienda puede ofrecer (lo que está en reparación nunca). */
+const TICKET_LINE_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
+
 export const ticketLineSchema = z.object({
   productId: z.string(),
   name: z.string(),
   qty: z.number().int(),
   /** Precio de vitrina al pedir (orientativo: la venta se cobra aparte). */
   priceCents: z.number().int().nullable(),
+  /** La calidad que se pidió (Ajustes 9); `null` en los de antes, que eran por producto. */
+  condition: z.enum(TICKET_LINE_CONDITIONS).nullable().default(null),
 });
 export type TicketLine = z.infer<typeof ticketLineSchema>;
+
+/** "Mouse · Para piezas": la calidad sólo se dice cuando no es la buena. */
+export function ticketLineName(line: Pick<TicketLine, "name" | "condition">): string {
+  return line.condition && line.condition !== "good"
+    ? `${line.name} · ${CONDITION_LABELS[line.condition]}`
+    : line.name;
+}
+
+/** Llave de una línea (el mismo producto puede venir en dos calidades). */
+export function ticketLineKey(line: Pick<TicketLine, "productId" | "condition">): string {
+  return `${line.productId}__${line.condition ?? "good"}`;
+}
 
 export const ticketSchema = z.object({
   id: z.string(),

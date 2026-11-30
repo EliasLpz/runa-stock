@@ -163,7 +163,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "El punto pone su precio",
-        body: 'En Existencias hay una fila por producto y condición, con su etiqueta de color: lo bueno, lo que trae detalle y lo que es para piezas no se venden igual. Cada fila dice cuánto le costó, el público y "Tu precio"; al escribirlo ve en vivo cuánto gana por pieza y por todas, y con "Aplicar" queda como precio de su venta. Sin precio propio, lo bueno sale al público y lo demás al de lo bueno. Su tienda usa el de lo bueno.',
+        body: 'En Existencias hay una fila por producto y condición, con su etiqueta de color: lo bueno, lo que trae detalle y lo que es para piezas no se venden igual. Cada fila dice cuánto le costó, el público y "Tu precio"; al escribirlo ve en vivo cuánto gana por pieza y por todas, y con "Aplicar" queda como precio de su venta. Sin precio propio, lo bueno sale al público y lo demás al de lo bueno. En su tienda cada calidad sale con su precio. La bodega principal tiene su propia Existencias igual.',
       },
       {
         title: "Devoluciones",
@@ -331,7 +331,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Decide qué se vende en línea",
-        body: 'Cada lugar decide lo suyo junto al precio: la bodega principal en Catálogo, con el interruptor "En línea" de cada producto (o varios a la vez con la selección), y cada punto en Existencias. Apagar algo en tu tienda no lo quita de la de tus puntos.',
+        body: 'Cada lugar lo decide en su Existencias, junto al precio y por calidad: el interruptor "En línea" de cada fila (o varias a la vez con la selección). Un mouse bueno y uno para piezas salen como dos artículos, cada uno con su precio. El catálogo es sólo el diccionario de productos. Apagar algo en tu tienda no lo quita de la de tus puntos.',
       },
       {
         title: "Abre tu tienda",
@@ -339,16 +339,16 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Atiende los tickets",
-        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El cliente ve cómo va en su página de seguimiento.",
+        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp.",
       },
       {
-        title: "Entrega y vende",
-        body: 'Al entregarlo, "Entregar y registrar venta" abre la venta con sus productos ya cargados.',
+        title: "Vende o cotiza",
+        body: 'Con el precio de la tienda, "Vender" abre la venta con lo pedido ya cargado. Si hay que acordar precio, descuento, anticipo o condiciones, "Generar cotización". Al entregarlo, "Entregar y registrar venta" hace lo mismo.',
       },
     ],
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
-      "El precio de la tienda es el mismo que el de la venta: el del punto en Existencias, o el directo en la principal.",
+      "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
     screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },

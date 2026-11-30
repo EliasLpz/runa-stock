@@ -173,10 +173,23 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertFails(
       setDoc(doc(asUser(env, "tia"), `${W}/locationPrices/tia__otro`), price("tia")),
     );
+    // Ajustes 9: la principal también, con su gente de ventas o admin (operaciones no).
+    await assertSucceeds(
+      setDoc(
+        doc(asUser(env, "vendedor"), `${W}/locationPrices/main__cable__parts`),
+        price("vendedor", { locationId: "main", condition: "parts" }),
+      ),
+    );
     await assertFails(
       setDoc(
-        doc(asUser(env, "vendedor"), `${W}/locationPrices/main__cable`),
-        price("vendedor", { locationId: "main" }),
+        doc(asUser(env, "ops"), `${W}/locationPrices/main__cable`),
+        price("ops", { locationId: "main" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(asUser(env, "tia"), `${W}/locationPrices/main__cable`),
+        price("tia", { locationId: "main" }),
       ),
     );
     await assertSucceeds(getDoc(doc(asUser(env, "tiaops"), path)));

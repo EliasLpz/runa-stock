@@ -97,8 +97,9 @@ async function seedStock() {
   return { unitId: (await unit.json()).unitId as string };
 }
 
-const listing = (productId: string, loc = "main") =>
-  firestore.raw(`publicListings/${WID}__${loc}__${productId}`) ?? {};
+/** Un artículo de la vitrina: producto y calidad (Ajustes 9). */
+const listing = (productId: string, loc = "main", condition = "good") =>
+  firestore.raw(`publicListings/${WID}__${loc}__${productId}__${condition}`) ?? {};
 
 function store(uid: string, extra: Record<string, unknown> = {}) {
   return saveStorefront(
@@ -117,9 +118,17 @@ function store(uid: string, extra: Record<string, unknown> = {}) {
 }
 
 /** Prende o apaga productos en la tienda de una ubicación (Existencias o Catálogo). */
-function mark(uid: string, locationId: string, productIds: string[], published: boolean) {
+function mark(
+  uid: string,
+  locationId: string,
+  productIds: string[],
+  published: boolean,
+  condition: string | null = null,
+) {
   return saveItems(
-    post("/api/storefront/items", uid, { items: { locationId, productIds, published } }),
+    post("/api/storefront/items", uid, {
+      items: { locationId, productIds, published, condition },
+    }),
   );
 }
 
@@ -213,6 +222,21 @@ describe("configurar y armar la vitrina", () => {
     expect(visible.map((row) => row.productId).sort()).toEqual(["cable", "laptop"]);
   });
 
+  it("la vitrina de antes (un artículo por producto) se rehace por calidad al abrir", async () => {
+    await seedStock();
+    await store("primo");
+    firestore.seed(`publicListings/${WID}__main__cable`, { ...listing("cable"), qty: 99 });
+    firestore.seed(`storefronts/${WID}__main`, {
+      ...firestore.raw(`storefronts/${WID}__main`),
+      listingsVersion: 1,
+    });
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    await refreshListings(firestore as never, found!.storefront);
+    expect(firestore.raw(`publicListings/${WID}__main__cable`)).toBeUndefined();
+    expect(listing("cable").qty).toBe(5);
+    expect(firestore.raw(`storefronts/${WID}__main`)?.listingsVersion).toBe(2);
+  });
+
   it("la principal sin tienda guardada sale cerrada, no 404", async () => {
     const found = await resolvePublicStore(firestore as never, "cdr", null);
     expect(found?.storefront).toMatchObject({ isOpen: false, locationId: "main" });
@@ -264,7 +288,7 @@ describe("configurar y armar la vitrina", () => {
     await seedStock();
     await store("primo");
     // Marca en la vitrina: si el guardado la reescribe, desaparece.
-    firestore.seed(`publicListings/${WID}__main__laptop`, { ...listing("laptop"), marca: 1 });
+    firestore.seed(`publicListings/${WID}__main__laptop__good`, { ...listing("laptop"), marca: 1 });
 
     await mark("primo", "main", ["cable"], false);
     expect(listing("cable").published).toBe(false);
@@ -358,12 +382,31 @@ describe("tienda de un punto (Ajustes 5)", () => {
     await mark("tiaadmin", "tia", ["cable"], false);
     expect(listing("cable", "tia").published).toBe(false);
     expect((await save(["good", "parts"])).status).toBe(200);
+    // Un artículo por calidad (Ajustes 9): la de piezas sale aparte, al precio de la buena
+    // mientras no tenga el suyo y sin el público tachado.
     expect(listing("cable", "tia")).toMatchObject({
-      qty: 5,
-      conditionQty: { good: 2, parts: 3 },
+      qty: 2,
+      condition: "good",
       priceCents: 18000,
       publicPriceCents: 20000,
     });
+    expect(listing("cable", "tia", "parts")).toMatchObject({
+      qty: 3,
+      condition: "parts",
+      priceCents: 18000,
+      publicPriceCents: null,
+      published: false,
+    });
+    firestore.seed(`${W}/locationPrices/tia__cable__parts`, {
+      locationId: "tia",
+      productId: "cable",
+      condition: "parts",
+      priceCents: 6000,
+      updatedAt: 1,
+    });
+    await mark("tiaadmin", "tia", ["cable"], true, "parts");
+    expect(listing("cable", "tia", "parts")).toMatchObject({ priceCents: 6000, published: true });
+    expect(listing("cable", "tia").published).toBe(false);
     expect((await save([])).status).toBe(400);
   });
 });

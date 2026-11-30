@@ -16,6 +16,8 @@ export {
   TICKET_STATUS_LABELS,
   TICKET_STATUSES,
   ticketCode,
+  ticketLineKey,
+  ticketLineName,
   ticketInputSchema,
   ticketSchema,
   ticketTotalCents,

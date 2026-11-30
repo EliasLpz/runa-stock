@@ -415,9 +415,10 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Precio de venta de un punto por producto (Ajustes 5): lo fija admin o ventas del punto en
-      // Existencias y es el que usan por defecto su venta y su tienda. Lo lee la gente del punto y
-      // la principal. `{locationId}__{productId}`; borrarlo regresa al público del catálogo.
+      // Precio de venta de una ubicación por producto (Ajustes 5; la principal desde Ajustes 9): lo
+      // fija admin o ventas de ahí en Existencias y es el que usan por defecto su venta y su tienda.
+      // Lo lee la gente de la ubicación y la principal. `{locationId}__{productId}`; borrarlo
+      // regresa al de respaldo (el directo de la principal o el público del catálogo).
       match /locationPrices/{priceId} {
         allow read: if isPlatformAdmin()
           || canAccessLocation(wid, 'main')
@@ -426,7 +427,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['locationId', 'productId', 'condition',
             'priceCents', 'updatedAt', 'updatedBy', 'updatedByName'])
           && request.resource.data.locationId is string
-          && request.resource.data.locationId != 'main'
+          // Ajustes 9: la principal también fija aquí su precio por calidad (sus Existencias).
           && request.resource.data.productId is string
           // Sexta tanda: precio por condición. La buena conserva su id sin el campo; las demás
           // lo llevan y su id termina en la condición (lo que está en reparación no se vende).

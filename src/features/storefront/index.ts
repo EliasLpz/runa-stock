@@ -2,6 +2,7 @@ export { saveStorefront } from "./api/storefront";
 export { useStoreCart } from "./lib/useStoreCart";
 export {
   addToCart,
+  cartKey,
   cartCount,
   cartTotal,
   setQty,

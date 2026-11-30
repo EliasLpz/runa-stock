@@ -16,8 +16,8 @@ import type { SellableProduct, SellContext } from "../model/cart";
 
 /**
  * Lo que necesita vender en la ubicación activa: catálogo, existencias y series de ahí, clientes
- * de ahí y precios. En la principal se sugiere el precio directo y la ganancia sale contra el costo
- * promedio (sólo su admin lo ve). En un punto se sugiere su precio (Existencias, Ajustes 5) o el
+ * de ahí y precios. En la principal se sugiere su precio de Existencias por calidad (Ajustes 9) o
+ * el directo, y la ganancia sale contra el costo promedio (sólo su admin lo ve). En un punto se sugiere su precio (Existencias, Ajustes 5) o el
  * público, y la ganancia sale contra lo que pagó en su última asignación recibida (D-7.2).
  */
 export function useSellData(enabled: boolean) {
@@ -32,7 +32,8 @@ export function useSellData(enabled: boolean) {
   const { customers } = useCustomers(wid, on ? { locationId: loc } : null);
   const { pricing } = usePricingMap(on && access.atMain ? workspaceId : null);
   const { transfers } = useTransfers(on && !access.atMain ? workspaceId : null, loc);
-  const { prices } = useLocationPrices(on && !access.atMain ? workspaceId : null, loc);
+  // Precio por calidad de la ubicación (Existencias); la principal también desde Ajustes 9.
+  const { prices } = useLocationPrices(wid, loc);
   const { costs } = useProductCostMap(on && access.canSeeCost ? workspaceId : null);
 
   const atMain = access.atMain;
@@ -59,7 +60,12 @@ export function useSellData(enabled: boolean) {
         if (atMain) {
           const direct = pricing[productId]?.directPriceCents ?? null;
           return {
-            suggestedCents: direct ?? publicCents,
+            // Su precio en Existencias (de esa calidad, o el de la buena); si no, el directo.
+            suggestedCents:
+              locationPriceFor(prices, productId, condition) ??
+              locationPriceFor(prices, productId) ??
+              direct ??
+              publicCents,
             refCents: direct,
             costCents: costs[productId] ?? null,
           };

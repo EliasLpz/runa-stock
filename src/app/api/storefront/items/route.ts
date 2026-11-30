@@ -8,7 +8,7 @@ const bodySchema = z.object({ workspaceId: z.string().min(1), items: storefrontI
 
 /**
  * Qué sale en la tienda de una ubicación (séptima tanda): el punto lo marca en Existencias y la
- * principal en Catálogo. Admin o ventas de esa ubicación, igual que configurar la tienda.
+ * principal también ahí (Ajustes 9), por calidad. Admin o ventas de esa ubicación, igual que configurar la tienda.
  */
 export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));

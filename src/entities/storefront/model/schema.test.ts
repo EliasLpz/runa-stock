@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionBreakdown, isPublishedIn } from "./schema";
+import { conditionBreakdown, isOfferedIn, isPublishedIn } from "./schema";
 
 describe("desglose de condiciones en la tienda", () => {
   it("aclara lo que no es bueno, en orden", () => {
@@ -45,5 +45,36 @@ describe("isPublishedIn (séptima tanda: cada lugar en su pantalla)", () => {
     expect(
       isPublishedIn(store("all", { a: { published: true, priceCents: null } }), "a", hidden),
     ).toBe(true);
+  });
+});
+
+describe("isPublishedIn por calidad (Ajustes 9)", () => {
+  const store = (items: Record<string, { published: boolean; priceCents: null }>) => ({
+    publishMode: "all" as const,
+    items,
+    locationId: "tia",
+  });
+  it("lo marcado para la calidad manda; si no, lo del producto; si no, el modo", () => {
+    const items = {
+      mouse: { published: false, priceCents: null },
+      mouse__parts: { published: true, priceCents: null },
+    };
+    expect(isPublishedIn(store(items), "mouse", {}, "tia", "parts")).toBe(true);
+    expect(isPublishedIn(store(items), "mouse", {}, "tia", "good")).toBe(false);
+    expect(isPublishedIn(store({}), "mouse", {}, "tia", "detail")).toBe(true);
+  });
+});
+
+describe("isOfferedIn (Ajustes 9)", () => {
+  it("lo prendido para una calidad sale aunque la tienda no la ofrezca por defecto", () => {
+    const store = {
+      publishMode: "all" as const,
+      locationId: "main",
+      conditions: ["good" as const],
+      items: { mouse__parts: { published: true, priceCents: null } },
+    };
+    expect(isOfferedIn(store, "mouse", {}, "main", "parts")).toBe(true);
+    expect(isOfferedIn(store, "mouse", {}, "main", "detail")).toBe(false);
+    expect(isOfferedIn(store, "mouse", {}, "main", "good")).toBe(true);
   });
 });

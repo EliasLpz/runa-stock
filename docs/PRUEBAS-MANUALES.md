@@ -571,6 +571,17 @@ Directorio y contactos:
       enlace del pedido en el mensaje.
 - [ ] Tickets: un ticket abierto sin venta ni cotización trae "Vender" y "Generar cotización" con
       la explicación de cuándo cotizar. Con cotización o venta, sólo "Ver cotización"/"Ver venta".
+- [ ] Menú: Existencias en Mercancía; en un punto ya no sale Catálogo; Tickets dice cuántos nuevos
+      esperan (en la principal, los de todos los lugares).
+- [ ] La principal estrena **Existencias**: una fila por producto y calidad con piezas, costo
+      (sólo admin), público, su precio (sin él, el directo del catálogo) y «En línea». Con la
+      selección se prende o apaga en lote.
+- [ ] El Catálogo ya no tiene «En línea» ni selección: es el diccionario.
+- [ ] Tienda: un mouse bueno y uno para piezas salen como dos artículos, cada uno con su precio y
+      su etiqueta de calidad; en el carrito y el ticket se ve cuál se pidió. Vender el ticket carga
+      esa calidad.
+- [ ] Prender en Existencias una calidad que la tienda no ofrece por defecto la publica igual.
+- [ ] Al abrir por primera vez una tienda que ya existía, la vitrina se rehace sola por calidad.
 - [ ] El menú lateral ya no tiene "Guía"; el ícono de ayuda (?) de arriba lleva a la guía de la
       pantalla, con "Ver toda la guía", y en una pantalla sin página propia abre el índice.
 

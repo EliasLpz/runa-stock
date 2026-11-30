@@ -164,10 +164,16 @@ function newLine(context: SellContext, product: SellableProduct, condition: Cond
 export type AddResult = { lines: CartLine[]; error: string | null };
 
 /** Agrega una pieza de un producto: la primera condición con existencia (buena primero). */
-export function addProduct(lines: CartLine[], context: SellContext, productId: string): AddResult {
+export function addProduct(
+  lines: CartLine[],
+  context: SellContext,
+  productId: string,
+  /** Sólo esa calidad (lo que pidió el ticket, Ajustes 9); sin ella, la primera que haya. */
+  only?: Condition,
+): AddResult {
   const product = context.productsById[productId];
   if (!product) return { lines, error: "Ese producto no existe" };
-  for (const condition of SELLABLE) {
+  for (const condition of only ? [only] : SELLABLE) {
     const key = lineKey(productId, condition);
     const existing = lines.find((line) => line.key === key);
     if (product.serialized) {

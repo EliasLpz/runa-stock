@@ -3,6 +3,8 @@ import type { PdfBrand } from "@/entities/pdf-settings";
 import {
   TICKET_PUBLIC_LABELS,
   ticketCode,
+  ticketLineKey,
+  ticketLineName,
   type TicketLine,
   type TicketStatus,
 } from "@/entities/ticket/model/schema";
@@ -81,11 +83,11 @@ export function TicketTracking({
       <ul className="flex flex-col gap-2">
         {lines.map((line) => (
           <li
-            key={line.productId}
+            key={ticketLineKey(line)}
             className="flex justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"
           >
             <span className="text-foreground">
-              <span className="font-mono">{line.qty}</span> × {line.name}
+              <span className="font-mono">{line.qty}</span> × {ticketLineName(line)}
             </span>
             <span className="font-mono text-muted-foreground">
               {line.priceCents !== null ? formatCents(line.qty * line.priceCents) : "—"}

@@ -1,19 +1,15 @@
 "use client";
 
-import { Globe, ImageOff, Loader2, Package, Pencil, Plus, Search, X } from "lucide-react";
+import { ImageOff, Package, Pencil, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { MAIN_LOCATION_ID } from "@/entities/location";
 import { productDisplayName, setProductArchived, type Product } from "@/entities/product";
-import { isPublishedIn, setStorefrontItems, useStorefront } from "@/entities/storefront";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { DuplicateProductAction, ProductFormDialog } from "@/features/products";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
 import { Badge } from "@/shared/ui/badge";
-import { Checkbox } from "@/shared/ui/checkbox";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -28,15 +24,13 @@ import { PaginationBar } from "@/shared/ui/pagination-bar";
 
 const ALL = FILTER_ALL;
 type TrackingFilter = typeof ALL | "serialized" | "quantity";
-type OnlineFilter = typeof ALL | "online" | "hidden";
 
 /**
  * Catálogo: búsqueda (nombre, marca, modelo o código) y filtros por categoría, proveedor y tipo.
  * Editar, duplicar y archivar están en cada fila (patrón de Runa Forge), con confirmación.
  *
- * "En línea" es la tienda de la bodega principal (séptima tanda: cada lugar en su pantalla; los
- * puntos deciden la suya en Existencias). Se prende o apaga por fila o en lote sobre los
- * seleccionados, para que con miles de productos no haya que ir uno por uno.
+ * Es el diccionario de la bodega (Ajustes 9): qué es cada producto, sin calidad ni existencias. Lo
+ * que sale en la tienda se decide en Existencias de cada lugar, por producto y calidad.
  */
 export function CatalogPanel() {
   const slug = useCurrentWorkspaceSlug();
@@ -51,17 +45,11 @@ export function CatalogPanel() {
     pricing,
     categories,
   } = useCatalogData();
-  const { storefront: mainStore } = useStorefront(workspaceId || null, MAIN_LOCATION_ID);
-  const onlineOf = (product: Product) =>
-    isPublishedIn(mainStore, product.id, product, MAIN_LOCATION_ID);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>(ALL);
   const [supplierId, setSupplierId] = useState<string>(ALL);
   const [tracking, setTracking] = useState<TrackingFilter>(ALL);
-  const [online, setOnline] = useState<OnlineFilter>(ALL);
   const [showArchived, setShowArchived] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [bulkBusy, setBulkBusy] = useState<boolean | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const productNames = useMemo(() => products.map((product) => product.name), [products]);
 
@@ -73,61 +61,19 @@ export function CatalogPanel() {
         if (supplierId !== ALL && product.supplierId !== supplierId) return false;
         if (tracking === "serialized" && !product.serialized) return false;
         if (tracking === "quantity" && product.serialized) return false;
-        if (online === "online" && !isPublishedIn(mainStore, product.id, product)) return false;
-        if (online === "hidden" && isPublishedIn(mainStore, product.id, product)) return false;
         const query = search.trim();
         if (!query) return true;
         if (product.barcodes.includes(query)) return true;
         return matchesSearch(query, [product.name, product.brand, product.model, product.category]);
       }),
-    [products, showArchived, category, supplierId, tracking, online, search, mainStore],
+    [products, showArchived, category, supplierId, tracking, search],
   );
 
   const pagination = usePagination(
     visible,
     undefined,
-    [search, category, supplierId, tracking, online, showArchived].join("|"),
+    [search, category, supplierId, tracking, showArchived].join("|"),
   );
-
-  // La selección sólo cuenta lo que se ve: cambiar un filtro no deja nada oculto seleccionado.
-  const selectedIds = visible.filter((product) => selected.has(product.id)).map((p) => p.id);
-  const allSelected = visible.length > 0 && selectedIds.length === visible.length;
-  const canBulk = access.canEdit && !showArchived;
-
-  function toggleSelected(productId: string, checked: boolean) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (checked) next.add(productId);
-      else next.delete(productId);
-      return next;
-    });
-  }
-
-  async function setOnlineVisible(productIds: string[], visibleOnline: boolean) {
-    setBulkBusy(visibleOnline);
-    try {
-      for (let start = 0; start < productIds.length; start += 500) {
-        await setStorefrontItems(
-          workspaceId,
-          MAIN_LOCATION_ID,
-          productIds.slice(start, start + 500),
-          visibleOnline,
-        );
-      }
-      if (productIds.length > 1) {
-        toast.success(
-          visibleOnline
-            ? `${productIds.length} productos salen en tu tienda en línea`
-            : `${productIds.length} productos ocultos de tu tienda en línea`,
-        );
-        setSelected(new Set());
-      }
-    } catch {
-      toast.error("No se pudo cambiar la venta en línea");
-    } finally {
-      setBulkBusy(null);
-    }
-  }
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -135,7 +81,8 @@ export function CatalogPanel() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Catálogo</h1>
           <p className="text-sm text-muted-foreground">
-            Lo que manejas: qué es, cuánto vale y cómo se rastrea.
+            Lo que manejas: qué es, cuánto vale y cómo se rastrea. Lo que sale en tu tienda en línea
+            se decide en Existencias, por calidad.
           </p>
         </div>
         {access.canEdit && (
@@ -198,16 +145,6 @@ export function CatalogPanel() {
               <SelectItem value="quantity">Por cantidad</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={online} onValueChange={(value) => setOnline(value as OnlineFilter)}>
-            <SelectTrigger className="w-full md:w-40" aria-label="Venta en línea">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>En línea y ocultos</SelectItem>
-              <SelectItem value="online">Se venden en línea</SelectItem>
-              <SelectItem value="hidden">Ocultos en línea</SelectItem>
-            </SelectContent>
-          </Select>
           <div className="flex items-center gap-2 px-1">
             <Switch
               id="catalog-archived"
@@ -234,58 +171,10 @@ export function CatalogPanel() {
         </div>
       )}
 
-      {canBulk && selectedIds.length > 0 && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 pl-3 shadow-lg shadow-black/10">
-          <span className="text-sm text-foreground">
-            <span className="font-mono">{selectedIds.length}</span>{" "}
-            {selectedIds.length === 1 ? "seleccionado" : "seleccionados"}
-          </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={bulkBusy !== null}
-              onClick={() => void setOnlineVisible(selectedIds, true)}
-            >
-              {bulkBusy === true ? <Loader2 className="animate-spin" /> : <Globe />}
-              Vender en línea
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={bulkBusy !== null}
-              onClick={() => void setOnlineVisible(selectedIds, false)}
-            >
-              {bulkBusy === false && <Loader2 className="animate-spin" />}
-              Ocultar en línea
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Quitar selección"
-              onClick={() => setSelected(new Set())}
-            >
-              <X />
-            </Button>
-          </div>
-        </div>
-      )}
-
       {visible.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              {canBulk && (
-                <TableHead className="w-0">
-                  <Checkbox
-                    checked={allSelected ? true : selectedIds.length > 0 ? "indeterminate" : false}
-                    onCheckedChange={(checked) =>
-                      setSelected(checked === true ? new Set(visible.map((p) => p.id)) : new Set())
-                    }
-                    aria-label="Seleccionar todos los de la lista"
-                  />
-                </TableHead>
-              )}
               <TableHead>Producto</TableHead>
               <TableHead>Categoría</TableHead>
               {access.canSeeSuppliers && <TableHead>Proveedor</TableHead>}
@@ -294,7 +183,6 @@ export function CatalogPanel() {
               {access.canSeeDirectPrice && (
                 <TableHead className="text-right">Venta directa</TableHead>
               )}
-              <TableHead>En línea</TableHead>
               {access.canEdit && <TableHead className="w-0 text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
@@ -302,19 +190,7 @@ export function CatalogPanel() {
             {pagination.pageItems.map((product) => {
               const direct = pricing[product.id]?.directPriceCents ?? null;
               return (
-                <TableRow
-                  key={product.id}
-                  data-state={selected.has(product.id) ? "selected" : undefined}
-                >
-                  {canBulk && (
-                    <TableCell className="w-0">
-                      <Checkbox
-                        checked={selected.has(product.id)}
-                        onCheckedChange={(checked) => toggleSelected(product.id, checked === true)}
-                        aria-label={`Seleccionar ${product.name}`}
-                      />
-                    </TableCell>
-                  )}
+                <TableRow key={product.id}>
                   <TableCell>
                     <Link
                       href={`/${slug}/catalogo/${product.id}`}
@@ -363,17 +239,6 @@ export function CatalogPanel() {
                       {direct === null ? "—" : formatCents(direct)}
                     </TableCell>
                   )}
-                  <TableCell label="En línea">
-                    {access.canEdit && !product.archivedAt ? (
-                      <Switch
-                        checked={onlineOf(product)}
-                        onCheckedChange={(checked) => void setOnlineVisible([product.id], checked)}
-                        aria-label={`Vender ${product.name} en línea`}
-                      />
-                    ) : (
-                      <Badge variant="outline">{onlineOf(product) ? "Sí" : "Oculto"}</Badge>
-                    )}
-                  </TableCell>
                   {access.canEdit && (
                     <TableCell label="Acciones" className="text-right">
                       <div className="flex items-center justify-end gap-0.5">

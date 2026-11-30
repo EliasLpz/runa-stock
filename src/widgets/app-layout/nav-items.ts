@@ -111,7 +111,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: PackageOpen,
     path: "/existencias",
     module: "locationInventory",
-    branchOnly: true,
   },
   {
     key: "solicitudes",

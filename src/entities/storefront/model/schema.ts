@@ -22,14 +22,36 @@ export const STOREFRONT_CONDITIONS = ["good", "detail", "repairable", "scrap", "
 export type StorefrontCondition = (typeof STOREFRONT_CONDITIONS)[number];
 export const DEFAULT_STOREFRONT_CONDITIONS: StorefrontCondition[] = ["good", "detail"];
 
+/** 2 = un artículo por producto y calidad (Ajustes 9); 1 = uno por producto. */
+export const LISTINGS_VERSION = 2;
+
 export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function storefrontId(workspaceId: string, locationId: string): string {
   return `${workspaceId}__${locationId}`;
 }
 
-export function listingId(workspaceId: string, locationId: string, productId: string): string {
-  return `${workspaceId}__${locationId}__${productId}`;
+/**
+ * Id de la vitrina. Desde Ajustes 9 hay una por producto **y calidad** (un mouse bueno y uno para
+ * piezas son dos artículos); sin condición es el id de antes, por producto, que se borra al
+ * rehacer.
+ */
+export function listingId(
+  workspaceId: string,
+  locationId: string,
+  productId: string,
+  condition?: StorefrontCondition,
+): string {
+  const base = `${workspaceId}__${locationId}__${productId}`;
+  return condition ? `${base}__${condition}` : base;
+}
+
+/**
+ * Llave de `items` (lo marcado "en línea"): por producto y calidad (Ajustes 9). La de sólo producto
+ * es la de antes y vale para todas sus calidades mientras no se marque una en particular.
+ */
+export function storefrontItemKey(productId: string, condition?: StorefrontCondition): string {
+  return condition ? `${productId}__${condition}` : productId;
 }
 
 export const storefrontItemSchema = z.object({
@@ -57,6 +79,8 @@ export const storefrontSchema = z.object({
   conditions: z.array(z.enum(STOREFRONT_CONDITIONS)).default(DEFAULT_STOREFRONT_CONDITIONS),
   items: z.record(z.string(), storefrontItemSchema).default({}),
   listingsBuiltAt: z.number().nullable(),
+  /** Forma de la vitrina armada (`LISTINGS_VERSION`); una de antes se rehace entera al abrir. */
+  listingsVersion: z.number().int().default(1),
   updatedAt: z.number().nullable().optional(),
 });
 export type Storefront = z.infer<typeof storefrontSchema>;
@@ -65,6 +89,8 @@ export const listingSchema = z.object({
   id: z.string(),
   storefrontId: z.string(),
   productId: z.string(),
+  /** La calidad de este artículo (Ajustes 9: uno por calidad). */
+  condition: z.enum(STOREFRONT_CONDITIONS).default("good"),
   name: z.string(),
   category: z.string().nullable(),
   image: z.string().nullable(),
@@ -114,27 +140,51 @@ export const storefrontInputSchema = z.object({
 export type StorefrontInput = z.infer<typeof storefrontInputSchema>;
 
 /**
- * ¿Este producto sale en esta tienda? (séptima tanda: cada lugar en su pantalla). Lo marcado en
- * Existencias (un punto) o en Catálogo (la principal) manda; sin marcar, decide el modo de la
- * tienda ("todo" lo muestra, "elegir" no). En la principal, un producto que se apagó en el catálogo
- * antes de esta tanda (`onlineVisible: false`) sigue oculto hasta que se marque. Una tienda que
- * nunca se guardó vale como "todo".
+ * ¿Este producto, en esta calidad, sale en esta tienda? Se marca en Existencias de cada lugar
+ * (Ajustes 9: la principal también; el catálogo es sólo el diccionario). Manda lo marcado para esa
+ * calidad; sin eso, lo marcado para el producto entero (como se guardaba antes); sin nada, el modo
+ * de la tienda ("todo" lo muestra, "elegir" no). En la principal, un producto que se apagó en el
+ * catálogo antes de la séptima tanda (`onlineVisible: false`) sigue oculto hasta que se marque. Una
+ * tienda que nunca se guardó vale como "todo".
  */
 export function isPublishedIn(
   storefront: Pick<Storefront, "publishMode" | "items" | "locationId"> | null,
   productId: string,
   product: { onlineVisible?: unknown } | null | undefined,
   locationId: string = storefront?.locationId ?? "main",
+  condition?: StorefrontCondition,
 ): boolean {
+  const own = condition ? storefront?.items[storefrontItemKey(productId, condition)] : undefined;
+  if (own) return own.published;
   const item = storefront?.items[productId];
   if (item) return item.published;
   if (locationId === "main" && product?.onlineVisible === false) return false;
   return (storefront?.publishMode ?? "all") === "all";
 }
 
+/**
+ * ¿Sale este artículo (producto y calidad) en la vitrina? (Ajustes 9.) Lo prendido para esa calidad
+ * en Existencias sale aunque la tienda no la ofrezca por defecto: el interruptor dice lo que pasa.
+ * Sin marca para esa calidad, cuentan las calidades que ofrece la tienda y luego `isPublishedIn`.
+ */
+export function isOfferedIn(
+  storefront: Pick<Storefront, "publishMode" | "items" | "locationId" | "conditions"> | null,
+  productId: string,
+  product: { onlineVisible?: unknown } | null | undefined,
+  locationId: string,
+  condition: StorefrontCondition,
+): boolean {
+  const own = storefront?.items[storefrontItemKey(productId, condition)];
+  if (own) return own.published;
+  const offered = storefront?.conditions ?? DEFAULT_STOREFRONT_CONDITIONS;
+  return offered.includes(condition) && isPublishedIn(storefront, productId, product, locationId);
+}
+
 export const storefrontItemsInputSchema = z.object({
   locationId: z.string().min(1).max(128),
   productIds: z.array(z.string().min(1).max(128)).min(1).max(500),
+  /** La calidad que se prende o apaga (Ajustes 9); sin ella, el producto entero. */
+  condition: z.enum(STOREFRONT_CONDITIONS).nullable().default(null),
   published: z.boolean(),
 });
 export type StorefrontItemsInput = z.infer<typeof storefrontItemsInputSchema>;
@@ -160,6 +210,13 @@ const PUBLIC_CONDITION_TEXT: Record<Exclude<StorefrontCondition, "good">, string
   scrap: "como merma",
   parts: "para piezas",
 };
+
+/** "Para piezas", "Con detalle"…: la calidad de un artículo de la vitrina; la buena no se dice. */
+export function publicConditionLabel(condition: StorefrontCondition): string | null {
+  if (condition === "good") return null;
+  const text = PUBLIC_CONDITION_TEXT[condition];
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /** Desglose para el público: "2 con detalle", "1 para piezas"… (lo bueno no se aclara). */
 export function conditionBreakdown(

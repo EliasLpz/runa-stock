@@ -1,7 +1,12 @@
 import { doc, onSnapshot } from "firebase/firestore";
 import { authedFetch } from "@/shared/api/authed-fetch";
 import { firestore } from "@/shared/api/firebase";
-import { storefrontId, storefrontSchema, type Storefront } from "../model/schema";
+import {
+  storefrontId,
+  storefrontSchema,
+  type Storefront,
+  type StorefrontCondition,
+} from "../model/schema";
 
 /** La configuración de la tienda de una ubicación (la lee su gente; la escribe `/api/storefront`). */
 export function subscribeStorefront(
@@ -29,9 +34,11 @@ export function setStorefrontItems(
   locationId: string,
   productIds: string[],
   published: boolean,
+  /** La calidad (Ajustes 9); sin ella, el producto entero. */
+  condition: StorefrontCondition | null = null,
 ): Promise<{ storefrontId: string; updated: number }> {
   return authedFetch("/api/storefront/items", {
     method: "POST",
-    body: JSON.stringify({ workspaceId, items: { locationId, productIds, published } }),
+    body: JSON.stringify({ workspaceId, items: { locationId, productIds, published, condition } }),
   });
 }

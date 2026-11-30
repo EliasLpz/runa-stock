@@ -93,7 +93,7 @@ export function QuotationEditor({
           kind: "product" as const,
           productId: line.productId,
           name: line.name,
-          condition: "good" as const,
+          condition: line.condition ?? ("good" as const),
           qty: String(line.qty),
           price: centsToInput(line.priceCents),
           refPriceCents: null,

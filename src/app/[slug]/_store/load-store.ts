@@ -51,6 +51,7 @@ export async function loadPublicStore(
       id: listing.id,
       storefrontId: listing.storefrontId,
       productId: listing.productId,
+      condition: listing.condition ?? "good",
       name: listing.name,
       category: listing.category,
       image: listing.image,

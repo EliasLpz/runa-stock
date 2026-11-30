@@ -10,14 +10,17 @@ import {
 import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
   isListed,
-  isPublishedIn,
+  isOfferedIn,
+  LISTINGS_VERSION,
   listingId,
   storefrontId,
+  storefrontItemKey,
   DEFAULT_STOREFRONT_CONDITIONS,
   storefrontSchema,
   STOREFRONT_CONDITIONS,
   type Listing,
   type Storefront,
+  type StorefrontCondition,
   type StorefrontInput,
   type StorefrontItemsInput,
 } from "./model/schema";
@@ -45,72 +48,96 @@ export function parseStorefront(id: string, data: Data | undefined): Storefront 
 
 // ------------------------------------------------------------------------------ vitrina
 
-/** Producto + existencias de una ubicación → lo que se publica (sin costos ni precio a punto). */
+/**
+ * Producto en una calidad + sus existencias → el artículo que se publica (sin costos ni precio a
+ * punto). Uno por calidad desde Ajustes 9: el mouse bueno y el de piezas no comparten tarjeta ni
+ * precio.
+ */
 function buildListing(
   storefront: Storefront,
   productId: string,
   product: Data | undefined,
-  qtyByCondition: Record<string, number>,
-  locationPriceCents: number | null,
+  condition: StorefrontCondition,
+  qty: number,
+  priceCents: number | null,
 ): Omit<Listing, "id"> & { workspaceId: string; locationId: string; updatedAt: number } {
-  // Cada lugar decide lo suyo (séptima tanda): el catálogo ya no apaga a los puntos.
+  // Cada lugar decide lo suyo en Existencias, por calidad.
   const published =
-    product !== undefined && !product.archivedAt && isPublishedIn(storefront, productId, product);
+    product !== undefined &&
+    !product.archivedAt &&
+    isOfferedIn(storefront, productId, product, storefront.locationId, condition);
   const images = Array.isArray(product?.images) ? (product.images as unknown[]) : [];
   const publicPrice =
     typeof product?.publicPriceCents === "number" ? product.publicPriceCents : null;
-  const conditionQty: Record<string, number> = {};
-  for (const condition of storefront.conditions) {
-    const qty = Math.max(0, qtyByCondition[condition] ?? 0);
-    if (qty > 0) conditionQty[condition] = qty;
-  }
   return {
     storefrontId: storefront.id,
     workspaceId: storefront.workspaceId,
     locationId: storefront.locationId,
     productId,
+    condition,
     name: product ? productLabel(product) : "",
     category: text(product?.category),
     image: typeof images[0] === "string" ? images[0] : null,
-    qty: Object.values(conditionQty).reduce((sum, qty) => sum + qty, 0),
-    detailQty: conditionQty.detail ?? 0,
-    conditionQty,
-    // Ajustes 5: el precio es el de la ubicación (el del punto, o el directo en la principal).
-    priceCents: locationPriceCents ?? publicPrice,
-    publicPriceCents: publicPrice,
+    qty,
+    detailQty: condition === "detail" ? qty : 0,
+    conditionQty: { [condition]: qty },
+    priceCents,
+    // El público tachado sólo tiene sentido junto a la buena.
+    publicPriceCents: condition === "good" ? publicPrice : null,
     published,
     updatedAt: Date.now(),
   };
 }
 
-/** Precio de la ubicación por producto: el del punto (Existencias) o el directo de la principal. */
+/**
+ * Precios de la ubicación por producto y calidad (Ajustes 9): los de Existencias
+ * (`locationPrices`, también en la principal) y, en la principal, el directo del catálogo.
+ * `priceOf` resuelve la cadena: el de esa calidad → el de la buena → el directo → el público.
+ */
 async function locationPrices(
   db: Firestore,
   storefront: Storefront,
   productIds: string[],
-): Promise<Map<string, number>> {
+): Promise<
+  (productId: string, condition: StorefrontCondition, publicCents: number | null) => number | null
+> {
   const root = refs(db).workspace(storefront.workspaceId);
   const atMain = storefront.locationId === MAIN_LOCATION_ID;
-  const documents = await Promise.all(
-    productIds.map((productId) =>
-      (atMain
-        ? root.collection("productPricing").doc(productId)
-        : root.collection("locationPrices").doc(`${storefront.locationId}__${productId}`)
-      ).get(),
-    ),
-  );
+  const [own, direct] = await Promise.all([
+    root.collection("locationPrices").where("locationId", "==", storefront.locationId).get(),
+    atMain
+      ? Promise.all(
+          productIds.map((productId) => root.collection("productPricing").doc(productId).get()),
+        )
+      : Promise.resolve([]),
+  ]);
   const prices = new Map<string, number>();
-  documents.forEach((document, index) => {
+  for (const document of own.docs) {
     const data = document.data();
-    const cents = atMain ? data?.directPriceCents : data?.priceCents;
-    if (typeof cents === "number") prices.set(productIds[index] ?? "", cents);
+    if (typeof data.priceCents !== "number") continue;
+    const condition = typeof data.condition === "string" ? data.condition : null;
+    prices.set(
+      condition ? `${data.productId}__${condition}` : String(data.productId),
+      data.priceCents,
+    );
+  }
+  const directs = new Map<string, number>();
+  direct.forEach((document, index) => {
+    const cents = document.data()?.directPriceCents;
+    if (typeof cents === "number") directs.set(productIds[index] ?? "", cents);
   });
-  return prices;
+  return (productId, condition, publicCents) =>
+    (condition === "good" ? undefined : prices.get(`${productId}__${condition}`)) ??
+    prices.get(productId) ??
+    directs.get(productId) ??
+    publicCents;
 }
 
 /**
  * Rehace la vitrina de una tienda (D-12.6). Sin `productIds`, entera (al guardar la configuración
- * o la primera vez); con ellos, sólo esos productos. Lo agotado queda con `qty: 0` (no se muestra).
+ * o la primera vez); con ellos, sólo esos productos. Desde Ajustes 9 escribe un artículo por
+ * producto y calidad con existencia (oculto si no sale, ver `isOfferedIn`); lo agotado y el
+ * artículo de antes (uno por producto) se borran.
  */
 export async function rebuildListings(
   db: Firestore,
@@ -127,7 +154,6 @@ export async function rebuildListings(
     row[String(data.condition)] = (row[String(data.condition)] ?? 0) + num(data.qty);
     qty.set(String(data.productId), row);
   };
-
   let ids: string[];
   if (productIds === null) {
     const stock = await root
@@ -140,14 +166,14 @@ export async function rebuildListings(
       ...new Set([
         ...qty.keys(),
         ...existing.docs.map((document) => String(document.data().productId)),
-        ...Object.keys(storefront.items),
+        ...Object.keys(storefront.items).map((key) => key.split("__")[0] ?? key),
       ]),
     ];
   } else {
     ids = [...new Set(productIds)];
     const rows = await Promise.all(
       ids.flatMap((productId) =>
-        storefront.conditions.map((condition) =>
+        STOREFRONT_CONDITIONS.map((condition) =>
           root
             .collection("stock")
             .doc(`${productId}__${condition}__${storefront.locationId}`)
@@ -157,29 +183,49 @@ export async function rebuildListings(
     );
     rows.forEach((snapshot) => add(snapshot.data()));
   }
-  const [products, prices] = await Promise.all([
+  const [products, priceOf] = await Promise.all([
     Promise.all(ids.map((id) => root.collection("products").doc(id).get())),
     locationPrices(db, storefront, ids),
   ]);
-
-  for (let start = 0; start < ids.length; start += 400) {
+  // Hasta siete escrituras por producto (cinco calidades y el artículo de antes): 60 por lote.
+  for (let start = 0; start < ids.length; start += 60) {
     const batch = db.batch();
-    ids.slice(start, start + 400).forEach((productId, index) => {
+    ids.slice(start, start + 60).forEach((productId, index) => {
       const product = products[start + index]?.data();
-      batch.set(
-        r.listing(listingId(storefront.workspaceId, storefront.locationId, productId)),
-        buildListing(
-          storefront,
-          productId,
-          product,
-          qty.get(productId) ?? {},
-          prices.get(productId) ?? null,
-        ),
-      );
+      const byCondition = qty.get(productId) ?? {};
+      const { workspaceId, locationId } = storefront;
+      batch.delete(r.listing(listingId(workspaceId, locationId, productId)));
+      for (const condition of STOREFRONT_CONDITIONS) {
+        const ref = r.listing(listingId(workspaceId, locationId, productId, condition));
+        const pieces = Math.max(0, byCondition[condition] ?? 0);
+        if (pieces === 0) {
+          batch.delete(ref);
+          continue;
+        }
+        const publicCents =
+          typeof product?.publicPriceCents === "number" ? product.publicPriceCents : null;
+        batch.set(
+          ref,
+          buildListing(
+            storefront,
+            productId,
+            product,
+            condition,
+            pieces,
+            priceOf(productId, condition, publicCents),
+          ),
+        );
+      }
     });
     await batch.commit();
   }
-  await r.storefront(storefront.id).update({ listingsBuiltAt: builtAt });
+  await r
+    .storefront(storefront.id)
+    .update(
+      productIds === null
+        ? { listingsBuiltAt: builtAt, listingsVersion: LISTINGS_VERSION }
+        : { listingsBuiltAt: builtAt },
+    );
 }
 
 /**
@@ -188,32 +234,32 @@ export async function rebuildListings(
  */
 export async function refreshListings(db: Firestore, storefront: Storefront): Promise<void> {
   const now = Date.now();
-  if (storefront.listingsBuiltAt === null) {
+  if (storefront.listingsBuiltAt === null || storefront.listingsVersion < LISTINGS_VERSION) {
     await rebuildListings(db, storefront, null, now);
     return;
   }
   const root = refs(db).workspace(storefront.workspaceId);
   const since = storefront.listingsBuiltAt;
   const atMain = storefront.locationId === MAIN_LOCATION_ID;
-  const [stock, products, prices] = await Promise.all([
+  const [stock, products, prices, direct] = await Promise.all([
     root
       .collection("stock")
       .where("locationId", "==", storefront.locationId)
       .where("updatedAt", ">=", since)
       .get(),
     root.collection("products").where("updatedAt", ">=", since).get(),
-    atMain
-      ? root.collection("productPricing").where("updatedAt", ">=", since).get()
-      : root
-          .collection("locationPrices")
-          .where("locationId", "==", storefront.locationId)
-          .where("updatedAt", ">=", since)
-          .get(),
+    root
+      .collection("locationPrices")
+      .where("locationId", "==", storefront.locationId)
+      .where("updatedAt", ">=", since)
+      .get(),
+    atMain ? root.collection("productPricing").where("updatedAt", ">=", since).get() : null,
   ]);
   const changed = [
     ...stock.docs.map((document) => String(document.data().productId)),
     ...products.docs.map((document) => document.id),
-    ...prices.docs.map((document) => (atMain ? document.id : String(document.data().productId))),
+    ...prices.docs.map((document) => String(document.data().productId)),
+    ...(direct?.docs.map((document) => document.id) ?? []),
   ];
   if (changed.length > 0) await rebuildListings(db, storefront, changed, now);
 }
@@ -280,6 +326,7 @@ export async function resolvePublicStore(
       conditions: DEFAULT_STOREFRONT_CONDITIONS,
       items: {},
       listingsBuiltAt: null,
+      listingsVersion: LISTINGS_VERSION,
     };
   } else {
     const found = await r
@@ -379,9 +426,10 @@ export async function saveStorefront(
     message: storefront.message,
     publishMode: storefront.publishMode,
     conditions: storefront.conditions,
-    // Qué sale se marca en Existencias o en Catálogo (séptima tanda), no aquí: se conserva.
+    // Qué sale se marca en Existencias de cada lugar (Ajustes 9), no aquí: se conserva.
     items: (previous?.items as Record<string, unknown> | undefined) ?? {},
     listingsBuiltAt: num(previous?.listingsBuiltAt) || null,
+    listingsVersion: num(previous?.listingsVersion) || 1,
     updatedAt: now,
     updatedByName: input.actorName,
   };
@@ -449,11 +497,13 @@ export async function setStorefrontItems(
   db: Firestore,
   input: Actor & { workspaceId: string; items: StorefrontItemsInput },
 ): Promise<{ storefrontId: string; updated: number }> {
-  const { locationId, productIds, published } = input.items;
+  const { locationId, productIds, published, condition } = input.items;
   const { id, data } = await storefrontForItems(db, input.workspaceId, locationId);
   const now = Date.now();
   const items = { ...((data.items as Record<string, unknown> | undefined) ?? {}) };
-  for (const productId of productIds) items[productId] = { published, priceCents: null };
+  for (const productId of productIds) {
+    items[storefrontItemKey(productId, condition ?? undefined)] = { published, priceCents: null };
+  }
   const next = { ...data, items, updatedAt: now, updatedByName: input.actorName };
   await refs(db).storefront(id).set(next);
   const parsed = parseStorefront(id, next);
