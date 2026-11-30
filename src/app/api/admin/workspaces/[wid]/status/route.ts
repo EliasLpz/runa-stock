@@ -34,9 +34,12 @@ async function notifyApproved(
     const name =
       typeof workspace.name === "string" && workspace.name ? workspace.name : "Tu bodega";
     const slug = typeof workspace.username === "string" ? workspace.username : "";
+    const approver = (await db.collection("users").doc(actorUid).get()).data()?.displayName;
     const message = workspaceApprovedEmail({
       workspaceName: name,
       workspaceUrl: slug ? `${emailBaseUrl()}/${slug}` : `${emailBaseUrl()}/login`,
+      approverName: typeof approver === "string" ? approver : null,
+      approvedAt: Date.now(),
     });
     return await sendWorkspaceEmail(db, {
       workspaceId: wid,

@@ -201,6 +201,11 @@ describe("bodega aprobada (POST /api/admin/workspaces/{wid}/status)", () => {
       reply_to: "support@runaforge.app",
     });
     expect(String(resendBody().html)).toContain("https://stock.runaforge.app/cdr");
+    // Tono de aviso (1.1.4): datos concretos y enlace de texto, sin botón de color.
+    expect(String(resendBody().subject)).toMatch(/^Bodega aprobada: /);
+    expect(String(resendBody().text)).toMatch(/Aprobada\s+\d+ de \w+ de \d{4}/);
+    expect(String(resendBody().text)).toContain("Entrar: https://stock.runaforge.app/cdr");
+    expect(String(resendBody().html)).not.toContain("background:#0f766e");
   });
 
   it("suspender no manda correo", async () => {

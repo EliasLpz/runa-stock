@@ -26,7 +26,7 @@ export type HealthCheck = {
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
-type DiagnosticsResponse = { marker: string; ms?: number };
+type DiagnosticsResponse = { marker: string; ms?: number; id?: string };
 
 function callServer(check: "log" | "email" | "firestore", template?: string) {
   return authedFetch<DiagnosticsResponse>("/api/admin/diagnostics", {
@@ -78,9 +78,13 @@ export const HEALTH_CHECKS: HealthCheck[] = [
     icon: Mail,
     options: EMAIL_TEMPLATES,
     run: async (template) => {
-      const { marker } = await callServer("email", template);
+      const { marker, id } = await callServer("email", template);
       const label = EMAIL_TEMPLATES.find((item) => item.value === template)?.label ?? "Correo";
-      return { ok: true, summary: `${label}: enviado. Revisa tu bandeja (y spam): ${marker}` };
+      // El id de Resend sirve para buscarlo en su panel (Emails) y ver si se entregó.
+      return {
+        ok: true,
+        summary: `${label}: Resend lo aceptó (${id ?? "sin id"}). Revisa tu bandeja y spam: ${marker}`,
+      };
     },
   },
   {

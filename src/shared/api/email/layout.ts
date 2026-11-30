@@ -7,6 +7,11 @@
  * tema de la bodega. Son los de la marca Runa Stock (teal) sobre fondo claro.
  *
  * Todo lo que viene de datos (nombres de bodega, de personas) pasa por `escapeHtml`.
+ *
+ * Tono de aviso, no de anuncio (30-nov-2026): Gmail mandaba "bodega aprobada" a Promociones. El
+ * enlace de acción va como texto con la dirección visible, sin botón de color, y las plantillas
+ * dicen datos concretos (qué, quién, cuándo) en vez de frases de bienvenida. No garantiza la
+ * pestaña Principal (eso lo decide Gmail), sólo la hace más probable.
  */
 
 export type EmailContent = {
@@ -21,6 +26,7 @@ export type EmailContent = {
   total?: { label: string; value: string };
   /** Párrafos después de la tabla. */
   after?: string[];
+  /** Enlace de acción: se pinta como texto con la dirección visible, no como botón. */
   cta?: { label: string; url: string };
   /** Línea pequeña al pie ("Te llegó porque…"). */
   footnote?: string;
@@ -34,8 +40,7 @@ const COLORS = {
   border: "#e4e4e7",
   text: "#18181b",
   muted: "#71717a",
-  button: "#0f766e",
-  buttonText: "#ffffff",
+  link: "#0f766e",
 } as const;
 
 export function escapeHtml(value: string): string {
@@ -45,6 +50,11 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/** La dirección como se lee: sin `https://` ni `/` final. */
+function displayUrl(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 }
 
 /** Sólo `https:` (o `http:` en local): un enlace con otro esquema no entra a un correo. */
@@ -86,8 +96,9 @@ export function renderEmail(content: EmailContent): RenderedEmail {
         `<p style="margin:0 0 16px;${font};font-size:15px;line-height:24px;color:${COLORS.text}">${escapeHtml(paragraph)}</p>`,
     )
     .join("");
+  const ctaUrl = content.cta ? safeUrl(content.cta.url) : "#";
   const cta = content.cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="border-radius:8px;background:${COLORS.button}"><a href="${escapeHtml(safeUrl(content.cta.url))}" style="display:inline-block;padding:12px 20px;${font};font-size:15px;font-weight:600;color:${COLORS.buttonText};text-decoration:none">${escapeHtml(content.cta.label)}</a></td></tr></table>`
+    ? `<p style="margin:0 0 16px;${font};font-size:15px;line-height:24px;color:${COLORS.text}">${escapeHtml(content.cta.label)}: <a href="${escapeHtml(ctaUrl)}" style="color:${COLORS.link};text-decoration:underline">${escapeHtml(ctaUrl === "#" ? content.cta.url : displayUrl(ctaUrl))}</a></p>`
     : "";
   const footnote = content.footnote
     ? `<p style="margin:24px 0 0;${font};font-size:12px;line-height:18px;color:${COLORS.muted}">${escapeHtml(content.footnote)}</p>`

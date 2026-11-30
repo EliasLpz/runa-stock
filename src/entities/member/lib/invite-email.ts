@@ -25,9 +25,14 @@ export function inviteEmail(input: {
       title: `Te invitaron a ${input.workspaceName}`,
       paragraphs: [
         `${who} a ${input.workspaceName} en Runa Stock, el sistema de inventario y ventas que usan.`,
-        `Para entrar, inicia sesión con este mismo correo (${input.email}), con Google o con correo y contraseña. La invitación vence el ${expires}.`,
       ],
-      cta: { label: "Entrar a Runa Stock", url: input.loginUrl },
+      rows: [
+        { label: "Bodega", value: input.workspaceName },
+        { label: "Entra con", value: input.email },
+        { label: "Vence", value: expires },
+      ],
+      after: ["Inicia sesión con ese mismo correo, con Google o con correo y contraseña."],
+      cta: { label: "Entrar", url: input.loginUrl },
       footnote: "Si no esperabas esta invitación, ignora este correo.",
     }),
   };

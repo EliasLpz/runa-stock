@@ -14,6 +14,11 @@ import type { NextConfig } from "next";
  *   `<iframe>` sobre un `blob:` y las imágenes se decodifican en un Worker `blob:` (FIX-1318 de
  *   Runa Forge). Sin ellas la generación del PDF aborta en producción sin fallback.
  * - Un dominio propio de bodega (Fase 14) que use su propio `authDomain` se agrega aquí.
+ * - reCAPTCHA Enterprise (App Check, 1.0.4): además del script de `www.google.com`/`www.gstatic.com`
+ *   y su iframe, hace `fetch` a `https://www.google.com/recaptcha/enterprise/clr` (1.1.4: lo bloqueaba
+ *   `connect-src`). El canje del token va a `content-firebaseappcheck.googleapis.com` y la API de
+ *   Enterprise a `recaptchaenterprise.googleapis.com`, ambos dentro de `*.googleapis.com`. Ruta de
+ *   Google: https://cloud.google.com/recaptcha/docs/content-security-policy
  */
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
@@ -29,8 +34,8 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleusercontent.com https://tile.openstreetmap.org",
   "font-src 'self' data:",
-  `connect-src 'self' data: https://*.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com${EMULATOR_ORIGINS}`,
-  "frame-src 'self' blob: https://accounts.google.com https://www.google.com https://runa-stock.firebaseapp.com https://*.firebaseapp.com",
+  `connect-src 'self' data: https://*.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/${EMULATOR_ORIGINS}`,
+  "frame-src 'self' blob: https://accounts.google.com https://www.google.com https://recaptcha.google.com https://runa-stock.firebaseapp.com https://*.firebaseapp.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
