@@ -225,15 +225,8 @@ export function LoginForm({ scope = null }: { scope?: LoginScope | null }) {
         router.push(`/${scope.slug}/inicio`);
         return;
       }
-      // El super admin no entra a una bodega ajena por su tienda (hotfix 1.0.1): va a la suya y,
-      // si quiere revisarla, la abre desde Administración.
-      if (account.isPlatformAdmin) {
-        toast.info(`No eres del equipo de ${scope.name}`, {
-          description: "Te llevamos a tu bodega. Para revisarla, ábrela desde Administración.",
-        });
-        router.push(`/${homeSlug}/inicio`);
-        return;
-      }
+      // Nadie entra a una bodega ajena por su login, ni el super admin (hotfix 1.0.1): para
+      // revisarla la abre desde Administración. Se queda en este login con otra cuenta (1.0.2).
       await signOutUser();
       toast.error(`Esta cuenta no pertenece a ${scope.name}`);
       return;
