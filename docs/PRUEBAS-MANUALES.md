@@ -759,3 +759,18 @@ Directorio y contactos:
 - [ ] En el tablero de tickets, la tarjeta muestra el correo (enlace `mailto:`) y "Guardar
       cliente" abre Clientes con nombre, teléfono y correo ya llenos.
 - [ ] Aviso de privacidad §5 menciona el correo opcional de quien pide y los avisos del pedido.
+
+## 1.1.6 · Datos de contacto por punto (30-nov-2026)
+
+- [ ] Desplegar reglas (`firebase deploy --only firestore:rules`).
+- [ ] Como admin de un punto, Ajustes → "Contacto en PDF": los campos vacíos muestran "De la
+      bodega: …". Guardar teléfono y correo del punto.
+- [ ] Como dueño, en ese punto, la pestaña se ve pero los campos no se editan ("los llena el admin
+      de este punto").
+- [ ] Nota de venta y cotización de ese punto: el encabezado trae el teléfono y correo del punto;
+      lo que quedó vacío sale de la bodega. En la principal no cambia nada. Las remisiones siguen
+      con los datos de la bodega.
+- [ ] Pedido en la tienda del punto con correo: el seguimiento y su PDF muestran el contacto del
+      punto, y al contestar el correo del pedido la respuesta llega al correo del punto.
+- [ ] Guía → "Documentos PDF y datos de contacto" explica bodega vs. punto; el botón de ayuda de
+      Documentos PDF abre esa página.

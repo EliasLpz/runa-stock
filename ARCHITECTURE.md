@@ -235,7 +235,8 @@ pedido recibido, listo y cancelado (`entities/ticket/api/customer-email.server.t
 de `/api/push/notify` (eventos `ticket` y `ticket-status`) y de la ruta de cancelar, y sólo si el
 ticket tiene correo, el estado coincide y el cambio es de los últimos 10 minutos; el id fijo de la
 bitácora (`ticket-listo__{id}`) evita repetirlos. Remitente "{Tienda} vía Runa Stock", `Reply-To`
-el correo público de la bodega (`pdfSettings/main`). `/admin` → Pruebas manda cualquier plantilla
+el correo público del punto que atiende (`pdfSettings/{branchId}`, 1.1.6) o, sin él, el de la bodega
+(`pdfSettings/main`). `/admin` → Pruebas manda cualquier plantilla
 con datos de ejemplo sólo al super admin. Plantillas en `shared/api/email/layout.ts` (HTML de
 tablas, sin `react-email`). Cada correo de una bodega lleva su marca (`emailBrandFromWorkspace`): el logo de
 `theme.logoUrl` como imagen por su URL pública de Storage (con token, nunca adjunto) o su nombre en

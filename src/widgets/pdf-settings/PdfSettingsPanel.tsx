@@ -42,7 +42,8 @@ export function PdfSettingsPanel() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documentos PDF</h1>
         <p className="text-sm text-muted-foreground">
           Cómo salen la cotización, la nota de venta y la remisión que le mandas a tus clientes y
-          puntos.
+          puntos. Cada punto puede poner sus propios datos de contacto (lo llena su admin en
+          Ajustes, estando en el punto); lo que deje vacío sale de aquí.
         </p>
       </div>
       {isLoading ? (

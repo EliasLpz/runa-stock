@@ -122,6 +122,6 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
 
 /** La nota como `Blob` (vista previa, Ajustes 8). */
 export async function saleNoteBlob(sale: Sale, workspaceId: string): Promise<Blob> {
-  const brand = await loadPdfBrand(workspaceId);
+  const brand = await loadPdfBrand(workspaceId, sale.locationId);
   return pdf(<SaleNoteDocument sale={sale} brand={brand} />).toBlob();
 }

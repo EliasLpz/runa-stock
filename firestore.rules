@@ -302,8 +302,24 @@ service cloud.firestore {
       // ---------------------------------------------------------------- catálogo (Fase 3)
 
       // Documentos PDF (Ajustes 2): los lee toda la gente activa de la bodega (cualquiera que
-      // vende descarga una nota o una cotización); los escribe el admin de la principal.
+      // vende descarga una nota o una cotización); `main` lo escribe el admin de la principal.
+      // `{branchId}` (1.1.6) son los datos de contacto propios de un punto: los escribe SÓLO el
+      // admin de ese punto (decisión de Elias, 30-nov-2026). Ni el dueño ni el admin de la
+      // principal, salvo que también sean admin de ese punto por su acceso.
       match /pdfSettings/{docId} {
+        allow create, update: if docId != 'main'
+          && canUseWorkspace(wid)
+          && !isOwner(wid)
+          && exists(/databases/$(database)/documents/workspaces/$(wid)/branches/$(docId))
+          && roleAt(wid, docId) == 'admin'
+          && request.resource.data.keys().hasOnly([
+            'businessName', 'phone', 'email', 'address', 'updatedAt', 'updatedByName'])
+          && isNullableString(request.resource.data.get('businessName', null), 80)
+          && isNullableString(request.resource.data.get('phone', null), 30)
+          && isNullableString(request.resource.data.get('email', null), 120)
+          && isNullableString(request.resource.data.get('address', null), 200)
+          && isNullableString(request.resource.data.get('updatedByName', null), 80)
+          && request.resource.data.updatedAt is int;
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
         allow write: if docId == 'main'
           && isMainAdmin(wid)
