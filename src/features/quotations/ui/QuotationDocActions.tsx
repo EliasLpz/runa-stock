@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { Quotation } from "@/entities/quotation";
 import { useCurrentWorkspaceId } from "@/entities/session";
+import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import { quotationWhatsAppHref } from "../model/note";
 
@@ -28,7 +29,8 @@ export function QuotationDocActions({
           try {
             const { downloadQuotationPdf } = await import("../lib/quotation-pdf");
             await downloadQuotationPdf(quotation, workspaceId);
-          } catch {
+          } catch (error) {
+            logger.actionError("QuotationDocActions.download", error);
             toast.error("No se pudo generar el PDF");
           } finally {
             setBusy(false);

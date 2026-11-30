@@ -2,6 +2,7 @@
 
 import { Download, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -48,7 +49,8 @@ export function PdfPreviewDialog({
         if (cancelled) return;
         created = URL.createObjectURL(blob);
         setUrl(created);
-      } catch {
+      } catch (error) {
+        logger.actionError("PdfPreviewDialog.generate", error);
         if (!cancelled) setFailed(true);
       }
     })();

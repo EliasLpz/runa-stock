@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { Sale } from "@/entities/sale";
 import { useCurrentWorkspaceId } from "@/entities/session";
+import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import { saleWhatsAppHref } from "../model/note";
 
@@ -22,7 +23,8 @@ export function SaleNoteActions({ sale, business }: { sale: Sale; business: stri
           try {
             const { downloadSaleNote } = await import("../lib/sale-note-pdf");
             await downloadSaleNote(sale, workspaceId);
-          } catch {
+          } catch (error) {
+            logger.actionError("SaleNoteActions.download", error);
             toast.error("No se pudo generar la nota");
           } finally {
             setBusy(false);
