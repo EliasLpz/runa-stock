@@ -37,4 +37,13 @@ describe("resolveHomeSlug", () => {
   it("sin bodega propia ni invitaciones aceptadas, su username", () => {
     expect(resolveHomeSlug({ ...base, hasOwnWorkspace: false }, null)).toBe("persona");
   });
+
+  it("una bodega ajena recordada (la que revisó el super admin) nunca es el inicio (hotfix 1.0.1)", () => {
+    const admin = { ...base, isPlatformAdmin: true };
+    expect(resolveHomeSlug(admin, "seed-presentacion")).toBe("persona");
+    expect(resolveHomeSlug(invited, "seed-presentacion")).toBe("persona");
+    expect(resolveHomeSlug({ ...base, hasOwnWorkspace: false }, "seed-presentacion")).toBe(
+      "persona",
+    );
+  });
 });

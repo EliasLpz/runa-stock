@@ -631,3 +631,18 @@ Directorio y contactos:
       tarjeta dice que ya se usó. Un empleado ve el nombre nuevo en su selector de bodegas.
 - [ ] Super admin → Bodegas → "Nombre": renombra sin gastar el cambio del dueño, o "Devolver cambio"
       para que el dueño lo vuelva a usar.
+
+## Hotfix 1.0.1 · acceso desde una tienda ajena
+
+- [ ] Con sesión abierta del super admin, abrir la tienda de otra bodega → "Acceso del equipo":
+      lleva a la bodega propia, no a la de la tienda.
+- [ ] Sin sesión, entrar como super admin desde el login de una tienda ajena: aviso "No eres del
+      equipo de …" y aterriza en su bodega. Al cerrar sesión y volver a entrar por `/login`, sigue
+      entrando a la suya.
+- [ ] Abrir otra bodega desde Administración: se ve la franja "Estás revisando … como super admin"
+      con "Volver a mi bodega"; al salir y volver a entrar no regresa a esa bodega.
+- [ ] Un usuario normal que entra por el login de una tienda donde no trabaja: se le cierra la
+      sesión con "Esta cuenta no pertenece a …". Con sesión abierta, "Acceso del equipo" lo lleva a
+      su propia bodega.
+- [ ] Un miembro (por ejemplo la encargada del punto) entra por el login de su tienda y aterriza
+      en su bodega.

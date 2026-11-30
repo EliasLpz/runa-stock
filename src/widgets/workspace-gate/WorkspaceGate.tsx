@@ -71,9 +71,13 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
     [workspaceId, slug],
   );
 
+  // Sólo una bodega propia o de la que es miembro se recuerda como inicio (hotfix 1.0.1): la que el
+  // super admin revisa con sus permisos no se vuelve su bodega al volver a entrar.
+  const workspaceIds = useSessionStore((state) => state.workspaceIds);
+  const isMine = workspaceId !== null && workspaceIds.includes(workspaceId);
   useEffect(() => {
-    if (workspaceId) writeLastWorkspaceSlug(uid, slug);
-  }, [workspaceId, slug, uid]);
+    if (workspaceId && isMine) writeLastWorkspaceSlug(uid, slug);
+  }, [workspaceId, isMine, slug, uid]);
 
   // Un enlace viejo (alias tras cambiar el nombre, Ajustes 5) sigue llegando: se pasa al vigente.
   const router = useRouter();
@@ -207,6 +211,22 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
     <CurrentWorkspaceContext value={currentWorkspace}>
       {/* Marca de la bodega (Fase 13) sobre los tokens del panel. */}
       <BrandStyle theme={workspace.theme} />
+      {!isMine && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-muted px-4 py-1.5 text-center text-xs text-foreground"
+        >
+          <span>
+            Estás revisando <strong>{workspace.name}</strong> como super admin. No eres de su
+            equipo.
+          </span>
+          {ownHref && (
+            <Link href={ownHref} className="font-medium underline underline-offset-2">
+              Volver a mi bodega
+            </Link>
+          )}
+        </div>
+      )}
       {children}
     </CurrentWorkspaceContext>
   );

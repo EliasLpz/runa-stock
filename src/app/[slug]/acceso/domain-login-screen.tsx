@@ -24,7 +24,7 @@ export function DomainLoginScreen({
         )}
         <span className="text-lg font-semibold tracking-tight text-foreground">{name}</span>
       </div>
-      <LoginSessionGate targetSlug={slug}>
+      <LoginSessionGate target={{ workspaceId, slug }}>
         <Card className="w-full max-w-sm">
           <CardHeader>
             <CardTitle>Entra a {name}</CardTitle>

@@ -87,6 +87,9 @@ Referencia completa: `.skills/fsd-architecture.md`.
   que sembraron. Contra el proyecto real piden `-- --yes`; contra los emuladores no.
 - `npm run seed:borrar -- <perfil>` · borra por completo la bodega de ese perfil (Firestore, sus
   archivos en Storage y las cuentas sembradas en Auth) sin volver a crearla. Mismas guardas.
+- `npm run bodega:enlace -- <enlace-nuevo> [--bodega <enlace-actual>] [--nombre "…"] [--yes]` · cambia
+  el enlace de una bodega saltándose los reservados (para la bodega de Elias, `runa-stock`). Sin
+  `--bodega` toma la de `INITIAL_ADMIN_EMAIL`.
 - UI: `npx shadcn@latest add <componente>` (agrega sólo lo que se use).
 
 Validación de cada fase: `build` + `lint` + `format:check` + `test` (+ `test:rules` si cambian

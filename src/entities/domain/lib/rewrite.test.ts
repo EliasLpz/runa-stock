@@ -32,6 +32,12 @@ describe("ruteo por dominio propio", () => {
     expect(isPlatformHost("cdr.com", "https://runastock.app")).toBe(false);
   });
 
+  it("el dominio de producción es de la plataforma aunque falte NEXT_PUBLIC_APP_URL (hotfix 1.0.1)", () => {
+    expect(isPlatformHost("stock.runaforge.app", undefined)).toBe(true);
+    expect(isPlatformHost("stock.runaforge.app", "https://otro.app")).toBe(true);
+    expect(isPlatformHost("tienda.runaforge.app", undefined)).toBe(false);
+  });
+
   it("normaliza el hostname", () => {
     expect(normalizeHostname("https://CDR.com:443/login")).toBe("cdr.com");
     expect(normalizeHostname("www.cdr.com.")).toBe("www.cdr.com");
