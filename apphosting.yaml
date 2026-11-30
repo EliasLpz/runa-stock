@@ -65,7 +65,7 @@ env:
   #     - BUILD
   #     - RUNTIME
   # - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
-  #   value: <clave de sitio de reCAPTCHA v3, al encender App Check>
+  #   value: <clave de reCAPTCHA Enterprise (Google Cloud -> Fraud Defense), al encender App Check>
   #   availability:
   #     - BUILD
   #     - RUNTIME

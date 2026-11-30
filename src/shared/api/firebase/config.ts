@@ -1,5 +1,5 @@
 import { type FirebaseApp, getApps, initializeApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
   browserLocalPersistence,
   browserPopupRedirectResolver,
@@ -174,7 +174,7 @@ function initializeAppCheckIfEnabled(): void {
   if (!siteKey) {
     // Heredado de Runa Forge (Fase 60.19): esto era un `return` mudo, y ese silencio es el
     // problema. El aviso de privacidad afirma que los formularios públicos están protegidos con
-    // App Check y reCAPTCHA v3. Si la bandera está encendida y el site key no llegó al build —el
+    // App Check y reCAPTCHA Enterprise. Si la bandera está encendida y el site key no llegó al build —el
     // olvido natural, porque los `NEXT_PUBLIC_*` se inlinean en tiempo de compilación— la
     // protección queda apagada y el documento legal pasa a decir algo falso sin que nadie se
     // entere. Un error en el logger es exactamente la clase de alerta que sí exige una acción.
@@ -195,8 +195,12 @@ function initializeAppCheckIfEnabled(): void {
   }
 
   try {
+    // reCAPTCHA Enterprise (1.0.4): App Check ya no deja registrar apps nuevas con reCAPTCHA v3,
+    // sólo con Enterprise. La clave sale de Google Cloud -> Fraud Defense (reCAPTCHA) (tipo Sitio web,
+    // sin casilla). Una clave v3 de google.com/recaptcha/admin con este proveedor, o al revés,
+    // hace que el intercambio responda 400 "App not registered".
     initializeAppCheck(firebaseApp, {
-      provider: new ReCaptchaV3Provider(siteKey),
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
       isTokenAutoRefreshEnabled: true,
     });
   } catch (error) {

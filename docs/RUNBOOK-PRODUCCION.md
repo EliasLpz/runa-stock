@@ -28,9 +28,14 @@ SDK y no pasan por él). El orden no es negociable: **monitor una semana, despu�
 
 **Registrar (una vez)**
 
-- [ ] Google Cloud → reCAPTCHA → crear una clave **v3** (no Enterprise) con el dominio de App
-      Hosting, `localhost` y cada dominio propio de bodega (§6).
-- [ ] Firebase → App Check → Apps → la app web → reCAPTCHA v3 con el **secreto** de esa clave.
+- [ ] Google Cloud (proyecto `runa-stock`) → Fraud Defense (reCAPTCHA) → crear una clave **Enterprise**
+      tipo _Sitio web_, sin casilla ("I'm not a robot" apagado), con el dominio de App Hosting,
+      `localhost` y cada dominio propio de bodega (§6). Si lo pide, habilitar la API de reCAPTCHA
+      Enterprise.
+- [ ] Firebase → App Check → Apps → la app web → **reCAPTCHA Enterprise** con el **ID de esa clave**
+      (Enterprise no tiene secreto). App Check ya no acepta reCAPTCHA v3: una clave de
+      google.com/recaptcha/admin o un registro v3 hacen que el cliente reciba 400 "App not
+      registered".
 - [ ] Firebase → App Check → Apps → Tokens de depuración: registrar uno para tu máquina y ponerlo en
       `.env.local` como `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` (los e2e lo necesitan con enforce).
 

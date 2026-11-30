@@ -228,7 +228,7 @@ registran payloads con datos de clientes de una bodega.
 ## 8. Seguridad de transporte
 
 `next.config.ts` manda CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y COOP
-`same-origin-allow-popups` (login con Google por popup). App Check con reCAPTCHA v3, monitor
+`same-origin-allow-popups` (login con Google por popup). App Check con reCAPTCHA Enterprise, monitor
 primero y enforce después (`docs/RUNBOOK-PRODUCCION.md`).
 
 ## 9. PWA, marca y capturas
