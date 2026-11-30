@@ -22,7 +22,7 @@ Ejecuta de punta a punta la fase **$ARGUMENTS** con este protocolo:
    - Cero dependencias fuera de la D-10. Si la fase necesita otra, **detente y pide el OK** con
      nombre y versión.
    - TypeScript estricto, sin `any`. Variables nuevas al mismo commit en `.env.example`;
-     nunca en `apphosting.yaml` (Elias las carga en la consola de App Hosting).
+     nunca en `apphosting.yaml`, que no lleva variables (Elias las carga en la consola de App Hosting).
    - Marca con `[x]` (y fecha) cada tarea cumplida en el archivo de la fase.
 
 3. **UI**

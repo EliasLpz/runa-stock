@@ -7,75 +7,10 @@ runConfig:
   # cpu: 1
   # memoryMiB: 512
 
-# Variables de entorno. La lista completa vive en `.env.example`. Las variables y secretos nuevos
-# los carga Elias en la consola de App Hosting (Configuración → Entorno), NO aquí: este archivo no
-# recibe variables nuevas. Las de abajo son las que ya estaban.
+# Variables de entorno: NINGUNA va en este archivo (decisión de Elias, 30-nov-2026). Todas, incluidas
+# las NEXT_PUBLIC_* y los secretos, se cargan en la consola de App Hosting (backend runa-stock →
+# Configuración → Entorno). La lista completa está en `.env.example` y en
+# `docs/RUNBOOK-PRODUCCION.md` §1.
 #
-# Los NEXT_PUBLIC_* se inlinean en el bundle en BUILD: declararlas sólo en RUNTIME las deja vacías
-# en el navegador sin ningún error visible. Por eso todas llevan `availability: [BUILD, RUNTIME]`.
-#
-# PENDIENTE DE ELIAS (no se puede ver desde el repo): API_KEY, STORAGE_BUCKET, APP_ID y la URL
-# pública salen de la consola (Configuración del proyecto -> Tus apps -> Web). Descomentarlas con
-# su valor, o fijarlas en la consola de App Hosting con BUILD + RUNTIME.
-# FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY NO van aquí: en App Hosting el Admin SDK usa la
-# identidad del backend.
-# SEED_PASSWORD y NEXT_PUBLIC_USE_FIREBASE_EMULATORS (Fase 16) tampoco: son de la siembra y los e2e
-# locales. El cliente ignora los emuladores fuera de localhost y la CSP sólo los abre fuera de
-# producción.
-env:
-  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-    value: runa-stock.firebaseapp.com
-    availability:
-      - BUILD
-      - RUNTIME
-  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    value: runa-stock
-    availability:
-      - BUILD
-      - RUNTIME
-  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-    value: "5360005604"
-    availability:
-      - BUILD
-      - RUNTIME
-  - variable: NEXT_PUBLIC_ENABLE_APP_CHECK
-    value: "false"
-    availability:
-      - BUILD
-      - RUNTIME
-  # - variable: NEXT_PUBLIC_FIREBASE_API_KEY
-  #   value: <de la consola>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-  #   value: <runa-stock.firebasestorage.app o el que diga la consola>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # - variable: NEXT_PUBLIC_FIREBASE_APP_ID
-  #   value: <de la consola>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # Notificaciones push (Ajustes 3): llave pública Web Push de Cloud Messaging. Sin ella la
-  # campana no aparece.
-  # - variable: NEXT_PUBLIC_FIREBASE_VAPID_KEY
-  #   value: <Configuración del proyecto -> Cloud Messaging -> Certificados push web>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
-  #   value: <clave de reCAPTCHA Enterprise (Google Cloud -> Fraud Defense), al encender App Check>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # - variable: NEXT_PUBLIC_APP_URL
-  #   value: <https://...>
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
-  # - variable: INITIAL_ADMIN_EMAIL
-  #   value: <correo del super admin>
-  #   availability:
-  #     - RUNTIME
+# Ojo: las NEXT_PUBLIC_* se inlinean en el bundle al compilar. En la consola tienen que estar
+# disponibles en BUILD y RUNTIME; sólo en RUNTIME quedan vacías en el navegador sin ningún error.

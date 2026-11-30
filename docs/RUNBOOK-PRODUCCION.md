@@ -5,9 +5,30 @@
 ## 1. Proyecto y backend
 
 - Proyecto de Firebase: `runa-stock` (número 5360005604). Backend de App Hosting: `runa-stock`.
-- Variables de entorno: lista completa en `.env.example`. Las nuevas (y los secretos) se cargan en
-  la consola de App Hosting (Configuración → Entorno), no en `apphosting.yaml`; las `NEXT_PUBLIC_*`
-  con BUILD + RUNTIME.
+- Variables de entorno: **todas** se cargan en la consola de App Hosting (backend `runa-stock` →
+  Configuración → Entorno). `apphosting.yaml` no lleva ninguna. Las `NEXT_PUBLIC_*` se inlinean al
+  compilar: sin BUILD quedan vacías en el navegador sin ningún error.
+
+| Variable                                   | Valor                                          | Disponible en   | Tipo    |
+| ------------------------------------------ | ---------------------------------------------- | --------------- | ------- |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`             | de la consola (Configuración → Tus apps → Web) | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`         | `runa-stock.firebaseapp.com`                   | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID`          | `runa-stock`                                   | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`      | de la consola (Tus apps → Web)                 | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | `5360005604`                                   | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_APP_ID`              | de la consola (Tus apps → Web)                 | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY`           | Cloud Messaging → Certificados push web        | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_ENABLE_APP_CHECK`             | `true`                                         | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`           | ID de la clave reCAPTCHA Enterprise            | BUILD + RUNTIME | texto   |
+| `NEXT_PUBLIC_APP_URL`                      | `https://stock.runaforge.app`                  | BUILD + RUNTIME | texto   |
+| `INITIAL_ADMIN_EMAIL`                      | tu correo de super admin                       | RUNTIME         | texto   |
+| `RESEND_API_KEY`                           | llave de Resend                                | RUNTIME         | secreto |
+| `EMAIL_FROM_ADDRESS` (opcional)            | sin ella, `stock@runaforge.app`                | RUNTIME         | texto   |
+| `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (opc.)   | sin ella, sin tope                             | RUNTIME         | texto   |
+
+No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
+identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
+`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` (son de local).
 
 ## 2. Release
 
@@ -66,7 +87,7 @@ SDK y no pasan por él). El orden no es negociable: **monitor una semana, despu�
 
 ## 5. Super admin
 
-1. En la consola de App Hosting (o `apphosting.yaml`), `INITIAL_ADMIN_EMAIL` con tu correo, sólo
+1. En la consola de App Hosting, `INITIAL_ADMIN_EMAIL` con tu correo, sólo
    RUNTIME. En local va en `.env.local`.
 2. Firebase Console → Authentication → Sign-in method: activar **Google** y **Correo/contraseña**.
    En Settings → Authorized domains, agregar el dominio de App Hosting.

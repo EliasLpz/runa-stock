@@ -8,7 +8,7 @@ el debug token en `.env.local` para `npm run dev`.
 
 ## Configuración (una sola vez)
 
-- [ ] `apphosting.yaml` con los valores de la consola (API_KEY, STORAGE_BUCKET, APP_ID, APP_URL).
+- [ ] Variables cargadas en la consola de App Hosting (lista en `docs/RUNBOOK-PRODUCCION.md` §1).
 - [ ] `INITIAL_ADMIN_EMAIL` en `.env.local` y en App Hosting.
 - [ ] Auth: proveedores Google y correo/contraseña activos.
 - [ ] Textos legales revisados (datos confirmados el 29-nov; idealmente, que los lea un abogado).
@@ -475,8 +475,8 @@ Directorio y contactos:
       dirección" busca lo escrito; al elegir un resultado sale el mapa con el alfiler y "Cómo
       llegar". Al guardar, la dirección de la lista lleva un alfiler y abre la ruta en Google Maps.
 - [ ] Poner `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (Firebase → Configuración del proyecto → Cloud
-      Messaging → Certificados push web → Generar par de claves) en `.env.local` y en
-      `apphosting.yaml`. Sin ella la campana no aparece.
+      Messaging → Certificados push web → Generar par de claves) en `.env.local` y en la consola
+      de App Hosting (BUILD + RUNTIME). Sin ella la campana no aparece.
 - [ ] Al entrar sale una vez "Entérate al momento"; "Ahora no" no vuelve a salir. La campana activa
       o desactiva los avisos en ese dispositivo.
 - [ ] Con los avisos activos en dos cuentas: un pedido de la tienda avisa a admin y ventas de esa
