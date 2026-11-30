@@ -1,3 +1,6 @@
+import { enqueueClientError } from "./client-error-sink";
+import { buildErrorEvent } from "./error-event";
+
 const IS_DEV = process.env.NODE_ENV !== "production";
 const IS_SERVER = typeof window === "undefined";
 
@@ -196,11 +199,15 @@ function devReport(
 }
 
 /**
- * Salida de producción (Runa Stock, Fase 0): **sin Sentry**. Runa Stock no tiene proveedor de
- * observabilidad (§3.2 del plan), así que lo que en Runa Forge iba a Sentry sale aquí como UNA línea
- * por `console.error`: en el servidor la recogen los registros de App Hosting (Cloud Logging); en el
- * navegador queda en la consola del dispositivo. Es la única función que decide el formato, para
- * que conectar un proveedor el día que exista sea cambiar este cuerpo y nada más.
+ * Salida de producción. Runa Stock no usa Sentry (§3.2 del plan); desde la fase 2 (F2-1/F2-2) los
+ * errores van a **Error Reporting** de Google por dos caminos, ambos sin dependencias:
+ *
+ * - **Servidor** (rutas `/api`, Server Components): una línea JSON a stdout con el formato de
+ *   `error-event.ts`. App Hosting la recoge en Cloud Logging y Error Reporting la agrupa.
+ * - **Navegador**: la línea de siempre en la consola del dispositivo y, además, a la cola de
+ *   `client-error-sink.ts`, que la manda a `/api/client-errors`.
+ *
+ * Es la única función que decide el destino: cambiar de proveedor es cambiar este cuerpo y nada más.
  *
  * `extra` nunca lleva payloads de negocio (datos de clientes de una bodega): sólo ruta y contexto.
  */
@@ -211,8 +218,25 @@ function reportToConsole(
   extra?: Record<string, unknown>,
 ) {
   if (IS_DEV) return;
+  if (IS_SERVER) {
+    const workspaceId = extra?.workspaceId ?? extra?.wid;
+    console.error(
+      JSON.stringify(
+        buildErrorEvent({
+          service: "server",
+          scope,
+          context,
+          error,
+          extra,
+          workspaceId: typeof workspaceId === "string" ? workspaceId : null,
+        }),
+      ),
+    );
+    return;
+  }
   const suffix = extra && Object.keys(extra).length > 0 ? ` ${JSON.stringify(extra)}` : "";
   console.error(`[RunaStock:${scope}] ${context}: ${describeError(error)}${suffix}`);
+  enqueueClientError(scope, context, error, extra);
 }
 
 /**
@@ -236,8 +260,8 @@ export function isNavigationAbort(error: unknown): boolean {
 /**
  * Logger central de errores (copiado de Runa Forge **sin Sentry**, misma API).
  *
- * En desarrollo, salida rica con sitio de llamada (`devReport`). En producción, una línea compacta
- * por `console.error` (`reportToConsole`); `ignored` no imprime nada.
+ * En desarrollo, salida rica con sitio de llamada (`devReport`). En producción, Error Reporting de
+ * Google (`reportToConsole`); `ignored` no imprime ni reporta nada.
  */
 export const logger = {
   firestoreError(context: string, error: unknown, details?: { path?: string; payload?: unknown }) {
@@ -290,16 +314,15 @@ export const logger = {
     reportToConsole("Action", context, error, details);
   },
   /**
-   * Fallo de una ruta de servidor o un proceso programado (FIX-2001). En producción deja además
-   * el error completo (con stack) en stdout: los registros de App Hosting son la forma de
-   * reconstruir qué pasó en una petición concreta.
+   * Fallo de una ruta de servidor o un proceso programado (FIX-2001). En producción el evento lleva
+   * el stack completo dentro del JSON (F2-1): Error Reporting lo agrupa y Cloud Logging guarda la
+   * petición concreta.
    */
   serverError(context: string, error: unknown, details?: Record<string, unknown>) {
     if (IS_DEV) {
       devReport("error", "Server", context, error, details);
       return;
     }
-    console.error(`[RunaStock:Server] ${context}`, error);
     reportToConsole("Server", context, error, details);
   },
   /**

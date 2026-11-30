@@ -69,6 +69,23 @@ env:
   #   availability:
   #     - BUILD
   #     - RUNTIME
+  # Correo (fase 2, F2-4). Sólo servidor: sin BUILD. La llave es un secreto de Cloud Secret Manager:
+  #   firebase apphosting:secrets:set resend-api-key   (pega la llave y acepta dar acceso al backend)
+  # Sin el secreto creado, el despliegue falla: si aún no lo tienes, deja estas dos líneas comentadas.
+  - variable: RESEND_API_KEY
+    secret: resend-api-key
+    availability:
+      - RUNTIME
+  - variable: EMAIL_FROM_ADDRESS
+    value: stock@runaforge.app
+    availability:
+      - RUNTIME
+  # Tope opcional de correos por bodega al día. Sin definir = sin tope. Descomentar sólo si una
+  # bodega manda demasiados (el Free de Resend, 100/día, se comparte con Runa Forge).
+  # - variable: EMAIL_DAILY_LIMIT_PER_WORKSPACE
+  #   value: "30"
+  #   availability:
+  #     - RUNTIME
   # - variable: NEXT_PUBLIC_APP_URL
   #   value: <https://...>
   #   availability:

@@ -722,3 +722,40 @@ Directorio y contactos:
       otro contó. Debajo de cada producto sale "Contaron: Toño 3 · Dueño 2" (y "quitó" si alguien
       corrigió para abajo). Clasificar no borra esa línea. En la caja surtida Steren #2 del seed ya
       sale.
+
+## Fase 2 · errores a Error Reporting y correos (30-nov-2026)
+
+- [ ] Ya desplegado: `/admin` → Pruebas → "Probar registro de errores". En 1 o 2 minutos, Google
+      Cloud → Error Reporting muestra dos grupos con la misma marca `prueba-…`: uno en
+      `runa-stock-server` y otro en `runa-stock-web`, con la versión del release.
+- [ ] En Error Reporting, activar notificaciones (campana → correo) y ver que llegue el aviso de un
+      error nuevo.
+- [ ] Una pantalla que truena muestra "Algo salió mal" con un código y botón "Reintentar" (en vez de
+      la pantalla genérica), y el error aparece en Error Reporting.
+- [ ] Con el secreto `resend-api-key` creado: "Mandarme un correo de prueba" llega a tu correo desde
+      "Runa Stock" <stock@runaforge.app>. Sin el secreto dice que falta la llave.
+- [ ] Invitar a alguien: el aviso dice "le mandamos un correo"; le llega "Te invitaron a {bodega}"
+      desde "{bodega} vía Runa Stock", y si contesta, la respuesta te llega a ti.
+- [ ] Aprobar una bodega nueva desde `/admin`: al dueño le llega "{bodega} ya está activa" con el
+      enlace a su bodega.
+- [ ] `/admin` → Pruebas → "Probar Firestore": dice "Respondió en N ms".
+- [ ] Términos versión `2026-12-01.3`: al entrar, cualquier cuenta vuelve a ver la pantalla de
+      aceptar; los términos (§4 y §5) y el aviso (§2, §3, §4 y §7) mencionan el registro de errores
+      en Google Cloud y a Resend.
+- [ ] Sin `EMAIL_DAILY_LIMIT_PER_WORKSPACE` no hay tope; con `"2"`, la tercera invitación del día
+      dice que no se pudo mandar el correo.
+- [ ] `/admin` → Pruebas → correo: el selector manda cada plantilla (básico, invitación, bodega
+      aprobada, pedido recibido, listo y cancelado) sólo a tu correo, con asunto `[Prueba] …` y la
+      marca de tu bodega: su nombre, el título de su tienda en el remitente, su enlace y, al
+      contestar, su correo de contacto (Ajustes → PDF).
+- [ ] Con las reglas desplegadas, pedir en la tienda con "Correo (opcional)": llega "Recibimos tu
+      pedido …" desde "{tienda} vía Runa Stock", con lo pedido, el total aproximado y "Ver mi
+      pedido". Contestarlo llega al correo público de la bodega (Ajustes → PDF).
+- [ ] Mover ese ticket a "Listo": llega "Tu pedido … está listo". Cancelarlo (otro ticket): llega
+      "Tu pedido … se canceló". "Preparando" y "Entregado" no mandan nada, y repetir el movimiento
+      no manda otro.
+- [ ] Pedir sin correo: no llega nada y el ticket se crea igual. Un correo mal escrito no deja
+      enviar el pedido.
+- [ ] En el tablero de tickets, la tarjeta muestra el correo (enlace `mailto:`) y "Guardar
+      cliente" abre Clientes con nombre, teléfono y correo ya llenos.
+- [ ] Aviso de privacidad §5 menciona el correo opcional de quien pide y los avisos del pedido.

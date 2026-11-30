@@ -11,13 +11,21 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { FileText, MessageCircle, Receipt, Ticket as TicketIcon } from "lucide-react";
+import {
+  FileText,
+  Mail,
+  MessageCircle,
+  Receipt,
+  Ticket as TicketIcon,
+  UserPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useBranches } from "@/entities/branch";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import { requestPushNotice } from "@/entities/push";
 import { whatsAppNumber } from "@/entities/sale";
 import {
   useCurrentWorkspaceId,
@@ -37,6 +45,7 @@ import {
   type Ticket,
   type TicketStatus,
 } from "@/entities/ticket";
+import { CustomerFormDialog } from "@/features/customers";
 import { ConfirmTicketMoveDialog } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
 import { useOrigin } from "@/shared/hooks/useOrigin";
@@ -84,6 +93,7 @@ function Column({
 }
 
 function Card({
+  workspaceId,
   ticket,
   movable,
   locationName,
@@ -92,6 +102,7 @@ function Card({
   canLink,
   onMove,
 }: {
+  workspaceId: string;
   ticket: Ticket;
   movable: boolean;
   locationName: string | null;
@@ -147,6 +158,16 @@ function Card({
         ) : (
           <span className="font-mono text-xs text-muted-foreground">{ticket.customerPhone}</span>
         )}
+        {ticket.customerEmail && (
+          <a
+            href={`mailto:${ticket.customerEmail}`}
+            className="inline-flex w-fit items-center gap-1 text-xs text-primary-text underline-offset-4 hover:underline"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <Mail className="size-3.5" aria-hidden />
+            {ticket.customerEmail}
+          </a>
+        )}
       </div>
       <ul className="flex flex-col text-xs text-muted-foreground">
         {ticket.lines.map((line) => (
@@ -187,6 +208,24 @@ function Card({
               Ver cotización
             </Link>
           </Button>
+        )}
+        {/* Fase 2: el pedido trae nombre, teléfono y quizá correo; se guarda como cliente del
+            lugar sin volver a capturarlos (el servidor suma la ficha si el teléfono ya existe). */}
+        {canLink && (
+          <CustomerFormDialog
+            workspaceId={workspaceId}
+            locationId={ticket.locationId}
+            locationName={locationName}
+            defaultName={ticket.customerName}
+            defaultPhone={ticket.customerPhone}
+            defaultEmail={ticket.customerEmail ?? ""}
+            trigger={
+              <Button size="sm" variant="ghost">
+                <UserPlus />
+                Guardar cliente
+              </Button>
+            }
+          />
         )}
         {/* Entregados de antes de exigir la venta: todavía se les puede registrar. */}
         {!ticket.saleId && !ticket.quotationId && canLink && ticket.status === "delivered" && (
@@ -276,6 +315,8 @@ export function TicketsBoard() {
     }
     try {
       await moveTicket(workspaceId, ticket.id, to, byName);
+      // Fase 2: "listo" le avisa al cliente por correo, si dejó uno (lo decide el servidor).
+      if (to === "ready") requestPushNotice(workspaceId, "ticket-status", ticket.id);
     } catch {
       toast.error("No se pudo mover el ticket");
     }
@@ -320,6 +361,7 @@ export function TicketsBoard() {
                   {shown.map((ticket) => (
                     <Card
                       key={ticket.id}
+                      workspaceId={workspaceId}
                       ticket={ticket}
                       movable={movable(ticket)}
                       locationName={nameOf(ticket.locationId)}

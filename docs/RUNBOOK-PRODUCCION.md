@@ -113,8 +113,16 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
 
 ## 7. Incidentes
 
+- **Errores:** Google Cloud → Error Reporting. Servicios `runa-stock-server` (rutas, render) y
+  `runa-stock-web` (navegador). Cada grupo dice `[RunaStock:Ámbito] contexto: mensaje` y la versión.
+  Para filtrar por bodega: Logging → Explorador de registros →
+  `labels.workspaceId="<wid>" severity>=ERROR`. Prueba: `/admin` → Pruebas → "Probar registro de
+  errores" y buscar la marca `prueba-…`.
 - **Logs:** Google Cloud → Logging, recurso del backend de App Hosting `runa-stock`. Los errores
   de rutas salen con su contexto (`POST /api/...`) desde `logger.serverError`.
+- **Correos que no llegan:** `/admin` → Pruebas → "Mandarme un correo de prueba". Si falla, el
+  mensaje dice si falta la llave o qué respondió Resend. Detalle de cada envío en el panel de Resend
+  (30 días) y en `workspaces/{wid}/emailLog` (consola de Firestore).
 - **Una bodega abusa o no pagó:** `/admin` → Bodegas → Suspender (con motivo). Corta reglas y
   `/api` al momento y no borra nada; Reactivar la deja como estaba.
 - **Un módulo falla en una bodega:** `/admin` → Bodegas → Módulos → Apagado para esa bodega (las
@@ -123,6 +131,22 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
   cambió reglas, `git checkout vX.Y.Z -- firestore.rules storage.rules` del tag anterior y
   `firebase deploy --only firestore:rules,storage`.
 - **App Check bloquea algo legítimo:** quitar "Aplicar" en la API afectada (§4) y revisar.
+
+## 7.1 Correo con Resend (fase 2)
+
+1. Resend (misma cuenta de Runa Forge, dominio `runaforge.app` ya verificado) → API Keys → nueva,
+   permiso **Sending access**, dominio `runaforge.app`.
+2. Secreto de App Hosting: `firebase apphosting:secrets:set resend-api-key` (pegar la llave y
+   aceptar darle acceso al backend). `apphosting.yaml` ya lo referencia como `RESEND_API_KEY`;
+   sin el secreto creado el rollout falla.
+3. Local (opcional, para probar envíos reales): `RESEND_API_KEY` en `.env.local`. Vacía no manda
+   nada.
+4. Desplegar y probar con `/admin` → Pruebas → "Mandarme un correo de prueba".
+
+El plan Free de Resend (100 al día, 3,000 al mes) es de toda la cuenta y se comparte con Runa
+Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_PER_WORKSPACE`
+(está comentada en `apphosting.yaml`). La cuenta diaria de cada bodega está en
+`workspaces/{wid}/emailUsage/{día}`.
 
 ## 8. Datos de prueba y e2e
 

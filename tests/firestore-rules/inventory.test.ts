@@ -90,6 +90,11 @@ describe("Fase 4 · compras e inventario", () => {
     // Avisos push ya mandados (Ajustes 3): sólo el servidor.
     await assertFails(getDoc(doc(db, `${W}/pushLog/ticket__t1`)));
     await assertFails(setDoc(doc(db, `${W}/pushLog/ticket__t1`), { event: "ticket" }));
+    // Correo (fase 2): bitácora y tope diario, sólo el servidor; ni el dueño los lee.
+    await assertFails(getDoc(doc(db, `${W}/emailLog/l1`)));
+    await assertFails(setDoc(doc(db, `${W}/emailLog/l1`), { status: "sent" }));
+    await assertFails(getDoc(doc(db, `${W}/emailUsage/2026-11-30`)));
+    await assertFails(setDoc(doc(db, `${W}/emailUsage/2026-11-30`), { count: 0 }));
   });
 
   it("el stock se lee por ubicación", async () => {

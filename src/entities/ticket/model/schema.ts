@@ -64,6 +64,8 @@ export const ticketSchema = z.object({
   status: z.enum(TICKET_STATUSES),
   customerName: z.string(),
   customerPhone: z.string(),
+  /** Opcional (fase 2): si lo deja, le llega el registro de su pedido por correo. */
+  customerEmail: z.string().nullable().optional(),
   note: z.string().nullable(),
   lines: z.array(ticketLineSchema),
   totalCents: z.number().int(),
@@ -83,6 +85,18 @@ export const ticketInputSchema = z.object({
     .string()
     .trim()
     .regex(/^[\d\s()+-]{7,20}$/, "Escribe un teléfono válido"),
+  /** Opcional (fase 2): vacío = sin correo. */
+  customerEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(120, "Máximo 120 caracteres")
+    .refine((value) => value === "" || z.string().email().safeParse(value).success, {
+      message: "Escribe un correo válido o déjalo vacío",
+    })
+    .transform((value) => (value ? value : null))
+    .optional()
+    .transform((value) => value ?? null),
   note: z
     .string()
     .trim()

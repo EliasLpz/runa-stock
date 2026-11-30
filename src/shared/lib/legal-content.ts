@@ -14,9 +14,10 @@ export type LegalSection = {
  * las cuentas a volver a aceptar.
  */
 export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
-/** Versión con la que sale la V1 (Fase 16): suma la tienda pública, los dominios propios, la baja
- * y la jurisdicción. */
-export const LEGAL_TERMS_VERSION = "2026-12-01.2";
+/** `.2`: la V1 (Fase 16) suma la tienda pública, los dominios propios, la baja y la jurisdicción.
+ * `.3` (fase 2): registro de errores en Google Cloud, correos con Resend y el correo opcional de
+ * quien pide en la tienda. */
+export const LEGAL_TERMS_VERSION = "2026-12-01.3";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -44,12 +45,14 @@ export const TERMS_SECTIONS: LegalSection[] = [
     body: [
       "Los productos, compras, ventas, precios, clientes y movimientos que registres son tuyos. El responsable no los vende ni los usa para fines distintos a prestarte el servicio.",
       "Puedes pedir una copia o la baja de tu información escribiendo a support@runaforge.app.",
+      "La plataforma te manda correos del servicio, como invitaciones al equipo de una bodega o el aviso de que tu bodega fue aprobada. No manda publicidad.",
     ],
   },
   {
     title: "5. Disponibilidad y responsabilidad",
     body: [
-      "Runa Stock requiere conexión a internet. Se procura que el servicio esté disponible siempre, pero puede haber interrupciones por mantenimiento o fallas de terceros (Google Firebase).",
+      "Runa Stock requiere conexión a internet. Se procura que el servicio esté disponible siempre, pero puede haber interrupciones por mantenimiento o fallas de terceros (Google Firebase y Google Cloud, o Resend para los correos).",
+      "Para detectar y corregir fallas, la plataforma registra los errores técnicos que ocurren al usarla (qué falló, en qué pantalla, con qué versión y desde qué navegador), sin el contenido de lo que capturas. El detalle está en el Aviso de privacidad.",
       "Las cifras de inventario, deuda y utilidad dependen de lo que se capture. Revisa tus movimientos; el responsable no responde por decisiones tomadas con datos mal capturados. En cualquier caso, su responsabilidad se limita al monto que la bodega le haya pagado en los 12 meses anteriores al hecho que la origine.",
     ],
   },
@@ -98,24 +101,30 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: [
       "De tu cuenta: correo, nombre visible y los datos de inicio de sesión que entrega Google o Firebase Authentication.",
       "De tu operación: lo que registres en tu bodega y tus puntos, incluidos datos de contacto de tus clientes si decides capturarlos.",
+      "Datos técnicos cuando algo falla: el tipo de error, la pantalla o ruta donde ocurrió, la versión de la app, tu navegador, el identificador de tu cuenta y el de tu bodega. No incluyen lo que capturas (productos, clientes, precios ni montos). Como en cualquier servidor, los registros de acceso guardan además la dirección IP desde la que te conectas.",
+      "De los correos que manda la plataforma: a quién se mandaron, cuándo y si se entregaron.",
     ],
   },
   {
     title: "3. Para qué",
     body: [
-      "Para darte acceso, operar tu inventario, ventas y cuenta corriente, y para avisos sobre el estado de tu bodega. No se usan para publicidad.",
+      "Para darte acceso, operar tu inventario, ventas y cuenta corriente, para avisos sobre el estado de tu bodega, para mandar los correos del servicio (como invitaciones al equipo) y para detectar y corregir fallas. No se usan para publicidad.",
     ],
   },
   {
     title: "4. Con quién se comparten",
     body: [
-      "Con Google (Firebase) como proveedor de infraestructura, que almacena la información en sus servidores. No se comparten con nadie más salvo obligación legal.",
+      "Con Google (Firebase y Google Cloud) como proveedor de infraestructura, que almacena la información en sus servidores y guarda los registros técnicos de errores (Cloud Logging y Error Reporting).",
+      "Con Resend como proveedor de envío de correo: recibe la dirección de quien recibe el correo y el contenido del mensaje (por ejemplo, una invitación al equipo o el aviso de que tu bodega fue aprobada), sólo para entregarlo.",
+      "Los dos actúan por cuenta del responsable y sólo para prestar el servicio.",
+      "No se comparten con nadie más salvo obligación legal.",
     ],
   },
   {
     title: "5. Clientes de tu tienda",
     body: [
-      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, su correo y una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+      "Si deja su correo, Runa Stock le manda por cuenta de la bodega el registro de su pedido y los avisos de que está listo o de que se canceló (a través de Resend). Nada más.",
     ],
   },
   {
@@ -129,6 +138,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "7. Dónde se guardan y por cuánto tiempo",
     body: [
       "La información se guarda en servidores de Google que pueden estar fuera de México. Se conserva mientras tu bodega esté activa o suspendida y se borra a los 30 días de darla de baja, salvo lo que la ley obligue a conservar (los registros fiscales se guardan 5 años, art. 30 del Código Fiscal de la Federación).",
+      "Los registros técnicos de errores (en Google) y el registro de envíos de correo (en Resend, que también puede estar fuera de México) se conservan hasta 30 días y después se borran solos.",
     ],
   },
   {

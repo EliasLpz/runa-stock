@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { roleAtLocation } from "@/entities/member/server";
-import { cancelTicket, ticketRef } from "@/entities/ticket/server";
+import { cancelTicket, sendTicketCustomerEmail, ticketRef } from "@/entities/ticket/server";
 import { guardInventory, inventoryErrorResponse } from "../../../inventory/_lib/guard";
 
 const bodySchema = z.object({ workspaceId: z.string().min(1) });
@@ -31,13 +31,14 @@ export async function POST(
   });
   if (!guard.ok) return guard.response;
   try {
-    return NextResponse.json(
-      await cancelTicket(guard.context.db, {
-        workspaceId,
-        ticketId,
-        actorName: guard.context.actorName,
-      }),
-    );
+    const result = await cancelTicket(guard.context.db, {
+      workspaceId,
+      ticketId,
+      actorName: guard.context.actorName,
+    });
+    // Fase 2: si el cliente dejó correo, se le avisa (una vez; nunca tumba la cancelación).
+    await sendTicketCustomerEmail(guard.context.db, workspaceId, ticketId, "cancelled");
+    return NextResponse.json(result);
   } catch (error) {
     return inventoryErrorResponse("POST /api/tickets/[id]/cancel", error, {
       workspaceId,

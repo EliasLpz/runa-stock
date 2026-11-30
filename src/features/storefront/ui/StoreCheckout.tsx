@@ -14,8 +14,9 @@ import { Textarea } from "@/shared/ui/textarea";
 import { cartTotal, toTicketLines, type StoreCartLine } from "../model/cart";
 
 /**
- * Mandar el pedido (D-12.2): nombre, teléfono y nota. No se paga aquí; la ubicación confirma por
- * WhatsApp o en mostrador. Devuelve el id del ticket para su seguimiento.
+ * Mandar el pedido (D-12.2): nombre, teléfono, correo opcional y nota. No se paga aquí; la ubicación
+ * confirma por WhatsApp o en mostrador. Devuelve el id del ticket para su seguimiento. Con correo, el
+ * aviso del pedido (`requestPushNotice`) también le manda al cliente el registro (fase 2).
  */
 export function StoreCheckout({
   workspaceId,
@@ -31,13 +32,19 @@ export function StoreCheckout({
   const { isOffline } = useNetworkStatus();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const parsed = ticketInputSchema.safeParse({
     customerName: name,
     customerPhone: phone,
+    customerEmail: email,
     note,
   });
+  const emailError =
+    !parsed.success && email.trim()
+      ? parsed.error.issues.find((issue) => issue.path[0] === "customerEmail")?.message
+      : undefined;
 
   async function submit() {
     if (!parsed.success || lines.length === 0) return;
@@ -81,6 +88,22 @@ export function StoreCheckout({
           maxLength={20}
           onChange={(event) => setPhone(event.target.value)}
         />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="store-email">Correo (opcional)</Label>
+        <Input
+          id="store-email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          maxLength={120}
+          aria-invalid={Boolean(emailError)}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <p className={emailError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {emailError ?? "Si lo pones, te mandamos el registro de tu pedido."}
+        </p>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="store-note">Nota (opcional)</Label>

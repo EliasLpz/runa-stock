@@ -21,8 +21,9 @@ import { inviteMember } from "../api/team";
 import { AccessEditor, type EditableLocation } from "./AccessEditor";
 
 /**
- * Invitar por correo (D-2.5). No se manda correo: la persona entra con ese correo (Google o
- * correo verificado) y queda dentro. El enlace se comparte por WhatsApp desde la lista.
+ * Invitar por correo (D-2.5). La persona entra con ese correo (Google o correo verificado) y queda
+ * dentro. Desde la fase 2 (F2-5) además le llega un correo; si no sale (sin Resend o tope diario),
+ * el aviso lo dice y el enlace se sigue compartiendo por WhatsApp desde la lista.
  */
 export function InviteMemberDialog({
   workspaceId,
@@ -49,8 +50,14 @@ export function InviteMemberDialog({
     setIsSaving(true);
     setError(null);
     try {
-      await inviteMember(workspaceId, parsed.data.email, parsed.data.access);
-      toast.success(`Invitación lista para ${parsed.data.email}`);
+      const emailStatus = await inviteMember(workspaceId, parsed.data.email, parsed.data.access);
+      if (emailStatus === "sent") {
+        toast.success(`Invitación lista: le mandamos un correo a ${parsed.data.email}`);
+      } else {
+        toast.success(`Invitación lista para ${parsed.data.email}`, {
+          description: "No se pudo mandar el correo. Avísale tú que entre con ese correo.",
+        });
+      }
       setEmail("");
       setAccess({});
       setOpen(false);

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { ensureAccount, ownWorkspaceIds, resolveHomeSlug } from "@/features/auth";
 import { readLastWorkspaceSlug, useSessionStore } from "@/entities/session";
 import { auth } from "@/shared/api/firebase";
+import { setClientErrorUser } from "@/shared/lib/client-error-sink";
 import { logger } from "@/shared/lib/logger";
 
 /**
@@ -22,6 +23,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       const token = ++currentToken;
       setUser(user);
+      setClientErrorUser(user?.uid ?? null);
       if (!user) return;
 
       ensureAccount(user)
