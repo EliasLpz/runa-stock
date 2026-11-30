@@ -3,6 +3,7 @@
 import {
   ImageOff,
   LogIn,
+  Maximize2,
   MessageCircle,
   Minus,
   Plus,
@@ -12,8 +13,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { publicConditionLabel, struckPrice, type Listing } from "@/entities/storefront";
+import { useRef, useState } from "react";
+import { CONDITION_TONES } from "@/entities/inventory";
+import {
+  publicConditionLabel,
+  STOREFRONT_CONDITIONS,
+  struckPrice,
+  type Listing,
+  type StorefrontCondition,
+} from "@/entities/storefront";
 import { whatsAppNumber } from "@/entities/sale";
 import { BrandFrame, type WorkspaceTheme } from "@/entities/workspace";
 import {
@@ -25,11 +33,16 @@ import {
   StoreCheckout,
   useStoreCart,
 } from "@/features/storefront";
+import { TABLE_PAGE_SIZE, usePagination } from "@/shared/hooks/usePagination";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
-import { Badge } from "@/shared/ui/badge";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
+import { FILTER_ALL, FilterSelect } from "@/shared/ui/filter-select";
 import { Input } from "@/shared/ui/input";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
 export type PublicStoreProps = {
@@ -46,6 +59,33 @@ export type PublicStoreProps = {
   theme: WorkspaceTheme;
 };
 
+/** Cómo se llama cada calidad en la tienda; lo bueno también, para poder filtrarlo. */
+function qualityName(condition: StorefrontCondition): string {
+  return publicConditionLabel(condition) ?? "Buen estado";
+}
+
+const SORTS = {
+  name: "Nombre (A-Z)",
+  priceAsc: "Precio: menor a mayor",
+  priceDesc: "Precio: mayor a menor",
+  stock: "Más disponibles",
+} as const;
+type Sort = keyof typeof SORTS;
+
+/** Orden de la vitrina. Sin precio ("Pregunta") va al final en los dos órdenes por precio. */
+function sortListings(listings: Listing[], sort: Sort): Listing[] {
+  const byName = (a: Listing, b: Listing) =>
+    a.name.localeCompare(b.name, "es", { sensitivity: "base" }) ||
+    STOREFRONT_CONDITIONS.indexOf(a.condition) - STOREFRONT_CONDITIONS.indexOf(b.condition);
+  const price = (listing: Listing, missing: number) => listing.priceCents ?? missing;
+  return [...listings].sort((a, b) => {
+    if (sort === "priceAsc") return price(a, Infinity) - price(b, Infinity) || byName(a, b);
+    if (sort === "priceDesc") return price(b, -Infinity) - price(a, -Infinity) || byName(a, b);
+    if (sort === "stock") return b.qty - a.qty || byName(a, b);
+    return byName(a, b);
+  });
+}
+
 /**
  * Tienda pública de una ubicación (§7): vitrina con existencias y precio de vitrina (tachado el
  * público si es mayor), carrito y ticket. Sin cuenta y sin cobro en línea.
@@ -60,11 +100,26 @@ export function StorefrontView({
   const router = useRouter();
   const { lines, update, clear } = useStoreCart(store.storefrontId, listings);
   const [search, setSearch] = useState("");
+  const [quality, setQuality] = useState<string>(FILTER_ALL);
+  const [sort, setSort] = useState<Sort>("name");
+  const [zoom, setZoom] = useState<Listing | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const listTop = useRef<HTMLDivElement>(null);
   const number = whatsAppNumber(store.whatsapp);
-  const visible = search.trim()
-    ? listings.filter((listing) => matchesSearch(search, [listing.name, listing.category]))
-    : listings;
+  // Sólo las calidades que hay en la vitrina: un filtro con opciones vacías estorba.
+  const qualities = STOREFRONT_CONDITIONS.filter((condition) =>
+    listings.some((listing) => listing.condition === condition),
+  );
+  const visible = sortListings(
+    listings.filter(
+      (listing) =>
+        (quality === FILTER_ALL || listing.condition === quality) &&
+        (!search.trim() || matchesSearch(search, [listing.name, listing.category])),
+    ),
+    sort,
+  );
+  // 10 por página, como las tablas del panel; buscar, filtrar u ordenar regresa a la primera.
+  const pagination = usePagination(visible, TABLE_PAGE_SIZE, `${search}|${quality}|${sort}`);
   const count = cartCount(lines);
 
   return (
@@ -104,7 +159,7 @@ export function StorefrontView({
             <Button asChild variant="ghost" size="sm">
               <Link href={`/${store.slug}/acceso`}>
                 <LogIn />
-                Entrar
+                Acceso del equipo
               </Link>
             </Button>
           </div>
@@ -119,80 +174,129 @@ export function StorefrontView({
           </div>
         ) : (
           <>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar"
-                className="pl-9"
-                aria-label="Buscar en la tienda"
-              />
+            <div ref={listTop} className="flex scroll-mt-4 flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar"
+                  className="pl-9"
+                  aria-label="Buscar en la tienda"
+                />
+              </div>
+              {qualities.length > 1 && (
+                <FilterSelect
+                  label="Calidad"
+                  allLabel="Todas las calidades"
+                  value={quality}
+                  onChange={setQuality}
+                  options={qualities.map((condition) => ({
+                    value: condition,
+                    label: qualityName(condition),
+                  }))}
+                />
+              )}
+              <Select value={sort} onValueChange={(next) => setSort(next as Sort)}>
+                <SelectTrigger className="w-full sm:w-52" aria-label="Ordenar">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(SORTS) as Sort[]).map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {SORTS[key]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {visible.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
                 {listings.length === 0 ? "Todavía no hay productos publicados." : "Sin resultados."}
               </p>
             ) : (
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {visible.map((listing) => {
-                  const inCart = lines.find((line) => line.key === cartKey(listing))?.qty ?? 0;
-                  const quality = publicConditionLabel(listing.condition);
-                  const struck = struckPrice(listing);
-                  return (
-                    <li
-                      key={listing.id}
-                      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
-                    >
-                      <div className="flex aspect-square items-center justify-center bg-muted">
+              <>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  {pagination.pageItems.map((listing) => {
+                    const inCart = lines.find((line) => line.key === cartKey(listing))?.qty ?? 0;
+                    const struck = struckPrice(listing);
+                    return (
+                      <li
+                        key={listing.id}
+                        className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
+                      >
                         {listing.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- URL de Storage con token
-                          <img src={listing.image} alt="" className="size-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => setZoom(listing)}
+                            aria-label={`Ver en grande: ${listing.name}`}
+                            className="group relative flex aspect-square items-center justify-center bg-muted"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- URL de Storage con token */}
+                            <img src={listing.image} alt="" className="size-full object-cover" />
+                            <Maximize2
+                              className="absolute right-2 bottom-2 size-6 rounded-md bg-background/80 p-1 text-foreground opacity-80 transition-opacity group-hover:opacity-100"
+                              aria-hidden
+                            />
+                          </button>
                         ) : (
-                          <ImageOff className="size-6 text-muted-foreground" aria-hidden />
+                          <div className="flex aspect-square items-center justify-center bg-muted">
+                            <ImageOff className="size-6 text-muted-foreground" aria-hidden />
+                          </div>
                         )}
-                      </div>
-                      <div className="flex flex-1 flex-col gap-1 p-3">
-                        <span className="line-clamp-2 text-sm font-medium text-foreground">
-                          {listing.name}
-                        </span>
-                        {quality && (
-                          <Badge variant="outline" className="w-fit">
-                            {quality}
-                          </Badge>
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          Hay <span className="font-mono">{listing.qty}</span>
-                        </span>
-                        <span className="mt-auto flex items-baseline gap-2">
-                          <span className="font-mono text-foreground">
-                            {listing.priceCents !== null
-                              ? formatCents(listing.priceCents)
-                              : "Pregunta"}
+                        <div className="flex flex-1 flex-col gap-1 p-3">
+                          <span className="line-clamp-2 text-sm font-medium text-foreground">
+                            {listing.name}
                           </span>
-                          {struck !== null && (
-                            <span className="font-mono text-xs text-muted-foreground line-through">
-                              {formatCents(struck)}
+                          {/* Los mismos colores de calidad que en el panel (sexta tanda de ajustes). */}
+                          <span
+                            className={cn(
+                              "inline-flex h-5 w-fit items-center rounded-4xl border px-2 text-xs font-medium whitespace-nowrap",
+                              CONDITION_TONES[listing.condition],
+                            )}
+                          >
+                            {qualityName(listing.condition)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            Hay <span className="font-mono">{listing.qty}</span>
+                          </span>
+                          <span className="mt-auto flex items-baseline gap-2">
+                            <span className="font-mono text-foreground">
+                              {listing.priceCents !== null
+                                ? formatCents(listing.priceCents)
+                                : "Pregunta"}
                             </span>
-                          )}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant={inCart > 0 ? "secondary" : "default"}
-                          disabled={inCart >= listing.qty}
-                          onClick={() => update(addToCart(lines, listing))}
-                        >
-                          <Plus />
-                          {inCart > 0 ? `En el pedido (${inCart})` : "Agregar"}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                            {struck !== null && (
+                              <span className="font-mono text-xs text-muted-foreground line-through">
+                                {formatCents(struck)}
+                              </span>
+                            )}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant={inCart > 0 ? "secondary" : "default"}
+                            disabled={inCart >= listing.qty}
+                            onClick={() => update(addToCart(lines, listing))}
+                          >
+                            <Plus />
+                            {inCart > 0 ? `En el pedido (${inCart})` : "Agregar"}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <PaginationBar
+                  {...pagination}
+                  onPageChange={(page) => {
+                    pagination.setPage(page);
+                    listTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              </>
             )}
           </>
         )}
@@ -212,6 +316,21 @@ export function StorefrontView({
             </div>
           </div>
         )}
+
+        <Dialog open={zoom !== null} onOpenChange={(open) => !open && setZoom(null)}>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogTitle>{zoom?.name}</DialogTitle>
+            <DialogDescription className="sr-only">Foto del producto en grande</DialogDescription>
+            {zoom?.image && (
+              // eslint-disable-next-line @next/next/no-img-element -- URL de Storage con token
+              <img
+                src={zoom.image}
+                alt={zoom.name}
+                className="max-h-[75svh] w-full rounded-lg bg-muted object-contain"
+              />
+            )}
+          </DialogContent>
+        </Dialog>
 
         <Sheet open={cartOpen} onOpenChange={setCartOpen}>
           <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto p-4 sm:max-w-md">

@@ -126,6 +126,18 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
   el sistema) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
   `@example.com`. Contra el proyecto real piden `-- --yes`; sin él sólo dicen qué harían. Volver a
   correrlo rehace sólo esa bodega; nunca toca una bodega real.
+- `npm run seed:borrar -- presentacion --yes` (o `demo`, `e2e`) borra esa bodega por completo y no
+  la vuelve a crear: datos, archivos en Storage y sus cuentas `@example.com` en Auth. A una persona
+  real que se haya invitado a la bodega de prueba sólo le quita esa bodega de su lista.
+
+## 9. Exportar la bodega de un cliente
+
+En Marca → "Tus datos" (dueño o admin de la principal) o en Super admin → Bodegas → "Exportar"
+(funciona aunque esté suspendida). Es un JSON en español armado por lista blanca: sin ids, uids,
+rutas ni campos técnicos, con nombres en vez de referencias y el dinero en pesos. Las fotos van
+como cantidad, no como enlace. Lo que protege los datos son las reglas y el servidor, no esconder
+la forma del archivo.
+
 - `npm run test:e2e` corre los specs contra el proyecto de `.env.local` (antes `seed:e2e`).
 - `npm run test:e2e:emulators` hace todo contra los emuladores (Auth, Firestore, Storage), sin
   tocar el proyecto real ni necesitar `.env.local`. Requiere JDK 21+.

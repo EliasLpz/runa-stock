@@ -98,7 +98,7 @@ const DEMO_PRODUCTS: SeedProduct[] = [
   },
 ];
 
-const DEMO: SeedWorkspace = {
+export const DEMO: SeedWorkspace = {
   id: "seed-demo",
   name: "Bodega Demo",
   owner: account("seed-demo", "Dueña Demo"),

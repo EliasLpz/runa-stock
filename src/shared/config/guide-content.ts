@@ -504,6 +504,8 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
+      "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande. Se ven 10 artículos por página.",
+      "Tu gente entra al panel desde la tienda con «Acceso del equipo», arriba a la derecha.",
       "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
@@ -532,6 +534,10 @@ export const GUIDE_MODULES: GuideModule[] = [
       {
         title: "Dominio propio",
         body: "Pídelo al administrador de la plataforma: tu tienda y tu login quedan en tu dominio con tu marca.",
+      },
+      {
+        title: "Descarga tus datos",
+        body: "Al final de Marca, «Exportar toda la bodega» baja un archivo con todo: puntos, equipo, directorio, productos, existencias, compras, asignaciones, ventas, cotizaciones, pedidos, cuentas y movimientos. Los nombres van en español y el dinero en pesos.",
       },
     ],
     tips: [],

@@ -16,14 +16,22 @@
  * emuladores (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`), y `SEED_PASSWORD` (la
  * contraseña de todas las cuentas sembradas, mínimo 8 caracteres).
  *
+ * `npm run seed:borrar -- <perfil>` borra la bodega de ese perfil por completo y no la vuelve a
+ * crear: Firestore, sus archivos en Storage y las cuentas sembradas en Auth (Ajustes 9). Las mismas
+ * guardas: sólo lo que lleva la marca de ese perfil, y contra un proyecto real pide `--yes`.
+ *
  * Un perfil no reconocido aborta en vez de caer a un default: un dedazo no debe sembrar la
  * cuenta equivocada. Contra un proyecto real (sin emuladores) pide `--yes`: sin él dice a dónde
  * escribiría y qué bodega rehace, y no escribe nada.
  */
-import { getAdminAuth, getAdminFirestore } from "@/shared/api/firebase-admin";
+import {
+  getAdminAuth,
+  getAdminFirestore,
+  getAdminStorageBucket,
+} from "@/shared/api/firebase-admin";
 import { LEGAL_TERMS_VERSION } from "@/shared/lib/legal-content";
-import { resetSeedWorkspace } from "./seed/accounts";
-import { E2E, seedDemo, seedE2e } from "./seed/profiles";
+import { removeSeedWorkspace, resetSeedWorkspace, type SeedWorkspace } from "./seed/accounts";
+import { DEMO, E2E, seedDemo, seedE2e } from "./seed/profiles";
 import { SHOWCASE, seedShowcase } from "./seed/showcase";
 
 const PROFILES = ["demo", "e2e", "presentacion"] as const;
@@ -36,6 +44,12 @@ const WORKSPACE_OF: Record<(typeof PROFILES)[number], string> = {
 
 type Profile = (typeof PROFILES)[number];
 
+const SEED_OF: Record<Profile, SeedWorkspace> = {
+  demo: DEMO,
+  e2e: E2E.workspace,
+  presentacion: SHOWCASE,
+};
+
 function isProfile(value: string | undefined): value is Profile {
   return PROFILES.includes(value as Profile);
 }
@@ -46,7 +60,8 @@ function fail(message: string): never {
 }
 
 async function main(): Promise<void> {
-  const requested = process.argv[2];
+  const removing = process.argv[2] === "borrar";
+  const requested = removing ? process.argv[3] : process.argv[2];
   if (!isProfile(requested)) {
     fail(
       requested
@@ -55,7 +70,9 @@ async function main(): Promise<void> {
     );
   }
   const password = process.env.SEED_PASSWORD ?? "";
-  if (password.length < 8) fail("Falta SEED_PASSWORD (mínimo 8 caracteres) en .env.local.");
+  if (!removing && password.length < 8) {
+    fail("Falta SEED_PASSWORD (mínimo 8 caracteres) en .env.local.");
+  }
 
   const db = getAdminFirestore();
   const auth = getAdminAuth();
@@ -63,6 +80,10 @@ async function main(): Promise<void> {
   const target = process.env.FIRESTORE_EMULATOR_HOST
     ? `emulador ${process.env.FIRESTORE_EMULATOR_HOST}`
     : `proyecto ${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}`;
+  if (removing) {
+    await remove(requested, db, auth, target);
+    return;
+  }
   console.log(`seed:${requested} → ${target}`);
   if (!process.env.FIRESTORE_EMULATOR_HOST && !process.argv.includes("--yes")) {
     console.log(
@@ -93,6 +114,49 @@ async function main(): Promise<void> {
     await seedE2e(options);
     console.log(`Listo: /${E2E.workspace.id} · ${E2E.workspace.owner.email} y su punto.`);
   }
+}
+
+async function remove(
+  profile: Profile,
+  db: NonNullable<ReturnType<typeof getAdminFirestore>>,
+  auth: NonNullable<ReturnType<typeof getAdminAuth>>,
+  target: string,
+): Promise<void> {
+  const seed = SEED_OF[profile];
+  console.log(`seed:borrar ${profile} → ${target}`);
+  if (!process.env.FIRESTORE_EMULATOR_HOST && !process.argv.includes("--yes")) {
+    console.log(
+      [
+        `Se borraría por completo la bodega "${seed.id}" (sólo si la sembró el perfil ${profile}):`,
+        "sus datos, sus archivos y estas cuentas sembradas:",
+        ...[seed.owner, ...seed.members].map((account) => `  ${account.email}`),
+        "Las bodegas reales y la gente real que hayas invitado no se borran.",
+        `Para hacerlo de verdad: npm run seed:borrar -- ${profile} --yes`,
+      ].join("\n"),
+    );
+    return;
+  }
+  // Sin bucket configurado se borra lo demás y se avisa: la siembra no sube archivos, pero una
+  // demostración sí (logo, fotos de productos).
+  const bucket = getAdminStorageBucket();
+  const report = await removeSeedWorkspace(db, auth, bucket, seed, profile);
+  console.log(
+    [
+      report.workspaceExisted
+        ? `Listo: bodega "${seed.id}" borrada.`
+        : `La bodega "${seed.id}" ya no existía; se limpió lo que quedaba.`,
+      bucket
+        ? `Archivos borrados: ${report.files}.`
+        : "Sin bucket de Storage configurado: los archivos no se revisaron.",
+      `Cuentas borradas: ${report.accounts.length ? report.accounts.join(", ") : "ninguna"}.`,
+      report.detachedUsers > 0
+        ? `A ${report.detachedUsers} persona(s) real(es) sólo se le quitó esta bodega de su lista.`
+        : null,
+      `Para volver a cargarla: npm run seed:${profile}${process.env.FIRESTORE_EMULATOR_HOST ? "" : " -- --yes"}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
 }
 
 main()

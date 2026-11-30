@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { WorkspaceStatusActions } from "@/features/admin";
 import { WorkspaceFlagsDialog } from "@/features/feature-flags";
+import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { AdminIdentityDialog } from "@/features/workspace-identity";
 import {
   useAllWorkspaces,
@@ -137,6 +138,13 @@ export function AdminWorkspacesTable() {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <AdminIdentityDialog workspace={workspace} />
                       <WorkspaceFlagsDialog workspace={workspace} />
+                      <ExportWorkspaceButton
+                        workspaceId={workspace.workspaceId}
+                        slug={workspace.username}
+                        label="Exportar"
+                        variant="ghost"
+                        size="sm"
+                      />
                       <WorkspaceStatusActions workspace={workspace} />
                     </div>
                   </TableCell>

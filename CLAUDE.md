@@ -85,6 +85,8 @@ Referencia completa: `.skills/fsd-architecture.md`.
   `seed-presentacion` (la de enseñar el sistema: dueño, encargada de punto y ayudante, ~140
   productos y dos meses de historia) con cuentas `@example.com` (`SEED_PASSWORD`). Rehacen sólo lo
   que sembraron. Contra el proyecto real piden `-- --yes`; contra los emuladores no.
+- `npm run seed:borrar -- <perfil>` · borra por completo la bodega de ese perfil (Firestore, sus
+  archivos en Storage y las cuentas sembradas en Auth) sin volver a crearla. Mismas guardas.
 - UI: `npx shadcn@latest add <componente>` (agrega sólo lo que se use).
 
 Validación de cada fase: `build` + `lint` + `format:check` + `test` (+ `test:rules` si cambian

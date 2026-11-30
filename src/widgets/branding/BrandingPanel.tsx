@@ -1,9 +1,14 @@
 "use client";
 
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
-import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
+import {
+  useCurrentUserId,
+  useCurrentWorkspaceId,
+  useCurrentWorkspaceSlug,
+} from "@/entities/session";
 import { parseTheme, useWorkspace, workspaceLabelsSchema } from "@/entities/workspace";
 import { BrandingForm } from "@/features/branding";
+import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { IdentityCard } from "@/features/workspace-identity";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -12,6 +17,7 @@ export function BrandingPanel() {
   const workspaceId = useCurrentWorkspaceId();
   const { locationId, role } = useActiveLocation();
   const { workspace, isLoading } = useWorkspace(workspaceId);
+  const slug = useCurrentWorkspaceSlug();
   const allowed = locationId === MAIN_LOCATION_ID && role === "admin";
   const isOwner = useCurrentUserId() === workspace?.ownerId;
 
@@ -50,6 +56,17 @@ export function BrandingPanel() {
           labels={labels}
         />
       )}
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold text-foreground">Tus datos</h2>
+          <p className="max-w-xl text-sm text-muted-foreground">
+            Descarga toda la bodega en un archivo: puntos, equipo, directorio, productos,
+            existencias, compras, asignaciones, ventas, cotizaciones, pedidos y cuentas. Es tuya y
+            la puedes pedir cuando quieras.
+          </p>
+        </div>
+        <ExportWorkspaceButton workspaceId={workspaceId} slug={slug} />
+      </section>
     </div>
   );
 }

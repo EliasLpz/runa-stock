@@ -596,6 +596,20 @@ Directorio y contactos:
       con una bodega que antes la tenía "Encendido": la bodega queda sin Ventas (D-15.4).
 - [ ] `npm run capture:guide:emulators` ahora siembra y captura la bodega de presentación.
 
+### Últimos ajustes antes de la v1 (30-nov-2026)
+
+- [ ] Tienda: tocar la foto la abre en grande; cada artículo trae su calidad con el color del
+      panel (bueno en verde, con detalle en ámbar, para piezas en violeta…).
+- [ ] Tienda: filtro de calidad (sólo si hay más de una), orden por nombre, precio (de menor a mayor
+      y al revés) y disponibles; 10 por página y al cambiar de página sube al principio de la lista.
+- [ ] Tienda: el botón de arriba dice "Acceso del equipo" y lleva al login de la bodega.
+- [ ] Marca → "Tus datos" → Exportar toda la bodega: baja `runa-stock-{enlace}-{fecha}.json` en
+      español, con nombres en vez de ids y el dinero en pesos. Ventas o un admin de punto no lo ven.
+- [ ] Super admin → Bodegas → "Exportar" en una bodega suspendida también funciona.
+- [ ] `npm run seed:borrar -- presentacion` sin `--yes` sólo dice qué borraría; con `--yes` borra
+      la bodega, sus archivos y sus tres cuentas. Después `npm run seed:presentacion -- --yes` la
+      vuelve a crear igual.
+
 ## Ajustes 5
 
 - [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y
