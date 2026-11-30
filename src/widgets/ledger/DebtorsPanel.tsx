@@ -1,11 +1,13 @@
 "use client";
 
-import { Download, Wallet } from "lucide-react";
+import { Download, Eye, HandCoins, Wallet } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useBranches } from "@/entities/branch";
 import { ledgerAging, useBalances, useLedger } from "@/entities/ledger";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useLedgerAccess } from "@/entities/team";
+import { BranchPaymentDialog } from "@/features/ledger";
 import { useNow } from "@/shared/hooks/useNow";
 import { exportToCsv } from "@/shared/lib/exportToCsv";
 import { formatCents } from "@/shared/lib/format";
@@ -18,7 +20,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * "Quién me debe" (§5): saldo de cada punto con su antigüedad (FIFO). En un punto, su admin ve
- * directamente su estado de cuenta.
+ * directamente su estado de cuenta. Cada fila lleva sus acciones a la vista (sexta tanda: el
+ * detalle no se descubría si no se le daba clic al nombre): ver el estado de cuenta y, para el
+ * admin de la principal, registrar un pago sin salir de la lista.
  */
 export function DebtorsPanel() {
   const workspaceId = useCurrentWorkspaceId();
@@ -29,6 +33,9 @@ export function DebtorsPanel() {
   const { balances, isLoading } = useBalances(wid);
   const { entries } = useLedger(wid, null);
   const { branches } = useBranches(wid);
+  const [paying, setPaying] = useState<{ id: string; name: string; balanceCents: number } | null>(
+    null,
+  );
 
   if (access.ownBranchId) return <BranchStatement branchId={access.ownBranchId} backHref={null} />;
   if (!access.canViewAll) {
@@ -61,7 +68,7 @@ export function DebtorsPanel() {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.balanceCents), 0);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Quién me debe</h1>
@@ -119,6 +126,7 @@ export function DebtorsPanel() {
               <TableHead className="text-right">61–90</TableHead>
               <TableHead className="text-right">+90</TableHead>
               <TableHead className="text-right">Más viejo</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -147,10 +155,47 @@ export function DebtorsPanel() {
                 <TableCell label="Más viejo" className="text-right font-mono text-muted-foreground">
                   {row.days !== null ? `${row.days} d` : "—"}
                 </TableCell>
+                <TableCell label="Acciones" className="text-right">
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/${slug}/cuentas/${row.branch.id}`}>
+                        <Eye />
+                        Estado de cuenta
+                      </Link>
+                    </Button>
+                    {access.canWrite && (
+                      <Button
+                        size="sm"
+                        variant={row.balanceCents > 0 ? "default" : "ghost"}
+                        onClick={() =>
+                          setPaying({
+                            id: row.branch.id,
+                            name: row.branch.name,
+                            balanceCents: row.balanceCents,
+                          })
+                        }
+                      >
+                        <HandCoins />
+                        Registrar pago
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+      )}
+      {paying && (
+        <BranchPaymentDialog
+          key={paying.id}
+          workspaceId={workspaceId}
+          branchId={paying.id}
+          branchName={paying.name}
+          balanceCents={paying.balanceCents}
+          open
+          onClose={() => setPaying(null)}
+        />
       )}
     </div>
   );

@@ -7,12 +7,13 @@ import {
   isRepairLocation,
   isStockLocation,
   useMovements,
+  ConditionBadge,
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { productDisplayName } from "@/entities/product";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import type { PieceSelection } from "@/features/inventory";
-import { Badge } from "@/shared/ui/badge";
+
 import { Separator } from "@/shared/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 import type { PieceAction } from "./actions";
@@ -83,9 +84,7 @@ export function ProductInventorySheet({
                   <span className="truncate text-sm text-foreground">
                     {data.locationLabel(row.locationId)}
                   </span>
-                  <Badge variant="outline" className="w-fit">
-                    {CONDITION_LABELS[row.condition]}
-                  </Badge>
+                  <ConditionBadge condition={row.condition} />
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="font-mono text-lg text-foreground">{row.qty}</span>

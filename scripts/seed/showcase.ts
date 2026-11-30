@@ -1,0 +1,1199 @@
+import type { Auth } from "firebase-admin/auth";
+import type { Firestore } from "firebase-admin/firestore";
+import { returnFromRepair, sendToRepair, setRepairCost } from "@/entities/inventory/server";
+import { changeBarcode } from "@/entities/product/server";
+import { closeBundle, closePurchaseOrder } from "@/entities/purchase-order/server";
+import {
+  addQuotationPayment,
+  approveQuotation,
+  issueQuotation,
+  rejectQuotation,
+  saveQuotation,
+} from "@/entities/quotation/server";
+import { quotationInputSchema } from "@/entities/quotation/model/schema";
+import { saveWorkspaceBrand } from "@/entities/workspace/server";
+import { setServerClock } from "@/shared/lib/server-clock";
+import { writeWorkspace, type SeedWorkspace } from "./accounts";
+import {
+  assign,
+  openStore,
+  pay,
+  purchase,
+  receive,
+  sell,
+  writeCatalog,
+  writeCustomers,
+  writePeople,
+  writeTickets,
+  type SeedCondition,
+  type SeedContext,
+  type SeedProduct,
+} from "./operations";
+
+/**
+ * Perfil `presentacion` (sexta tanda de ajustes): la bodega con la que se enseña el sistema.
+ * Tres cuentas con papeles distintos para entrar con cada una, **muchos** productos (para ver
+ * cómo se portan las tablas largas) y una historia de dos meses: compras por pieza y por lote,
+ * recepción con merma y piezas con detalle, asignaciones a crédito y a consignación, ventas
+ * repartidas en el mes, abonos, cotizaciones en todos sus estados, una reparación, solicitudes de
+ * los puntos, pedidos de la tienda y la marca puesta. Sin imágenes.
+ *
+ * Todo es ficticio: correos `@example.com`, bodega `seed-presentacion`. Es determinista (mismo
+ * resultado cada vez) y se vuelve a sembrar igual que los otros perfiles.
+ */
+export type SeedOptions = { db: Firestore; auth: Auth; password: string; legalVersion: string };
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const peso = (pesos: number) => Math.round(pesos * 100);
+
+const account = (uid: string, displayName: string) => ({
+  uid,
+  email: `${uid}@example.com`,
+  displayName,
+});
+
+export const SHOWCASE: SeedWorkspace = {
+  id: "seed-presentacion",
+  name: "Bodega Muestra",
+  owner: account("seed-presentacion", "Dueño Muestra"),
+  branches: [
+    {
+      id: "plaza",
+      name: "Punto Plaza",
+      contactName: "Mónica Reyes",
+      defaultPaymentMode: "credit",
+      defaultMarkupPct: 20,
+    },
+    {
+      id: "mercado",
+      name: "Punto Mercado",
+      contactName: "Raúl Ibarra",
+      defaultPaymentMode: "consignment",
+      defaultMarkupPct: 15,
+    },
+  ],
+  members: [
+    {
+      ...account("seed-presentacion-punto", "Mónica (Punto Plaza)"),
+      access: { plaza: "admin" },
+    },
+    {
+      ...account("seed-presentacion-ayudante", "Toño (ayudante de bodega)"),
+      access: { main: "operaciones" },
+    },
+  ],
+};
+
+// ------------------------------------------------------------------------------ catálogo
+
+/** Generador pseudoaleatorio con semilla: el mismo catálogo y las mismas ventas cada vez. */
+function random(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+type Family = {
+  category: string;
+  brand: string | null;
+  names: string[];
+  variants: string[];
+  /** Precio público de referencia en pesos (cada variante lo mueve un poco). */
+  price: number;
+};
+
+const FAMILIES: Family[] = [
+  {
+    category: "Cables",
+    brand: "Steren",
+    names: [
+      "Cable USB-C",
+      "Cable Lightning",
+      "Cable micro USB",
+      "Cable HDMI",
+      "Cable auxiliar 3.5 mm",
+    ],
+    variants: ["1 m", "2 m", "3 m", "trenzado 1 m"],
+    price: 120,
+  },
+  {
+    category: "Cargadores",
+    brand: "Steren",
+    names: [
+      "Cargador 20 W",
+      "Cargador 35 W",
+      "Cargador de auto doble",
+      "Base de carga inalámbrica",
+    ],
+    variants: ["blanco", "negro"],
+    price: 320,
+  },
+  {
+    category: "Fundas",
+    brand: null,
+    names: [
+      "Funda Galaxy A15",
+      "Funda Galaxy A25",
+      "Funda iPhone 13",
+      "Funda iPhone 15",
+      "Funda Redmi Note 13",
+      "Funda Moto G54",
+    ],
+    variants: ["transparente", "negra", "rosa", "con tarjetero"],
+    price: 150,
+  },
+  {
+    category: "Micas",
+    brand: null,
+    names: ["Mica Galaxy A15", "Mica iPhone 13", "Mica iPhone 15", "Mica Redmi Note 13"],
+    variants: ["cristal", "privacidad"],
+    price: 90,
+  },
+  {
+    category: "Audio",
+    brand: "Steren",
+    names: ["Audífonos inalámbricos", "Bocina portátil", "Audífonos de diadema"],
+    variants: ["negro", "blanco", "azul"],
+    price: 480,
+  },
+  {
+    category: "Hogar",
+    brand: null,
+    names: [
+      "Taza de cerámica 350 ml",
+      "Juego de vasos (6 piezas)",
+      "Organizador de cajón",
+      "Lámpara LED de escritorio",
+      "Extensión eléctrica 6 contactos",
+    ],
+    variants: ["blanco", "gris"],
+    price: 210,
+  },
+  {
+    category: "Herramientas",
+    brand: "Truper",
+    names: [
+      "Desarmador de precisión",
+      "Juego de llaves Allen",
+      "Cinta métrica 5 m",
+      "Pinzas de punta",
+      "Multímetro digital",
+    ],
+    variants: ["básico", "profesional"],
+    price: 260,
+  },
+  {
+    category: "Papelería",
+    brand: null,
+    names: ["Cuaderno profesional 100 hojas", "Paquete de plumas (10)", "Marcatextos (4 colores)"],
+    variants: ["raya", "cuadro"],
+    price: 75,
+  },
+  {
+    category: "Juguetes",
+    brand: null,
+    names: ["Carrito a control remoto", "Rompecabezas 500 piezas", "Juego de mesa familiar"],
+    variants: ["chico", "grande"],
+    price: 390,
+  },
+  {
+    category: "Iluminación",
+    brand: "Philips",
+    names: ["Foco LED 9 W", "Foco LED 12 W", "Tira LED 5 m", "Lámpara solar de jardín"],
+    variants: ["luz cálida", "luz fría"],
+    price: 95,
+  },
+  {
+    category: "Cuidado personal",
+    brand: "Remington",
+    names: ["Secadora de cabello", "Plancha de cabello", "Rasuradora eléctrica"],
+    variants: ["sencilla", "con accesorios"],
+    price: 650,
+  },
+  {
+    category: "Cocina",
+    brand: null,
+    names: [
+      "Licuadora 10 velocidades",
+      "Sartén antiadherente 24 cm",
+      "Juego de cuchillos (5)",
+      "Recipientes de vidrio (3)",
+    ],
+    variants: ["rojo", "negro", "acero"],
+    price: 420,
+  },
+  {
+    category: "Mascotas",
+    brand: null,
+    names: ["Plato doble", "Correa retráctil", "Juguete mordedera"],
+    variants: ["chico", "mediano", "grande"],
+    price: 140,
+  },
+];
+
+const SERIALIZED: SeedProduct[] = [
+  {
+    id: "laptop-hp15",
+    name: "Laptop HP 15",
+    brand: "HP",
+    model: "15-fd0000la",
+    category: "Cómputo",
+    serialized: true,
+    publicPriceCents: peso(12_500),
+    directPriceCents: peso(11_200),
+  },
+  {
+    id: "laptop-ideapad3",
+    name: "Laptop Lenovo IdeaPad 3",
+    brand: "Lenovo",
+    model: "15ALC6",
+    category: "Cómputo",
+    serialized: true,
+    publicPriceCents: peso(10_900),
+    directPriceCents: peso(9_800),
+  },
+  {
+    id: "tablet-tab-a9",
+    name: "Tablet Galaxy Tab A9",
+    brand: "Samsung",
+    model: "SM-X110",
+    category: "Cómputo",
+    serialized: true,
+    publicPriceCents: peso(3_900),
+    directPriceCents: peso(3_400),
+  },
+  {
+    id: "galaxy-a15",
+    name: "Galaxy A15 128 GB",
+    brand: "Samsung",
+    model: "SM-A155M",
+    category: "Celulares",
+    serialized: true,
+    publicPriceCents: peso(4_200),
+    directPriceCents: peso(3_800),
+  },
+  {
+    id: "redmi-note13",
+    name: "Redmi Note 13 256 GB",
+    brand: "Xiaomi",
+    model: "23129RAA4G",
+    category: "Celulares",
+    serialized: true,
+    publicPriceCents: peso(5_100),
+    directPriceCents: peso(4_600),
+  },
+];
+
+/** Uno a propósito con nombre muy largo (cerca del tope de 120), para ver que nada se desborda. */
+const LONG_NAME: SeedProduct = {
+  id: "kit-reparacion-64",
+  name: "Kit de herramientas de precisión para celulares y laptops con 64 puntas magnéticas, pinzas antiestáticas y estuche",
+  brand: "Truper",
+  category: "Herramientas",
+  serialized: false,
+  publicPriceCents: peso(689),
+  directPriceCents: peso(590),
+};
+
+function slug(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function buildCatalog(): SeedProduct[] {
+  const rand = random(2026);
+  const products: SeedProduct[] = [];
+  for (const family of FAMILIES) {
+    for (const name of family.names) {
+      family.variants.forEach((variant, index) => {
+        const publicPesos = Math.round((family.price * (0.8 + rand() * 0.6) + index * 15) / 5) * 5;
+        products.push({
+          id: slug(`${name} ${variant}`).slice(0, 60),
+          name: `${name} ${variant}`,
+          brand: family.brand,
+          category: family.category,
+          serialized: false,
+          publicPriceCents: peso(publicPesos),
+          // La venta directa va entre 15 % y 30 % abajo del público.
+          directPriceCents: peso(Math.round((publicPesos * (0.7 + rand() * 0.15)) / 5) * 5),
+        });
+      });
+    }
+  }
+  return [...products, LONG_NAME, ...SERIALIZED];
+}
+
+// ------------------------------------------------------------------------------ reloj
+
+/** Hoy a medianoche menos `daysAgo` días, a la `hour` del día. */
+function dayAt(daysAgo: number, hour: number) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today.getTime() - daysAgo * DAY + hour * HOUR;
+}
+
+/** Corre `fn` con el reloj de servidor fijo en ese día y hora (ver `server-clock.ts`). */
+async function on<T>(daysAgo: number, hour: number, fn: () => Promise<T>): Promise<T> {
+  setServerClock(dayAt(daysAgo, hour));
+  try {
+    return await fn();
+  } finally {
+    setServerClock(null);
+  }
+}
+
+// ------------------------------------------------------------------------------ existencias
+
+/** Lo que hay en cada ubicación y condición, para no vender ni asignar lo que no existe. */
+class Ledger {
+  private qty = new Map<string, number>();
+  private key(location: string, productId: string, condition: SeedCondition) {
+    return `${location}|${productId}|${condition}`;
+  }
+  add(location: string, productId: string, condition: SeedCondition, qty: number) {
+    const key = this.key(location, productId, condition);
+    this.qty.set(key, (this.qty.get(key) ?? 0) + qty);
+  }
+  take(location: string, productId: string, condition: SeedCondition, wanted: number) {
+    const key = this.key(location, productId, condition);
+    const available = this.qty.get(key) ?? 0;
+    const qty = Math.min(available, wanted);
+    this.qty.set(key, available - qty);
+    return qty;
+  }
+  get(location: string, productId: string, condition: SeedCondition) {
+    return this.qty.get(this.key(location, productId, condition)) ?? 0;
+  }
+}
+
+// ------------------------------------------------------------------------------ siembra
+
+export async function seedShowcase(options: SeedOptions) {
+  await writeWorkspace(options.db, options.auth, SHOWCASE, { profile: "presentacion", ...options });
+  const { db } = options;
+  const ctx: SeedContext = {
+    db,
+    workspaceId: SHOWCASE.id,
+    actorUid: SHOWCASE.owner.uid,
+    actorName: SHOWCASE.owner.displayName,
+  };
+  const branchCtx: SeedContext = {
+    ...ctx,
+    actorUid: "seed-presentacion-punto",
+    actorName: "Mónica (Punto Plaza)",
+  };
+  const root = db.collection("workspaces").doc(SHOWCASE.id);
+  const rand = random(77);
+  const pick = <T>(items: T[]) => items[Math.floor(rand() * items.length)] as T;
+  const catalog = buildCatalog();
+  const quantityProducts = catalog.filter((product) => !product.serialized);
+  const byId = new Map(catalog.map((product) => [product.id, product]));
+  const stock = new Ledger();
+
+  // --- marca, documentos y catálogo
+  console.log("· marca, documentos y catálogo");
+  await saveWorkspaceBrand(db, {
+    workspaceId: SHOWCASE.id,
+    brand: {
+      theme: {
+        primary: "#b45309",
+        secondary: "#0f766e",
+        accent: "#1d4ed8",
+        colorScheme: "system",
+        logoUrl: null,
+      },
+      labels: { branchSingular: null, branchPlural: null },
+    },
+    actorName: ctx.actorName,
+  });
+  await root.collection("pdfSettings").doc("main").set({
+    businessName: "Bodega Muestra",
+    phone: "55 0000 0100",
+    email: "ventas@example.com",
+    address: "Av. Siempre Viva 742, Centro",
+    website: null,
+    taxId: null,
+    footer: "Gracias por su compra. Datos de prueba: nada de esto es real.",
+    validDays: 15,
+    showLogo: true,
+    watermarkEnabled: false,
+    watermarkText: null,
+    updatedAt: Date.now(),
+  });
+  const conditions = [
+    {
+      id: "entrega",
+      title: "Tiempo de entrega",
+      body: "De 2 a 3 días hábiles a partir del anticipo.",
+      category: "delivery",
+      defaultOn: true,
+    },
+    {
+      id: "anticipo",
+      title: "Anticipo",
+      body: "Se aparta con 50 % de anticipo; el resto al entregar.",
+      category: "payment",
+      defaultOn: true,
+    },
+    {
+      id: "garantia",
+      title: "Garantía",
+      body: "30 días por defecto de fábrica. No cubre golpes ni humedad.",
+      category: "returns",
+      defaultOn: false,
+    },
+  ];
+  for (const condition of conditions) {
+    await root
+      .collection("pdfConditions")
+      .doc(condition.id)
+      .set({ ...condition, createdAt: Date.now(), updatedAt: null, archivedAt: null });
+  }
+  await writeCatalog(ctx, catalog, [
+    {
+      id: "mayorista-centro",
+      name: "Mayorista Centro",
+      contact: "Mostrador de mayoreo",
+      phone: "5500000010",
+      address: "Av. Central 120, Centro",
+    },
+    { id: "importadora-norte", name: "Importadora del Norte", phone: "5500000011" },
+    { id: "saldos-lotes", name: "Saldos y Lotes", phone: "5500000012" },
+    { id: "distribuidora-hogar", name: "Distribuidora Hogar y Más", phone: "5500000013" },
+    {
+      id: "tecnico-paco",
+      name: "Paco Servicio Técnico",
+      contact: "Paco",
+      phone: "5500000014",
+      type: "repair",
+    },
+  ]);
+  // Códigos de barras para probar la pistola en unos cuantos.
+  for (const [index, product] of quantityProducts.slice(0, 24).entries()) {
+    await changeBarcode(db, {
+      workspaceId: SHOWCASE.id,
+      productId: product.id,
+      code: `750100${String(index + 1).padStart(6, "0")}`,
+      action: "assign",
+      actorUid: ctx.actorUid,
+    });
+  }
+
+  // --- gente
+  console.log("· gente");
+  const firstNames = [
+    "María",
+    "Jorge",
+    "Lucía",
+    "Pedro",
+    "Carla",
+    "Iván",
+    "Sofía",
+    "Andrés",
+    "Elena",
+    "Diego",
+    "Paola",
+    "Ricardo",
+    "Teresa",
+    "Óscar",
+    "Natalia",
+    "Héctor",
+    "Valeria",
+    "Samuel",
+    "Rosa",
+    "Emilio",
+  ];
+  const lastNames = [
+    "López",
+    "Ruiz",
+    "Ortega",
+    "Salas",
+    "Méndez",
+    "Torres",
+    "Navarro",
+    "Castillo",
+    "Vega",
+    "Rojas",
+  ];
+  const customers: Array<{ id: string; name: string; locationId: string }> = [];
+  for (let index = 0; index < 36; index += 1) {
+    const name = `${firstNames[index % firstNames.length]} ${lastNames[(index * 3 + Math.floor(index / firstNames.length)) % lastNames.length]}`;
+    const locationId = index < 20 ? "main" : index < 30 ? "plaza" : "mercado";
+    customers.push({ id: `cliente-${String(index + 1).padStart(2, "0")}`, name, locationId });
+  }
+  await writeCustomers(
+    ctx,
+    customers.map((customer, index) => ({
+      ...customer,
+      phone: `55100${String(index + 1).padStart(5, "0")}`,
+      email: index % 3 === 0 ? `${slug(customer.name)}@example.com` : undefined,
+      address:
+        index % 4 === 0
+          ? `Calle ${lastNames[index % lastNames.length]} ${10 + index}, Col. Centro`
+          : undefined,
+      discountPct: index % 9 === 0 ? 10 : undefined,
+      discountReason: index % 9 === 0 ? "Cliente frecuente" : undefined,
+      notes:
+        index === 1 ? "Compra para revender en su tianguis; pide factura a fin de mes." : undefined,
+    })),
+  );
+  await writePeople(ctx, [
+    {
+      id: "encargada-monica",
+      name: "Mónica Reyes",
+      phone: "5500000020",
+      manager: true,
+      notes: "Encargada de Punto Plaza",
+    },
+    {
+      id: "encargado-raul",
+      name: "Raúl Ibarra",
+      phone: "5500000021",
+      manager: true,
+      customerLocationId: "main",
+      notes: "Encargado de Punto Mercado; también nos compra",
+    },
+    {
+      id: "socio-luis",
+      name: "Luis Andrade",
+      phone: "5500000022",
+      partner: true,
+      notes: "Socio capitalista",
+    },
+    {
+      id: "contacto-ana",
+      name: "Ana Prieto",
+      phone: "5500000023",
+      notes: "Contacto sin papel: para probar «¿Ya está en el Directorio?»",
+    },
+  ]);
+
+  // --- compras por pieza (hace 60 a 40 días), recibidas casi todas
+  console.log("· compras por pieza");
+  const suppliers = ["mayorista-centro", "importadora-norte", "distribuidora-hogar"];
+  const chunks: SeedProduct[][] = [];
+  for (let index = 0; index < quantityProducts.length; index += 30) {
+    chunks.push(quantityProducts.slice(index, index + 30));
+  }
+  for (const [orderIndex, chunk] of chunks.entries()) {
+    const daysAgo = 60 - orderIndex * 4;
+    const lines = chunk.map((product) => {
+      const qty = 6 + Math.floor(rand() * 40);
+      const unitCostCents =
+        Math.round(((product.publicPriceCents ?? 0) * (0.4 + rand() * 0.15)) / 100) * 100;
+      return { kind: "item" as const, productId: product.id, qty, unitCostCents };
+    });
+    const total = lines.reduce((sum, line) => sum + line.qty * line.unitCostCents, 0);
+    await on(daysAgo, 10, async () => {
+      const order = await purchase(ctx, {
+        supplierId: suppliers[orderIndex % suppliers.length] ?? null,
+        daysAgo,
+        totalPaidCents: total,
+        notes: `Surtido general ${orderIndex + 1}`,
+        lines,
+      });
+      // La última orden queda a medias: unas líneas sin recibir, para la estación de recepción.
+      const last = orderIndex === chunks.length - 1;
+      for (const [lineIndex, line] of lines.entries()) {
+        if (last && lineIndex % 3 === 0) continue;
+        const qty = last && lineIndex % 3 === 1 ? Math.ceil(line.qty / 2) : line.qty;
+        // Una de cada siete líneas trae algo con detalle.
+        const detail = lineIndex % 7 === 3 ? Math.min(3, qty - 1) : 0;
+        await receive(ctx, {
+          orderId: order.orderId,
+          lineId: order.lineIds[lineIndex]!,
+          qty: qty - detail,
+        });
+        stock.add("main", line.productId, "good", qty - detail);
+        if (detail > 0) {
+          await receive(ctx, {
+            orderId: order.orderId,
+            lineId: order.lineIds[lineIndex]!,
+            qty: detail,
+            condition: "detail",
+          });
+          stock.add("main", line.productId, "detail", detail);
+        }
+      }
+      // Las completas se cierran, como lo haría la bodega; la última queda abierta.
+      if (!last) await closePurchaseOrder(db, { workspaceId: SHOWCASE.id, orderId: order.orderId });
+    });
+  }
+
+  // --- equipos con serie
+  console.log("· equipos con serie");
+  const units: Record<string, string[]> = {};
+  await on(45, 12, async () => {
+    const lines = SERIALIZED.map((product) => ({
+      kind: "item" as const,
+      productId: product.id,
+      qty: 4,
+      unitCostCents: Math.round(((product.publicPriceCents ?? 0) * 0.72) / 100) * 100,
+    }));
+    const order = await purchase(ctx, {
+      supplierId: "importadora-norte",
+      daysAgo: 45,
+      totalPaidCents: lines.reduce((sum, line) => sum + line.qty * line.unitCostCents, 0),
+      notes: "Equipos con serie",
+      lines,
+    });
+    for (const [lineIndex, product] of SERIALIZED.entries()) {
+      units[product.id] = [];
+      for (let piece = 1; piece <= 4; piece += 1) {
+        const unitId = await receive(ctx, {
+          orderId: order.orderId,
+          lineId: order.lineIds[lineIndex]!,
+          serial: `${product.id.toUpperCase()}-${String(piece).padStart(3, "0")}`,
+        });
+        if (unitId) units[product.id]!.push(unitId);
+      }
+    }
+    await closePurchaseOrder(db, { workspaceId: SHOWCASE.id, orderId: order.orderId });
+  });
+
+  // --- lote surtido con merma, detalle y para piezas
+  console.log("· lote surtido con merma, detalle y para piezas");
+  await on(38, 11, async () => {
+    const box = await purchase(ctx, {
+      supplierId: "saldos-lotes",
+      daysAgo: 38,
+      totalPaidCents: peso(9_500),
+      notes: "Lote surtido de accesorios",
+      lines: [
+        { kind: "bundle", label: "Lote surtido de accesorios", bundleTotalCents: peso(9_500) },
+      ],
+    });
+    const lineId = box.lineIds[0]!;
+    const pieces: Array<[string, SeedCondition, number]> = [
+      ["audifonos-inalambricos-negro", "good", 12],
+      ["audifonos-inalambricos-negro", "detail", 4],
+      ["audifonos-inalambricos-negro", "parts", 2],
+      ["bocina-portatil-azul", "good", 6],
+      ["bocina-portatil-azul", "repairable", 2],
+      ["cable-usb-c-1-m", "good", 25],
+      ["cable-usb-c-1-m", "detail", 6],
+      ["cable-usb-c-1-m", "parts", 5],
+      ["cable-usb-c-1-m", "scrap", 3],
+      ["funda-galaxy-a15-transparente", "good", 15],
+    ];
+    for (const [productId, condition, qty] of pieces) {
+      await receive(ctx, { orderId: box.orderId, lineId, productId, qty, condition });
+      stock.add("main", productId, condition, qty);
+    }
+    // Prorratea el lote (la merma queda en $0) y cierra la orden.
+    await closeBundle(db, {
+      workspaceId: SHOWCASE.id,
+      orderId: box.orderId,
+      lineId,
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+    await closePurchaseOrder(db, { workspaceId: SHOWCASE.id, orderId: box.orderId });
+  });
+  // Una orden sin recibir nada todavía.
+  await on(1, 9, () =>
+    purchase(ctx, {
+      supplierId: "mayorista-centro",
+      daysAgo: 1,
+      totalPaidCents: peso(4_800),
+      notes: "Llega el viernes",
+      lines: [
+        { kind: "item", productId: "cargador-20-w-blanco", qty: 20, unitCostCents: peso(140) },
+        { kind: "item", productId: "cable-hdmi-2-m", qty: 20, unitCostCents: peso(100) },
+      ],
+    }),
+  );
+
+  // --- reparación: una laptop va con el técnico y regresa; un celular sigue allá
+  console.log("· reparación");
+  await on(30, 16, async () => {
+    const laptop = units["laptop-hp15"]?.[3];
+    if (!laptop) return;
+    const { repairId } = await sendToRepair(db, {
+      workspaceId: SHOWCASE.id,
+      supplierId: "tecnico-paco",
+      target: { kind: "unit", unitId: laptop },
+      dueAt: dayAt(25, 12),
+      notes: "No enciende; revisar la tarjeta de carga.",
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+    setServerClock(dayAt(24, 13));
+    await returnFromRepair(db, {
+      workspaceId: SHOWCASE.id,
+      repairId,
+      outcome: "back",
+      resultCondition: "detail",
+      costCents: null,
+      notes: "Se cambió el puerto de carga; queda un rayón en la tapa.",
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+    await setRepairCost(db, { workspaceId: SHOWCASE.id, repairId, costCents: peso(650) });
+  });
+  await on(6, 12, async () => {
+    const phone = units["redmi-note13"]?.[3];
+    if (!phone) return;
+    await sendToRepair(db, {
+      workspaceId: SHOWCASE.id,
+      supplierId: "tecnico-paco",
+      target: { kind: "unit", unitId: phone },
+      dueAt: dayAt(-3, 12),
+      notes: "Pantalla con manchas.",
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+  });
+
+  // --- asignaciones a los puntos
+  console.log("· asignaciones a los puntos");
+  const branchPrice = (productId: string, factor: number) =>
+    Math.round(((byId.get(productId)?.directPriceCents ?? 0) * factor) / 100) * 100;
+  const assignLines = (
+    branchId: string,
+    productIds: string[],
+    factor: number,
+    condition: SeedCondition = "good",
+  ) =>
+    productIds.flatMap((productId) => {
+      const qty = stock.take("main", productId, condition, 4 + Math.floor(rand() * 6));
+      if (qty === 0) return [];
+      stock.add(branchId, productId, condition, qty);
+      return [{ productId, qty, branchPriceCents: branchPrice(productId, factor), condition }];
+    });
+  // La última orden se recibió a medias (sin las líneas múltiplo de tres): fuera de la lista.
+  const plazaProducts = quantityProducts
+    .filter((_, index) => index % 3 === 0 && index < 120)
+    .map((p) => p.id);
+  const mercadoProducts = quantityProducts.filter((_, index) => index % 4 === 1).map((p) => p.id);
+
+  await on(34, 10, () =>
+    assign(ctx, {
+      branchId: "plaza",
+      paymentMode: "credit",
+      receiveAtBranch: true,
+      lines: [
+        ...assignLines("plaza", plazaProducts.slice(0, 40), 0.85),
+        ...assignLines("plaza", ["cable-usb-c-1-m", "audifonos-inalambricos-negro"], 0.6, "detail"),
+        ...assignLines("plaza", ["cable-usb-c-1-m"], 0.25, "parts"),
+        {
+          productId: "galaxy-a15",
+          qty: 2,
+          branchPriceCents: peso(3_650),
+          unitIds: units["galaxy-a15"]!.slice(0, 2),
+        },
+      ],
+    }),
+  );
+  await on(33, 11, () =>
+    assign(ctx, {
+      branchId: "mercado",
+      paymentMode: "consignment",
+      receiveAtBranch: true,
+      lines: assignLines("mercado", mercadoProducts.slice(0, 35), 0.9),
+    }),
+  );
+  await on(12, 10, () =>
+    assign(ctx, {
+      branchId: "plaza",
+      paymentMode: "credit",
+      receiveAtBranch: true,
+      // Resurtido de lo que más se vende.
+      lines: assignLines("plaza", plazaProducts.slice(0, 20), 0.85),
+    }),
+  );
+  // Una en camino: Plaza la tiene "por recibir".
+  await on(0, 9, () =>
+    assign(ctx, {
+      branchId: "plaza",
+      paymentMode: "credit",
+      receiveAtBranch: false,
+      lines: assignLines("plaza", plazaProducts.slice(5, 15), 0.85).map((line) => {
+        // Sigue en la principal hasta que la reciban (la siembra sólo lleva la cuenta de lo vendible).
+        stock.take("plaza", line.productId, line.condition, line.qty);
+        return line;
+      }),
+    }),
+  );
+
+  // --- precios del punto Plaza (incluye precio por condición)
+  console.log("· precios del punto Plaza");
+  for (const productId of plazaProducts.slice(0, 25)) {
+    const publicCents = byId.get(productId)?.publicPriceCents ?? 0;
+    await root
+      .collection("locationPrices")
+      .doc(`plaza__${productId}`)
+      .set({
+        locationId: "plaza",
+        productId,
+        priceCents: Math.round((publicCents * 0.95) / 100) * 100,
+        updatedAt: Date.now(),
+        updatedBy: branchCtx.actorUid,
+        updatedByName: branchCtx.actorName,
+      });
+  }
+  for (const [productId, condition, pesos] of [
+    ["cable-usb-c-1-m", "detail", 80],
+    ["cable-usb-c-1-m", "parts", 25],
+    ["audifonos-inalambricos-negro", "detail", 320],
+  ] as const) {
+    await root
+      .collection("locationPrices")
+      .doc(`plaza__${productId}__${condition}`)
+      .set({
+        locationId: "plaza",
+        productId,
+        condition,
+        priceCents: peso(pesos),
+        updatedAt: Date.now(),
+        updatedBy: branchCtx.actorUid,
+        updatedByName: branchCtx.actorName,
+      });
+  }
+
+  // --- ventas repartidas en los últimos 30 días
+  console.log("· ventas repartidas en los últimos 30 días");
+  const methods = ["cash", "cash", "cash", "card", "transfer"] as const;
+  const sellAt = async (locationId: string, daysAgo: number, hour: number) => {
+    const pool =
+      locationId === "main"
+        ? quantityProducts.map((product) => product.id)
+        : locationId === "plaza"
+          ? plazaProducts
+          : mercadoProducts;
+    const lines: Array<{
+      productId: string;
+      qty: number;
+      unitPriceCents: number;
+      condition: SeedCondition;
+    }> = [];
+    const count = 1 + Math.floor(rand() * 4);
+    for (let index = 0; index < count; index += 1) {
+      const productId = pick(pool);
+      if (lines.some((line) => line.productId === productId)) continue;
+      const qty = stock.take(locationId, productId, "good", 1 + Math.floor(rand() * 3));
+      if (qty === 0) continue;
+      const product = byId.get(productId);
+      const base =
+        locationId === "main"
+          ? (product?.directPriceCents ?? product?.publicPriceCents ?? 0)
+          : (product?.publicPriceCents ?? 0);
+      lines.push({ productId, qty, unitPriceCents: base, condition: "good" });
+    }
+    if (lines.length === 0) return;
+    const local = customers.filter((customer) => customer.locationId === locationId);
+    const total = lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+    // Una de cada ocho queda a crédito con abono parcial (cuenta por cobrar del cliente).
+    const onCredit = local.length > 0 && rand() < 0.125;
+    await on(daysAgo, hour, () =>
+      sell(locationId === "plaza" ? branchCtx : ctx, {
+        locationId,
+        lines,
+        method: pick([...methods]),
+        customerId: onCredit || rand() < 0.4 ? (pick(local)?.id ?? null) : null,
+        paidCents: onCredit ? Math.round(total / 2) : total,
+      }),
+    );
+  };
+  for (let daysAgo = 30; daysAgo >= 0; daysAgo -= 1) {
+    const perDay = daysAgo % 7 === 0 ? 1 : 2 + Math.floor(rand() * 3);
+    for (let index = 0; index < perDay; index += 1) {
+      await sellAt("main", daysAgo, 10 + index * 2);
+    }
+    if (daysAgo <= 33) await sellAt("plaza", daysAgo, 12);
+    if (daysAgo <= 32 && daysAgo % 2 === 0) await sellAt("mercado", daysAgo, 13);
+  }
+  // Ventas en el punto de piezas con detalle y para piezas, a su precio.
+  for (const [productId, condition, pesos, daysAgo] of [
+    ["cable-usb-c-1-m", "detail", 80, 9],
+    ["cable-usb-c-1-m", "parts", 25, 7],
+    ["audifonos-inalambricos-negro", "detail", 320, 4],
+  ] as const) {
+    const qty = stock.take("plaza", productId, condition, 2);
+    if (qty === 0) continue;
+    await on(daysAgo, 17, () =>
+      sell(branchCtx, {
+        locationId: "plaza",
+        lines: [{ productId, qty, unitPriceCents: peso(pesos), condition }],
+      }),
+    );
+  }
+  // Equipos con serie vendidos en la principal.
+  await on(20, 15, () =>
+    sell(ctx, {
+      locationId: "main",
+      lines: [
+        {
+          productId: "laptop-hp15",
+          qty: 1,
+          unitPriceCents: peso(12_000),
+          unitIds: [units["laptop-hp15"]![0]!],
+        },
+      ],
+      method: "card",
+      customerId: "cliente-02",
+    }),
+  );
+  await on(8, 16, () =>
+    sell(ctx, {
+      locationId: "main",
+      lines: [
+        {
+          productId: "galaxy-a15",
+          qty: 1,
+          unitPriceCents: peso(4_100),
+          unitIds: [units["galaxy-a15"]![2]!],
+        },
+        {
+          productId: "tablet-tab-a9",
+          qty: 1,
+          unitPriceCents: peso(3_800),
+          unitIds: [units["tablet-tab-a9"]![0]!],
+        },
+      ],
+      method: "transfer",
+      customerId: "cliente-05",
+    }),
+  );
+
+  // --- abonos de los puntos
+  console.log("· abonos de los puntos");
+  await on(20, 18, () => pay(ctx, "plaza", peso(3_000)));
+  await on(10, 18, () => pay(ctx, "plaza", peso(2_500)));
+  await on(5, 18, () => pay(ctx, "mercado", peso(1_200)));
+
+  // --- cotizaciones: borrador, emitida con anticipo, aprobada y rechazada
+  console.log("· cotizaciones");
+  const quote = async (
+    daysAgo: number,
+    customerId: string,
+    productIds: string[],
+    extra?: { description: string; pesos: number },
+  ) =>
+    on(daysAgo, 11, () =>
+      saveQuotation(db, {
+        workspaceId: SHOWCASE.id,
+        quotationId: null,
+        actorUid: ctx.actorUid,
+        actorName: ctx.actorName,
+        quotation: quotationInputSchema.parse({
+          locationId: "main",
+          customerId,
+          lines: [
+            ...productIds.map((productId) => ({
+              kind: "product",
+              productId,
+              condition: "good",
+              qty: 2 + Math.floor(rand() * 4),
+              unitPriceCents: byId.get(productId)?.directPriceCents ?? 0,
+            })),
+            ...(extra
+              ? [
+                  {
+                    kind: "free",
+                    description: extra.description,
+                    qty: 1,
+                    unitPriceCents: peso(extra.pesos),
+                  },
+                ]
+              : []),
+          ],
+          discountCents: 0,
+          discountReason: null,
+          validDays: 15,
+          terms: conditions
+            .filter((condition) => condition.defaultOn)
+            .map((c) => `${c.title}: ${c.body}`)
+            .join("\n"),
+          notes: null,
+        }),
+      }),
+    );
+  const scope = (quotationId: string) => ({
+    workspaceId: SHOWCASE.id,
+    quotationId,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+  await quote(2, "cliente-03", ["taza-de-ceramica-350-ml-blanco", "juego-de-vasos-6-piezas-gris"]);
+  const sent = await quote(
+    9,
+    "cliente-04",
+    ["lampara-led-de-escritorio-blanco", "extension-electrica-6-contactos-gris"],
+    {
+      description: "Envío a domicilio",
+      pesos: 150,
+    },
+  );
+  await on(9, 12, () => issueQuotation(db, scope(sent.quotationId)));
+  await on(8, 12, () =>
+    addQuotationPayment(db, {
+      ...scope(sent.quotationId),
+      amountCents: peso(500),
+      method: "transfer",
+    }),
+  );
+  const approved = await quote(15, "cliente-06", [
+    "cuaderno-profesional-100-hojas-raya",
+    "paquete-de-plumas-10-raya",
+  ]);
+  await on(15, 12, () => issueQuotation(db, scope(approved.quotationId)));
+  await on(13, 12, () => approveQuotation(db, { ...scope(approved.quotationId), units: {} }));
+  const rejected = await quote(20, "cliente-07", ["carrito-a-control-remoto-grande"]);
+  await on(20, 12, () => issueQuotation(db, scope(rejected.quotationId)));
+  await on(16, 12, () =>
+    rejectQuotation(db, { ...scope(rejected.quotationId), reason: "Lo consiguió más barato" }),
+  );
+
+  // --- solicitudes de los puntos (las escribe el punto; no hay función de servidor)
+  console.log("· solicitudes de los puntos");
+  const requests = [
+    {
+      id: "solicitud-plaza-1",
+      branchId: "plaza",
+      branchName: "Punto Plaza",
+      type: "restock",
+      lines: [
+        {
+          productId: "cable-usb-c-1-m",
+          productName: "Cable USB-C 1 m",
+          condition: "good",
+          qty: 15,
+        },
+        {
+          productId: "mica-iphone-15-cristal",
+          productName: "Mica iPhone 15 cristal",
+          condition: "good",
+          qty: 10,
+        },
+      ],
+      text: "Se están acabando; el sábado hay mucha gente.",
+      status: "open",
+      daysAgo: 1,
+    },
+    {
+      id: "solicitud-plaza-2",
+      branchId: "plaza",
+      branchName: "Punto Plaza",
+      type: "ask",
+      lines: [],
+      text: "¿Nos llegan fundas para el Galaxy A35?",
+      status: "answered",
+      answer: "La próxima semana; te las asigno en cuanto lleguen.",
+      daysAgo: 4,
+    },
+    {
+      id: "solicitud-mercado-1",
+      branchId: "mercado",
+      branchName: "Punto Mercado",
+      type: "restock",
+      lines: [
+        {
+          productId: "bocina-portatil-azul",
+          productName: "Bocina portátil azul",
+          condition: "good",
+          qty: 4,
+        },
+      ],
+      text: null,
+      status: "open",
+      daysAgo: 0,
+    },
+  ];
+  for (const request of requests) {
+    const at = dayAt(request.daysAgo, 10);
+    await root
+      .collection("branchRequests")
+      .doc(request.id)
+      .set({
+        branchId: request.branchId,
+        branchName: request.branchName,
+        type: request.type,
+        lines: request.lines,
+        text: request.text,
+        status: request.status,
+        answer: request.answer ?? null,
+        answeredByName: request.answer ? ctx.actorName : null,
+        answeredAt: request.answer ? new Date(at + 2 * HOUR) : null,
+        transferId: null,
+        createdBy: request.branchId === "plaza" ? branchCtx.actorUid : "seed-presentacion",
+        createdByName: request.branchId === "plaza" ? branchCtx.actorName : "Raúl (Mercado)",
+        createdAt: new Date(at),
+        updatedAt: new Date(at + (request.answer ? 2 * HOUR : 0)),
+      });
+  }
+
+  // --- tiendas y pedidos
+  console.log("· tiendas y pedidos");
+  await openStore(ctx, { locationId: "main", title: "Bodega Muestra", whatsapp: "5500000100" });
+  await openStore(ctx, { locationId: "plaza", title: "Punto Plaza", branchSlug: "plaza" });
+  await writeTickets(ctx, [
+    {
+      id: "t1presenta",
+      locationId: "main",
+      status: "new",
+      customerName: "Carla Méndez",
+      customerPhone: "5500000031",
+      note: "Paso por ellos el sábado",
+      hoursAgo: 2,
+      lines: [
+        {
+          productId: "audifonos-inalambricos-negro",
+          name: "Audífonos inalámbricos negro",
+          qty: 1,
+          priceCents: byId.get("audifonos-inalambricos-negro")?.publicPriceCents ?? null,
+        },
+        {
+          productId: "cable-usb-c-1-m",
+          name: "Cable USB-C 1 m",
+          qty: 2,
+          priceCents: byId.get("cable-usb-c-1-m")?.publicPriceCents ?? null,
+        },
+      ],
+    },
+    {
+      id: "t2presenta",
+      locationId: "main",
+      status: "in_progress",
+      customerName: "Pedro Salas",
+      customerPhone: "5500000032",
+      hoursAgo: 20,
+      lines: [
+        {
+          productId: "cargador-20-w-negro",
+          name: "Cargador 20 W negro",
+          qty: 3,
+          priceCents: byId.get("cargador-20-w-negro")?.publicPriceCents ?? null,
+        },
+      ],
+    },
+    {
+      id: "t3presenta",
+      locationId: "plaza",
+      status: "ready",
+      customerName: "Lucía Ortega",
+      customerPhone: "5500000033",
+      hoursAgo: 30,
+      lines: [
+        {
+          productId: plazaProducts[0]!,
+          name: byId.get(plazaProducts[0]!)?.name ?? "Producto",
+          qty: 1,
+          priceCents: byId.get(plazaProducts[0]!)?.publicPriceCents ?? null,
+        },
+      ],
+    },
+  ]);
+
+  return { workspace: SHOWCASE, products: catalog.length };
+}

@@ -200,11 +200,11 @@ el debug token en `.env.local` para `npm run dev`.
 
 ## Fase 16 · Cierre V1
 
-- [ ] Poner `SEED_PASSWORD` en `.env.local` y correr `npm run seed:demo`: entrar como
+- [ ] Poner `SEED_PASSWORD` en `.env.local` y correr `npm run seed:demo -- --yes`: entrar como
       `seed-demo@example.com` y recorrer la Bodega Demo (dos puntos, lote surtido con merma,
       ventas, deuda del Punto Centro). Correrlo otra vez la rehace sin duplicar.
 - [ ] `npm run test:e2e:emulators` en tu máquina: los tres specs en verde.
-- [ ] `npm run seed:e2e && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
+- [ ] `npm run seed:e2e -- --yes && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
       con el token de depuración cuando esté en enforce).
 - [ ] La landing (`/`) y la guía (`/guia`): textos, enlaces y que se vea bien en el teléfono.
 - [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Revisar en
@@ -487,6 +487,29 @@ Directorio y contactos:
       admin. Quien hizo la acción no recibe su propio aviso. Con la app al frente sale como toast con
       "Ver"; cerrada, como notificación del sistema y al tocarla abre la pantalla.
 - [ ] Desplegar `firestore.rules` (ubicación de las fichas y `pushLog`).
+
+### Ajustes 3 · sexta tanda
+
+- [ ] Correr `npm install` después de bajar los cambios (sube `@react-pdf/renderer` a 4.9.2). Ver
+      el ejemplo de cotización, la nota de venta y la remisión: ya se generan.
+- [ ] `npm run seed:presentacion` dice a qué proyecto escribiría y no hace nada; con
+      `npm run seed:presentacion -- --yes` siembra "Bodega Muestra" (`/seed-presentacion`, unos 140
+      productos, dos meses de historia). Entrar con las tres cuentas (contraseña de
+      `SEED_PASSWORD`): `seed-presentacion@example.com` (dueño),
+      `seed-presentacion-punto@example.com` (encargada de Punto Plaza) y
+      `seed-presentacion-ayudante@example.com` (operaciones en la principal). Correrlo otra vez
+      deja lo mismo y no toca ninguna otra bodega.
+- [ ] Existencias del punto: una fila por producto **y condición**, con etiqueta de color. "Con
+      detalle" y "Para piezas" tienen su propio "Tu precio" y su propio "Te costó". La venta rápida
+      del punto sugiere el de esa condición; sin el suyo, el de la buena.
+- [ ] Las etiquetas de color de la condición salen igual en Inventario, la ficha del producto, la
+      venta, la cotización, la asignación y la solicitud, en claro y en oscuro.
+- [ ] Clientes → Nuevo cliente (como dueño): "¿Ya está en el Directorio?" lista a quien todavía no
+      es cliente; al elegir a alguien se llenan sus datos y "Hacerlo cliente" le suma el papel sin
+      duplicarlo. Lo mismo en Proveedores. Un vendedor de un punto no ve ese selector.
+- [ ] Cuentas: cada punto trae "Estado de cuenta" y "Registrar pago" en su fila.
+- [ ] En un monitor grande las pantallas usan todo el ancho (sin franjas vacías a los lados).
+- [ ] Desplegar `firestore.rules` (precio del punto por condición).
 
 ## Ajustes 5
 

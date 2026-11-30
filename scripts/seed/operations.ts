@@ -34,6 +34,9 @@ export type SeedContext = {
   actorName: string;
 };
 
+/** Condiciones con que se recibe, asigna o vende en la siembra (no lo que está en reparación). */
+export type SeedCondition = "good" | "detail" | "repairable" | "scrap" | "parts";
+
 export type SeedProduct = {
   id: string;
   name: string;
@@ -42,6 +45,8 @@ export type SeedProduct = {
   serialized: boolean;
   publicPriceCents: number | null;
   directPriceCents: number | null;
+  model?: string | null;
+  notes?: string | null;
 };
 
 export async function writeCatalog(
@@ -53,6 +58,7 @@ export async function writeCatalog(
     contact?: string;
     phone?: string;
     address?: string;
+    type?: "vendor" | "repair";
   }>,
 ) {
   const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
@@ -65,7 +71,7 @@ export async function writeCatalog(
         ...NO_ROLES,
         name: supplier.name,
         supplier: true,
-        supplierType: "vendor",
+        supplierType: supplier.type ?? "vendor",
         contactPerson: supplier.contact ?? null,
         phone: supplier.phone ?? null,
         email: null,
@@ -78,22 +84,25 @@ export async function writeCatalog(
       });
   }
   for (const product of products) {
-    await root.collection("products").doc(product.id).set({
-      name: product.name,
-      brand: product.brand,
-      model: null,
-      category: product.category,
-      barcodes: [],
-      supplierId: null,
-      images: [],
-      publicPriceCents: product.publicPriceCents,
-      serialized: product.serialized,
-      notes: null,
-      createdAt: now,
-      createdBy: ctx.actorUid,
-      updatedAt: null,
-      archivedAt: null,
-    });
+    await root
+      .collection("products")
+      .doc(product.id)
+      .set({
+        name: product.name,
+        brand: product.brand,
+        model: product.model ?? null,
+        category: product.category,
+        barcodes: [],
+        supplierId: null,
+        images: [],
+        publicPriceCents: product.publicPriceCents,
+        serialized: product.serialized,
+        notes: product.notes ?? null,
+        createdAt: now,
+        createdBy: ctx.actorUid,
+        updatedAt: null,
+        archivedAt: null,
+      });
     if (product.directPriceCents !== null) {
       await root.collection("productPricing").doc(product.id).set({
         directPriceCents: product.directPriceCents,
@@ -146,7 +155,7 @@ export async function receive(
     orderId: string;
     lineId: string;
     productId?: string;
-    condition?: "good" | "detail" | "repairable" | "scrap" | "parts";
+    condition?: SeedCondition;
     qty?: number;
     serial?: string;
   },
@@ -171,10 +180,17 @@ export async function assign(
   input: {
     branchId: string;
     paymentMode: "credit" | "consignment" | "prepaid";
-    lines: Array<{ productId: string; qty: number; branchPriceCents: number; unitIds?: string[] }>;
+    lines: Array<{
+      productId: string;
+      qty: number;
+      branchPriceCents: number;
+      unitIds?: string[];
+      condition?: SeedCondition;
+    }>;
     receiveAtBranch: boolean;
   },
 ) {
+  if (input.lines.length === 0) throw new Error(`Asignación vacía a ${input.branchId}`);
   const transfer = transferInputSchema.parse({
     toLocationId: input.branchId,
     paymentMode: input.paymentMode,
@@ -203,9 +219,16 @@ export async function sell(
   ctx: SeedContext,
   input: {
     locationId: string;
-    lines: Array<{ productId: string; qty: number; unitPriceCents: number; unitIds?: string[] }>;
+    lines: Array<{
+      productId: string;
+      qty: number;
+      unitPriceCents: number;
+      unitIds?: string[];
+      condition?: SeedCondition;
+    }>;
     paidCents?: number;
     method?: "cash" | "card" | "transfer";
+    customerId?: string | null;
   },
 ) {
   const total = input.lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
@@ -215,6 +238,7 @@ export async function sell(
     lines: input.lines.map((line) => ({ condition: "good", unitIds: [], ...line })),
     paidCents: input.paidCents ?? total,
     method: input.method ?? "cash",
+    ...(input.customerId ? { customerId: input.customerId } : {}),
   });
   return createSale(ctx.db, {
     workspaceId: ctx.workspaceId,
@@ -271,6 +295,8 @@ export async function writeCustomers(
     phone: string | null;
     locationId: string;
     address?: string;
+    email?: string;
+    notes?: string;
     discountPct?: number;
     discountReason?: string;
   }>,
@@ -285,9 +311,9 @@ export async function writeCustomers(
         ...NO_ROLES,
         name: customer.name,
         phone: customer.phone,
-        email: null,
+        email: customer.email ?? null,
         address: customer.address ?? null,
-        notes: null,
+        notes: customer.notes ?? null,
         customer: true,
         customerLocationId: customer.locationId,
         discountPct: customer.discountPct ?? null,

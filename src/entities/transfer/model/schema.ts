@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_MODES } from "@/entities/branch/model/schema";
-import { CONDITIONS } from "@/entities/inventory/model/schema";
+import { CONDITIONS, type Condition } from "@/entities/inventory/model/schema";
 
 /**
  * Asignaciones a puntos (§4.5, D-6.1 a D-6.5). `draft → sent → received`; el stock sale de la
@@ -161,7 +161,9 @@ export function branchPriceDocId(branchId: string, productId: string): string {
 
 /**
  * Lo que el punto pagó por producto (D-7.2): el precio a punto de su asignación recibida más
- * reciente. Es el costo contra el que el punto ve su ganancia (Ajustes 5).
+ * reciente. Es el costo contra el que el punto ve su ganancia (Ajustes 5). Lleva dos llaves por
+ * línea: el producto (lo último que llegó, sea cual sea su condición) y `producto__condición`,
+ * porque una pieza con detalle se asigna más barata que una buena. Léelo con `receivedPriceFor`.
  */
 export function lastReceivedPrices(
   transfers: Array<Pick<Transfer, "status" | "sentAt" | "createdAt" | "lines">>,
@@ -171,7 +173,24 @@ export function lastReceivedPrices(
     (a, b) => (a.sentAt ?? a.createdAt) - (b.sentAt ?? b.createdAt),
   )) {
     if (transfer.status !== "received" && transfer.status !== "returned") continue;
-    for (const line of transfer.lines) prices[line.productId] = line.branchPriceCents;
+    for (const line of transfer.lines) {
+      prices[line.productId] = line.branchPriceCents;
+      prices[`${line.productId}__${line.condition}`] = line.branchPriceCents;
+    }
   }
   return prices;
+}
+
+/**
+ * Lo que costó al punto una pieza en esa condición. Si nunca llegó así (se reclasificó en el
+ * punto), lo último que llegó del producto: es lo que de verdad pagó por ella.
+ */
+export function receivedPriceFor(
+  prices: Record<string, number>,
+  productId: string,
+  condition?: Condition,
+): number | null {
+  return (
+    (condition ? prices[`${productId}__${condition}`] : undefined) ?? prices[productId] ?? null
+  );
 }

@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS } from "@/entities/inventory";
+import { ConditionBadge } from "@/entities/inventory";
 import { quotationExpired, useQuotation } from "@/entities/quotation";
 import { PAYMENT_METHOD_LABELS } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
@@ -60,7 +60,7 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
   const [dialogKey, setDialogKey] = useState(0);
   const [issuing, setIssuing] = useState(false);
 
-  if (isLoading) return <Skeleton className="mx-auto h-80 w-full max-w-3xl" />;
+  if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!quotation) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
@@ -87,7 +87,7 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
 
   if (editing && quotation.status === "draft") {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className="flex w-full flex-col gap-6">
         {back}
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Editar <span className="font-mono">{quotation.folio}</span>
@@ -114,7 +114,7 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {back}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -195,8 +195,8 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
           >
             <div className="flex min-w-0 flex-col">
               <span className="font-medium text-foreground">{line.description}</span>
-              <span className="text-xs text-muted-foreground">
-                {line.condition ? CONDITION_LABELS[line.condition] : "Concepto libre"}
+              <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                {line.condition ? <ConditionBadge condition={line.condition} /> : "Concepto libre"}
                 {line.serialized ? " · por serie" : ""}
               </span>
             </div>

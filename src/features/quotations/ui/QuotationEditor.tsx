@@ -77,7 +77,8 @@ export function QuotationEditor({
 }) {
   const { isOffline } = useNetworkStatus();
   const { workspaceId, access, context, customers } = useSellData(true);
-  const refOf = (productId: string) => context.price(productId).refCents;
+  const refOf = (productId: string, condition: Condition) =>
+    context.price(productId, condition).refCents;
   const [lines, setLines] = useState<EditorLine[]>(() =>
     quotation
       ? fromQuotation(quotation, refOf)
@@ -161,7 +162,7 @@ export function QuotationEditor({
       toast.error(`“${product.name}” ya está; cambia su cantidad o su condición`);
       return;
     }
-    const { suggestedCents, refCents } = context.price(productId);
+    const { suggestedCents, refCents } = context.price(productId, condition);
     setLines((current) => [
       ...current,
       {
@@ -287,7 +288,10 @@ export function QuotationEditor({
             const qty = lineQty(line);
             const price = linePrice(line);
             // La referencia se lee en vivo: el catálogo puede cargar después que el borrador.
-            const ref = line.kind === "product" ? context.price(line.productId).refCents : null;
+            const ref =
+              line.kind === "product"
+                ? context.price(line.productId, line.condition).refCents
+                : null;
             return (
               <li
                 key={line.key}
@@ -326,7 +330,19 @@ export function QuotationEditor({
                   {line.kind === "product" ? (
                     <Select
                       value={line.condition}
-                      onValueChange={(next) => patch(line.key, { condition: next as Condition })}
+                      onValueChange={(next) => {
+                        const condition = next as Condition;
+                        // Si el precio era el sugerido, sigue a la condición nueva (cada una
+                        // tiene el suyo); si alguien lo escribió a mano, se respeta.
+                        const before = context.price(line.productId, line.condition);
+                        const after = context.price(line.productId, condition);
+                        patch(line.key, {
+                          condition,
+                          ...(line.price === centsToInput(before.suggestedCents)
+                            ? { price: centsToInput(after.suggestedCents) }
+                            : {}),
+                        });
+                      }}
                     >
                       <SelectTrigger className="w-full" aria-label={`Condición de ${line.name}`}>
                         <SelectValue />

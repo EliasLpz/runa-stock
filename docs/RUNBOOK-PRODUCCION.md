@@ -118,9 +118,11 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
 
 ## 8. Datos de prueba y e2e
 
-- `npm run seed:demo` siembra "Bodega Demo" (`/seed-demo`) y `npm run seed:e2e` "Bodega E2E"
-  (`/seed-e2e`) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
-  `@example.com`. Volver a correrlo rehace sólo esa bodega; nunca toca una bodega real.
+- `npm run seed:demo` siembra "Bodega Demo" (`/seed-demo`), `npm run seed:e2e` "Bodega E2E"
+  (`/seed-e2e`) y `npm run seed:presentacion` "Bodega Muestra" (`/seed-presentacion`, para enseñar
+  el sistema) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
+  `@example.com`. Contra el proyecto real piden `-- --yes`; sin él sólo dicen qué harían. Volver a
+  correrlo rehace sólo esa bodega; nunca toca una bodega real.
 - `npm run test:e2e` corre los specs contra el proyecto de `.env.local` (antes `seed:e2e`).
 - `npm run test:e2e:emulators` hace todo contra los emuladores (Auth, Firestore, Storage), sin
   tocar el proyecto real ni necesitar `.env.local`. Requiere JDK 21+.

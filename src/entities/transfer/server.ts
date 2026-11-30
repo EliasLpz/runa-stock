@@ -36,6 +36,7 @@ import {
   type TransferLine,
   type TransferStatus,
 } from "./model/schema";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Punto de entrada **sólo de servidor** de las asignaciones (FIX-2018). */
 export { transferInputSchema } from "./model/schema";
@@ -357,7 +358,7 @@ export async function saveTransfer(
     }
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     const sequence = counter ? num(counter.data()?.next) || 1 : 0;
     const folio = current ? String(current.folio) : formatTransferFolio(sequence);
     if (counter) transaction.set(t.counter(), { next: sequence + 1 }, { merge: true });
@@ -475,7 +476,7 @@ export async function cancelTransfer(
     }
     transaction.update(t.transfer(input.transferId), {
       status: "cancelled",
-      updatedAt: Date.now(),
+      updatedAt: serverNow(),
     });
   });
 }
@@ -532,7 +533,7 @@ export async function receiveTransfer(
     const book = await LayerBook.load(transaction, r, layerIds);
     await ensureLayerTargets(transaction, r, book, moves, transit, to);
 
-    const now = Date.now();
+    const now = serverNow();
     const warnings = applyMoves(
       transaction,
       r,
@@ -663,7 +664,7 @@ export async function returnTransfer(
     const book = await LayerBook.load(transaction, r, layerIds);
     await ensureLayerTargets(transaction, r, book, moves, source, MAIN_LOCATION_ID);
 
-    const now = Date.now();
+    const now = serverNow();
     const warnings = applyMoves(
       transaction,
       r,

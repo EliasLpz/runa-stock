@@ -8,11 +8,14 @@ import { toast } from "sonner";
 import {
   createCustomer,
   customerInputSchema,
+  makeCustomer,
   updateCustomer,
   type Customer,
   type CustomerInput,
 } from "@/entities/customer";
+import { DirectoryPersonPicker, type Person } from "@/entities/person";
 import { useCurrentUserId } from "@/entities/session";
+import { useDirectoryAccess } from "@/entities/team";
 import { logger } from "@/shared/lib/logger";
 import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
@@ -58,7 +61,10 @@ export function CustomerFormDialog({
   onCreated,
 }: CustomerFormDialogProps) {
   const uid = useCurrentUserId();
+  const { canUseDirectory } = useDirectoryAccess();
   const [ownOpen, setOwnOpen] = useState(false);
+  // Ficha del Directorio a la que se le suma el papel (sólo en alta, sólo el admin de la principal).
+  const [fromPerson, setFromPerson] = useState<Person | null>(null);
   const open = controlledOpen ?? ownOpen;
   const {
     register,
@@ -72,7 +78,19 @@ export function CustomerFormDialog({
   });
   const addressText = useWatch({ control, name: "address" });
 
-  function initial(): CustomerInput {
+  function initial(person: Person | null = null): CustomerInput {
+    if (person) {
+      return {
+        name: person.name,
+        phone: person.phone ?? "",
+        email: person.email ?? "",
+        address: person.address ?? "",
+        location: person.location,
+        discountPct: person.discountPct ? String(person.discountPct) : "",
+        discountReason: person.discountReason ?? "",
+        notes: person.notes ?? "",
+      };
+    }
     return {
       name: customer?.name ?? defaultName,
       phone: customer?.phone ?? "",
@@ -85,8 +103,16 @@ export function CustomerFormDialog({
     };
   }
 
+  function choosePerson(person: Person | null) {
+    setFromPerson(person);
+    reset(initial(person));
+  }
+
   function setOpen(next: boolean) {
-    if (next) reset(initial());
+    if (next) {
+      setFromPerson(null);
+      reset(initial());
+    }
     setOwnOpen(next);
     onOpenChange?.(next);
   }
@@ -96,6 +122,10 @@ export function CustomerFormDialog({
       if (customer) {
         await updateCustomer(workspaceId, customer.id, values);
         toast.success("Cliente actualizado");
+      } else if (fromPerson) {
+        await makeCustomer(workspaceId, fromPerson.id, locationId, values);
+        toast.success(`${values.name.trim()} ahora también es cliente`);
+        onCreated?.(fromPerson.id);
       } else {
         const customerId = await createCustomer(workspaceId, locationId, values, uid);
         toast.success("Cliente creado");
@@ -131,6 +161,15 @@ export function CustomerFormDialog({
           className="flex flex-col gap-4"
           noValidate
         >
+          {!customer && (
+            <DirectoryPersonPicker
+              workspaceId={canUseDirectory && open ? workspaceId : null}
+              role="customer"
+              value={fromPerson}
+              onChange={choosePerson}
+              id="customer-from-directory"
+            />
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="customer-name">Nombre</Label>
             <Input id="customer-name" aria-invalid={Boolean(errors.name)} {...register("name")} />
@@ -221,7 +260,7 @@ export function CustomerFormDialog({
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="animate-spin" />}
-              {customer ? "Guardar" : "Crear cliente"}
+              {customer ? "Guardar" : fromPerson ? "Hacerlo cliente" : "Crear cliente"}
             </Button>
           </DialogFooter>
         </form>

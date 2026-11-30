@@ -24,6 +24,7 @@ import {
 } from "./operations";
 import { inventoryRefs, num, shortId, text, type Data, type InventoryRefs } from "./refs";
 import { StockBook, type StockKey } from "./stock";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Escribe la reparación y su espejo sin costo (operaciones la ve sin `costCents`). */
 function writeRepair(transaction: Transaction, r: InventoryRefs, repairId: string, repair: Data) {
@@ -135,7 +136,7 @@ export async function sendToRepair(
     }
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     const sequence = num(counter.data()?.next) || 1;
     const folio = formatRepairFolio(sequence);
     transaction.set(r.repairCounter(), { next: sequence + 1 }, { merge: true });
@@ -282,7 +283,7 @@ export async function returnFromRepair(
     const stock = await StockBook.load(transaction, r, back ? [from, to] : [from]);
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     let lossCents = 0;
     if (unit) {
       const unitId = String(repair.unitId);
@@ -405,7 +406,7 @@ export async function setRepairCost(
         : null;
     const book = repair.kind === "quantity" ? await LayerBook.load(transaction, r, layerIds) : null;
 
-    const now = Date.now();
+    const now = serverNow();
     const warnings: string[] = [];
     if (delta !== 0 && repair.status === "lost") {
       warnings.push("La pieza se perdió: el costo queda sólo en la reparación.");

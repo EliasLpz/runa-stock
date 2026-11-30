@@ -3,7 +3,7 @@
 import { AlertTriangle, Camera, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS } from "@/entities/inventory";
+import { ConditionBadge } from "@/entities/inventory";
 import { normalizeBarcode } from "@/entities/product";
 import {
   CameraScanner,
@@ -176,8 +176,8 @@ export function CartEditor({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate font-medium text-foreground">{line.productName}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {CONDITION_LABELS[line.condition]} · hay{" "}
+                    <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                      <ConditionBadge condition={line.condition} /> hay{" "}
                       <span className="font-mono">{available}</span>
                       {publicCents != null && (
                         <>

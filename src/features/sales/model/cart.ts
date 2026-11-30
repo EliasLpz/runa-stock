@@ -42,7 +42,11 @@ export type SellContext = {
   productsById: Record<string, SellableProduct | undefined>;
   stock: StockEntry[];
   units: Unit[];
-  price: (productId: string) => {
+  /** Precio sugerido para esa condición (en un punto cada condición tiene el suyo). */
+  price: (
+    productId: string,
+    condition?: Condition,
+  ) => {
     suggestedCents: number | null;
     refCents: number | null;
     costCents?: number | null;
@@ -142,7 +146,7 @@ export function cartToLines(lines: CartLine[], context: SellContext): SaleLineIn
 }
 
 function newLine(context: SellContext, product: SellableProduct, condition: Condition): CartLine {
-  const { suggestedCents, refCents, costCents = null } = context.price(product.id);
+  const { suggestedCents, refCents, costCents = null } = context.price(product.id, condition);
   return {
     key: lineKey(product.id, condition),
     productId: product.id,

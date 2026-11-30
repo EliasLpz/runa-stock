@@ -1,7 +1,9 @@
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
+import type { Condition } from "@/entities/inventory/model/schema";
 import {
   locationPriceId,
+  locationPriceKey,
   locationPriceSchema,
   MAX_LOCATION_PRICE_CENTS,
   productCostSchema,
@@ -101,7 +103,7 @@ function locationPricesRef(workspaceId: string) {
   return collection(firestore, "workspaces", workspaceId, "locationPrices");
 }
 
-/** Precios del punto, por producto. */
+/** Precios del punto, por `locationPriceKey` (producto, o producto y condición). */
 export function subscribeLocationPrices(
   workspaceId: string,
   locationId: string,
@@ -114,7 +116,10 @@ export function subscribeLocationPrices(
       const map: Record<string, number> = {};
       for (const document of snapshot.docs) {
         const parsed = locationPriceSchema.safeParse(document.data());
-        if (parsed.success) map[parsed.data.productId] = parsed.data.priceCents;
+        if (parsed.success) {
+          map[locationPriceKey(parsed.data.productId, parsed.data.condition)] =
+            parsed.data.priceCents;
+        }
       }
       onChange(map);
     },
@@ -122,18 +127,19 @@ export function subscribeLocationPrices(
   );
 }
 
-/** Fija el precio del punto para un producto; `null` lo quita (vuelve al público). */
+/** Fija el precio del punto para un producto en una condición; `null` lo quita. */
 export async function setLocationPrice(input: {
   workspaceId: string;
   locationId: string;
   productId: string;
+  condition?: Condition;
   priceCents: number | null;
   actorUid: string;
   actorName: string | null;
 }): Promise<void> {
   const ref = doc(
     locationPricesRef(input.workspaceId),
-    locationPriceId(input.locationId, input.productId),
+    locationPriceId(input.locationId, input.productId, input.condition),
   );
   if (input.priceCents === null) {
     await deleteDoc(ref);
@@ -142,9 +148,12 @@ export async function setLocationPrice(input: {
   if (input.priceCents < 0 || input.priceCents > MAX_LOCATION_PRICE_CENTS) {
     throw new Error("Precio fuera de rango");
   }
+  const condition = input.condition ?? "good";
   await setDoc(ref, {
     locationId: input.locationId,
     productId: input.productId,
+    // La buena no lleva el campo: así su documento sigue siendo el de siempre.
+    ...(condition === "good" ? {} : { condition }),
     priceCents: input.priceCents,
     updatedAt: Date.now(),
     updatedBy: input.actorUid,

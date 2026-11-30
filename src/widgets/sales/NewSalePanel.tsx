@@ -14,7 +14,7 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
   const router = useRouter();
   const access = useSaleAccess();
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
         <Link href={`/${slug}/ventas`}>
           <ArrowLeft />

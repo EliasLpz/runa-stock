@@ -82,7 +82,7 @@ export function editorTotals(lines: EditorLine[], discountCents: number) {
 /** Un borrador guardado, de vuelta al editor. */
 export function fromQuotation(
   quotation: Quotation,
-  refOf: (productId: string) => number | null,
+  refOf: (productId: string, condition: Condition) => number | null,
 ): EditorLine[] {
   return quotation.lines.map((line) =>
     line.kind === "product" && line.productId && line.condition
@@ -94,7 +94,7 @@ export function fromQuotation(
           condition: line.condition,
           qty: String(line.qty),
           price: centsToInput(line.unitPriceCents),
-          refPriceCents: refOf(line.productId),
+          refPriceCents: refOf(line.productId, line.condition),
         }
       : {
           key: newKey(),

@@ -33,3 +33,4 @@ export type {
   PersonRole,
   SupplierType,
 } from "./model/schema";
+export { DirectoryPersonPicker } from "./ui/DirectoryPersonPicker";

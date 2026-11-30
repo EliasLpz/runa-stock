@@ -3,6 +3,7 @@
 import { Check, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CONDITION_LABELS, type Condition } from "@/entities/inventory";
 import { setLocationPrice } from "@/entities/product-pricing";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -12,17 +13,20 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 /**
- * Precio de venta del punto para un producto (Ajustes 5), con la ganancia en vivo contra lo que
- * pagó a la bodega. Se escribe y se aplica; vacío vuelve al público del catálogo. Ese precio es el
- * que usan por defecto su venta y su tienda.
+ * Precio de venta del punto para un producto en una condición (Ajustes 5; por condición desde la
+ * sexta tanda), con la ganancia en vivo contra lo que pagó a la bodega. Se escribe y se aplica;
+ * vacío vuelve al de respaldo (el de la buena, o el público). Es el que usa por defecto su venta;
+ * el de la buena es además el de su tienda.
  */
 export function LocationPriceEditor({
   workspaceId,
   locationId,
   productId,
   productName,
+  condition = "good",
   priceCents,
-  publicPriceCents,
+  fallbackCents,
+  fallbackLabel = "el precio público",
   paidCents,
   qty,
   canEdit,
@@ -33,9 +37,13 @@ export function LocationPriceEditor({
   locationId: string;
   productId: string;
   productName: string;
-  /** El que tiene fijado; `null` = usa el público. */
+  condition?: Condition;
+  /** El que tiene fijado; `null` = usa el de respaldo. */
   priceCents: number | null;
-  publicPriceCents: number | null;
+  /** El que aplica sin precio propio: el de la buena en el punto, o el público. */
+  fallbackCents: number | null;
+  /** Cómo se nombra el de respaldo en el aviso ("el precio público"). */
+  fallbackLabel?: string;
   /** Lo que pagó en su última asignación recibida. */
   paidCents: number | null;
   qty: number;
@@ -49,7 +57,9 @@ export function LocationPriceEditor({
   const [busy, setBusy] = useState(false);
   const parsed = draft.trim() ? parsePesosInput(draft) : null;
   const invalid = parsed !== null && Number.isNaN(parsed);
-  const effective = invalid ? null : (parsed ?? publicPriceCents);
+  const effective = invalid ? null : (parsed ?? fallbackCents);
+  const label =
+    condition === "good" ? productName : `${productName} (${CONDITION_LABELS[condition]})`;
   const dirty = draft.trim() !== saved.trim();
   const perPiece = effective !== null && paidCents !== null ? effective - paidCents : null;
 
@@ -61,6 +71,7 @@ export function LocationPriceEditor({
         workspaceId,
         locationId,
         productId,
+        condition,
         priceCents: parsed,
         actorUid,
         actorName,
@@ -68,8 +79,8 @@ export function LocationPriceEditor({
       setDraft(centsToInput(parsed));
       toast.success(
         parsed === null
-          ? `${productName}: vuelve al precio público`
-          : `${productName}: ahora a ${formatCents(parsed)}`,
+          ? `${label}: vuelve a ${fallbackLabel}`
+          : `${label}: ahora a ${formatCents(parsed)}`,
       );
     } catch {
       toast.error("No se pudo guardar el precio");
@@ -91,8 +102,8 @@ export function LocationPriceEditor({
           <Input
             inputMode="decimal"
             className="h-8 w-24 text-right font-mono"
-            placeholder={centsToInput(publicPriceCents) || "0.00"}
-            aria-label={`Tu precio de ${productName}`}
+            placeholder={centsToInput(fallbackCents) || "0.00"}
+            aria-label={`Tu precio de ${label}`}
             aria-invalid={invalid}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

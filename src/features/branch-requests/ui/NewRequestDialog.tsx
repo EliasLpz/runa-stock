@@ -10,7 +10,7 @@ import {
   type RequestLine,
   type RequestType,
 } from "@/entities/branch-request";
-import { CONDITION_LABELS } from "@/entities/inventory";
+import { CONDITION_LABELS, ConditionBadge } from "@/entities/inventory";
 import { requestPushNotice } from "@/entities/push";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { matchesSearch } from "@/shared/lib/text";
@@ -195,8 +195,8 @@ export function NewRequestDialog({
                       >
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-foreground">{line.productName}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {CONDITION_LABELS[line.condition]} · hay{" "}
+                          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                            <ConditionBadge condition={line.condition} /> hay{" "}
                             <span className="font-mono">{available}</span>
                             {line.qty > available && " (pides más de lo que hay)"}
                           </span>

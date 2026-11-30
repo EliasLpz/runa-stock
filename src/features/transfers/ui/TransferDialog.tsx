@@ -9,7 +9,7 @@ import {
   type Branch,
   type PaymentMode,
 } from "@/entities/branch";
-import { CONDITION_LABELS } from "@/entities/inventory";
+import { ConditionBadge } from "@/entities/inventory";
 import type { Product } from "@/entities/product";
 import type { ProductPricing } from "@/entities/product-pricing";
 import { applyDiscount, suggestBranchPrice, useBranchPrices } from "@/entities/transfer";
@@ -267,8 +267,8 @@ export function TransferDialog({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate font-medium text-foreground">{line.productName}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {CONDITION_LABELS[line.condition]} · hay{" "}
+                    <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                      <ConditionBadge condition={line.condition} /> hay{" "}
                       <span className="font-mono">{line.available}</span> en la principal
                     </span>
                   </div>

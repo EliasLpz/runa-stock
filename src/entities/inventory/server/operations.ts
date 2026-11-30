@@ -11,6 +11,7 @@ import {
 import { LayerBook, queryLayerIds } from "./layers";
 import { inventoryRefs, num, readMany, text, type Data, type InventoryRefs } from "./refs";
 import { StockBook, type StockKey } from "./stock";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Qué piezas se mueven: unidades serializadas por id o N piezas iguales de un producto. */
 export type PieceTarget =
@@ -231,7 +232,7 @@ export async function reclassifyPieces(
         portions.map((portion) => book.destinationId(portion.layerId, layerTarget)),
       );
 
-      const now = Date.now();
+      const now = serverNow();
       book.move(portions, layerTarget, now);
       stock.move(from, to, target.qty);
       book.flush(transaction, r);
@@ -276,7 +277,7 @@ export async function reclassifyPieces(
       units.flatMap((unit) => [unitKey(unit.data), unitKey(unit.data, toCondition)]),
     );
 
-    const now = Date.now();
+    const now = serverNow();
     for (const unit of units) {
       stock.move(unitKey(unit.data), unitKey(unit.data, toCondition), 1);
       transaction.update(r.unit(unit.id), { condition: toCondition, updatedAt: now });
@@ -335,7 +336,7 @@ export async function writeOffPieces(
       const book = await LayerBook.load(transaction, r, layerIds);
       const { portions, covered } = book.take(book.candidates(target), target.qty);
 
-      const now = Date.now();
+      const now = serverNow();
       book.consume(portions, now);
       stock.add(target, -target.qty);
       book.flush(transaction, r);
@@ -388,7 +389,7 @@ export async function writeOffPieces(
       units.map((unit) => unitKey(unit.data)),
     );
 
-    const now = Date.now();
+    const now = serverNow();
     const lossByUnit = new Map<string, number>();
     for (const unit of units) {
       const cost = costs.get(unit.id) ?? {};

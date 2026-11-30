@@ -63,4 +63,5 @@ export {
   useUnitCost,
   useUnitsAt,
 } from "./lib/useInventory";
+export { ConditionBadge, CONDITION_TONES } from "./ui/ConditionBadge";
 export { ConditionPicker } from "./ui/ConditionPicker";

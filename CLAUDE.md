@@ -78,11 +78,13 @@ Referencia completa: `.skills/fsd-architecture.md`.
 - `npm run test:rules` · reglas contra los emuladores de Firestore (8080) y Storage (9199),
   proyecto `demo-runa-stock`. Requiere JDK 21+ en PATH. Suite separada de `test`.
 - `npm run test:e2e` · Playwright, un solo worker, contra el proyecto de `.env.local`. Exige
-  `npm run seed:e2e` antes.
+  `npm run seed:e2e -- --yes` antes.
 - `npm run test:e2e:emulators` · lo mismo contra los emuladores (siembra incluida, puerto 3100),
   sin tocar el proyecto real. Requiere JDK 21+.
-- `npm run seed:demo` / `seed:e2e` · bodegas `seed-demo` / `seed-e2e` con cuentas `@example.com`
-  (`SEED_PASSWORD`). Rehacen sólo lo que sembraron.
+- `npm run seed:demo` / `seed:e2e` / `seed:presentacion` · bodegas `seed-demo` / `seed-e2e` /
+  `seed-presentacion` (la de enseñar el sistema: dueño, encargada de punto y ayudante, ~140
+  productos y dos meses de historia) con cuentas `@example.com` (`SEED_PASSWORD`). Rehacen sólo lo
+  que sembraron. Contra el proyecto real piden `-- --yes`; contra los emuladores no.
 - UI: `npx shadcn@latest add <componente>` (agrega sólo lo que se use).
 
 Validación de cada fase: `build` + `lint` + `format:check` + `test` (+ `test:rules` si cambian

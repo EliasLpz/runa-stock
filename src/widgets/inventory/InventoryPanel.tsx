@@ -12,6 +12,7 @@ import {
   isStockLocation,
   type Condition,
   type StockEntry,
+  ConditionBadge,
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { normalizeBarcode, productDisplayName } from "@/entities/product";
@@ -37,7 +38,7 @@ import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { matchesSearch } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/ui/badge";
+
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
@@ -253,7 +254,7 @@ export function InventoryPanel() {
     request?.action === action ? request.selection : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inventario</h1>
@@ -499,9 +500,7 @@ export function InventoryPanel() {
                         {data.locationLabel(row.locationId)}
                       </TableCell>
                       <TableCell label="Condición">
-                        <Badge variant={row.condition === "good" ? "secondary" : "outline"}>
-                          {CONDITION_LABELS[row.condition as Condition]}
-                        </Badge>
+                        <ConditionBadge condition={row.condition as Condition} />
                       </TableCell>
                       <TableCell label="Piezas" className="text-right font-mono">
                         {row.qty}
@@ -570,7 +569,7 @@ export function InventoryPanel() {
                         )}
                       </TableCell>
                       <TableCell label="Condición">
-                        <Badge variant="outline">{CONDITION_LABELS[unit.condition]}</Badge>
+                        <ConditionBadge condition={unit.condition} />
                       </TableCell>
                     </TableRow>
                   );

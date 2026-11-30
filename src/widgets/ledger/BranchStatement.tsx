@@ -120,7 +120,7 @@ export function BranchStatement({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {backHref && (
         <Button asChild variant="ghost" size="sm" className="w-fit">
           <Link href={backHref}>

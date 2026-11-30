@@ -33,7 +33,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const { suppliers } = useSuppliers(workspaceId);
   const { products } = useProducts(workspaceId);
 
-  if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-4xl" />;
+  if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
@@ -51,7 +51,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const difference = access.seesCosts ? paidDifferenceCents(order) : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/${slug}/compras`}>

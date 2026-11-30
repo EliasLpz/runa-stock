@@ -178,6 +178,30 @@ describe("Fase 12 · tiendas y tickets", () => {
     );
     await assertFails(deleteDoc(doc(asUser(env, "tiaops"), path)));
     await assertSucceeds(deleteDoc(doc(asUser(env, "tia"), path)));
+
+    // Precio por condición: el id termina en la condición y la condición viaja en el documento.
+    const detail = `${W}/locationPrices/tia__cable__detail`;
+    await assertSucceeds(
+      setDoc(doc(asUser(env, "tia"), detail), price("tia", { condition: "detail" })),
+    );
+    await assertFails(
+      setDoc(doc(asUser(env, "tia"), detail), price("tia", { condition: "parts" })),
+    );
+    await assertFails(setDoc(doc(asUser(env, "tia"), detail), price("tia")));
+    await assertFails(setDoc(doc(asUser(env, "tia"), path), price("tia", { condition: "detail" })));
+    await assertFails(
+      setDoc(
+        doc(asUser(env, "tia"), `${W}/locationPrices/tia__cable__in_repair`),
+        price("tia", { condition: "in_repair" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(asUser(env, "tia"), `${W}/locationPrices/tia__cable__good`),
+        price("tia", { condition: "good" }),
+      ),
+    );
+    await assertSucceeds(deleteDoc(doc(asUser(env, "tia"), detail)));
   });
 
   it("quien vende mueve el ticket; lo terminal y los campos del servidor no se tocan", async () => {

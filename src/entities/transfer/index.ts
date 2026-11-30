@@ -10,6 +10,7 @@ export {
   branchPriceDocId,
   formatTransferFolio,
   lastReceivedPrices,
+  receivedPriceFor,
   lineOpenUnitIds,
   lineOutstanding,
   MAX_PRICE_CENTS,

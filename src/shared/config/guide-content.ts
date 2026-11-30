@@ -163,7 +163,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "El punto pone su precio",
-        body: 'En Existencias, cada producto dice cuánto le costó, el público y "Tu precio". Al escribirlo ve en vivo cuánto gana por pieza y por todas; con "Aplicar" queda como precio de su venta y de su tienda.',
+        body: 'En Existencias hay una fila por producto y condición, con su etiqueta de color: lo bueno, lo que trae detalle y lo que es para piezas no se venden igual. Cada fila dice cuánto le costó, el público y "Tu precio"; al escribirlo ve en vivo cuánto gana por pieza y por todas, y con "Aplicar" queda como precio de su venta. Sin precio propio, lo bueno sale al público y lo demás al de lo bueno. Su tienda usa el de lo bueno.',
       },
       {
         title: "Devoluciones",
@@ -254,6 +254,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "Clientes y Proveedores siguen ahí para el día a día: son las mismas fichas vistas por papel. Lo que das de alta en ellos aparece aquí solo.",
+      "Si alguien ya está en el Directorio (como proveedor, socio o contacto), al dar de alta un cliente o un proveedor elígelo en «¿Ya está en el Directorio?»: se le suma el papel y no se duplica la ficha.",
       "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal.",
     ],
     screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },
@@ -266,11 +267,11 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Revisa quién te debe",
-        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar.",
+        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar. Cada fila trae sus acciones: Estado de cuenta y Registrar pago.",
       },
       {
         title: "Registra un pago",
-        body: "Entra al punto y toca Registrar pago con el monto y el método. Si deja saldo a favor, avisa.",
+        body: "Toca Registrar pago en la fila del punto (o dentro de su estado de cuenta) con el monto y el método. Si deja saldo a favor, avisa.",
       },
       {
         title: "Ajustes",

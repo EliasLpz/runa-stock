@@ -3,21 +3,20 @@
 import { PackageOpen, Search, Truck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CONDITION_LABELS, CONDITIONS, useStock, useUnitsAt } from "@/entities/inventory";
+import { ConditionBadge, CONDITIONS, useStock, useUnitsAt } from "@/entities/inventory";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
-import { useLocationPrices } from "@/entities/product-pricing";
+import { locationPriceFor, useLocationPrices } from "@/entities/product-pricing";
 import {
   useCurrentUserId,
   useCurrentWorkspaceId,
   useCurrentWorkspaceSlug,
   useSessionStore,
 } from "@/entities/session";
-import { lastReceivedPrices, useTransfers } from "@/entities/transfer";
+import { lastReceivedPrices, receivedPriceFor, useTransfers } from "@/entities/transfer";
 import { LocationPriceEditor } from "@/features/inventory";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -27,8 +26,9 @@ import { TransferTable } from "./TransferTable";
 
 /**
  * Existencias del punto activo (§9.2 `locationInventory`): lo que tiene, lo que viene en camino
- * por recibir y su historial de asignaciones. Una fila por producto con sus condiciones, lo que
- * pagó, el público y su precio de venta (Ajustes 5), que es el que usan su venta y su tienda.
+ * por recibir y su historial de asignaciones. Una fila por producto **y condición** (sexta tanda:
+ * una pieza con detalle no se vende al precio de la buena), con lo que pagó, el público y su
+ * precio de venta (Ajustes 5), que es el que usa su venta; el de la buena es el de su tienda.
  */
 export function LocationInventoryPanel() {
   const workspaceId = useCurrentWorkspaceId();
@@ -97,17 +97,8 @@ export function LocationInventoryPanel() {
     );
   const totalPieces = rows.reduce((sum, entry) => sum + entry.qty, 0);
   const paid = lastReceivedPrices(transfers);
-  const groups: Array<{ productId: string; entries: typeof rows; qty: number }> = [];
-  for (const entry of rows) {
-    const group = groups.find((candidate) => candidate.productId === entry.productId);
-    if (group) {
-      group.entries.push(entry);
-      group.qty += entry.qty;
-    } else groups.push({ productId: entry.productId, entries: [entry], qty: entry.qty });
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Existencias</h1>
         <p className="text-sm text-muted-foreground">
@@ -194,61 +185,62 @@ export function LocationInventoryPanel() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {groups.map((group) => {
-                    const product = productsById[group.productId];
+                  {rows.map((entry) => {
+                    const product = productsById[entry.productId];
                     const productName = product ? productDisplayName(product) : "Producto";
                     const serials = units
-                      .filter((unit) => unit.productId === group.productId)
+                      .filter(
+                        (unit) =>
+                          unit.productId === entry.productId && unit.condition === entry.condition,
+                      )
                       .map((unit) => unit.serial);
-                    const own = prices[group.productId] ?? null;
+                    const own = locationPriceFor(prices, entry.productId, entry.condition);
+                    const goodOwn = locationPriceFor(prices, entry.productId);
+                    const publicCents = product?.publicPriceCents ?? null;
+                    const isGood = entry.condition === "good";
+                    // Sin precio propio, una condición distinta de la buena sale al de la buena.
+                    const fallback = isGood ? publicCents : (goodOwn ?? publicCents);
+                    const paidCents = receivedPriceFor(paid, entry.productId, entry.condition);
                     return (
-                      <TableRow key={group.productId}>
+                      <TableRow key={entry.id} data-condition={entry.condition}>
                         <TableCell>
-                          <div className="flex min-w-0 flex-col gap-1">
+                          <div className="flex min-w-0 flex-col items-start gap-1">
                             <span className="font-medium text-foreground">{productName}</span>
-                            <span className="flex flex-wrap gap-1">
-                              {group.entries.map((entry) => (
-                                <Badge
-                                  key={entry.id}
-                                  variant={entry.condition === "good" ? "secondary" : "outline"}
-                                >
-                                  <span className="font-mono">{entry.qty}</span>{" "}
-                                  {CONDITION_LABELS[entry.condition]}
-                                </Badge>
-                              ))}
-                            </span>
+                            <ConditionBadge condition={entry.condition} />
                             {serials.length > 0 && (
-                              <span className="truncate font-mono text-xs text-muted-foreground">
+                              <span className="max-w-full truncate font-mono text-xs text-muted-foreground">
                                 {serials.join(", ")}
                               </span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell label="Piezas" className="text-right font-mono">
-                          {group.qty}
+                          {entry.qty}
                         </TableCell>
                         <TableCell label="Te costó" className="text-right font-mono">
-                          {paid[group.productId] !== undefined
-                            ? formatCents(paid[group.productId] ?? 0)
-                            : "—"}
+                          {paidCents !== null ? formatCents(paidCents) : "—"}
                         </TableCell>
                         <TableCell label="Público" className="text-right font-mono">
-                          {product?.publicPriceCents != null
-                            ? formatCents(product.publicPriceCents)
-                            : "—"}
+                          {publicCents != null ? formatCents(publicCents) : "—"}
                         </TableCell>
                         <TableCell label="Tu precio" className="text-right">
                           <LocationPriceEditor
-                            key={`${group.productId}-${own ?? "public"}`}
+                            key={`${entry.id}-${own ?? "fallback"}`}
                             workspaceId={workspaceId}
                             locationId={loc}
-                            productId={group.productId}
+                            productId={entry.productId}
                             productName={productName}
+                            condition={entry.condition}
                             priceCents={own}
-                            publicPriceCents={product?.publicPriceCents ?? null}
-                            paidCents={paid[group.productId] ?? null}
-                            qty={group.qty}
-                            canEdit={canPrice}
+                            fallbackCents={fallback}
+                            fallbackLabel={
+                              isGood || goodOwn === null
+                                ? "el precio público"
+                                : "el precio de la buena"
+                            }
+                            paidCents={paidCents}
+                            qty={entry.qty}
+                            canEdit={canPrice && entry.condition !== "in_repair"}
                             actorUid={uid}
                             actorName={actorName}
                           />
@@ -259,9 +251,10 @@ export function LocationInventoryPanel() {
                 </TableBody>
               </Table>
               <p className="text-xs text-muted-foreground">
-                Tu precio es el que sale por defecto al vender y en tu tienda en línea. Sin precio,
-                se usa el público. La ganancia se calcula contra lo que pagaste en tu última
-                asignación.
+                Cada condición tiene su precio: es el que sale por defecto al vender. Sin precio,
+                una pieza buena sale al público y las demás al de la buena. Tu tienda en línea usa
+                el de la buena. La ganancia se calcula contra lo que pagaste en tu última asignación
+                de esa condición.
               </p>
             </>
           )}

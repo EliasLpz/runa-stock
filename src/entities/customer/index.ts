@@ -1,5 +1,6 @@
 export {
   createCustomer,
+  makeCustomer,
   parseCustomer,
   setCustomerArchived,
   subscribeCustomers,

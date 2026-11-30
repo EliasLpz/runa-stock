@@ -43,6 +43,7 @@ import {
   type SalePayment,
   type SaleStatus,
 } from "./model/schema";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Punto de entrada **sólo de servidor** de las ventas (FIX-2018). */
 export { saleInputSchema } from "./model/schema";
@@ -406,7 +407,7 @@ export async function createSale(
     });
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     const sequence = num(counter.data()?.next) || 1;
     const folio = formatSaleFolio(sequence);
     transaction.set(s.counter(), { next: sequence + 1 }, { merge: true });
@@ -585,7 +586,7 @@ export async function cancelSale(
     const quotationSnapshot = quotationRef ? await transaction.get(quotationRef) : null;
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     for (const line of lines) {
       stock.add({ productId: line.productId, condition: line.condition, locationId }, line.qty);
       for (const unitId of line.unitIds) {
@@ -725,7 +726,7 @@ export async function addSalePayment(
         balanceCents: Math.max(0, balance),
       });
     }
-    const now = Date.now();
+    const now = serverNow();
     const paidCents = num(sale.paidCents) + input.amountCents;
     const payment = {
       at: now,

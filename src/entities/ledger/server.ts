@@ -8,6 +8,7 @@ import {
   type LedgerPaymentMethod,
   type LedgerRefType,
 } from "./model/schema";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Punto de entrada **sólo de servidor** de la cuenta corriente (FIX-2018). */
 export { ledgerEffect } from "./model/schema";
@@ -105,7 +106,7 @@ export async function recordBranchPayment(
         actorUid: input.actorUid,
         actorName: input.actorName,
       },
-      Date.now(),
+      serverNow(),
     );
     return { entryId: entryId ?? "" };
   });
@@ -140,7 +141,7 @@ export async function recordBranchAdjustment(
         actorUid: input.actorUid,
         actorName: input.actorName,
       },
-      Date.now(),
+      serverNow(),
     );
     return { entryId: entryId ?? "" };
   });

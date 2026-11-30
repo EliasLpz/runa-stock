@@ -4,11 +4,11 @@ import { ArrowLeft, RefreshCcw, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
-  CONDITION_LABELS,
   isRepairLocation,
   useMovements,
   useUnit,
   useUnitCost,
+  ConditionBadge,
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { productDisplayName } from "@/entities/product";
@@ -72,7 +72,7 @@ export function UnitDetail({ unitId }: { unitId: string }) {
       </p>
     );
   }
-  if (isLoading) return <Skeleton className="mx-auto h-80 w-full max-w-3xl" />;
+  if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!unit) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
@@ -92,7 +92,7 @@ export function UnitDetail({ unitId }: { unitId: string }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
         <Link href={`/${slug}/inventario`}>
           <ArrowLeft />
@@ -107,7 +107,7 @@ export function UnitDetail({ unitId }: { unitId: string }) {
         </h1>
         <div className="flex flex-wrap gap-2">
           <Badge>{STATUS_LABELS[unit.status]}</Badge>
-          <Badge variant="outline">{CONDITION_LABELS[unit.condition]}</Badge>
+          <ConditionBadge condition={unit.condition} />
         </div>
       </div>
 

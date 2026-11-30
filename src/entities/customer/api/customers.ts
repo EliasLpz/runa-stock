@@ -60,6 +60,24 @@ export function createCustomer(
   });
 }
 
+/**
+ * Suma el papel de cliente a una ficha que ya está en el Directorio (sexta tanda): no se duplica a
+ * la persona. Sólo el admin de la principal (las reglas: `canUpdatePerson`).
+ */
+export function makeCustomer(
+  workspaceId: string,
+  personId: string,
+  locationId: string,
+  input: CustomerInput,
+): Promise<void> {
+  return peopleApi.update(workspaceId, personId, {
+    ...toDoc(input),
+    customer: true,
+    customerLocationId: locationId,
+    updatedAt: Date.now(),
+  });
+}
+
 /** Sólo los datos de cliente: no toca los otros papeles de la ficha. */
 export function updateCustomer(
   workspaceId: string,

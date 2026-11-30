@@ -1,5 +1,6 @@
 export {
   createSupplier,
+  makeSupplier,
   parseSupplier,
   setSupplierArchived,
   subscribeSuppliers,

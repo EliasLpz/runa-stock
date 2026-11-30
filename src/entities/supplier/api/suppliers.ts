@@ -54,6 +54,22 @@ export function createSupplier(
   });
 }
 
+/**
+ * Suma el papel de proveedor (o técnico) a una ficha que ya está en el Directorio (sexta tanda).
+ * Sólo el admin de la principal (las reglas: `canUpdatePerson`).
+ */
+export function makeSupplier(
+  workspaceId: string,
+  personId: string,
+  input: SupplierInput,
+): Promise<void> {
+  return peopleApi.update(workspaceId, personId, {
+    ...toDoc(input),
+    supplier: true,
+    updatedAt: Date.now(),
+  });
+}
+
 /** Sólo los datos de proveedor: no toca los otros papeles de la ficha. */
 export function updateSupplier(
   workspaceId: string,

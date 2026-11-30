@@ -392,12 +392,18 @@ service cloud.firestore {
           || canAccessLocation(wid, 'main')
           || canAccessLocation(wid, resource.data.locationId);
         allow create, update: if canUseWorkspace(wid)
-          && request.resource.data.keys().hasOnly(['locationId', 'productId', 'priceCents',
-            'updatedAt', 'updatedBy', 'updatedByName'])
+          && request.resource.data.keys().hasOnly(['locationId', 'productId', 'condition',
+            'priceCents', 'updatedAt', 'updatedBy', 'updatedByName'])
           && request.resource.data.locationId is string
           && request.resource.data.locationId != 'main'
           && request.resource.data.productId is string
-          && priceId == request.resource.data.locationId + '__' + request.resource.data.productId
+          // Sexta tanda: precio por condición. La buena conserva su id sin el campo; las demás
+          // lo llevan y su id termina en la condición (lo que está en reparación no se vende).
+          && (('condition' in request.resource.data) == false
+            ? priceId == request.resource.data.locationId + '__' + request.resource.data.productId
+            : (request.resource.data.condition in ['detail', 'repairable', 'scrap', 'parts']
+              && priceId == request.resource.data.locationId + '__'
+                + request.resource.data.productId + '__' + request.resource.data.condition))
           && roleAt(wid, request.resource.data.locationId) in ['admin', 'ventas']
           && request.resource.data.priceCents is int
           && request.resource.data.priceCents >= 0
@@ -407,7 +413,9 @@ service cloud.firestore {
           && isNullableString(request.resource.data.get('updatedByName', null), 120)
           && (resource == null
             || (resource.data.locationId == request.resource.data.locationId
-              && resource.data.productId == request.resource.data.productId));
+              && resource.data.productId == request.resource.data.productId
+              && resource.data.get('condition', null)
+                == request.resource.data.get('condition', null)));
         allow delete: if canUseWorkspace(wid)
           && roleAt(wid, resource.data.locationId) in ['admin', 'ventas'];
       }

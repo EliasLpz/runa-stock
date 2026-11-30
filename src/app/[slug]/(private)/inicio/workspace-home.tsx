@@ -114,7 +114,7 @@ export function WorkspaceHome() {
 
   if (!ready) {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <div className="flex w-full flex-col gap-6">
         <Skeleton className="h-10 w-64" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => (
@@ -199,7 +199,7 @@ export function WorkspaceHome() {
   const greeting = atMain ? (workspace?.name ?? "Tu bodega") : (name ?? "Tu punto");
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{greeting}</h1>
         <p className="text-sm text-muted-foreground">
@@ -278,7 +278,11 @@ export function WorkspaceHome() {
                   href={href(`/compras/${order.id}`)}
                   label={order.folio}
                   value={
-                    units > 0 ? `Faltan ${plural(units, "pieza", "piezas")}` : "Lote por recibir"
+                    units > 0
+                      ? `Faltan ${plural(units, "pieza", "piezas")}`
+                      : order.lines.some((line) => line.kind === "bundle")
+                        ? "Lote por recibir"
+                        : "Recibida, falta cerrarla"
                   }
                 />
               );

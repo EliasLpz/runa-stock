@@ -3,7 +3,7 @@
 import { ArrowLeft, Ban, HandCoins } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { CONDITION_LABELS } from "@/entities/inventory";
+import { ConditionBadge } from "@/entities/inventory";
 import {
   PAYMENT_METHOD_LABELS,
   saleBalanceCents,
@@ -35,7 +35,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
   const [dialog, setDialog] = useState<"cancel" | "pay" | null>(null);
   const [dialogKey, setDialogKey] = useState(0);
 
-  if (isLoading) return <Skeleton className="mx-auto h-80 w-full max-w-3xl" />;
+  if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!sale) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
@@ -52,7 +52,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
   const business = workspace?.name ?? "Runa Stock";
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
         <Link href={backHref}>
           <ArrowLeft />
@@ -111,9 +111,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
           >
             <div className="flex min-w-0 flex-col">
               <span className="font-medium text-foreground">{line.productName}</span>
-              <span className="text-xs text-muted-foreground">
-                {CONDITION_LABELS[line.condition]}
-              </span>
+              <ConditionBadge condition={line.condition} className="mt-0.5" />
               {line.serials.length > 0 && (
                 <span className="truncate font-mono text-xs text-muted-foreground">
                   {line.serials.join(", ")}

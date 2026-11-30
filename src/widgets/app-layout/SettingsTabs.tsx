@@ -61,7 +61,7 @@ export function SettingsTabs() {
   return (
     <nav
       aria-label="Ajustes"
-      className="mx-auto flex w-full max-w-3xl gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+      className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1"
     >
       {tabs.map((tab) => {
         const href = `/${slug}${tab.path}`;

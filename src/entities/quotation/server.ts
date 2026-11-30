@@ -24,6 +24,7 @@ import {
   type QuotationLine,
   type QuotationStatus,
 } from "./model/schema";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Punto de entrada **sólo de servidor** de las cotizaciones (FIX-2018). */
 export { quotationInputSchema, quotationPaymentInputSchema } from "./model/schema";
@@ -156,7 +157,7 @@ export async function saveQuotation(
     }
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     let folio = text(existing?.folio) ?? "";
     if (!existing) {
       const sequence = num(counter?.data()?.next) || 1;
@@ -222,7 +223,7 @@ async function transition(
     if (!from.includes(data.status as QuotationStatus)) {
       throw new InventoryError(409, deniedMessage);
     }
-    const now = Date.now();
+    const now = serverNow();
     const next = { ...patch(data, now), updatedAt: now };
     transaction.update(ref, next);
     return { status: next.status };
@@ -297,7 +298,7 @@ export async function addQuotationPayment(
         balanceCents: Math.max(0, balance),
       });
     }
-    const now = Date.now();
+    const now = serverNow();
     const paidCents = num(data.paidCents) + input.amountCents;
     transaction.update(ref, {
       paidCents,

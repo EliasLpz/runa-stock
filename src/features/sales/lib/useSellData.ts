@@ -3,10 +3,15 @@
 import { useCustomers } from "@/entities/customer";
 import { useStock, useUnitsAt } from "@/entities/inventory";
 import { productDisplayName, useProducts } from "@/entities/product";
-import { useLocationPrices, usePricingMap, useProductCostMap } from "@/entities/product-pricing";
+import {
+  locationPriceFor,
+  useLocationPrices,
+  usePricingMap,
+  useProductCostMap,
+} from "@/entities/product-pricing";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
-import { lastReceivedPrices, useTransfers } from "@/entities/transfer";
+import { lastReceivedPrices, receivedPriceFor, useTransfers } from "@/entities/transfer";
 import type { SellableProduct, SellContext } from "../model/cart";
 
 /**
@@ -49,7 +54,7 @@ export function useSellData(enabled: boolean) {
       productsById,
       stock: stock.filter((row) => row.qty > 0 && row.condition !== "in_repair"),
       units: units.filter((unit) => unit.status === "in_stock"),
-      price: (productId) => {
+      price: (productId, condition = "good") => {
         const publicCents = productsById[productId]?.publicPriceCents ?? null;
         if (atMain) {
           const direct = pricing[productId]?.directPriceCents ?? null;
@@ -59,9 +64,15 @@ export function useSellData(enabled: boolean) {
             costCents: costs[productId] ?? null,
           };
         }
-        const branch = branchPrices[productId] ?? null;
+        // Cada condición tiene su precio en el punto; sin el suyo, el de la buena y luego el
+        // público (el vendedor lo ajusta: "avisa y no bloquea").
+        const branch = receivedPriceFor(branchPrices, productId, condition);
         return {
-          suggestedCents: prices[productId] ?? publicCents ?? branch,
+          suggestedCents:
+            locationPriceFor(prices, productId, condition) ??
+            locationPriceFor(prices, productId) ??
+            publicCents ??
+            branch,
           refCents: branch,
           costCents: branch,
         };

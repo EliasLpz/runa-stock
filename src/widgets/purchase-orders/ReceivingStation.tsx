@@ -170,7 +170,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   );
   const scannerRef = useRef<HTMLInputElement>(null);
 
-  if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-3xl" />;
+  if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
@@ -271,7 +271,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const totalPending = order.lines.reduce((sum, candidate) => sum + pendingQty(candidate), 0);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
+    <div className="flex w-full flex-col gap-5 pb-8">
       <div className="flex items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/${slug}/compras/${order.id}`}>

@@ -20,6 +20,7 @@ import {
   type PendingCount,
   type PurchaseOrderLine,
 } from "./model/schema";
+import { serverNow } from "@/shared/lib/server-clock";
 
 /** Punto de entrada **sólo de servidor** (FIX-2018). */
 export { purchaseOrderInputSchema } from "./model/schema";
@@ -189,7 +190,7 @@ export async function createPurchaseOrder(
     const sequence = Number(counter.data()?.next ?? 1);
     const folio = formatFolio(sequence);
     const lines = input.order.lines.map((line) => buildLine(line, products, undefined));
-    const now = Date.now();
+    const now = serverNow();
     const order = {
       folio,
       supplierId: input.order.supplierId,
@@ -256,7 +257,7 @@ export async function updatePurchaseOrder(
       notes: input.order.notes || null,
       photos: input.order.photos,
       lines,
-      updatedAt: Date.now(),
+      updatedAt: serverNow(),
     };
     writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), order);
     return { warnings: orderWarnings(order) };
@@ -436,7 +437,7 @@ async function receivePieces(
     knownCost !== null && costedQty > 0 ? await transaction.get(r.productCost(productId)) : null;
 
   // --- escrituras
-  const now = Date.now();
+  const now = serverNow();
   const unitIds: string[] = [];
   const unitsByCondition: Record<string, string[]> = {};
   const qtyByCondition: Record<string, number> = {};
@@ -641,7 +642,7 @@ export async function setPendingCount(
         ? line.pending.map((entry) => (entry.productId === productId ? { ...entry, qty } : entry))
         : [...line.pending, { productId, qty }]
     ).filter((entry) => entry.qty > 0);
-    const now = Date.now();
+    const now = serverNow();
     writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
       ...order,
       status: order.status === "draft" ? "receiving" : order.status,
@@ -787,7 +788,7 @@ export async function unclassifyPieces(
     }
 
     // --- escrituras
-    const now = Date.now();
+    const now = serverNow();
     for (const unit of units) {
       transaction.delete(r.unit(unit.id));
       transaction.delete(r.unitCost(unit.id));
@@ -1013,7 +1014,7 @@ export async function closeBundle(
 
     const total = Math.max(0, (line.bundleTotalCents ?? 0) - frozenCents);
     const allocation = allocateBundleCost(total, pieces);
-    const now = Date.now();
+    const now = serverNow();
     const costDelta: Record<string, { cents: number; qty: number }> = {};
     const addDelta = (productId: string, cents: number, qty: number) => {
       const entry = (costDelta[productId] ??= { cents: 0, qty: 0 });
@@ -1194,7 +1195,7 @@ export async function closePurchaseOrder(
           .join(", ")}.`,
       );
     }
-    const now = Date.now();
+    const now = serverNow();
     writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
       ...order,
       status: "closed",
@@ -1286,7 +1287,7 @@ export async function createInventoryEntry(
     origin: "entry",
     order: {
       supplierId: null,
-      purchasedAt: Date.now(),
+      purchasedAt: serverNow(),
       totalPaidCents: totalCents,
       notes: input.notes ? `${ENTRY_NOTE}. ${input.notes}` : ENTRY_NOTE,
       photos: [],

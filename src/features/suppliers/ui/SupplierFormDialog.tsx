@@ -7,6 +7,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createSupplier,
+  makeSupplier,
   SUPPLIER_TYPE_LABELS,
   SUPPLIER_TYPES,
   supplierInputSchema,
@@ -15,7 +16,9 @@ import {
   type SupplierInput,
   type SupplierType,
 } from "@/entities/supplier";
+import { DirectoryPersonPicker, type Person } from "@/entities/person";
 import { useCurrentUserId } from "@/entities/session";
+import { useDirectoryAccess } from "@/entities/team";
 import { logger } from "@/shared/lib/logger";
 import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
@@ -59,7 +62,10 @@ export function SupplierFormDialog({
   onCreated,
 }: SupplierFormDialogProps) {
   const uid = useCurrentUserId();
+  const { canUseDirectory } = useDirectoryAccess();
   const [ownOpen, setOwnOpen] = useState(false);
+  // Ficha del Directorio a la que se le suma el papel (sólo en alta, sólo el admin de la principal).
+  const [fromPerson, setFromPerson] = useState<Person | null>(null);
   const open = controlledOpen ?? ownOpen;
   const {
     register,
@@ -73,7 +79,19 @@ export function SupplierFormDialog({
   });
   const addressText = useWatch({ control, name: "address" });
 
-  function initial(): SupplierInput {
+  function initial(person: Person | null = null): SupplierInput {
+    if (person) {
+      return {
+        name: person.name,
+        type: person.supplierType ?? defaultType,
+        contact: person.contactPerson ?? "",
+        phone: person.phone ?? "",
+        email: person.email ?? "",
+        address: person.address ?? "",
+        location: person.location,
+        notes: person.notes ?? "",
+      };
+    }
     return {
       name: supplier?.name ?? defaultName,
       type: supplier?.type ?? defaultType,
@@ -86,8 +104,16 @@ export function SupplierFormDialog({
     };
   }
 
+  function choosePerson(person: Person | null) {
+    setFromPerson(person);
+    reset(initial(person));
+  }
+
   function setOpen(next: boolean) {
-    if (next) reset(initial());
+    if (next) {
+      setFromPerson(null);
+      reset(initial());
+    }
     setOwnOpen(next);
     onOpenChange?.(next);
   }
@@ -97,6 +123,10 @@ export function SupplierFormDialog({
       if (supplier) {
         await updateSupplier(workspaceId, supplier.id, values);
         toast.success("Proveedor actualizado");
+      } else if (fromPerson) {
+        await makeSupplier(workspaceId, fromPerson.id, values);
+        toast.success(`${values.name.trim()} ahora también es proveedor`);
+        onCreated?.(fromPerson.id);
       } else {
         const supplierId = await createSupplier(workspaceId, values, uid);
         toast.success("Proveedor creado");
@@ -130,6 +160,15 @@ export function SupplierFormDialog({
           className="flex flex-col gap-4"
           noValidate
         >
+          {!supplier && (
+            <DirectoryPersonPicker
+              workspaceId={canUseDirectory && open ? workspaceId : null}
+              role="supplier"
+              value={fromPerson}
+              onChange={choosePerson}
+              id="supplier-from-directory"
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="supplier-name">Nombre</Label>
@@ -218,7 +257,7 @@ export function SupplierFormDialog({
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="animate-spin" />}
-              {supplier ? "Guardar" : "Crear proveedor"}
+              {supplier ? "Guardar" : fromPerson ? "Hacerlo proveedor" : "Crear proveedor"}
             </Button>
           </DialogFooter>
         </form>

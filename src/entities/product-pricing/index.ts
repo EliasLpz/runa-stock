@@ -13,7 +13,9 @@ export {
   useProductCostMap,
 } from "./lib/usePricing";
 export {
+  locationPriceFor,
   locationPriceId,
+  locationPriceKey,
   locationPriceSchema,
   MAX_LOCATION_PRICE_CENTS,
   productCostSchema,

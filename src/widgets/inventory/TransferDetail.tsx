@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PAYMENT_MODE_LABELS, useBranches } from "@/entities/branch";
-import { CONDITION_LABELS, useLiveUnits, useStock } from "@/entities/inventory";
+import { useLiveUnits, useStock, ConditionBadge } from "@/entities/inventory";
 import { useProducts, type Product } from "@/entities/product";
 import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceId } from "@/entities/session";
@@ -62,7 +62,7 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
   const [dialog, setDialog] = useState<"edit" | "receive" | "return" | null>(null);
   const [dialogKey, setDialogKey] = useState(0);
 
-  if (isLoading) return <Skeleton className="mx-auto h-80 w-full max-w-3xl" />;
+  if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!transfer) {
     return (
       <p className="mx-auto max-w-md text-center text-sm text-muted-foreground">
@@ -84,7 +84,7 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
         <Link href={backHref}>
           <ArrowLeft />
@@ -171,8 +171,8 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
           >
             <div className="flex min-w-0 flex-col">
               <span className="font-medium text-foreground">{line.productName}</span>
-              <span className="text-xs text-muted-foreground">
-                {CONDITION_LABELS[line.condition]}
+              <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <ConditionBadge condition={line.condition} />
                 {line.returnedQty > 0 && ` · ${line.returnedQty} devuelta(s)`}
                 {line.soldQty > 0 && ` · ${line.soldQty} vendida(s)`}
               </span>

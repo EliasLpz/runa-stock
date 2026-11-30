@@ -54,7 +54,7 @@ export function ProductSheet({ productId }: { productId: string }) {
   const [imageIndex, setImageIndex] = useState(0);
   const product = products.find((candidate) => candidate.id === productId) ?? null;
 
-  if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-4xl" />;
+  if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!product) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
@@ -71,7 +71,7 @@ export function ProductSheet({ productId }: { productId: string }) {
   const cover = product.images[Math.min(imageIndex, product.images.length - 1)];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/${slug}/catalogo`}>
