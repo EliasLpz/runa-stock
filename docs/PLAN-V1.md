@@ -397,7 +397,7 @@ Una sola fuente (`permissions.ts`); la seguridad real en reglas con `memberAcces
 - Storage: `workspaces/{wid}/products/{productId}/*`, `purchaseOrders/{id}/*` (fotos de la caja),
   `branding/*`. Compresión en cliente con canvas; tope por archivo en reglas.
 - Auth: correo + contraseña y Google por popup; reset con el correo nativo de Firebase Auth.
-- App Check: reCAPTCHA v3, monitor → enforce; cada dominio de cliente en la clave.
+- App Check: reCAPTCHA Enterprise (v3 ya no se acepta, 1.0.4), monitor → enforce; cada dominio de cliente en la clave.
 - **Requiere conexión** (D-4): sin persistencia offline de escrituras. Se mantiene la PWA instalable
   y la caché de lectura de Firestore; un aviso claro de "sin conexión" deshabilita los botones de
   venta y recepción.
