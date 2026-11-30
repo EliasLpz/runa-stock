@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Camera, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Camera, Minus, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConditionBadge } from "@/entities/inventory";
@@ -13,8 +13,8 @@ import {
   type ScannerMode,
 } from "@/features/scanner";
 import { formatCents } from "@/shared/lib/format";
-import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
+import { Combobox } from "@/shared/ui/combobox";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 import {
@@ -49,7 +49,6 @@ export function CartEditor({
   atMain: boolean;
 }) {
   const scannerRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState("");
   const [mode, setMode] = useState<ScannerMode>(() =>
     typeof window === "undefined" ? "gun" : readScannerMode(),
   );
@@ -80,12 +79,33 @@ export function CartEditor({
     ...context.stock.map((row) => row.productId),
     ...context.units.map((unit) => unit.productId),
   ]);
-  const results = search.trim()
-    ? Object.values(context.productsById)
-        .filter((product) => product && sellableIds.has(product.id))
-        .filter((product) => matchesSearch(search, [product?.name, ...(product?.barcodes ?? [])]))
-        .slice(0, 6)
-    : [];
+  // Mismo autocompletado que el resto de los selectores (Ajustes 8): antes se escribía y salían
+  // botones debajo, distinto de todo lo demás.
+  const available = new Map<string, number>();
+  for (const row of context.stock) {
+    available.set(row.productId, (available.get(row.productId) ?? 0) + row.qty);
+  }
+  for (const unit of context.units) {
+    available.set(unit.productId, (available.get(unit.productId) ?? 0) + 1);
+  }
+  const productOptions = Object.values(context.productsById).flatMap((product) => {
+    if (!product || !sellableIds.has(product.id)) return [];
+    const suggested = context.price(product.id, "good").suggestedCents;
+    const qty = available.get(product.id) ?? 0;
+    return [
+      {
+        value: product.id,
+        label: product.name,
+        description: [
+          `${qty} ${qty === 1 ? "disponible" : "disponibles"}`,
+          suggested !== null ? formatCents(suggested) : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        keywords: product.barcodes,
+      },
+    ];
+  });
 
   return (
     <div className="flex flex-col gap-3">
@@ -119,40 +139,17 @@ export function CartEditor({
           }}
         />
       )}
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por nombre"
-          className="pl-9"
-          aria-label="Buscar producto"
-        />
-      </div>
-      {results.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {results.map((product) =>
-            product ? (
-              <Button
-                key={product.id}
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  apply(addProduct(lines, context, product.id));
-                  setSearch("");
-                }}
-              >
-                <Plus />
-                {product.name}
-              </Button>
-            ) : null,
-          )}
-        </div>
-      )}
+      <Combobox
+        value={null}
+        onChange={(productId) => productId && apply(addProduct(lines, context, productId))}
+        options={productOptions}
+        icon={<Plus className="text-muted-foreground" />}
+        placeholder="Buscar producto por nombre"
+        searchPlaceholder="Nombre, marca, modelo o código"
+        emptyText="Nada disponible con eso"
+        aria-label="Buscar producto"
+        className="h-9"
+      />
 
       {lines.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

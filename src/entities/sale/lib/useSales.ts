@@ -3,6 +3,7 @@
 import { useSubscription } from "@/shared/hooks/useSubscription";
 import {
   subscribeSale,
+  subscribeSaleCost,
   subscribeSaleCosts,
   subscribeSales,
   subscribeSalesForReport,
@@ -61,6 +62,17 @@ export function useSaleCosts(workspaceId: string | null, sinceMs: number) {
     (onChange, onError) => subscribeSaleCosts(workspaceId ?? "", sinceMs, onChange, onError),
     NO_COSTS,
     "useSaleCosts",
+  );
+  return data;
+}
+
+/** Costo de una venta; `null` si no se puede ver o aún no existe. */
+export function useSaleCost(workspaceId: string | null, saleId: string) {
+  const { data } = useSubscription<SaleCost | null>(
+    workspaceId ? `workspaces/${workspaceId}/saleCosts/${saleId}` : null,
+    (onChange, onError) => subscribeSaleCost(workspaceId ?? "", saleId, onChange, onError),
+    null,
+    "useSaleCost",
   );
   return data;
 }

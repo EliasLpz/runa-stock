@@ -88,6 +88,16 @@ describe("Ajustes 2 · documentos PDF", () => {
     await assertFails(setDoc(doc(asUser(env, "admin"), SETTINGS), settings({ logo: "x" })));
   });
 
+  it("Ajustes 8 · la tasa de IVA incluido va de 0 a 100", async () => {
+    const db = asUser(env, "admin");
+    await assertSucceeds(setDoc(doc(db, SETTINGS), settings({ taxPct: 16 })));
+    await assertSucceeds(setDoc(doc(db, SETTINGS), settings({ taxPct: 0 })));
+    await assertSucceeds(setDoc(doc(db, SETTINGS), settings({ taxPct: 8.5 })));
+    await assertFails(setDoc(doc(db, SETTINGS), settings({ taxPct: 101 })));
+    await assertFails(setDoc(doc(db, SETTINGS), settings({ taxPct: -1 })));
+    await assertFails(setDoc(doc(db, SETTINGS), settings({ taxPct: "16" })));
+  });
+
   it("quien vende, también en un punto, lo lee; alguien de fuera no", async () => {
     await assertSucceeds(getDoc(doc(asUser(env, "punto"), SETTINGS)));
     await assertFails(getDoc(doc(asUser(env, "extrano"), SETTINGS)));

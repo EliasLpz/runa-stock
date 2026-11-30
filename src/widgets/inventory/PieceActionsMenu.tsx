@@ -1,18 +1,15 @@
 "use client";
 
-import { MoreHorizontal, RefreshCcw, Trash2, Wrench } from "lucide-react";
+import { RefreshCcw, Trash2, Wrench } from "lucide-react";
 import type { PieceSelection } from "@/features/inventory";
 import { Button } from "@/shared/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/shared/ui/dropdown-menu";
 import type { PieceAction } from "./actions";
 
-/** Acciones sobre piezas: reclasificar, mandar a reparar (sólo desde la principal) y dar de baja. */
+/**
+ * Acciones sobre piezas: reclasificar, mandar a reparar (sólo desde la principal) y dar de baja.
+ * A la vista y no en un menú de tres puntos (Ajustes 8): "ni había visto que ahí estaba el de
+ * mandar a reparar". Dar de baja pide confirmación en su diálogo.
+ */
 export function PieceActionsMenu({
   selection,
   canRepair,
@@ -23,29 +20,26 @@ export function PieceActionsMenu({
   onAction: (action: PieceAction, selection: PieceSelection) => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" aria-label="Acciones">
-          <MoreHorizontal />
+    <div className="flex items-center justify-end gap-1 max-md:flex-wrap">
+      <Button size="sm" variant="ghost" onClick={() => onAction("reclassify", selection)}>
+        <RefreshCcw />
+        Reclasificar
+      </Button>
+      {canRepair && (
+        <Button size="sm" variant="ghost" onClick={() => onAction("repair", selection)}>
+          <Wrench />
+          Reparar
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onAction("reclassify", selection)}>
-          <RefreshCcw />
-          Reclasificar
-        </DropdownMenuItem>
-        {canRepair && (
-          <DropdownMenuItem onSelect={() => onAction("repair", selection)}>
-            <Wrench />
-            Mandar a reparar
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => onAction("writeOff", selection)}>
-          <Trash2 />
-          Dar de baja
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-destructive hover:text-destructive"
+        onClick={() => onAction("writeOff", selection)}
+      >
+        <Trash2 />
+        Baja
+      </Button>
+    </div>
   );
 }

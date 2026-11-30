@@ -63,7 +63,7 @@ export function EditAccessDialog({
           Editar
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>Acceso de {label}</DialogTitle>
           <DialogDescription>El cambio aplica en cuanto guardas.</DialogDescription>

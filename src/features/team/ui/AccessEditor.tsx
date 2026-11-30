@@ -98,7 +98,7 @@ export function AccessEditor({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-h-0 flex-col gap-2">
       {many && (
         <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-2.5">
           <div className="relative">
@@ -141,7 +141,7 @@ export function AccessEditor({
       <ul
         className={
           many
-            ? "flex max-h-[min(22rem,45svh)] flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1"
+            ? "flex max-h-[22rem] min-h-24 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1"
             : "flex flex-col gap-2"
         }
       >

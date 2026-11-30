@@ -5,12 +5,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CONDITION_LABELS } from "@/entities/inventory";
 import { quotationExpired, type Quotation } from "@/entities/quotation";
-import { MethodSelect, type PaymentMethod } from "@/entities/sale";
 import { useSellData } from "@/features/sales";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
-import { parsePesosInput } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import {
@@ -21,15 +19,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
-import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
-import {
-  addQuotationPayment,
-  approveQuotation,
-  rejectQuotation,
-  reopenQuotation,
-} from "../api/quotations";
+import { approveQuotation, rejectQuotation, reopenQuotation } from "../api/quotations";
 import { approvalShortages } from "../model/editor";
 
 type DialogProps = {
@@ -284,68 +276,6 @@ export function ReopenQuotationDialog({ workspaceId, quotation, open, onClose }:
           <Button onClick={() => void submit()} disabled={busy || isOffline}>
             {busy && <Loader2 className="animate-spin" />}
             Sí, descongelar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Anticipo (emitida) o abono a su venta (aprobada), D-8.4. */
-export function QuotationPaymentDialog({ workspaceId, quotation, open, onClose }: DialogProps) {
-  const { isOffline } = useNetworkStatus();
-  const balance = Math.max(0, quotation.totalCents - quotation.paidCents);
-  const [amount, setAmount] = useState((balance / 100).toFixed(2));
-  const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [busy, setBusy] = useState(false);
-  const cents = parsePesosInput(amount);
-  const valid = cents !== null && !Number.isNaN(cents) && cents >= 1 && cents <= balance;
-  const advance = quotation.status === "sent";
-
-  async function submit() {
-    if (!valid || cents === null) return;
-    setBusy(true);
-    try {
-      await addQuotationPayment(workspaceId, quotation.id, cents, method);
-      toast.success(`${advance ? "Anticipo" : "Abono"} de ${formatCents(cents)} registrado`);
-      onClose();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo registrar el pago");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {advance ? "Anticipo a" : "Abonar a"} {quotation.folio}
-          </DialogTitle>
-          <DialogDescription>
-            Falta <span className="font-mono">{formatCents(balance)}</span>.
-            {advance ? " El anticipo pasa a la venta al aprobar." : " Se abona a su venta."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="quotation-payment-amount">Monto</Label>
-            <Input
-              id="quotation-payment-amount"
-              inputMode="decimal"
-              className="font-mono"
-              aria-invalid={!valid}
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-          </div>
-          <MethodSelect value={method} onChange={setMethod} id="quotation-payment-method" />
-        </div>
-        <DialogFooter>
-          <Button onClick={() => void submit()} disabled={busy || isOffline || !valid}>
-            {busy && <Loader2 className="animate-spin" />}
-            Registrar
           </Button>
         </DialogFooter>
       </DialogContent>

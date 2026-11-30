@@ -1010,7 +1010,7 @@ export async function seedShowcase(options: SeedOptions) {
                 ]
               : []),
           ],
-          discountCents: 0,
+          discountPct: 0,
           discountReason: null,
           validDays: 15,
           terms: conditions

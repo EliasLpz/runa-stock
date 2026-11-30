@@ -21,6 +21,7 @@ export function CustomerPicker({
   onChange,
   allowNone = true,
   id = "sale-customer",
+  hideDiscount = false,
 }: {
   workspaceId: string;
   locationId: string;
@@ -30,6 +31,8 @@ export function CustomerPicker({
   onChange: (customerId: string | null) => void;
   allowNone?: boolean;
   id?: string;
+  /** La cotización lo enseña con su botón "Aplicar descuento" (Ajustes 8): aquí sobra. */
+  hideDiscount?: boolean;
 }) {
   const [creating, setCreating] = useState<string | null>(null);
   const active = customers.filter((customer) => !customer.archivedAt);
@@ -56,7 +59,7 @@ export function CustomerPicker({
         }))}
         create={{ label: "Nuevo cliente", onCreate: setCreating }}
       />
-      {discount && (
+      {discount && !hideDiscount && (
         <p className="text-xs text-primary-text">
           Tiene descuento acordado: <span className="font-mono">{discount}</span>. Aplícalo si
           corresponde.

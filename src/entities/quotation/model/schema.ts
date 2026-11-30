@@ -55,8 +55,19 @@ export const quotationSchema = z.object({
   lines: z.array(quotationLineSchema),
   subtotalCents: z.number().int(),
   discountCents: z.number().int(),
+  /**
+   * Descuento en porcentaje (Ajustes 8, como Runa Forge): de él sale `discountCents` sobre el
+   * subtotal. `null` en las de antes, que se capturaron en pesos.
+   */
+  discountPct: z.number().nullable().default(null),
   discountReason: z.string().nullable(),
   totalCents: z.number().int(),
+  /**
+   * IVA incluido con el que se desglosa (Ajustes 8), congelado al guardar desde Documentos PDF:
+   * cambiar la tasa mañana no reescribe una cotización que el cliente ya tiene. `null` en las de
+   * antes (se desglosan con la tasa vigente).
+   */
+  taxPct: z.number().nullable().default(null),
   validDays: z.number().int(),
   /** Se fija al emitir: emitida + `validDays`. */
   validUntil: z.number().nullable(),
@@ -116,11 +127,12 @@ export const quotationInputSchema = z
     locationId: z.string().min(1).max(128),
     customerId: z.string().min(1).max(128),
     lines: z.array(quotationLineInputSchema).min(1).max(MAX_SALE_LINES),
-    discountCents: z
+    /** Porcentaje sobre el subtotal, hasta dos decimales. */
+    discountPct: z
       .number()
-      .int()
       .min(0)
-      .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
+      .max(100)
+      .refine((value) => Math.round(value * 100) === value * 100, "Hasta dos decimales"),
     discountReason: optionalText(200),
     validDays: z.number().int().min(1).max(365),
     terms: optionalText(2000),
@@ -128,7 +140,7 @@ export const quotationInputSchema = z
     /** Sólo al crearla: el ticket de la tienda que se convierte en cotización. */
     ticketId: z.string().min(1).max(128).optional(),
   })
-  .refine((input) => input.discountCents === 0 || input.discountReason !== null, {
+  .refine((input) => input.discountPct === 0 || input.discountReason !== null, {
     message: "El descuento lleva motivo",
     path: ["discountReason"],
   });
@@ -141,6 +153,32 @@ export const quotationPaymentInputSchema = z.object({
 
 export function formatQuotationFolio(sequence: number): string {
   return `C-${String(sequence).padStart(4, "0")}`;
+}
+
+/** Descuento en centavos de un porcentaje sobre el subtotal (se redondea una sola vez). */
+export function discountFromPct(subtotalCents: number, discountPct: number): number {
+  if (discountPct <= 0 || subtotalCents <= 0) return 0;
+  return Math.min(subtotalCents, Math.round((subtotalCents * discountPct) / 100));
+}
+
+/** "Descuento 10% (Cliente frecuente)": la etiqueta del descuento en pantalla y en el PDF. */
+export function discountLabel(
+  quotation: Pick<Quotation, "discountPct" | "discountReason">,
+): string {
+  const pct =
+    quotation.discountPct !== null && quotation.discountPct > 0
+      ? `Descuento ${Number(quotation.discountPct.toFixed(2))}%`
+      : "Descuento";
+  return quotation.discountReason ? `${pct} (${quotation.discountReason})` : pct;
+}
+
+/** Porcentaje de un descuento que se guardó en pesos (las de antes de Ajustes 8). */
+export function legacyDiscountPct(
+  quotation: Pick<Quotation, "discountPct" | "discountCents" | "subtotalCents">,
+): number {
+  if (quotation.discountPct !== null) return quotation.discountPct;
+  if (quotation.discountCents <= 0 || quotation.subtotalCents <= 0) return 0;
+  return Math.round((quotation.discountCents / quotation.subtotalCents) * 10_000) / 100;
 }
 
 /** Subtotal, total (con descuento) de unas líneas. El descuento no deja el total negativo. */

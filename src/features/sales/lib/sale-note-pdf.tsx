@@ -1,5 +1,5 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
+import { includedTaxCents, loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
 import {
   FOOTER_SPACE,
   PdfFooter,
@@ -100,6 +100,12 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
             </Text>
           ) : null}
           <Text style={styles.total}>Total {formatCents(sale.totalCents)}</Text>
+          {includedTaxCents(sale.totalCents, brand.taxPct) > 0 ? (
+            <Text style={styles.muted}>
+              Incluye IVA ({Number(brand.taxPct.toFixed(2))}%){" "}
+              {formatCents(includedTaxCents(sale.totalCents, brand.taxPct))}
+            </Text>
+          ) : null}
           {sale.payments.map((payment, index) => (
             <Text key={index} style={styles.muted}>
               Pagó {formatCents(payment.amountCents)} · {PAYMENT_METHOD_LABELS[payment.method]}
@@ -114,13 +120,8 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
   );
 }
 
-export async function downloadSaleNote(sale: Sale, workspaceId: string): Promise<void> {
+/** La nota como `Blob` (vista previa, Ajustes 8). */
+export async function saleNoteBlob(sale: Sale, workspaceId: string): Promise<Blob> {
   const brand = await loadPdfBrand(workspaceId);
-  const blob = await pdf(<SaleNoteDocument sale={sale} brand={brand} />).toBlob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `nota-${sale.folio}.pdf`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return pdf(<SaleNoteDocument sale={sale} brand={brand} />).toBlob();
 }

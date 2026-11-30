@@ -1,7 +1,7 @@
 "use client";
 
 import { useSubscription } from "@/shared/hooks/useSubscription";
-import { subscribeCustomers } from "../api/customers";
+import { subscribeCustomerLink, subscribeCustomers } from "../api/customers";
 import type { Customer } from "../model/schema";
 
 const EMPTY: Customer[] = [];
@@ -24,4 +24,27 @@ export function useCustomers(
     "useCustomers",
   );
   return { customers: data, isLoading, error };
+}
+
+/**
+ * Un cliente en su ubicación. Quien no puede leer los clientes de ahí (un rol de consulta) recibe
+ * `null` y la tarjeta se arma con lo que la venta congeló.
+ */
+export function useCustomerLink(
+  workspaceId: string | null,
+  locationId: string,
+  personId: string | null,
+) {
+  const key =
+    workspaceId && personId
+      ? `workspaces/${workspaceId}/customerLinks/${locationId}__${personId}`
+      : null;
+  const { data, isLoading } = useSubscription<Customer | null>(
+    key,
+    (onChange, onError) =>
+      subscribeCustomerLink(workspaceId ?? "", locationId, personId ?? "", onChange, onError),
+    null,
+    "useCustomerLink",
+  );
+  return { customer: data, isLoading };
 }

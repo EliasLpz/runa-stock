@@ -2,7 +2,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { auth, firestore } from "@/shared/api/firebase";
 import { parseTheme } from "@/entities/workspace/model/theme";
 import { getPdfSettings } from "../api/pdf-settings";
-import { pdfContactLine } from "../model/schema";
+import { DEFAULT_TAX_PCT, pdfContactLine } from "../model/schema";
 
 /** Lo que cada PDF pinta de la bodega. `logo` ya viene como data URL (o `null`). */
 export type PdfBrand = {
@@ -15,6 +15,8 @@ export type PdfBrand = {
   logo: string | null;
   /** Color de Marca para el título y las líneas; `null` = negro de siempre. */
   accentHex: string | null;
+  /** IVA incluido con que se desglosa lo que no trae su propia tasa congelada (Ajustes 8). */
+  taxPct: number;
 };
 
 function readAsDataUrl(blob: Blob): Promise<string | null> {
@@ -91,5 +93,6 @@ export async function loadPdfBrand(workspaceId: string): Promise<PdfBrand> {
     footer: settings?.footer ?? null,
     logo,
     accentHex: theme.primary,
+    taxPct: settings?.taxPct ?? DEFAULT_TAX_PCT,
   };
 }

@@ -116,3 +116,20 @@ export function subscribeSaleCosts(
     onError,
   );
 }
+
+/** El costo de una venta (sólo el admin de la principal lo puede leer). */
+export function subscribeSaleCost(
+  workspaceId: string,
+  saleId: string,
+  onChange: (cost: SaleCost | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    doc(firestore, "workspaces", workspaceId, "saleCosts", saleId),
+    (snapshot) => {
+      const parsed = saleCostSchema.safeParse({ ...snapshot.data(), id: snapshot.id });
+      onChange(snapshot.exists() && parsed.success ? parsed.data : null);
+    },
+    onError,
+  );
+}

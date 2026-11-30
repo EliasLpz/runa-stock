@@ -47,6 +47,7 @@ export async function savePdfSettings(workspaceId: string, input: PdfSettingsInp
     footer: toNullableText(input.footer),
     validDays: Number(input.validDays),
     showLogo: input.showLogo,
+    taxPct: Number(input.taxPct),
     watermarkEnabled: input.watermarkEnabled,
     watermarkText: toNullableText(input.watermarkText),
     updatedAt: Date.now(),

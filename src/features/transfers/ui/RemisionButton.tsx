@@ -1,36 +1,28 @@
 "use client";
 
-import { FileDown, Loader2 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { FileText } from "lucide-react";
 import type { Transfer } from "@/entities/transfer";
 import { useCurrentWorkspaceId } from "@/entities/session";
-import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
+import { PdfPreviewDialog } from "@/shared/ui/pdf-preview-dialog";
 
-/** Descarga la remisión en PDF (react-pdf se carga sólo al pedirla). */
+/** Remisión en PDF con vista previa (Ajustes 8); react-pdf se carga sólo al abrirla. */
 export function RemisionButton({ transfer, from }: { transfer: Transfer; from: string }) {
   const workspaceId = useCurrentWorkspaceId();
-  const [busy, setBusy] = useState(false);
   return (
-    <Button
-      variant="outline"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          const { downloadRemision } = await import("../lib/remision-pdf");
-          await downloadRemision(transfer, from, workspaceId);
-        } catch (error) {
-          logger.actionError("RemisionButton.download", error);
-          toast.error("No se pudo generar la remisión");
-        } finally {
-          setBusy(false);
-        }
+    <PdfPreviewDialog
+      title={`Remisión ${transfer.folio}`}
+      fileName={`${transfer.folio}.pdf`}
+      build={async () => {
+        const { remisionBlob } = await import("../lib/remision-pdf");
+        return remisionBlob(transfer, from, workspaceId);
       }}
-    >
-      {busy ? <Loader2 className="animate-spin" /> : <FileDown />}
-      Remisión PDF
-    </Button>
+      trigger={
+        <Button variant="outline">
+          <FileText />
+          Remisión PDF
+        </Button>
+      }
+    />
   );
 }

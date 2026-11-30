@@ -1,4 +1,4 @@
-import { doc, getDocs, query, where, writeBatch } from "firebase/firestore";
+import { doc, getDocs, onSnapshot, query, where, writeBatch } from "firebase/firestore";
 import { basePersonDoc, discountDoc, peopleApi, type Person } from "@/entities/person";
 import { authedFetch } from "@/shared/api/authed-fetch";
 import { firestore } from "@/shared/api/firebase";
@@ -199,4 +199,20 @@ export async function syncCustomerLinks(
     writes += 1;
   }
   if (writes > 0) await batch.commit();
+}
+
+/** Un cliente en su ubicación (el detalle de una venta o una cotización, Ajustes 8). */
+export function subscribeCustomerLink(
+  workspaceId: string,
+  locationId: string,
+  personId: string,
+  onChange: (customer: Customer | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  const id = customerLinkId(locationId, personId);
+  return onSnapshot(
+    doc(firestore, "workspaces", workspaceId, CUSTOMER_LINKS_COLLECTION, id),
+    (snapshot) => onChange(snapshot.exists() ? parseCustomerLink(id, snapshot.data()) : null),
+    onError,
+  );
 }

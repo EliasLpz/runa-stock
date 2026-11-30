@@ -69,7 +69,9 @@ export function InviteMemberDialog({
           Invitar
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      {/* El diálogo no hace scroll (Ajustes 8): sólo la lista de ubicaciones, que se encoge para que
+          el botón quede siempre a la vista sin espacio de sobra debajo. */}
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>Invitar a alguien</DialogTitle>
           <DialogDescription>
@@ -77,7 +79,7 @@ export function InviteMemberDialog({
             elijas. La invitación vence en {INVITE_EXPIRY_DAYS} días.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="invite-email">Correo</Label>
             <Input
@@ -89,7 +91,7 @@ export function InviteMemberDialog({
               placeholder="persona@correo.com"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-h-0 flex-col gap-1.5">
             <Label>Dónde trabaja y con qué rol</Label>
             <AccessEditor locations={locations} value={access} onChange={setAccess} />
           </div>

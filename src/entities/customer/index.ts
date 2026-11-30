@@ -2,12 +2,14 @@ export {
   customerLinksApi,
   registerCustomer,
   setCustomerArchived,
+  subscribeCustomerLink,
   subscribeCustomers,
   syncCustomerLinks,
   updateCustomer,
 } from "./api/customers";
 export type { RegisterCustomerResult } from "./api/customers";
-export { useCustomers } from "./lib/useCustomers";
+export { useCustomerLink, useCustomers } from "./lib/useCustomers";
+export { CustomerContactCard } from "./ui/CustomerContactCard";
 export {
   CUSTOMER_LINKS_COLLECTION,
   customerDiscountLabel,

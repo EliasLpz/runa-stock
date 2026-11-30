@@ -537,6 +537,28 @@ Directorio y contactos:
       lo quita de las tiendas de los puntos. Lo que estaba apagado en el catálogo sigue oculto en la
       tienda de la principal hasta que lo prendas.
 
+### Ajustes 3 · octava tanda
+
+- [ ] Menú: "Contactos" (Directorio, Clientes, Proveedores) y "Organización" (Puntos, Equipo).
+- [ ] Equipo → Invitar con muchos puntos: el diálogo no hace scroll; sólo la lista de ubicaciones, y
+      el botón "Invitar" queda a la vista sin espacio de sobra debajo. Igual al editar el acceso.
+- [ ] Equipo: buscador (nombre, correo, punto o rol) y páginas de 10 en miembros e invitaciones.
+- [ ] Documentos PDF → "IVA incluido en tus precios (%)" (16 de inicio, 0 = no se desglosa).
+- [ ] Cotización nueva: productos con el mismo autocompletado que clientes; descuento en %; con un
+      cliente que tiene descuento sale "10% acordado con este cliente" y "Aplicar descuento" llena
+      porcentaje y motivo. El resumen de la derecha da subtotal, descuento, total, IVA incluido,
+      costo y ganancia (sólo quien ve costos).
+- [ ] Un borrador de antes, con descuento en pesos, se abre con el porcentaje equivalente.
+- [ ] Detalle de cotización y de venta: tarjeta del cliente con "Contactar por WhatsApp",
+      liquidación (total, pagado, saldo, tabla de pagos) y "Registrar un pago" con "Liquidar $X".
+      En una emitida se llama "Registrar anticipo".
+- [ ] PDF de cotización, nota y remisión: abre la vista previa; desde ahí Compartir (teléfono),
+      Abrir o Descargar. La cotización y la nota dicen "Incluye IVA (16%)".
+- [ ] Ventas y Cotizaciones: columna de acciones (Ver/Cobrar, PDF, WhatsApp) sin entrar al detalle.
+- [ ] Venta: el buscador de productos es el autocompletado, con piezas disponibles y precio.
+- [ ] Inventario: Reclasificar, Reparar y Baja como botones en la fila (ya no en los tres puntos).
+- [ ] Desplegar `firestore.rules` (tasa de IVA en Documentos PDF).
+
 ## Ajustes 5
 
 - [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y

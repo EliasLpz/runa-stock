@@ -83,6 +83,7 @@ export function PdfSettingsForm({
       footer: settings.footer ?? "",
       validDays: String(settings.validDays),
       showLogo: settings.showLogo,
+      taxPct: String(settings.taxPct),
       watermarkEnabled: settings.watermarkEnabled,
       watermarkText: settings.watermarkText ?? "",
     },
@@ -174,6 +175,20 @@ export function PdfSettingsForm({
             className="font-mono sm:max-w-40"
             aria-invalid={Boolean(errors.validDays)}
             {...register("validDays")}
+          />
+        </Field>
+        <Field
+          id="pdf-tax-pct"
+          label="IVA incluido en tus precios (%)"
+          error={errors.taxPct?.message}
+          hint="No se suma: la cotización dice cuánto de su total es IVA. 0 si no lo desglosas."
+        >
+          <Input
+            id="pdf-tax-pct"
+            inputMode="decimal"
+            className="font-mono sm:max-w-40"
+            aria-invalid={Boolean(errors.taxPct)}
+            {...register("taxPct")}
           />
         </Field>
         <Field id="pdf-footer" label="Pie de página" error={errors.footer?.message}>

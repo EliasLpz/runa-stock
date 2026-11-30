@@ -15,8 +15,10 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import type { PaymentMethod, SaleLineInput, SalePayment } from "@/entities/sale/model/schema";
 import { addSalePayment, createSale } from "@/entities/sale/server";
 import { linkTicket, readLinkableTicket, ticketRef } from "@/entities/ticket/server";
+import { parsePdfSettings, PDF_SETTINGS_DOC_ID } from "@/entities/pdf-settings/model/schema";
 import {
   DAY_MS,
+  discountFromPct,
   duplicateProductLine,
   formatQuotationFolio,
   quotationTotals,
@@ -37,6 +39,7 @@ function quotationRefs(db: Firestore, workspaceId: string) {
     // El cliente es el vínculo de la ubicación (séptima tanda): un punto sólo vende a los suyos.
     customer: (locationId: string, id: string) =>
       root.collection("customerLinks").doc(`${locationId}__${id}`),
+    pdfSettings: () => root.collection("pdfSettings").doc(PDF_SETTINGS_DOC_ID),
   };
 }
 
@@ -106,6 +109,7 @@ export async function saveQuotation(
       throw new InventoryError(400, "La cotización es de otra ubicación");
     }
     const counter = existing ? null : await transaction.get(q.counter());
+    const pdfSettings = parsePdfSettings((await transaction.get(q.pdfSettings())).data());
     let locationName = "Bodega principal";
     if (quotation.locationId !== MAIN_LOCATION_ID) {
       const branch = (await transaction.get(r.branch(quotation.locationId))).data();
@@ -154,10 +158,8 @@ export async function saveQuotation(
         unitPriceCents: line.unitPriceCents,
       };
     });
-    const totals = quotationTotals(lines, quotation.discountCents);
-    if (totals.discountCents !== quotation.discountCents) {
-      throw new InventoryError(400, "El descuento no puede pasar del subtotal");
-    }
+    const subtotalCents = lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+    const totals = quotationTotals(lines, discountFromPct(subtotalCents, quotation.discountPct));
 
     // --- escrituras
     const now = serverNow();
@@ -175,7 +177,9 @@ export async function saveQuotation(
       customerPhone: text(customer.phone),
       lines,
       ...totals,
+      discountPct: totals.discountCents > 0 ? quotation.discountPct : 0,
       discountReason: totals.discountCents > 0 ? quotation.discountReason : null,
+      taxPct: pdfSettings.taxPct,
       validDays: quotation.validDays,
       terms: quotation.terms,
       notes: quotation.notes,

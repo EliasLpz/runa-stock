@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Receipt } from "lucide-react";
+import { Eye, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
@@ -12,6 +12,8 @@ import {
   useSales,
 } from "@/entities/sale";
 import { useSaleAccess } from "@/entities/team";
+import { useWorkspace } from "@/entities/workspace";
+import { SaleNoteActions } from "@/features/sales";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
@@ -19,7 +21,15 @@ import { Button } from "@/shared/ui/button";
 import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import {
+  Table,
+  TableActionsCell,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shared/ui/table";
 import { Paginated } from "@/shared/ui/pagination-bar";
 
 const ALL = FILTER_ALL;
@@ -54,6 +64,8 @@ export function SalesPanel() {
   const slug = useCurrentWorkspaceSlug();
   const access = useSaleAccess();
   const now = useNow();
+  const { workspace } = useWorkspace(workspaceId);
+  const business = workspace?.name ?? "Runa Stock";
   const [range, setRange] = useState("1");
   const [seller, setSeller] = useState(ALL);
   const since = sinceOf(now, Number(range));
@@ -150,6 +162,7 @@ export function SalesPanel() {
                   <TableHead>Vendió</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -189,6 +202,17 @@ export function SalesPanel() {
                       <TableCell label="Total" className="text-right font-mono">
                         {formatCents(sale.totalCents)}
                       </TableCell>
+                      {/* Acciones a la vista (Ajustes 8): antes sólo se llegaba entrando al
+                          detalle. Cobrar y cancelar siguen en el detalle, con su liquidación. */}
+                      <TableActionsCell>
+                        <Button asChild size="sm" variant="ghost">
+                          <Link href={`/${slug}/ventas/${sale.id}`}>
+                            <Eye />
+                            {balance > 0 && sale.status === "completed" ? "Cobrar" : "Ver"}
+                          </Link>
+                        </Button>
+                        <SaleNoteActions sale={sale} business={business} compact />
+                      </TableActionsCell>
                     </TableRow>
                   );
                 })}

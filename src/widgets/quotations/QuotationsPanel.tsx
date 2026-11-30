@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Plus } from "lucide-react";
+import { Eye, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -15,13 +15,23 @@ import {
 } from "@/entities/quotation";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
+import { useWorkspace } from "@/entities/workspace";
+import { QuotationDocActions } from "@/features/quotations";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import {
+  Table,
+  TableActionsCell,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shared/ui/table";
 import { Paginated } from "@/shared/ui/pagination-bar";
 
 const ALL = "__all__";
@@ -54,6 +64,8 @@ export function QuotationsPanel() {
   const slug = useCurrentWorkspaceSlug();
   const access = useSaleAccess();
   const now = useNow();
+  const { workspace } = useWorkspace(workspaceId);
+  const business = workspace?.name ?? "Runa Stock";
   const [status, setStatus] = useState<QuotationStatus | typeof ALL>(ALL);
   const { quotations, isLoading, error } = useQuotations(
     access.canSell ? workspaceId : null,
@@ -142,6 +154,7 @@ export function QuotationsPanel() {
                   <TableHead>Estado</TableHead>
                   <TableHead>Cobro</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -170,6 +183,15 @@ export function QuotationsPanel() {
                     <TableCell label="Total" className="text-right font-mono">
                       {formatCents(quotation.totalCents)}
                     </TableCell>
+                    <TableActionsCell>
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href={`/${slug}/cotizaciones/${quotation.id}`}>
+                          <Eye />
+                          Ver
+                        </Link>
+                      </Button>
+                      <QuotationDocActions quotation={quotation} business={business} compact />
+                    </TableActionsCell>
                   </TableRow>
                 ))}
               </TableBody>

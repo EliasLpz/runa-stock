@@ -109,7 +109,7 @@ const stockQty = (id: string) => Number(firestore.raw(`${W}/stock/${id}`)?.qty ?
 const quotation = (id: string) => firestore.raw(`${W}/quotations/${id}`) ?? {};
 const sale = (id: string) => firestore.raw(`${W}/sales/${id}`) ?? {};
 
-/** 7 cables a $150 y una laptop a $9,000, con descuento de $50 y un concepto libre. */
+/** 7 cables a $150 y una laptop a $9,000, con 5% de descuento y un concepto libre. */
 function draft(extra: Record<string, unknown> = {}) {
   return {
     locationId: "main",
@@ -119,7 +119,7 @@ function draft(extra: Record<string, unknown> = {}) {
       { kind: "product", productId: "laptop", condition: "good", qty: 1, unitPriceCents: 900000 },
       { kind: "free", description: "Instalación", qty: 1, unitPriceCents: 20000 },
     ],
-    discountCents: 5000,
+    discountPct: 5,
     discountReason: "Cliente frecuente",
     validDays: 15,
     terms: null,
@@ -190,11 +190,16 @@ describe("borrador y emisión", () => {
     const saved = quotation(body.quotationId);
     expect(saved.status).toBe("draft");
     expect(saved.subtotalCents).toBe(7 * 15000 + 900000 + 20000);
-    expect(saved.totalCents).toBe(7 * 15000 + 900000 + 20000 - 5000);
+    // 5% de $10,250 = $512.50 (Ajustes 8: el descuento se captura en porcentaje).
+    expect(saved.discountCents).toBe(51250);
+    expect(saved.discountPct).toBe(5);
+    expect(saved.totalCents).toBe(7 * 15000 + 900000 + 20000 - 51250);
+    // Sin tasa en Documentos PDF, se congela el 16% de inicio.
+    expect(saved.taxPct).toBe(16);
     expect(saved.customerName).toBe("Oficina Norte");
 
     const edited = await action(saveQuotation, "", "vendedor", body.quotationId, {
-      quotation: draft({ discountCents: 0, discountReason: null }),
+      quotation: draft({ discountPct: 0, discountReason: null }),
     });
     expect(edited.status).toBe(200);
     expect(quotation(body.quotationId).discountCents).toBe(0);
@@ -257,7 +262,7 @@ describe("aprobar", () => {
     expect(created.totalCents).toBe(quotation(id).totalCents);
     expect(created.paidCents).toBe(100000);
     expect((created.extraLines as unknown[]).length).toBe(1);
-    expect(created.discountCents).toBe(5000);
+    expect(created.discountCents).toBe(51250);
     expect(firestore.raw(`${W}/saleCosts/${result.saleId}`)?.pending).toBe(true);
     expect(quotation(id).status).toBe("approved");
     expect(quotation(id).saleId).toBe(result.saleId);

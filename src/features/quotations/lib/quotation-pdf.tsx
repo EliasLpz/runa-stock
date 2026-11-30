@@ -1,5 +1,5 @@
 import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
+import { includedTaxCents, loadPdfBrand, type PdfBrand } from "@/entities/pdf-settings";
 import {
   FOOTER_SPACE,
   PdfFooter,
@@ -8,6 +8,7 @@ import {
 } from "@/entities/pdf-settings/ui/pdf-blocks";
 import { CONDITION_LABELS, type Condition } from "@/entities/inventory/model/schema";
 import {
+  discountLabel,
   QUOTABLE_CONDITIONS,
   QUOTATION_STATUS_LABELS,
   type Quotation,
@@ -105,6 +106,9 @@ export function quotationGroups(lines: QuotationLine[]) {
 
 function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: PdfBrand }) {
   const draft = quotation.status === "draft";
+  // IVA incluido, sólo desglosado (Ajustes 8): la tasa congelada, o la vigente en las de antes.
+  const taxPct = quotation.taxPct ?? brand.taxPct;
+  const tax = includedTaxCents(quotation.totalCents, taxPct);
   return (
     <Document title={`Cotización ${quotation.folio}`}>
       <Page size="LETTER" style={styles.page}>
@@ -138,11 +142,15 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
           <Text>Subtotal {formatCents(quotation.subtotalCents)}</Text>
           {quotation.discountCents > 0 ? (
             <Text>
-              Descuento{quotation.discountReason ? ` (${quotation.discountReason})` : ""} −
-              {formatCents(quotation.discountCents)}
+              {discountLabel(quotation)} −{formatCents(quotation.discountCents)}
             </Text>
           ) : null}
           <Text style={styles.total}>Total {formatCents(quotation.totalCents)}</Text>
+          {tax > 0 ? (
+            <Text style={styles.muted}>
+              Incluye IVA ({Number(taxPct.toFixed(2))}%) {formatCents(tax)}
+            </Text>
+          ) : null}
           {quotation.payments.map((payment, index) => (
             <Text key={index} style={styles.muted}>
               Anticipo {formatCents(payment.amountCents)} · {PAYMENT_METHOD_LABELS[payment.method]}
@@ -225,8 +233,10 @@ export function sampleQuotation(input: {
     lines,
     subtotalCents,
     discountCents: 0,
+    discountPct: 0,
     discountReason: null,
     totalCents: subtotalCents,
+    taxPct: null,
     validDays: input.validDays,
     validUntil: now + input.validDays * 24 * 60 * 60 * 1000,
     terms: input.terms || null,
@@ -247,18 +257,4 @@ export function sampleQuotation(input: {
     rejectedByName: null,
     rejectReason: null,
   };
-}
-
-export async function downloadQuotationPdf(
-  quotation: Quotation,
-  workspaceId: string,
-): Promise<void> {
-  const brand = await loadPdfBrand(workspaceId);
-  const blob = await pdf(<QuotationDocument quotation={quotation} brand={brand} />).toBlob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `cotizacion-${quotation.folio}.pdf`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

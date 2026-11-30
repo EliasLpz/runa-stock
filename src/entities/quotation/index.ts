@@ -8,8 +8,11 @@ export { useQuotation, useQuotations } from "./lib/useQuotations";
 export {
   DEFAULT_VALID_DAYS,
   DAY_MS,
+  discountFromPct,
+  discountLabel,
   duplicateProductLine,
   formatQuotationFolio,
+  legacyDiscountPct,
   QUOTABLE_CONDITIONS,
   QUOTATION_STATUS_LABELS,
   QUOTATION_STATUSES,

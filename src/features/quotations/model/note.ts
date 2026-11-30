@@ -1,5 +1,5 @@
 import { CONDITION_LABELS } from "@/entities/inventory/model/schema";
-import type { Quotation } from "@/entities/quotation/model/schema";
+import { discountLabel, type Quotation } from "@/entities/quotation/model/schema";
 import { whatsAppNumber } from "@/entities/sale/model/schema";
 import { formatCents } from "@/shared/lib/format";
 
@@ -15,7 +15,9 @@ export function quotationText(quotation: Quotation, business: string): string {
       (line) =>
         `${line.qty} × ${line.description}${line.condition ? ` (${CONDITION_LABELS[line.condition].toLowerCase()})` : ""} · ${formatCents(line.qty * line.unitPriceCents)}`,
     ),
-    quotation.discountCents > 0 ? `Descuento −${formatCents(quotation.discountCents)}` : null,
+    quotation.discountCents > 0
+      ? `${discountLabel(quotation)} −${formatCents(quotation.discountCents)}`
+      : null,
     `Total ${formatCents(quotation.totalCents)}`,
     quotation.validUntil ? `Vigente hasta el ${day(quotation.validUntil)}` : null,
   ]

@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, MessageCircle } from "lucide-react";
+import { useState } from "react";
 import {
   cancelInvite,
   ConfirmRemoveButton,
@@ -19,8 +20,12 @@ import {
 } from "@/entities/location";
 import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
 import { useWorkspace } from "@/entities/workspace";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { SearchInput } from "@/shared/ui/search-input";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
@@ -65,6 +70,21 @@ export function TeamPanel() {
       "Punto"
     );
   };
+  // Buscar y paginar (Ajustes 8): con muchos puntos, el equipo pasa de una pantalla.
+  const [search, setSearch] = useState("");
+  const accessText = (access: LocationAccess) =>
+    Object.entries(access).flatMap(([locationId, role]) => [
+      nameOf(locationId),
+      LOCATION_ROLE_LABELS[role],
+    ]);
+  const members = (data?.members ?? []).filter((member) =>
+    matchesSearch(search, [member.displayName, member.email, ...accessText(member.access)]),
+  );
+  const invites = (data?.invites ?? []).filter((invite) =>
+    matchesSearch(search, [invite.email, ...accessText(invite.access)]),
+  );
+  const memberPages = usePagination(members, undefined, search);
+  const invitePages = usePagination(invites, undefined, search);
   const editable: EditableLocation[] = (data?.adminLocations ?? []).map((locationId) => ({
     locationId,
     name: nameOf(locationId),
@@ -89,6 +109,15 @@ export function TeamPanel() {
         )}
       </div>
 
+      {data && data.members.length + data.invites.length > 0 && (
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Nombre, correo, punto o rol"
+          label="Buscar en el equipo"
+        />
+      )}
+
       {isLoading && <Skeleton className="h-40 w-full" />}
       {error && <p className="text-sm text-destructive">{error.message}</p>}
 
@@ -96,15 +125,17 @@ export function TeamPanel() {
         <>
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-medium text-muted-foreground">
-              Miembros <span className="font-mono">{data.members.length}</span>
+              Miembros <span className="font-mono">{members.length}</span>
             </h2>
-            {data.members.length === 0 ? (
+            {members.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                Aún no hay nadie más. Invita a quien te ayuda a vender o a recibir.
+                {data.members.length === 0
+                  ? "Aún no hay nadie más. Invita a quien te ayuda a vender o a recibir."
+                  : "Nadie con esa búsqueda."}
               </p>
             ) : (
               <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-                {data.members.map((member) => (
+                {memberPages.pageItems.map((member) => (
                   <li
                     key={member.uid}
                     className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -143,15 +174,22 @@ export function TeamPanel() {
                 ))}
               </ul>
             )}
+            <PaginationBar
+              page={memberPages.page}
+              pageCount={memberPages.pageCount}
+              pageSize={memberPages.pageSize}
+              total={memberPages.total}
+              onPageChange={memberPages.setPage}
+            />
           </section>
 
-          {data.invites.length > 0 && (
+          {invites.length > 0 && (
             <section className="flex flex-col gap-3">
               <h2 className="text-sm font-medium text-muted-foreground">
-                Invitaciones pendientes <span className="font-mono">{data.invites.length}</span>
+                Invitaciones pendientes <span className="font-mono">{invites.length}</span>
               </h2>
               <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-                {data.invites.map((invite) => {
+                {invitePages.pageItems.map((invite) => {
                   const { expired } = invite;
                   return (
                     <li
@@ -193,6 +231,13 @@ export function TeamPanel() {
                   );
                 })}
               </ul>
+              <PaginationBar
+                page={invitePages.page}
+                pageCount={invitePages.pageCount}
+                pageSize={invitePages.pageSize}
+                total={invitePages.total}
+                onPageChange={invitePages.setPage}
+              />
             </section>
           )}
         </>

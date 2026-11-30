@@ -7,7 +7,8 @@ export {
   subscribeSalesForReport,
 } from "./api/sales";
 export { MethodSelect } from "./ui/MethodSelect";
-export { useReportSales, useSale, useSaleCosts, useSales } from "./lib/useSales";
+export { SettlementCard } from "./ui/SettlementCard";
+export { useReportSales, useSale, useSaleCost, useSaleCosts, useSales } from "./lib/useSales";
 export {
   changeCents,
   formatSaleFolio,

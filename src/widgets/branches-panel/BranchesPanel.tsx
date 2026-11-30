@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Phone, Plus, Search, Store, User } from "lucide-react";
+import { Pencil, Phone, Plus, Store, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BranchFormDialog, BranchStatusActions } from "@/features/branches";
 import {
@@ -18,9 +18,9 @@ import { matchesSearch } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { SearchInput } from "@/shared/ui/search-input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
 
@@ -169,22 +169,15 @@ export function BranchesPanel() {
 
       {branches.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative sm:max-w-xs sm:flex-1">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                pagination.setPage(0);
-              }}
-              placeholder="Nombre, encargado o teléfono"
-              aria-label="Buscar punto"
-              className="pl-8"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              pagination.setPage(0);
+            }}
+            placeholder="Nombre, encargado o teléfono"
+            label="Buscar punto"
+          />
           {(archivedCount > 0 || showArchived) && (
             <div className="flex items-center gap-2">
               <Switch

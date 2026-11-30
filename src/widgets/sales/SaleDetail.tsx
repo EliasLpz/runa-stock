@@ -1,23 +1,29 @@
 "use client";
 
-import { ArrowLeft, Ban, HandCoins } from "lucide-react";
+import { ArrowLeft, Ban } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { CustomerContactCard, useCustomerLink } from "@/entities/customer";
 import { ConditionBadge } from "@/entities/inventory";
+import { usePdfSettings } from "@/entities/pdf-settings";
 import {
-  PAYMENT_METHOD_LABELS,
   saleBalanceCents,
   SALE_ORIGIN_LABELS,
   SALE_STATUS_LABELS,
+  SettlementCard,
   useSale,
+  useSaleCost,
+  type Sale,
 } from "@/entities/sale";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
-import { AddPaymentDialog, CancelSaleDialog, SaleNoteActions } from "@/features/sales";
+import { priceSummary } from "@/features/quotations";
+import { addSalePayment, CancelSaleDialog, SaleNoteActions } from "@/features/sales";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { MoneySummary } from "@/shared/ui/money-summary";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 function dateTime(ms: number | null) {
@@ -26,13 +32,44 @@ function dateTime(ms: number | null) {
     : "—";
 }
 
-/** Una venta: líneas, pagos, saldo, nota y lo que se puede hacer según el rol. */
+/**
+ * Lo que costó una venta de un punto: lo que pagó a la bodega por cada pieza (D-7.5). `complete`
+ * es falso si alguna pieza se vendió sin asignación detrás (stock en negativo).
+ */
+function branchCost(sale: Sale): { cents: number; complete: boolean } | null {
+  let cents = 0;
+  let complete = true;
+  for (const line of sale.lines) {
+    const consumed = line.consumption.reduce((sum, row) => sum + row.qty, 0);
+    cents += line.consumption.reduce((sum, row) => sum + row.qty * row.branchPriceCents, 0);
+    if (consumed < line.qty) complete = false;
+  }
+  return sale.lines.length === 0 ? null : { cents, complete };
+}
+
+/**
+ * Una venta (Ajustes 8, homologada con el detalle de la cotización de Runa Forge): cliente con su
+ * WhatsApp, artículos, liquidación con sus pagos y el resumen a la vista.
+ */
 export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: string }) {
   const workspaceId = useCurrentWorkspaceId();
   const access = useSaleAccess();
   const { sale, isLoading } = useSale(workspaceId, saleId);
   const { workspace } = useWorkspace(workspaceId);
-  const [dialog, setDialog] = useState<"cancel" | "pay" | null>(null);
+  const { settings } = usePdfSettings(workspaceId);
+  const ownLocation = sale !== null && access.locationId === sale.locationId;
+  // El cliente vivo lo leen admin y ventas de su ubicación, y el admin de la principal.
+  const canReadCustomer = ownLocation ? access.canSell : access.canSeeCost;
+  const { customer } = useCustomerLink(
+    sale && canReadCustomer ? workspaceId : null,
+    sale?.locationId ?? "main",
+    sale?.customerId ?? null,
+  );
+  const mainCost = useSaleCost(
+    access.canSeeCost && sale?.locationId === "main" ? workspaceId : null,
+    saleId,
+  );
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
 
   if (isLoading) return <Skeleton className="h-80 w-full" />;
@@ -45,11 +82,27 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
   }
 
   const balance = saleBalanceCents(sale);
-  const open = (next: "cancel" | "pay") => {
-    setDialogKey((key) => key + 1);
-    setDialog(next);
-  };
   const business = workspace?.name ?? "Runa Stock";
+  const subtotalCents =
+    sale.lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0) +
+    sale.extraLines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+  const cost =
+    sale.locationId === "main"
+      ? mainCost
+        ? { cents: mainCost.totalCostCents, complete: !mainCost.pending }
+        : null
+      : ownLocation && access.canSell
+        ? branchCost(sale)
+        : null;
+  const summary = priceSummary({
+    subtotalCents,
+    discountCents: sale.discountCents,
+    discountLabel: sale.discountReason ? `Descuento (${sale.discountReason})` : "Descuento",
+    totalCents: sale.totalCents,
+    taxPct: settings.taxPct,
+    cost: sale.status === "cancelled" ? null : cost,
+  });
+  const canRecord = sale.status === "completed" && ownLocation && access.canSell;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -62,12 +115,20 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground">
-            {sale.folio}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground">
+              {sale.folio}
+            </h1>
+            <Badge variant={sale.status === "cancelled" ? "outline" : "secondary"}>
+              {sale.status === "cancelled"
+                ? SALE_STATUS_LABELS.cancelled
+                : balance > 0
+                  ? `Debe ${formatCents(balance)}`
+                  : "Pagada"}
+            </Badge>
+          </div>
           <p className="text-sm text-muted-foreground">
-            {sale.locationName} · {SALE_ORIGIN_LABELS[sale.origin]} ·{" "}
-            <span className="text-foreground">{sale.customerName ?? "Mostrador"}</span>
+            {sale.locationName} · {SALE_ORIGIN_LABELS[sale.origin]} · {dateTime(sale.createdAt)}
           </p>
           {sale.origin === "quotation" && sale.originId && (
             <Link
@@ -78,144 +139,128 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
             </Link>
           )}
         </div>
-        <Badge variant={sale.status === "cancelled" ? "outline" : "secondary"}>
-          {sale.status === "cancelled"
-            ? SALE_STATUS_LABELS.cancelled
-            : balance > 0
-              ? `Debe ${formatCents(balance)}`
-              : "Pagada"}
-        </Badge>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {sale.status === "completed" && balance > 0 && access.canSell && (
-          <Button onClick={() => open("pay")}>
-            <HandCoins />
-            Abonar
-          </Button>
-        )}
-        <SaleNoteActions sale={sale} business={business} />
-        {sale.status === "completed" && access.canCancel && (
-          <Button variant="outline" onClick={() => open("cancel")}>
-            <Ban />
-            Cancelar venta
-          </Button>
-        )}
-      </div>
-
-      <ul className="flex flex-col gap-2">
-        {sale.lines.map((line) => (
-          <li
-            key={line.lineId}
-            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3"
-          >
-            <div className="flex min-w-0 flex-col">
-              <span className="font-medium text-foreground">{line.productName}</span>
-              <ConditionBadge condition={line.condition} className="mt-0.5" />
-              {line.serials.length > 0 && (
-                <span className="truncate font-mono text-xs text-muted-foreground">
-                  {line.serials.join(", ")}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-col items-end">
-              <span className="font-mono text-foreground">
-                {line.qty} × {formatCents(line.unitPriceCents)}
-              </span>
-              <span className="font-mono text-sm text-muted-foreground">
-                {formatCents(line.qty * line.unitPriceCents)}
-              </span>
-            </div>
-          </li>
-        ))}
-        {sale.extraLines.map((line) => (
-          <li
-            key={line.lineId}
-            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3"
-          >
-            <span className="min-w-0 font-medium text-foreground">{line.description}</span>
-            <div className="flex flex-col items-end">
-              <span className="font-mono text-foreground">
-                {line.qty} × {formatCents(line.unitPriceCents)}
-              </span>
-              <span className="font-mono text-sm text-muted-foreground">
-                {formatCents(line.qty * line.unitPriceCents)}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-col items-end gap-1 text-sm text-muted-foreground">
-        {sale.discountCents > 0 && (
-          <span>
-            Descuento{sale.discountReason ? ` (${sale.discountReason})` : ""}{" "}
-            <span className="font-mono text-foreground">−{formatCents(sale.discountCents)}</span>
-          </span>
-        )}
-        <span>
-          Total{" "}
-          <span className="font-mono text-lg text-foreground">{formatCents(sale.totalCents)}</span>
-        </span>
-        <span>
-          Pagado <span className="font-mono text-foreground">{formatCents(sale.paidCents)}</span>
-        </span>
-      </div>
-
-      <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted-foreground">Vendió</dt>
-          <dd className="text-foreground">
-            {sale.soldByName ?? "—"} · {dateTime(sale.createdAt)}
-          </dd>
-        </div>
-        {sale.status === "cancelled" && (
-          <div>
-            <dt className="text-xs text-muted-foreground">Cancelada</dt>
-            <dd className="text-foreground">
-              {sale.cancelledByName ?? "—"} · {dateTime(sale.cancelledAt)}
-              {sale.cancelReason ? ` · “${sale.cancelReason}”` : ""}
-            </dd>
-          </div>
-        )}
-      </dl>
-      {sale.notes && <p className="text-sm text-foreground">“{sale.notes}”</p>}
-
-      {sale.payments.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-foreground">Pagos</h2>
-          {sale.payments.map((payment, index) => (
-            <div
-              key={index}
-              className="flex justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+        <div className="flex flex-wrap gap-2">
+          <SaleNoteActions sale={sale} business={business} />
+          {sale.status === "completed" && access.canCancel && ownLocation && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDialogKey((key) => key + 1);
+                setCancelOpen(true);
+              }}
             >
-              <span className="text-foreground">
-                {PAYMENT_METHOD_LABELS[payment.method]}
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {dateTime(payment.at)} · {payment.byName ?? "—"}
-                </span>
-              </span>
-              <span className="font-mono text-foreground">{formatCents(payment.amountCents)}</span>
+              <Ban />
+              Cancelar venta
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <CustomerContactCard
+            customer={customer}
+            fallback={{ name: sale.customerName, phone: sale.customerPhone }}
+            greeting={(name) =>
+              `Hola ${name}, te escribo de ${business} por tu compra ${sale.folio}.`
+            }
+          />
+
+          <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+            <h2 className="text-sm font-medium text-foreground">Artículos</h2>
+            <ul className="flex flex-col gap-2">
+              {sale.lines.map((line) => (
+                <li
+                  key={line.lineId}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background/50 p-3"
+                >
+                  <div className="flex min-w-0 flex-col">
+                    <span className="font-medium text-foreground">{line.productName}</span>
+                    <ConditionBadge condition={line.condition} className="mt-0.5" />
+                    {line.serials.length > 0 && (
+                      <span className="truncate font-mono text-xs text-muted-foreground">
+                        {line.serials.join(", ")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="font-mono text-foreground">
+                      {formatCents(line.qty * line.unitPriceCents)}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {line.qty} × {formatCents(line.unitPriceCents)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+              {sale.extraLines.map((line) => (
+                <li
+                  key={line.lineId}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background/50 p-3"
+                >
+                  <span className="min-w-0 font-medium text-foreground">{line.description}</span>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="font-mono text-foreground">
+                      {formatCents(line.qty * line.unitPriceCents)}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {line.qty} × {formatCents(line.unitPriceCents)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {sale.status === "cancelled" ? (
+            <section className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 text-sm">
+              <h2 className="font-medium text-foreground">Cancelada</h2>
+              <p className="text-muted-foreground">
+                {sale.cancelledByName ?? "—"} · {dateTime(sale.cancelledAt)}
+                {sale.cancelReason ? ` · “${sale.cancelReason}”` : ""}
+              </p>
+            </section>
+          ) : (
+            <SettlementCard
+              totalCents={sale.totalCents}
+              paidCents={sale.paidCents}
+              payments={sale.payments}
+              canRecord={canRecord}
+              onRecord={async (cents, method) => {
+                await addSalePayment(workspaceId, sale.id, cents, method);
+              }}
+            />
+          )}
+
+          <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted-foreground">Vendió</dt>
+              <dd className="text-foreground">
+                {sale.soldByName ?? "—"} · {dateTime(sale.createdAt)}
+              </dd>
             </div>
-          ))}
-        </section>
-      )}
+            {sale.notes && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Nota</dt>
+                <dd className="text-foreground">“{sale.notes}”</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+
+        <aside className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-20 lg:self-start">
+          <h2 className="text-sm font-medium text-foreground">Resumen</h2>
+          <MoneySummary {...summary} />
+        </aside>
+      </div>
 
       <CancelSaleDialog
         key={`cancel-${dialogKey}`}
         workspaceId={workspaceId}
         sale={sale}
-        open={dialog === "cancel"}
-        onClose={() => setDialog(null)}
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
       />
-      {dialog === "pay" && (
-        <AddPaymentDialog
-          key={`pay-${dialogKey}`}
-          workspaceId={workspaceId}
-          sale={sale}
-          open
-          onClose={() => setDialog(null)}
-        />
-      )}
     </div>
   );
 }

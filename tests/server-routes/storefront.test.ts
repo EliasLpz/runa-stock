@@ -389,7 +389,7 @@ describe("ticket → venta o cotización", () => {
           lines: [
             { kind: "product", productId: "cable", condition: "good", qty: 2, unitPriceCents: 1 },
           ],
-          discountCents: 0,
+          discountPct: 0,
           discountReason: null,
           validDays: 15,
           terms: null,

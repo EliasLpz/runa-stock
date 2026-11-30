@@ -10,6 +10,8 @@ import { PDF_CONDITION_CATEGORIES } from "./categories";
  */
 export const PDF_SETTINGS_DOC_ID = "main";
 export const DEFAULT_PDF_VALID_DAYS = 15;
+/** IVA que ya traen los precios (Ajustes 8: incluido, sólo se desglosa). 0 = no se desglosa. */
+export const DEFAULT_TAX_PCT = 16;
 
 export const pdfSettingsSchema = z.object({
   /** Nombre del negocio en los documentos; vacío = sólo el logo. */
@@ -25,6 +27,11 @@ export const pdfSettingsSchema = z.object({
   /** Vigencia que se propone al crear una cotización. */
   validDays: z.number().int().min(1).max(365).default(DEFAULT_PDF_VALID_DAYS),
   showLogo: z.boolean().default(true),
+  /**
+   * Tasa de IVA con la que se desglosa el total de una cotización (Ajustes 8). Los precios ya lo
+   * traen: el desglose dice cuánto del total es impuesto, no lo suma. 0 = no se desglosa.
+   */
+  taxPct: z.number().min(0).max(100).default(DEFAULT_TAX_PCT),
   /** Texto de fondo, en diagonal, en todas las páginas (patrón de Runa Forge). */
   watermarkEnabled: z.boolean().default(false),
   watermarkText: z.string().max(40).nullable().default(null),
@@ -62,6 +69,11 @@ export const pdfSettingsInputSchema = z.object({
     .regex(/^\d{1,3}$/, "Días enteros")
     .refine((value) => Number(value) >= 1 && Number(value) <= 365, "De 1 a 365 días"),
   showLogo: z.boolean(),
+  taxPct: z
+    .string()
+    .trim()
+    .regex(/^\d{1,3}(\.\d{1,2})?$/, "Porcentaje, hasta dos decimales")
+    .refine((value) => Number(value) <= 100, "De 0 a 100"),
   watermarkEnabled: z.boolean(),
   watermarkText: z.string().trim().max(40, "Máximo 40 caracteres"),
 });
@@ -101,6 +113,15 @@ export function pdfContactLine(
     settings.taxId ? `RFC ${settings.taxId}` : null,
   ].filter((part): part is string => Boolean(part && part.trim()));
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/**
+ * Cuánto de un total que YA incluye IVA es impuesto: `total − total / (1 + tasa)`, en centavos.
+ * Se redondea una sola vez; la base es la resta, para que base + IVA cuadre exacto con el total.
+ */
+export function includedTaxCents(totalCents: number, taxPct: number): number {
+  if (taxPct <= 0 || totalCents <= 0) return 0;
+  return totalCents - Math.round(totalCents / (1 + taxPct / 100));
 }
 
 /** Cómo entra una condición al texto de la cotización. */

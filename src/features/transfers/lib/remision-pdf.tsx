@@ -119,20 +119,12 @@ function RemisionDocument({
   );
 }
 
-/** Genera la remisión y la descarga como `AS-0001.pdf`. */
-export async function downloadRemision(
+/** La remisión como `Blob` (vista previa, Ajustes 8). */
+export async function remisionBlob(
   transfer: Transfer,
   from: string,
   workspaceId: string,
-): Promise<void> {
+): Promise<Blob> {
   const brand = await loadPdfBrand(workspaceId);
-  const blob = await pdf(
-    <RemisionDocument transfer={transfer} from={from} brand={brand} />,
-  ).toBlob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${transfer.folio}.pdf`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return pdf(<RemisionDocument transfer={transfer} from={from} brand={brand} />).toBlob();
 }
