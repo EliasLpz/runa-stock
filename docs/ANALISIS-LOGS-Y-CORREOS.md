@@ -224,13 +224,17 @@ Workspace. Descartado.
 
 ### 3.3 Dominios
 
-- Runa Stock vive en `runastock.app`. Se recomienda un **subdominio de envío**
-  (`correo.runastock.app`) para no arriesgar la reputación del dominio raíz. Remitente:
-  `"Bodega Norte vía Runa Stock" <avisos@correo.runastock.app>`, con `Reply-To` al correo de la
-  bodega. Así cada bodega "firma" sus correos sin tocar su DNS.
-- Ese mismo dominio se configura en Firebase Auth (§3.1) para que verificación y restablecimiento
-  salgan de `runastock.app` y no de `firebaseapp.com`. Ojo: un solo registro SPF por dominio,
-  combinando Google y Resend.
+- La plataforma vive hoy en `stock.runaforge.app` (`PLATFORM_HOSTNAMES` en
+  `src/entities/domain/lib/rewrite.ts`) y el contacto legal es `support@runaforge.app`. **Pendiente de
+  Elias (D-F2.2):** si existe o se compra un dominio propio para Runa Stock, o si se envía desde
+  `runaforge.app`.
+- Sea cual sea, se recomienda un **subdominio sólo de envío** (por ejemplo `correo.runaforge.app`)
+  para no arriesgar la reputación del dominio raíz, que también usa Runa Forge. Remitente:
+  `"Bodega Norte vía Runa Stock" <avisos@correo.…>`, con `Reply-To` al correo de la bodega. Así
+  cada bodega "firma" sus correos sin tocar su DNS.
+- El dominio raíz elegido se configura también en Firebase Auth (§3.1) para que verificación y
+  restablecimiento no salgan de `firebaseapp.com`. Ojo: un solo registro SPF por nombre de dominio,
+  combinando Google y Resend (y lo que ya use Runa Forge en `runaforge.app`).
 - **Dominios de clientes** (`ventas@cdr.com.mx`): posible, pero cada bodega tiene que agregar
   registros DKIM/SPF en su DNS y cada uno cuenta como dominio de Resend (Free: 3 en total). No en
   la beta; se ofrece sólo a quien ya tenga dominio propio en App Hosting (Fase 14) y lo pida.
@@ -278,8 +282,8 @@ Numeradas como F2-x para no chocar con `PHASE-2` del plan v1.
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------- | ------------- |
 | **F2-1 · Errores de servidor**             | Formato JSON del §2.4 en `reportToConsole`/`serverError`, `instrumentation.ts` con `onRequestError`, pruebas del formato                                                                       | 0                            | Activar notificaciones de Error Reporting, alerta por logs, uptime check, presupuesto | ½ día         |
 | **F2-2 · Errores del navegador**           | `global-error.tsx` + `error.tsx` por grupo de rutas (con tokens, botón "Reintentar"), listener `error`/`unhandledrejection`, `/api/client-errors` con límites, prueba en `tests/server-routes` | 0                            | Ninguno                                                                               | 1 día         |
-| **F2-3 · Correos de Auth**                 | Plantillas en español, nombre "Runa Stock", dominio `runastock.app` en remitente y enlaces                                                                                                     | 0                            | Todo en consola + DNS                                                                 | ½ día (Elias) |
-| **F2-4 · Base de correo**                  | `sendEmail` por `fetch`, `RESEND_API_KEY`/`EMAIL_FROM` en Secret Manager + `.env.example`, `emailLog` + reglas + prueba, tope por bodega, plantilla base con marca                             | 0 (proveedor nuevo: D-F2.1)  | Cuenta Resend, dominio `correo.runastock.app` (DNS), secreto                          | 1 día         |
+| **F2-3 · Correos de Auth**                 | Plantillas en español, nombre "Runa Stock", dominio de D-F2.2 en remitente y enlaces                                                                                                           | 0                            | Todo en consola + DNS                                                                 | ½ día (Elias) |
+| **F2-4 · Base de correo**                  | `sendEmail` por `fetch`, `RESEND_API_KEY`/`EMAIL_FROM` en Secret Manager + `.env.example`, `emailLog` + reglas + prueba, tope por bodega, plantilla base con marca                             | 0 (proveedor nuevo: D-F2.1)  | Cuenta Resend, subdominio de envío de D-F2.2 (DNS), secreto                           | 1 día         |
 | **F2-5 · Correos de equipo y super admin** | Casos 1 y 2                                                                                                                                                                                    | 0                            | —                                                                                     | ½ día         |
 | **F2-6 · Cotización y nota por correo**    | Casos 3 y 4 con PDF adjunto                                                                                                                                                                    | 0                            | —                                                                                     | 1 día         |
 | **F2-7 · Tickets por correo**              | Caso 5: correo opcional en el ticket, recibido/listo                                                                                                                                           | 0                            | Desplegar reglas                                                                      | 1 día         |
@@ -308,8 +312,9 @@ declarar a Resend (y a Sentry) como encargados, y quitar "no se comparten con na
 - **D-F2.1 · Proveedor de correo. CERRADA (Elias, 30-nov-2026): Resend por API REST, sin SDK.**
   Por qué: Google no tiene servicio de envío y Trigger Email obliga a Cloud Functions más un SMTP de
   terceros. Incluye actualizar el aviso de privacidad para declarar a Resend como encargado.
-- **D-F2.2 · Dominio de envío.** Recomendado: `correo.runastock.app` para Resend y `runastock.app`
-  en Firebase Auth. Dominios de clientes, después y a pedido.
+- **D-F2.2 · Dominio de envío.** Abierta: falta saber si Runa Stock tendrá dominio propio o usa
+  `runaforge.app` (hoy la app está en `stock.runaforge.app`). Recomendado: un subdominio sólo de
+  envío para Resend y el dominio raíz en Firebase Auth. Dominios de clientes, después y a pedido.
 - **D-F2.3 · Primeros correos.** Recomendado: invitación y bodega aprobada (F2-5), luego cotización
   con PDF (F2-6).
 - **D-F2.4 · Sentry.** Recomendado: no por ahora; reevaluar a las 4–6 semanas con lo que muestre
