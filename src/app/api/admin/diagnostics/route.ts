@@ -5,6 +5,7 @@ import { ticketCustomerEmail } from "@/entities/ticket/server";
 import { workspaceApprovedEmail } from "@/entities/workspace/server";
 import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
 import { emailBaseUrl, sendEmail } from "@/shared/api/email/server";
+import type { Firestore } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -16,7 +17,9 @@ import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
  *
  * - `log`: registra un error de servidor marcado como prueba. El de navegador lo manda el panel.
  * - `email`: manda un correo de prueba al correo de quien lo pide (nunca a otra dirección). Con
- *   `template`, manda esa plantilla con datos de ejemplo (`sampleEmail`) para revisarla tal cual.
+ *   `template`, manda esa plantilla con datos de ejemplo (`sampleEmail`) para revisarla tal cual,
+ *   con la marca de la bodega propia del super admin (`workspaces/{uid}`: nombre, título de su
+ *   tienda, enlace y correo de contacto) si la tiene; si no, la de ejemplo.
  * - `firestore`: lee un documento con el Admin SDK y mide cuánto tarda.
  *
  * No escribe en Firestore ni cuenta contra el tope de ninguna bodega.
@@ -41,7 +44,6 @@ const bodySchema = z.object({
 
 const SAMPLE_TICKET = {
   ticketId: "prueba0000",
-  storeTitle: "Tienda de ejemplo",
   customerName: "Lupita Hernández",
   lines: [
     { name: "Cable USB-C 1 m", condition: "good" as const, qty: 2, priceCents: 8900 },
@@ -52,45 +54,102 @@ const SAMPLE_TICKET = {
   whatsapp: "55 1234 5678",
 };
 
-/** El correo de cada plantilla con datos de ejemplo; `fromName` como saldría de verdad. */
+/** Marca con la que salen los correos de prueba: la de la bodega del super admin, o la de ejemplo. */
+type SampleBrand = {
+  workspaceName: string;
+  storeTitle: string;
+  /** Enlace público de la bodega (`/{username}`), o `null` si no tiene. */
+  slug: string | null;
+  /** Correo de contacto de sus PDF, que es el `Reply-To` de los correos de su tienda. */
+  replyTo: string | null;
+  /** Quien "invita" en la invitación de ejemplo: el super admin. */
+  inviterName: string | null;
+};
+
+const SAMPLE_BRAND: SampleBrand = {
+  workspaceName: "Bodega de ejemplo",
+  storeTitle: "Tienda de ejemplo",
+  slug: null,
+  replyTo: null,
+  inviterName: null,
+};
+
+async function loadSampleBrand(db: Firestore | null, uid: string): Promise<SampleBrand> {
+  if (!db) return SAMPLE_BRAND;
+  try {
+    const workspaceRef = db.collection("workspaces").doc(uid);
+    const [user, workspace, storefront, settings] = await Promise.all([
+      db.collection("users").doc(uid).get(),
+      workspaceRef.get(),
+      db.collection("storefronts").doc(`${uid}__main`).get(),
+      workspaceRef.collection("pdfSettings").doc("main").get(),
+    ]);
+    const displayName = user.data()?.displayName;
+    const inviterName =
+      typeof displayName === "string" && displayName.trim() ? displayName.trim() : null;
+    const data = workspace.data();
+    const name = typeof data?.name === "string" ? data.name.trim() : "";
+    if (!name) return { ...SAMPLE_BRAND, inviterName };
+    const title = storefront.data()?.title;
+    const email = settings.data()?.email;
+    return {
+      workspaceName: name,
+      storeTitle: typeof title === "string" && title.trim() ? title.trim() : name,
+      slug: typeof data?.username === "string" && data.username ? data.username : null,
+      replyTo: typeof email === "string" && email ? email : null,
+      inviterName,
+    };
+  } catch (error) {
+    logger.serverError("diagnostics.loadSampleBrand", error);
+    return SAMPLE_BRAND;
+  }
+}
+
+type SampleEmail = RenderedEmail & {
+  subject: string;
+  fromName?: string;
+  replyTo?: string | null;
+};
+
+/** El correo de cada plantilla con datos de ejemplo; remitente y `Reply-To` como saldrían de verdad. */
 function sampleEmail(
   template: EmailSampleTemplate,
   marker: string,
-): RenderedEmail & { subject: string; fromName?: string } {
+  brand: SampleBrand,
+): SampleEmail {
   const base = emailBaseUrl();
-  const ticket = { ...SAMPLE_TICKET, trackingUrl: `${base}/login` };
+  const workspaceUrl = brand.slug ? `${base}/${brand.slug}` : `${base}/login`;
+  const ticket = {
+    ...SAMPLE_TICKET,
+    storeTitle: brand.storeTitle,
+    // El pedido de ejemplo no existe: el enlace lleva a la tienda, que sí.
+    trackingUrl: workspaceUrl,
+  };
+  const storeEmail = (kind: "received" | "ready" | "cancelled"): SampleEmail => ({
+    ...ticketCustomerEmail({ ...ticket, kind }),
+    fromName: `${brand.storeTitle} vía Runa Stock`,
+    replyTo: brand.replyTo,
+  });
   switch (template) {
     case "invitacion":
       return {
         ...inviteEmail({
-          workspaceName: "Bodega de ejemplo",
-          inviterName: "Charly",
+          workspaceName: brand.workspaceName,
+          inviterName: brand.inviterName,
           email: "persona@ejemplo.com",
           expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
           loginUrl: `${base}/login`,
         }),
-        fromName: "Bodega de ejemplo vía Runa Stock",
+        fromName: `${brand.workspaceName} vía Runa Stock`,
       };
     case "bodega-aprobada":
-      return workspaceApprovedEmail({
-        workspaceName: "Bodega de ejemplo",
-        workspaceUrl: `${base}/login`,
-      });
+      return workspaceApprovedEmail({ workspaceName: brand.workspaceName, workspaceUrl });
     case "ticket-recibido":
-      return {
-        ...ticketCustomerEmail({ ...ticket, kind: "received" }),
-        fromName: "Tienda de ejemplo vía Runa Stock",
-      };
+      return storeEmail("received");
     case "ticket-listo":
-      return {
-        ...ticketCustomerEmail({ ...ticket, kind: "ready" }),
-        fromName: "Tienda de ejemplo vía Runa Stock",
-      };
+      return storeEmail("ready");
     case "ticket-cancelado":
-      return {
-        ...ticketCustomerEmail({ ...ticket, kind: "cancelled" }),
-        fromName: "Tienda de ejemplo vía Runa Stock",
-      };
+      return storeEmail("cancelled");
     default:
       return {
         subject: "Prueba de correo de Runa Stock",
@@ -150,11 +209,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Tu cuenta no tiene correo" }, { status: 400 });
   }
   const template = parsed.data.template ?? "basico";
-  const { subject, fromName, ...message } = sampleEmail(template, marker);
+  const brand = await loadSampleBrand(getAdminFirestore(), auth.user.uid);
+  const { subject, fromName, replyTo, ...message } = sampleEmail(template, marker, brand);
+  // Siempre a quien lo pide: `to` sale de su token, nunca del cuerpo ni de la bodega.
   const result = await sendEmail({
     to,
     subject: `[Prueba] ${subject} (${marker})`,
     fromName,
+    replyTo,
     tags: { template: `prueba-${template}` },
     ...message,
   });

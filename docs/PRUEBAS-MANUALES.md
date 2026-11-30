@@ -745,7 +745,9 @@ Directorio y contactos:
 - [ ] Sin `EMAIL_DAILY_LIMIT_PER_WORKSPACE` no hay tope; con `"2"`, la tercera invitación del día
       dice que no se pudo mandar el correo.
 - [ ] `/admin` → Pruebas → correo: el selector manda cada plantilla (básico, invitación, bodega
-      aprobada, pedido recibido, listo y cancelado) con datos de ejemplo y asunto `[Prueba] …`.
+      aprobada, pedido recibido, listo y cancelado) sólo a tu correo, con asunto `[Prueba] …` y la
+      marca de tu bodega: su nombre, el título de su tienda en el remitente, su enlace y, al
+      contestar, su correo de contacto (Ajustes → PDF).
 - [ ] Con las reglas desplegadas, pedir en la tienda con "Correo (opcional)": llega "Recibimos tu
       pedido …" desde "{tienda} vía Runa Stock", con lo pedido, el total aproximado y "Ver mi
       pedido". Contestarlo llega al correo público de la bodega (Ajustes → PDF).

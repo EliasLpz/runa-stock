@@ -251,6 +251,26 @@ describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
     expect(unknown.status).toBe(400);
   });
 
+  it("con bodega propia, las plantillas salen con su marca y sólo a quien lo pide", async () => {
+    firestore.seed(`workspaces/${ADMIN}`, { name: "Runa Bodega", username: "runa-stock" });
+    firestore.seed(`storefronts/${ADMIN}__main`, { title: "Tienda Runa" });
+    firestore.seed(`workspaces/${ADMIN}/pdfSettings/main`, { email: "ventas@runa.mx" });
+    await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "ticket-recibido" } }),
+    );
+    expect(resendBody()).toMatchObject({
+      to: ["elias@test.mx"],
+      from: '"Tienda Runa vía Runa Stock" <stock@runaforge.app>',
+      reply_to: "ventas@runa.mx",
+    });
+    expect(String(resendBody().html)).toContain("https://stock.runaforge.app/runa-stock");
+    await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "invitacion" } }),
+    );
+    expect(String(resendBody(1).subject)).toMatch(/^\[Prueba\] Te invitaron a Runa Bodega/);
+    expect(resendBody(1)).toMatchObject({ to: ["elias@test.mx"] });
+  });
+
   it("sin llave avisa que falta en vez de fingir que salió", async () => {
     delete process.env.RESEND_API_KEY;
     const response = await diagnostics(

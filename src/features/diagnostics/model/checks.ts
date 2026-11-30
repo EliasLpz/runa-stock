@@ -64,7 +64,7 @@ export const HEALTH_CHECKS: HealthCheck[] = [
       return {
         ok: true,
         summary: IS_DEV
-          ? `Enviados (${marker}). En desarrollo salen en la terminal y en la consola del navegador.`
+          ? `Enviados (${marker}). En local sólo salen en la terminal y en la consola del navegador: a Error Reporting llegan desde App Hosting.`
           : `Enviados. Búscalos en Error Reporting en 1 o 2 minutos: ${marker}`,
       };
     },
@@ -73,7 +73,7 @@ export const HEALTH_CHECKS: HealthCheck[] = [
     id: "correo",
     title: "Correo",
     description:
-      "Manda a tu propio correo la plantilla que elijas, con datos de ejemplo, tal como le llegaría a alguien. Si falta la llave en el servidor, lo dice y no manda nada.",
+      "Manda sólo a tu correo la plantilla que elijas, con la marca de tu bodega (nombre, tienda, enlace y correo de contacto) y un pedido de ejemplo, tal como le llegaría a alguien. Si falta la llave en el servidor, lo dice y no manda nada.",
     actionLabel: "Mandarme esta plantilla",
     icon: Mail,
     options: EMAIL_TEMPLATES,
