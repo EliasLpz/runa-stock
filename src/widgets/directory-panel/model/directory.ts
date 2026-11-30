@@ -11,13 +11,14 @@ export const DIRECTORY_FILTER_LABELS: Record<DirectoryFilter, string> = {
   contact: "Sólo contacto",
 };
 
-/** Insignias de una ficha: "Cliente · Punto Norte", "Técnico", "Encargado"… o "Contacto". */
+/** Insignias de una ficha: "Cliente · Punto Norte, Plaza", "Técnico", "Encargado"… o
+ * "Contacto". */
 export function directoryTags(person: Person, locationName: (id: string) => string): string[] {
   const roles = personRoles(person);
   if (roles.length === 0) return ["Contacto"];
   return roles.map((role) =>
-    role === "customer" && person.customerLocationId
-      ? `Cliente · ${locationName(person.customerLocationId)}`
+    role === "customer" && person.customerLocationIds.length > 0
+      ? `Cliente · ${person.customerLocationIds.map(locationName).join(", ")}`
       : personRoleLabel(person, role),
   );
 }

@@ -42,9 +42,7 @@ function member(uid: string, access: Record<string, string>) {
 
 const NO_ROLES = {
   customer: false,
-  customerLocationId: null,
-  discountPct: null,
-  discountReason: null,
+  customerLocationIds: [],
   supplier: false,
   supplierType: null,
   contactPerson: null,
@@ -67,7 +65,26 @@ function person(createdBy: string, overrides: Record<string, unknown> = {}) {
   };
 }
 const customer = (uid: string, loc: string, extra: Record<string, unknown> = {}) =>
-  person(uid, { customer: true, customerLocationId: loc, ...extra });
+  person(uid, { customer: true, customerLocationIds: [loc], ...extra });
+const links = `workspaces/${WID}/customerLinks`;
+function link(loc: string, personId: string, extra: Record<string, unknown> = {}) {
+  return {
+    personId,
+    locationId: loc,
+    name: "Persona de prueba",
+    phone: "5512345678",
+    email: null,
+    address: null,
+    location: null,
+    notes: null,
+    discountPct: null,
+    discountReason: null,
+    createdAt: 1,
+    createdBy: "admin",
+    archivedAt: null,
+    ...extra,
+  };
+}
 const supplier = (uid: string, extra: Record<string, unknown> = {}) =>
   person(uid, { supplier: true, supplierType: "vendor", ...extra });
 
@@ -160,53 +177,91 @@ describe("Ajustes 3 · directorio (people)", () => {
     );
   });
 
-  describe("clientes", () => {
-    it("quien vende en un punto da de alta y lista sólo los clientes de su punto", async () => {
-      const db = asUser(env, "norte");
-      await assertSucceeds(setDoc(doc(db, `${people}/c1`), customer("norte", "norte")));
-      await assertFails(setDoc(doc(db, `${people}/c2`), customer("norte", "sur")));
-      await assertFails(
-        setDoc(doc(db, `${people}/c3`), customer("norte", "norte", { manager: true })),
-      );
+  describe("clientes (séptima tanda)", () => {
+    it("la ficha guarda dónde compra; las de antes con una sola ubicación siguen valiendo", async () => {
+      const db = asUser(env, "admin");
       await assertSucceeds(
-        getDocs(
-          query(
-            collection(db, people),
-            where("customer", "==", true),
-            where("customerLocationId", "==", "norte"),
-          ),
+        setDoc(
+          doc(db, `${people}/varios`),
+          person("admin", {
+            customer: true,
+            customerLocationIds: ["main", "norte"],
+            phoneKey: "5512345678",
+          }),
         ),
       );
-      await assertFails(getDocs(query(collection(db, people), where("customer", "==", true))));
-      await assertFails(getDocs(collection(db, people)));
-    });
-
-    it("operaciones de un punto no maneja clientes", async () => {
       await assertFails(
-        setDoc(doc(asUser(env, "bodeguero"), `${people}/c4`), customer("bodeguero", "sur")),
+        setDoc(
+          doc(db, `${people}/vacio`),
+          person("admin", { customer: true, customerLocationIds: [] }),
+        ),
       );
+      const legacy: Record<string, unknown> = person("admin", {
+        customer: true,
+        customerLocationId: "norte",
+      });
+      delete legacy.customerLocationIds;
+      await seedDoc(env, `${people}/vieja`, legacy);
+      await assertSucceeds(updateDoc(doc(db, `${people}/vieja`), { archivedAt: 5, updatedAt: 5 }));
     });
 
-    it("quien vende edita los datos de cliente pero no sus papeles ni su ubicación", async () => {
-      await seedDoc(env, `${people}/c1`, customer("norte", "norte"));
+    it("un punto no ve el Directorio ni da de alta fichas: el alta va por el servidor", async () => {
+      await seedDoc(env, `${people}/c1`, customer("admin", "norte"));
       const db = asUser(env, "norte");
-      const ref = doc(db, `${people}/c1`);
-      await assertSucceeds(updateDoc(ref, { name: "Otro nombre", discountPct: 5, updatedAt: 2 }));
+      await assertFails(getDoc(doc(db, `${people}/c1`)));
+      await assertFails(setDoc(doc(db, `${people}/c2`), customer("norte", "norte")));
+      await assertFails(updateDoc(doc(db, `${people}/c1`), { phone: "5500000000" }));
+      await assertFails(getDocs(query(collection(db, people), where("customer", "==", true))));
+    });
+
+    it("cada ubicación lista sólo sus vínculos; el admin de la principal, todos", async () => {
+      await seedDoc(env, `${links}/norte__c1`, link("norte", "c1"));
+      await seedDoc(env, `${links}/main__c1`, link("main", "c1"));
+      const mine = (uid: string, loc: string) =>
+        getDocs(query(collection(asUser(env, uid), links), where("locationId", "==", loc)));
+      await assertSucceeds(mine("norte", "norte"));
+      await assertFails(mine("norte", "main"));
+      await assertFails(getDocs(collection(asUser(env, "norte"), links)));
+      await assertSucceeds(mine("vendedor", "main"));
+      await assertFails(mine("bodeguero", "sur"));
+      await assertSucceeds(getDocs(collection(asUser(env, "admin"), links)));
+      await assertFails(getDoc(doc(asUser(env, "extrano"), `${links}/norte__c1`)));
+    });
+
+    it("quien vende edita sus datos y lo archiva, pero no el nombre ni a quién apunta", async () => {
+      await seedDoc(env, `${links}/norte__c1`, link("norte", "c1"));
+      const ref = doc(asUser(env, "norte"), `${links}/norte__c1`);
       await assertSucceeds(
-        updateDoc(ref, { location: { lat: 20.1, lon: -98.7, label: "Pachuca" }, updatedAt: 2 }),
+        updateDoc(ref, {
+          phone: "5599999999",
+          discountPct: 5,
+          discountReason: "Vecina",
+          updatedAt: 2,
+        }),
       );
-      await assertFails(updateDoc(ref, { customerLocationId: "main" }));
-      await assertFails(updateDoc(ref, { supplier: true, supplierType: "vendor" }));
       await assertSucceeds(updateDoc(ref, { archivedAt: 3, updatedAt: 3 }));
+      await assertFails(updateDoc(ref, { name: "Otro nombre" }));
+      await assertFails(updateDoc(ref, { locationId: "main" }));
+      await assertFails(updateDoc(ref, { personId: "c2" }));
+      await assertFails(updateDoc(ref, { discountPct: 120 }));
+      await assertFails(
+        updateDoc(doc(asUser(env, "bodeguero"), `${links}/norte__c1`), { phone: "1" }),
+      );
     });
 
-    it("una ficha con otros papeles: quien vende la ve y la edita, pero no la archiva", async () => {
-      await seedDoc(env, `${people}/c1`, customer("admin", "norte", { manager: true }));
-      const db = asUser(env, "norte");
-      await assertSucceeds(getDoc(doc(db, `${people}/c1`)));
-      await assertSucceeds(updateDoc(doc(db, `${people}/c1`), { phone: "5500000000" }));
-      await assertFails(updateDoc(doc(db, `${people}/c1`), { archivedAt: 3 }));
-      await assertFails(updateDoc(doc(db, `${people}/c1`), { manager: false }));
+    it("sólo el admin de la principal crea vínculos (desde el Directorio) y cambia el nombre", async () => {
+      await assertFails(
+        setDoc(
+          doc(asUser(env, "norte"), `${links}/norte__c9`),
+          link("norte", "c9", { createdBy: "norte" }),
+        ),
+      );
+      const db = asUser(env, "admin");
+      await assertSucceeds(setDoc(doc(db, `${links}/norte__c9`), link("norte", "c9")));
+      await assertFails(setDoc(doc(db, `${links}/sur__c8`), link("norte", "c8")));
+      await assertFails(setDoc(doc(db, `${links}/norte__c7`), link("norte", "c7", { rfc: "X" })));
+      await assertSucceeds(updateDoc(doc(db, `${links}/norte__c9`), { name: "Nombre corregido" }));
+      await assertFails(deleteDoc(doc(db, `${links}/norte__c9`)));
     });
   });
 
@@ -227,7 +282,7 @@ describe("Ajustes 3 · directorio (people)", () => {
       await assertFails(
         setDoc(
           doc(asUser(env, "ops"), `${people}/s4`),
-          supplier("ops", { customer: true, customerLocationId: "main" }),
+          supplier("ops", { customer: true, customerLocationIds: ["main"] }),
         ),
       );
     });
@@ -236,7 +291,7 @@ describe("Ajustes 3 · directorio (people)", () => {
       await seedDoc(
         env,
         `${people}/s1`,
-        supplier("admin", { customer: true, customerLocationId: "main" }),
+        supplier("admin", { customer: true, customerLocationIds: ["main"] }),
       );
       const ref = doc(asUser(env, "ops"), `${people}/s1`);
       await assertSucceeds(updateDoc(ref, { contactPerson: "Mostrador", supplierType: "repair" }));

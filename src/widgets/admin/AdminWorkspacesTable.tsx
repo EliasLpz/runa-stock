@@ -10,8 +10,13 @@ import {
   WORKSPACE_STATUSES,
   type WorkspaceStatus,
 } from "@/entities/workspace";
+import { useAllUserProfiles } from "@/entities/user";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { matchesSearch } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { SearchInput } from "@/shared/ui/search-input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
@@ -26,18 +31,32 @@ const STATUS_BADGE: Record<WorkspaceStatus, "default" | "secondary" | "destructi
 const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
 
 /** Bodegas de la plataforma con filtro por estado; empieza en "En revisión", que es lo que pide
- * acción. */
+ * acción. La búsqueda encuentra por nombre, usuario o la cuenta del dueño, y mira en todos los
+ * estados cuando el filtro es "Todas". */
 export function AdminWorkspacesTable() {
   const { workspaces, isLoading, error } = useAllWorkspaces();
+  const { profiles } = useAllUserProfiles();
   const [filter, setFilter] = useState<Filter>("pending");
+  const [search, setSearch] = useState("");
+  const owners = new Map(profiles.map((profile) => [profile.uid, profile]));
   const counts = Object.fromEntries(
     WORKSPACE_STATUSES.map((status) => [
       status,
       workspaces.filter((workspace) => workspace.status === status).length,
     ]),
   ) as Record<WorkspaceStatus, number>;
-  const visible =
-    filter === "all" ? workspaces : workspaces.filter((workspace) => workspace.status === filter);
+  const visible = (
+    filter === "all" ? workspaces : workspaces.filter((workspace) => workspace.status === filter)
+  ).filter((workspace) => {
+    const owner = owners.get(workspace.ownerId);
+    return matchesSearch(search, [
+      workspace.name,
+      workspace.username,
+      owner?.displayName,
+      owner?.email,
+    ]);
+  });
+  const pagination = usePagination(visible, undefined, `${filter}|${search}`);
 
   if (isLoading) return <Skeleton className="h-40 w-full" />;
   if (error) {
@@ -46,6 +65,12 @@ export function AdminWorkspacesTable() {
 
   return (
     <div className="flex flex-col gap-3">
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Nombre, usuario o correo del dueño"
+        label="Buscar bodega"
+      />
       <div role="tablist" aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5">
         {(["pending", "active", "suspended", "all"] as const).map((option) => (
           <button
@@ -69,7 +94,7 @@ export function AdminWorkspacesTable() {
 
       {visible.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          No hay bodegas en este estado.
+          {search ? "Ninguna bodega coincide con la búsqueda." : "No hay bodegas en este estado."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
@@ -83,7 +108,7 @@ export function AdminWorkspacesTable() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {visible.map((workspace) => (
+              {pagination.pageItems.map((workspace) => (
                 <TableRow key={workspace.workspaceId}>
                   <TableCell>
                     <div className="flex flex-col">
@@ -121,6 +146,7 @@ export function AdminWorkspacesTable() {
           </Table>
         </div>
       )}
+      <PaginationBar {...pagination} onPageChange={pagination.setPage} />
     </div>
   );
 }

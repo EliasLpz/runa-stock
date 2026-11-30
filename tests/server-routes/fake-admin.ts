@@ -215,8 +215,9 @@ class FakeCollectionRef {
     return this.segments.length > 1 ? new FakeDocRef(this.db, this.segments.slice(0, -1)) : null;
   }
 
-  doc(id: string): FakeDocRef {
-    return new FakeDocRef(this.db, [...this.segments, id]);
+  /** Sin id, uno secuencial (como `add`): `collection.doc()` para crear dentro de una transacción. */
+  doc(id?: string): FakeDocRef {
+    return new FakeDocRef(this.db, [...this.segments, id ?? `generado-${this.db.nextId()}`]);
   }
 
   /** Id secuencial y determinista: una prueba que afirme sobre el documento creado no debería

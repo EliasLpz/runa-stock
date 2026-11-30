@@ -19,6 +19,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 /** Piezas ya en el inventario (clasificadas) contra las esperadas. */
 function progress(order: PurchaseOrder): string {
@@ -85,100 +86,104 @@ export function PurchaseOrdersPanel() {
       )}
 
       {orders.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Folio</TableHead>
-              <TableHead>Proveedor</TableHead>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">En inventario</TableHead>
-              <TableHead className="text-right">Por revisar</TableHead>
-              {access.seesCosts && <TableHead className="text-right">Pagado</TableHead>}
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orders.map((order) => (
-              <TableRow key={order.id}>
-                <TableCell>
-                  <Link
-                    href={`/${slug}/compras/${order.id}`}
-                    className="font-mono font-medium text-foreground hover:underline"
-                  >
-                    {order.folio}
-                  </Link>
-                </TableCell>
-                <TableCell label="Proveedor" className="text-muted-foreground">
-                  {order.origin === "entry"
-                    ? "Entrada de inventario"
-                    : (order.supplierId && supplierNames[order.supplierId]) || "—"}
-                </TableCell>
-                <TableCell label="Fecha" className="font-mono text-muted-foreground">
-                  {new Date(order.purchasedAt).toLocaleDateString("es-MX")}
-                </TableCell>
-                <TableCell label="Estado">
-                  <Badge variant={STATUS_VARIANT[order.status]}>
-                    {PURCHASE_ORDER_STATUS_LABELS[order.status]}
-                  </Badge>
-                </TableCell>
-                <TableCell label="En inventario" className="text-right font-mono">
-                  {progress(order)}
-                </TableCell>
-                <TableCell label="Por revisar" className="text-right font-mono">
-                  {orderPendingQty(order) > 0 ? (
-                    <Badge variant="secondary">{orderPendingQty(order)}</Badge>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                {access.seesCosts && (
-                  <TableCell label="Pagado" className="text-right font-mono">
-                    {formatCents(order.totalPaidCents ?? 0)}
-                  </TableCell>
-                )}
-                <TableCell label="Acciones" className="text-right">
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 md:flex-nowrap">
-                    {order.status !== "closed" && access.canReceive && (
-                      <Button asChild size="sm">
-                        <Link href={`/${slug}/compras/${order.id}/recibir`}>
-                          <ScanLine />
-                          Contar y revisar
-                        </Link>
-                      </Button>
+        <Paginated items={orders}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Folio</TableHead>
+                  <TableHead>Proveedor</TableHead>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">En inventario</TableHead>
+                  <TableHead className="text-right">Por revisar</TableHead>
+                  {access.seesCosts && <TableHead className="text-right">Pagado</TableHead>}
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell>
+                      <Link
+                        href={`/${slug}/compras/${order.id}`}
+                        className="font-mono font-medium text-foreground hover:underline"
+                      >
+                        {order.folio}
+                      </Link>
+                    </TableCell>
+                    <TableCell label="Proveedor" className="text-muted-foreground">
+                      {order.origin === "entry"
+                        ? "Entrada de inventario"
+                        : (order.supplierId && supplierNames[order.supplierId]) || "—"}
+                    </TableCell>
+                    <TableCell label="Fecha" className="font-mono text-muted-foreground">
+                      {new Date(order.purchasedAt).toLocaleDateString("es-MX")}
+                    </TableCell>
+                    <TableCell label="Estado">
+                      <Badge variant={STATUS_VARIANT[order.status]}>
+                        {PURCHASE_ORDER_STATUS_LABELS[order.status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell label="En inventario" className="text-right font-mono">
+                      {progress(order)}
+                    </TableCell>
+                    <TableCell label="Por revisar" className="text-right font-mono">
+                      {orderPendingQty(order) > 0 ? (
+                        <Badge variant="secondary">{orderPendingQty(order)}</Badge>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    {access.seesCosts && (
+                      <TableCell label="Pagado" className="text-right font-mono">
+                        {formatCents(order.totalPaidCents ?? 0)}
+                      </TableCell>
                     )}
-                    {order.status !== "closed" && access.canManage && (
-                      <>
-                        <PurchaseOrderFormDialog
-                          workspaceId={workspaceId}
-                          order={order}
-                          products={products}
-                          suppliers={suppliers}
-                          trigger={
-                            <Button
-                              size="icon"
-                              variant="outline"
-                              className="size-8"
-                              aria-label={`Editar ${order.folio}`}
-                              title="Editar"
-                            >
-                              <Pencil />
-                            </Button>
-                          }
-                        />
-                        <ClosePurchaseOrderButton
-                          workspaceId={workspaceId}
-                          orderId={order.id}
-                          folio={order.folio}
-                        />
-                      </>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                    <TableCell label="Acciones" className="text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 md:flex-nowrap">
+                        {order.status !== "closed" && access.canReceive && (
+                          <Button asChild size="sm">
+                            <Link href={`/${slug}/compras/${order.id}/recibir`}>
+                              <ScanLine />
+                              Contar y revisar
+                            </Link>
+                          </Button>
+                        )}
+                        {order.status !== "closed" && access.canManage && (
+                          <>
+                            <PurchaseOrderFormDialog
+                              workspaceId={workspaceId}
+                              order={order}
+                              products={products}
+                              suppliers={suppliers}
+                              trigger={
+                                <Button
+                                  size="icon"
+                                  variant="outline"
+                                  className="size-8"
+                                  aria-label={`Editar ${order.folio}`}
+                                  title="Editar"
+                                >
+                                  <Pencil />
+                                </Button>
+                              }
+                            />
+                            <ClosePurchaseOrderButton
+                              workspaceId={workspaceId}
+                              orderId={order.id}
+                              folio={order.folio}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
     </div>
   );

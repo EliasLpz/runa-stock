@@ -28,6 +28,8 @@ import {
   TableRow,
 } from "@/shared/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +56,8 @@ export function RepairsPanel() {
   const open = repairs.filter((repair) => repair.status === "sent");
   const closed = repairs.filter((repair) => repair.status !== "sent");
   const overdue = now > 0 ? open.filter((repair) => isRepairOverdue(repair, now)) : [];
+  const openPages = usePagination(open);
+  const closedPages = usePagination(closed);
 
   const byTechnician = useMemo(() => {
     const totals = new Map<string, { name: string; count: number; open: number; cents: number }>();
@@ -146,7 +150,7 @@ export function RepairsPanel() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {open.map((repair) => {
+                  {openPages.pageItems.map((repair) => {
                     const late = now > 0 && isRepairOverdue(repair, now);
                     const days = now > 0 ? Math.floor((now - repair.sentAt) / DAY_MS) : null;
                     return (
@@ -187,6 +191,7 @@ export function RepairsPanel() {
                 </TableBody>
               </Table>
             )}
+            <PaginationBar {...openPages} onPageChange={openPages.setPage} />
           </TabsContent>
 
           <TabsContent value="closed">
@@ -207,7 +212,7 @@ export function RepairsPanel() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {closed.map((repair) => (
+                  {closedPages.pageItems.map((repair) => (
                     <TableRow key={repair.id}>
                       <TableCell className="font-mono font-medium text-foreground">
                         {repair.folio}
@@ -252,6 +257,7 @@ export function RepairsPanel() {
                 </TableBody>
               </Table>
             )}
+            <PaginationBar {...closedPages} onPageChange={closedPages.setPage} />
           </TabsContent>
 
           {access.seesCosts && (

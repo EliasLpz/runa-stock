@@ -72,7 +72,6 @@ beforeEach(() => {
     whatsapp: null,
     message: null,
     publishMode: "all",
-    items: {},
     listingsBuiltAt: null,
   });
 });

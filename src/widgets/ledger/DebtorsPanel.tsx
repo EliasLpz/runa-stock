@@ -15,6 +15,7 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { BranchStatement } from "./BranchStatement";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -116,75 +117,82 @@ export function DebtorsPanel() {
         </div>
       )}
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Punto</TableHead>
-              <TableHead className="text-right">Saldo</TableHead>
-              <TableHead className="text-right">0–30</TableHead>
-              <TableHead className="text-right">31–60</TableHead>
-              <TableHead className="text-right">61–90</TableHead>
-              <TableHead className="text-right">+90</TableHead>
-              <TableHead className="text-right">Más viejo</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.branch.id}>
-                <TableCell>
-                  <Link
-                    href={`/${slug}/cuentas/${row.branch.id}`}
-                    className="font-medium text-foreground hover:underline"
-                  >
-                    {row.branch.name}
-                  </Link>
-                </TableCell>
-                <TableCell label="Saldo" className="text-right font-mono text-foreground">
-                  {formatCents(row.balanceCents)}
-                </TableCell>
-                {row.aging.buckets.map((cents, index) => (
-                  <TableCell
-                    key={index}
-                    label={["0–30", "31–60", "61–90", "+90"][index]}
-                    className="text-right font-mono text-muted-foreground"
-                  >
-                    {cents > 0 ? formatCents(cents) : "—"}
-                  </TableCell>
-                ))}
-                <TableCell label="Más viejo" className="text-right font-mono text-muted-foreground">
-                  {row.days !== null ? `${row.days} d` : "—"}
-                </TableCell>
-                <TableCell label="Acciones" className="text-right">
-                  <div className="flex flex-wrap justify-end gap-1">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/${slug}/cuentas/${row.branch.id}`}>
-                        <Eye />
-                        Estado de cuenta
-                      </Link>
-                    </Button>
-                    {access.canWrite && (
-                      <Button
-                        size="sm"
-                        variant={row.balanceCents > 0 ? "default" : "ghost"}
-                        onClick={() =>
-                          setPaying({
-                            id: row.branch.id,
-                            name: row.branch.name,
-                            balanceCents: row.balanceCents,
-                          })
-                        }
+        <Paginated items={rows}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Punto</TableHead>
+                  <TableHead className="text-right">Saldo</TableHead>
+                  <TableHead className="text-right">0–30</TableHead>
+                  <TableHead className="text-right">31–60</TableHead>
+                  <TableHead className="text-right">61–90</TableHead>
+                  <TableHead className="text-right">+90</TableHead>
+                  <TableHead className="text-right">Más viejo</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map((row) => (
+                  <TableRow key={row.branch.id}>
+                    <TableCell>
+                      <Link
+                        href={`/${slug}/cuentas/${row.branch.id}`}
+                        className="font-medium text-foreground hover:underline"
                       >
-                        <HandCoins />
-                        Registrar pago
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                        {row.branch.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell label="Saldo" className="text-right font-mono text-foreground">
+                      {formatCents(row.balanceCents)}
+                    </TableCell>
+                    {row.aging.buckets.map((cents, index) => (
+                      <TableCell
+                        key={index}
+                        label={["0–30", "31–60", "61–90", "+90"][index]}
+                        className="text-right font-mono text-muted-foreground"
+                      >
+                        {cents > 0 ? formatCents(cents) : "—"}
+                      </TableCell>
+                    ))}
+                    <TableCell
+                      label="Más viejo"
+                      className="text-right font-mono text-muted-foreground"
+                    >
+                      {row.days !== null ? `${row.days} d` : "—"}
+                    </TableCell>
+                    <TableCell label="Acciones" className="text-right">
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/${slug}/cuentas/${row.branch.id}`}>
+                            <Eye />
+                            Estado de cuenta
+                          </Link>
+                        </Button>
+                        {access.canWrite && (
+                          <Button
+                            size="sm"
+                            variant={row.balanceCents > 0 ? "default" : "ghost"}
+                            onClick={() =>
+                              setPaying({
+                                id: row.branch.id,
+                                name: row.branch.name,
+                                balanceCents: row.balanceCents,
+                              })
+                            }
+                          >
+                            <HandCoins />
+                            Registrar pago
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
       {paying && (
         <BranchPaymentDialog

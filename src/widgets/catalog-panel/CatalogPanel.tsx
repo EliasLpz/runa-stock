@@ -4,12 +4,9 @@ import { Globe, ImageOff, Loader2, Package, Pencil, Plus, Search, X } from "luci
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  productDisplayName,
-  setProductArchived,
-  setProductsOnlineVisible,
-  type Product,
-} from "@/entities/product";
+import { MAIN_LOCATION_ID } from "@/entities/location";
+import { productDisplayName, setProductArchived, type Product } from "@/entities/product";
+import { isPublishedIn, setStorefrontItems, useStorefront } from "@/entities/storefront";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { DuplicateProductAction, ProductFormDialog } from "@/features/products";
 import { formatCents } from "@/shared/lib/format";
@@ -26,6 +23,8 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { useCatalogData } from "./useCatalogData";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
 
 const ALL = FILTER_ALL;
 type TrackingFilter = typeof ALL | "serialized" | "quantity";
@@ -35,9 +34,9 @@ type OnlineFilter = typeof ALL | "online" | "hidden";
  * Catálogo: búsqueda (nombre, marca, modelo o código) y filtros por categoría, proveedor y tipo.
  * Editar, duplicar y archivar están en cada fila (patrón de Runa Forge), con confirmación.
  *
- * "En línea" es la puerta del catálogo para todas las tiendas (Ajustes 2): se prende o apaga por
- * fila o en lote sobre los seleccionados, para que con miles de productos no haya que ir tienda
- * por tienda.
+ * "En línea" es la tienda de la bodega principal (séptima tanda: cada lugar en su pantalla; los
+ * puntos deciden la suya en Existencias). Se prende o apaga por fila o en lote sobre los
+ * seleccionados, para que con miles de productos no haya que ir uno por uno.
  */
 export function CatalogPanel() {
   const slug = useCurrentWorkspaceSlug();
@@ -52,6 +51,9 @@ export function CatalogPanel() {
     pricing,
     categories,
   } = useCatalogData();
+  const { storefront: mainStore } = useStorefront(workspaceId || null, MAIN_LOCATION_ID);
+  const onlineOf = (product: Product) =>
+    isPublishedIn(mainStore, product.id, product, MAIN_LOCATION_ID);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>(ALL);
   const [supplierId, setSupplierId] = useState<string>(ALL);
@@ -71,14 +73,20 @@ export function CatalogPanel() {
         if (supplierId !== ALL && product.supplierId !== supplierId) return false;
         if (tracking === "serialized" && !product.serialized) return false;
         if (tracking === "quantity" && product.serialized) return false;
-        if (online === "online" && !product.onlineVisible) return false;
-        if (online === "hidden" && product.onlineVisible) return false;
+        if (online === "online" && !isPublishedIn(mainStore, product.id, product)) return false;
+        if (online === "hidden" && isPublishedIn(mainStore, product.id, product)) return false;
         const query = search.trim();
         if (!query) return true;
         if (product.barcodes.includes(query)) return true;
         return matchesSearch(query, [product.name, product.brand, product.model, product.category]);
       }),
-    [products, showArchived, category, supplierId, tracking, online, search],
+    [products, showArchived, category, supplierId, tracking, online, search, mainStore],
+  );
+
+  const pagination = usePagination(
+    visible,
+    undefined,
+    [search, category, supplierId, tracking, online, showArchived].join("|"),
   );
 
   // La selección sólo cuenta lo que se ve: cambiar un filtro no deja nada oculto seleccionado.
@@ -98,12 +106,19 @@ export function CatalogPanel() {
   async function setOnlineVisible(productIds: string[], visibleOnline: boolean) {
     setBulkBusy(visibleOnline);
     try {
-      await setProductsOnlineVisible(workspaceId, productIds, visibleOnline);
+      for (let start = 0; start < productIds.length; start += 500) {
+        await setStorefrontItems(
+          workspaceId,
+          MAIN_LOCATION_ID,
+          productIds.slice(start, start + 500),
+          visibleOnline,
+        );
+      }
       if (productIds.length > 1) {
         toast.success(
           visibleOnline
-            ? `${productIds.length} productos se venden en línea`
-            : `${productIds.length} productos ocultos de la tienda en línea`,
+            ? `${productIds.length} productos salen en tu tienda en línea`
+            : `${productIds.length} productos ocultos de tu tienda en línea`,
         );
         setSelected(new Set());
       }
@@ -284,7 +299,7 @@ export function CatalogPanel() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((product) => {
+            {pagination.pageItems.map((product) => {
               const direct = pricing[product.id]?.directPriceCents ?? null;
               return (
                 <TableRow
@@ -351,12 +366,12 @@ export function CatalogPanel() {
                   <TableCell label="En línea">
                     {access.canEdit && !product.archivedAt ? (
                       <Switch
-                        checked={product.onlineVisible}
+                        checked={onlineOf(product)}
                         onCheckedChange={(checked) => void setOnlineVisible([product.id], checked)}
                         aria-label={`Vender ${product.name} en línea`}
                       />
                     ) : (
-                      <Badge variant="outline">{product.onlineVisible ? "Sí" : "Oculto"}</Badge>
+                      <Badge variant="outline">{onlineOf(product) ? "Sí" : "Oculto"}</Badge>
                     )}
                   </TableCell>
                   {access.canEdit && (
@@ -399,6 +414,7 @@ export function CatalogPanel() {
           </TableBody>
         </Table>
       )}
+      <PaginationBar {...pagination} onPageChange={pagination.setPage} />
 
       {editing && (
         <ProductFormDialog

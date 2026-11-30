@@ -34,7 +34,9 @@ function quotationRefs(db: Firestore, workspaceId: string) {
   return {
     quotation: (id: string) => root.collection("quotations").doc(id),
     counter: () => root.collection("counters").doc("quotations"),
-    customer: (id: string) => root.collection("people").doc(id),
+    // El cliente es el vínculo de la ubicación (séptima tanda): un punto sólo vende a los suyos.
+    customer: (locationId: string, id: string) =>
+      root.collection("customerLinks").doc(`${locationId}__${id}`),
   };
 }
 
@@ -110,9 +112,10 @@ export async function saveQuotation(
       if (!branch) throw new InventoryError(404, "El punto no existe");
       locationName = text(branch.name) ?? "Punto";
     }
-    const customer = (await transaction.get(q.customer(quotation.customerId))).data();
-    if (!customer || customer.customer !== true || customer.archivedAt)
-      throw new InventoryError(404, "El cliente no existe");
+    const customer = (
+      await transaction.get(q.customer(quotation.locationId, quotation.customerId))
+    ).data();
+    if (!customer || customer.archivedAt) throw new InventoryError(404, "El cliente no existe");
     const productIds = quotation.lines.flatMap((line) =>
       line.kind === "product" ? [line.productId] : [],
     );

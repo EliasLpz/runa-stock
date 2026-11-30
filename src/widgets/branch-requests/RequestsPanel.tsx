@@ -28,6 +28,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 function dateTime(ms: number | null) {
   return ms
@@ -247,46 +248,50 @@ export function RequestsPanel() {
           </p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((request) => (
-            <RequestCard
-              key={request.id}
-              request={request}
-              atMain={atMain}
-              slug={slug}
-              actions={
-                atMain &&
-                canWrite &&
-                (request.status === "open" || request.status === "answered") ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => open({ kind: "declined", request })}
-                    >
-                      <X />
-                      No se surte
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => open({ kind: "answered", request })}
-                    >
-                      <MessageSquare />
-                      Contestar
-                    </Button>
-                    {canFulfill(request) && request.lines.length > 0 && (
-                      <Button size="sm" onClick={() => open({ kind: "fulfill", request })}>
-                        <Send />
-                        Surtir con asignación
-                      </Button>
-                    )}
-                  </>
-                ) : null
-              }
-            />
-          ))}
-        </ul>
+        <Paginated items={rows} resetKey={filter}>
+          {(page) => (
+            <ul className="flex flex-col gap-3">
+              {page.map((request) => (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  atMain={atMain}
+                  slug={slug}
+                  actions={
+                    atMain &&
+                    canWrite &&
+                    (request.status === "open" || request.status === "answered") ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => open({ kind: "declined", request })}
+                        >
+                          <X />
+                          No se surte
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => open({ kind: "answered", request })}
+                        >
+                          <MessageSquare />
+                          Contestar
+                        </Button>
+                        {canFulfill(request) && request.lines.length > 0 && (
+                          <Button size="sm" onClick={() => open({ kind: "fulfill", request })}>
+                            <Send />
+                            Surtir con asignación
+                          </Button>
+                        )}
+                      </>
+                    ) : null
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </Paginated>
       )}
 
       {dialog?.kind === "new" && workspaceId && locationId && uid && (

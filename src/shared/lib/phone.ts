@@ -60,3 +60,14 @@ export function composePhoneNumber(iso: string, nationalNumber: string): string 
   const country = findCountryByIso(iso) ?? findCountryByIso(DEFAULT_COUNTRY_ISO);
   return `+${country?.dial ?? ""}${digits}`;
 }
+
+/**
+ * Llave del teléfono para encontrar a la misma persona aunque se haya escrito distinto
+ * ("55 1234-5678" y "5512345678"): sólo dígitos, los últimos 10. Con menos de 7 dígitos no hay
+ * llave: un número tan corto no identifica a nadie.
+ */
+export function phoneKey(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  return digits.slice(-10);
+}

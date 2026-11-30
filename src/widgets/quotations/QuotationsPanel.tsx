@@ -22,6 +22,7 @@ import { Button } from "@/shared/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 const ALL = "__all__";
 
@@ -130,47 +131,51 @@ export function QuotationsPanel() {
         </div>
       )}
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Folio</TableHead>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Cobro</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((quotation) => (
-              <TableRow key={quotation.id}>
-                <TableCell>
-                  <Link
-                    href={`/${slug}/cotizaciones/${quotation.id}`}
-                    className="font-mono font-medium text-foreground hover:underline"
-                  >
-                    {quotation.folio}
-                  </Link>
-                </TableCell>
-                <TableCell label="Fecha" className="font-mono text-muted-foreground">
-                  {day(quotation.issuedAt ?? quotation.createdAt)}
-                </TableCell>
-                <TableCell label="Cliente" className="text-muted-foreground">
-                  {quotation.customerName ?? "—"}
-                </TableCell>
-                <TableCell label="Estado">
-                  <QuotationStatusBadge quotation={quotation} now={now} />
-                </TableCell>
-                <TableCell label="Cobro" className="font-mono text-muted-foreground">
-                  {paymentLabel(quotation)}
-                </TableCell>
-                <TableCell label="Total" className="text-right font-mono">
-                  {formatCents(quotation.totalCents)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Paginated items={rows} resetKey={status}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Folio</TableHead>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Cobro</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map((quotation) => (
+                  <TableRow key={quotation.id}>
+                    <TableCell>
+                      <Link
+                        href={`/${slug}/cotizaciones/${quotation.id}`}
+                        className="font-mono font-medium text-foreground hover:underline"
+                      >
+                        {quotation.folio}
+                      </Link>
+                    </TableCell>
+                    <TableCell label="Fecha" className="font-mono text-muted-foreground">
+                      {day(quotation.issuedAt ?? quotation.createdAt)}
+                    </TableCell>
+                    <TableCell label="Cliente" className="text-muted-foreground">
+                      {quotation.customerName ?? "—"}
+                    </TableCell>
+                    <TableCell label="Estado">
+                      <QuotationStatusBadge quotation={quotation} now={now} />
+                    </TableCell>
+                    <TableCell label="Cobro" className="font-mono text-muted-foreground">
+                      {paymentLabel(quotation)}
+                    </TableCell>
+                    <TableCell label="Total" className="text-right font-mono">
+                      {formatCents(quotation.totalCents)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
       {quotations.length >= QUOTATIONS_PAGE_SIZE && (
         <p className="text-center text-xs text-muted-foreground">

@@ -18,6 +18,7 @@ export function DirectoryPersonPicker({
   value,
   onChange,
   id = "directory-person",
+  exclude,
 }: {
   workspaceId: string | null;
   /** El papel que se va a sumar: las fichas que ya lo tienen no salen. */
@@ -25,10 +26,14 @@ export function DirectoryPersonPicker({
   value: Person | null;
   onChange: (person: Person | null) => void;
   id?: string;
+  /** Quién no sale. Por omisión, quien ya tiene el papel; un cliente puede serlo en varios lugares
+   * y sólo se quita a quien ya lo es en esta ubicación. */
+  exclude?: (person: Person) => boolean;
 }) {
   const { people, isLoading } = usePeople(workspaceId);
   if (!workspaceId) return null;
-  const candidates = people.filter((person) => !person.archivedAt && !person[role]);
+  const skip = exclude ?? ((person: Person) => person[role]);
+  const candidates = people.filter((person) => !person.archivedAt && !skip(person));
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border bg-muted/40 p-3">
       <Label htmlFor={id} className="flex items-center gap-1.5">

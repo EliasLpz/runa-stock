@@ -6,16 +6,15 @@ import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
-  createCustomer,
   customerInputSchema,
-  makeCustomer,
+  registerCustomer,
   updateCustomer,
   type Customer,
   type CustomerInput,
 } from "@/entities/customer";
 import { DirectoryPersonPicker, type Person } from "@/entities/person";
-import { useCurrentUserId } from "@/entities/session";
 import { useDirectoryAccess } from "@/entities/team";
+import { ApiError } from "@/shared/api/authed-fetch";
 import { logger } from "@/shared/lib/logger";
 import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
@@ -48,7 +47,11 @@ type CustomerFormDialogProps = {
   onCreated?: (customerId: string) => void;
 };
 
-/** Alta o edición de un cliente de la ubicación activa. */
+/**
+ * Alta o edición de un cliente de la ubicación activa (séptima tanda). El alta va por el servidor:
+ * si el teléfono ya es de alguien, se suma esa ficha con su nombre en vez de duplicarla. El nombre
+ * es el de la ficha y sólo lo cambia el admin de la principal (en todos los lugares a la vez).
+ */
 export function CustomerFormDialog({
   workspaceId,
   locationId,
@@ -60,7 +63,6 @@ export function CustomerFormDialog({
   defaultName = "",
   onCreated,
 }: CustomerFormDialogProps) {
-  const uid = useCurrentUserId();
   const { canUseDirectory } = useDirectoryAccess();
   const [ownOpen, setOwnOpen] = useState(false);
   // Ficha del Directorio a la que se le suma el papel (sólo en alta, sólo el admin de la principal).
@@ -77,6 +79,10 @@ export function CustomerFormDialog({
     defaultValues: initial(),
   });
   const addressText = useWatch({ control, name: "address" });
+  // El nombre es de la ficha: elegida del Directorio no se toca, y ya dado de alta sólo lo corrige
+  // el admin de la principal (cambia en todos los lugares donde compra).
+  const canRename = Boolean(customer) && canUseDirectory;
+  const nameLocked = Boolean(fromPerson) || (Boolean(customer) && !canRename);
 
   function initial(person: Person | null = null): CustomerInput {
     if (person) {
@@ -86,9 +92,9 @@ export function CustomerFormDialog({
         email: person.email ?? "",
         address: person.address ?? "",
         location: person.location,
-        discountPct: person.discountPct ? String(person.discountPct) : "",
-        discountReason: person.discountReason ?? "",
-        notes: person.notes ?? "",
+        discountPct: "",
+        discountReason: "",
+        notes: "",
       };
     }
     return {
@@ -120,21 +126,32 @@ export function CustomerFormDialog({
   async function onSubmit(values: CustomerInput) {
     try {
       if (customer) {
-        await updateCustomer(workspaceId, customer.id, values);
+        await updateCustomer(workspaceId, customer, values, canRename);
         toast.success("Cliente actualizado");
-      } else if (fromPerson) {
-        await makeCustomer(workspaceId, fromPerson.id, locationId, values);
-        toast.success(`${values.name.trim()} ahora también es cliente`);
-        onCreated?.(fromPerson.id);
       } else {
-        const customerId = await createCustomer(workspaceId, locationId, values, uid);
-        toast.success("Cliente creado");
-        onCreated?.(customerId);
+        const result = await registerCustomer(
+          workspaceId,
+          locationId,
+          values,
+          fromPerson?.id ?? null,
+        );
+        toast.success(
+          fromPerson
+            ? `${result.name} ahora también es cliente aquí`
+            : result.linked
+              ? `Ese teléfono ya era de ${result.name}: quedó entre tus clientes`
+              : "Cliente creado",
+        );
+        onCreated?.(result.customerId);
       }
       setOpen(false);
     } catch (error) {
+      if (error instanceof ApiError) {
+        toast.error(error.message);
+        return;
+      }
       logger.firestoreError("CustomerFormDialog.onSubmit", error, {
-        path: `workspaces/${workspaceId}/people`,
+        path: `workspaces/${workspaceId}/customerLinks`,
       });
       toast.error("No se pudo guardar el cliente");
     }
@@ -148,7 +165,7 @@ export function CustomerFormDialog({
           <DialogTitle>{customer ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
           <DialogDescription>
             {customer
-              ? "Los datos de contacto del cliente."
+              ? `Sus datos en ${locationName ?? "esta ubicación"}: cada lugar guarda los suyos.`
               : `Queda registrado en ${locationName ?? "esta ubicación"}.`}
           </DialogDescription>
         </DialogHeader>
@@ -165,6 +182,7 @@ export function CustomerFormDialog({
             <DirectoryPersonPicker
               workspaceId={canUseDirectory && open ? workspaceId : null}
               role="customer"
+              exclude={(person) => person.customerLocationIds.includes(locationId)}
               value={fromPerson}
               onChange={choosePerson}
               id="customer-from-directory"
@@ -172,8 +190,20 @@ export function CustomerFormDialog({
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="customer-name">Nombre</Label>
-            <Input id="customer-name" aria-invalid={Boolean(errors.name)} {...register("name")} />
+            <Input
+              id="customer-name"
+              readOnly={nameLocked}
+              className={nameLocked ? "bg-muted text-muted-foreground" : undefined}
+              aria-invalid={Boolean(errors.name)}
+              {...register("name")}
+            />
             {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            {nameLocked && !fromPerson && (
+              <p className="text-xs text-muted-foreground">
+                El nombre lo corrige la bodega principal, y cambia en todos los lugares donde
+                compra.
+              </p>
+            )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
@@ -185,6 +215,11 @@ export function CustomerFormDialog({
                 className="font-mono"
                 {...register("phone")}
               />
+              {!customer && !fromPerson && (
+                <p className="text-xs text-muted-foreground">
+                  Si ya compra en otro lugar con este teléfono, se usa su ficha y su nombre.
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="customer-email">Correo (opcional)</Label>

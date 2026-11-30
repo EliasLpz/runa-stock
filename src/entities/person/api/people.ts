@@ -1,5 +1,6 @@
 import type { QueryConstraint } from "firebase/firestore";
 import { createWorkspaceSubcollectionApi } from "@/shared/api/firestore";
+import { phoneKey } from "@/shared/lib/phone";
 import { toNullableText } from "@/shared/lib/text";
 import { personSchema, type Person, type PersonBaseInput, type PersonInput } from "../model/schema";
 
@@ -10,7 +11,12 @@ export const peopleApi =
   createWorkspaceSubcollectionApi<Record<string, unknown>>(PEOPLE_COLLECTION);
 
 export function parsePerson(id: string, data: Record<string, unknown>): Person | null {
-  const parsed = personSchema.safeParse({ ...data, id });
+  // Antes de la séptima tanda el cliente era de una sola ubicación (`customerLocationId`).
+  const legacy =
+    data.customerLocationIds === undefined && typeof data.customerLocationId === "string"
+      ? { customerLocationIds: [data.customerLocationId] }
+      : {};
+  const parsed = personSchema.safeParse({ ...data, ...legacy, id });
   return parsed.success ? parsed.data : null;
 }
 
@@ -35,11 +41,13 @@ export function subscribePeople(
   );
 }
 
-/** Campos que comparten todos los papeles. */
+/** Campos que comparten todos los papeles. `phoneKey` es la llave con que `POST /api/customers`
+ * reconoce a la misma persona aunque el teléfono se haya escrito distinto. */
 export function basePersonDoc(input: PersonBaseInput) {
   return {
     name: input.name.trim(),
     phone: toNullableText(input.phone),
+    phoneKey: phoneKey(input.phone),
     email: toNullableText(input.email)?.toLowerCase() ?? null,
     address: toNullableText(input.address),
     location: input.location ?? null,
@@ -59,9 +67,7 @@ export function discountDoc(input: { discountPct: string; discountReason: string
 /** Una ficha sin papeles, base de cualquier alta. */
 export const NO_ROLES = {
   customer: false,
-  customerLocationId: null,
-  discountPct: null,
-  discountReason: null,
+  customerLocationIds: [] as string[],
   supplier: false,
   supplierType: null,
   contactPerson: null,
@@ -73,8 +79,7 @@ function fullDoc(input: PersonInput) {
   return {
     ...basePersonDoc(input),
     customer: input.customer,
-    customerLocationId: input.customer ? input.customerLocationId : null,
-    ...(input.customer ? discountDoc(input) : { discountPct: null, discountReason: null }),
+    customerLocationIds: input.customer ? input.customerLocationIds : [],
     supplier: input.supplier,
     supplierType: input.supplier ? input.supplierType : null,
     contactPerson: input.supplier ? toNullableText(input.contactPerson) : null,

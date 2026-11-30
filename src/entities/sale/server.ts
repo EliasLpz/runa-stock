@@ -54,7 +54,9 @@ function saleRefs(db: Firestore, workspaceId: string) {
     sale: (id: string) => root.collection("sales").doc(id),
     saleCost: (id: string) => root.collection("saleCosts").doc(id),
     counter: () => root.collection("counters").doc("sales"),
-    customer: (id: string) => root.collection("people").doc(id),
+    // El cliente es el vínculo de la ubicación (séptima tanda): un punto sólo vende a los suyos.
+    customer: (locationId: string, id: string) =>
+      root.collection("customerLinks").doc(`${locationId}__${id}`),
     pricing: (id: string) => root.collection("productPricing").doc(id),
     transfer: (id: string) => root.collection("transfers").doc(id),
     transfers: () => root.collection("transfers"),
@@ -191,10 +193,9 @@ export async function createSale(
     }
     let customer: Data | null = null;
     if (sale.customerId) {
-      const snapshot = await transaction.get(s.customer(sale.customerId));
+      const snapshot = await transaction.get(s.customer(locationId, sale.customerId));
       customer = snapshot.exists ? (snapshot.data() ?? null) : null;
-      if (!customer || customer.customer !== true || customer.archivedAt)
-        throw new InventoryError(404, "El cliente no existe");
+      if (!customer || customer.archivedAt) throw new InventoryError(404, "El cliente no existe");
     }
 
     const products = await readMany(

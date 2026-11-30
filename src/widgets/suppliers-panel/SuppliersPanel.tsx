@@ -25,6 +25,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
 
 /** Proveedores y técnicos de la bodega (sólo bodega principal, §9.2). */
 export function SuppliersPanel() {
@@ -51,6 +53,8 @@ export function SuppliersPanel() {
       ),
     [suppliers, search, showArchived],
   );
+
+  const pagination = usePagination(visible, undefined, `${search}|${showArchived}`);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -117,7 +121,7 @@ export function SuppliersPanel() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((supplier) => (
+            {pagination.pageItems.map((supplier) => (
               <TableRow key={supplier.id}>
                 <TableCell className="font-medium text-foreground">{supplier.name}</TableCell>
                 <TableCell label="Tipo">
@@ -175,6 +179,7 @@ export function SuppliersPanel() {
           </TableBody>
         </Table>
       )}
+      <PaginationBar {...pagination} onPageChange={pagination.setPage} />
     </div>
   );
 }

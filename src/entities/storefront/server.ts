@@ -10,6 +10,7 @@ import {
 import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
   isListed,
+  isPublishedIn,
   listingId,
   storefrontId,
   DEFAULT_STOREFRONT_CONDITIONS,
@@ -18,10 +19,11 @@ import {
   type Listing,
   type Storefront,
   type StorefrontInput,
+  type StorefrontItemsInput,
 } from "./model/schema";
 
 /** Punto de entrada **sólo de servidor** de la tienda (FIX-2018): Admin SDK, nunca el cliente. */
-export { storefrontInputSchema } from "./model/schema";
+export { storefrontInputSchema, storefrontItemsInputSchema } from "./model/schema";
 
 type Data = DocumentData;
 
@@ -51,13 +53,9 @@ function buildListing(
   qtyByCondition: Record<string, number>,
   locationPriceCents: number | null,
 ): Omit<Listing, "id"> & { workspaceId: string; locationId: string; updatedAt: number } {
-  const item = storefront.items[productId];
+  // Cada lugar decide lo suyo (séptima tanda): el catálogo ya no apaga a los puntos.
   const published =
-    product !== undefined &&
-    !product.archivedAt &&
-    // Puerta del catálogo (Ajustes 2): apagado ahí, no sale en ninguna tienda.
-    product.onlineVisible !== false &&
-    (storefront.publishMode === "all" ? item?.published !== false : item?.published === true);
+    product !== undefined && !product.archivedAt && isPublishedIn(storefront, productId, product);
   const images = Array.isArray(product?.images) ? (product.images as unknown[]) : [];
   const publicPrice =
     typeof product?.publicPriceCents === "number" ? product.publicPriceCents : null;
@@ -381,13 +379,8 @@ export async function saveStorefront(
     message: storefront.message,
     publishMode: storefront.publishMode,
     conditions: storefront.conditions,
-    // El precio de vitrina ya no se guarda aquí (Ajustes 5): vive en la ubicación.
-    items: Object.fromEntries(
-      Object.entries(storefront.items).map(([productId, item]) => [
-        productId,
-        { published: item.published, priceCents: null },
-      ]),
-    ),
+    // Qué sale se marca en Existencias o en Catálogo (séptima tanda), no aquí: se conserva.
+    items: (previous?.items as Record<string, unknown> | undefined) ?? {},
     listingsBuiltAt: num(previous?.listingsBuiltAt) || null,
     updatedAt: now,
     updatedByName: input.actorName,
@@ -407,4 +400,65 @@ export async function saveStorefront(
     }
   }
   return { storefrontId: id };
+}
+
+/** Tienda guardada o, si nunca se guardó, la de arranque (cerrada) para poder marcar productos. */
+async function storefrontForItems(
+  db: Firestore,
+  workspaceId: string,
+  locationId: string,
+): Promise<{ id: string; data: Data }> {
+  const r = refs(db);
+  const id = storefrontId(workspaceId, locationId);
+  const existing = (await r.storefront(id).get()).data();
+  if (existing) return { id, data: existing };
+  const workspace = (await r.workspace(workspaceId).get()).data();
+  if (!workspace) throw new InventoryError(404, "La bodega no existe");
+  let title = text(workspace.name) ?? "Tienda";
+  if (locationId !== MAIN_LOCATION_ID) {
+    const branch = (
+      await r.workspace(workspaceId).collection("branches").doc(locationId).get()
+    ).data();
+    if (!branch) throw new InventoryError(404, "El punto no existe");
+    title = text(branch.name) ?? title;
+  }
+  return {
+    id,
+    data: {
+      workspaceId,
+      workspaceSlug: text(workspace.username) ?? workspaceId,
+      locationId,
+      branchSlug: null,
+      title,
+      isOpen: false,
+      whatsapp: null,
+      message: null,
+      publishMode: "all",
+      conditions: DEFAULT_STOREFRONT_CONDITIONS,
+      items: {},
+      listingsBuiltAt: null,
+    },
+  };
+}
+
+/**
+ * Prende o apaga productos en la tienda de una ubicación (séptima tanda): desde Existencias en un
+ * punto y desde Catálogo en la principal. Rehace sólo esos productos de la vitrina.
+ */
+export async function setStorefrontItems(
+  db: Firestore,
+  input: Actor & { workspaceId: string; items: StorefrontItemsInput },
+): Promise<{ storefrontId: string; updated: number }> {
+  const { locationId, productIds, published } = input.items;
+  const { id, data } = await storefrontForItems(db, input.workspaceId, locationId);
+  const now = Date.now();
+  const items = { ...((data.items as Record<string, unknown> | undefined) ?? {}) };
+  for (const productId of productIds) items[productId] = { published, priceCents: null };
+  const next = { ...data, items, updatedAt: now, updatedByName: input.actorName };
+  await refs(db).storefront(id).set(next);
+  const parsed = parseStorefront(id, next);
+  if (parsed && parsed.listingsBuiltAt !== null) {
+    await rebuildListings(db, parsed, productIds, parsed.listingsBuiltAt);
+  }
+  return { storefrontId: id, updated: productIds.length };
 }

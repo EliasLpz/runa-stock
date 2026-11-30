@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { TABLE_PAGE_SIZE, usePagination } from "@/shared/hooks/usePagination";
 import { Button } from "@/shared/ui/button";
 
 /** "1–24 de 130" con anterior y siguiente. No se pinta si todo cabe en una página. */
@@ -52,5 +53,29 @@ export function PaginationBar({
         </Button>
       </div>
     </nav>
+  );
+}
+
+/**
+ * Pagina una lista sin que el componente que la pinta llame al hook: sirve en paneles que
+ * regresan antes (sin permiso, cargando) y no pueden llamar `usePagination` después.
+ */
+export function Paginated<T>({
+  items,
+  resetKey = "",
+  pageSize = TABLE_PAGE_SIZE,
+  children,
+}: {
+  items: T[];
+  resetKey?: string;
+  pageSize?: number;
+  children: (pageItems: T[]) => React.ReactNode;
+}) {
+  const pagination = usePagination(items, pageSize, resetKey);
+  return (
+    <>
+      {children(pagination.pageItems)}
+      <PaginationBar {...pagination} onPageChange={pagination.setPage} />
+    </>
   );
 }

@@ -23,6 +23,7 @@ const { POST: receive } = await import("@/app/api/inventory/receive/route");
 const { POST: createSale } = await import("@/app/api/sales/route");
 const { POST: createQuotation } = await import("@/app/api/quotations/route");
 const { POST: saveStorefront } = await import("@/app/api/storefront/route");
+const { POST: saveItems } = await import("@/app/api/storefront/items/route");
 const { loadListings, refreshListings, resolvePublicStore } =
   await import("@/entities/storefront/server");
 
@@ -109,10 +110,16 @@ function store(uid: string, extra: Record<string, unknown> = {}) {
         whatsapp: "5512345678",
         message: null,
         publishMode: "all",
-        items: { cable: { published: true, priceCents: 12000 } },
         ...extra,
       },
     }),
+  );
+}
+
+/** Prende o apaga productos en la tienda de una ubicación (Existencias o Catálogo). */
+function mark(uid: string, locationId: string, productIds: string[], published: boolean) {
+  return saveItems(
+    post("/api/storefront/items", uid, { items: { locationId, productIds, published } }),
   );
 }
 
@@ -158,7 +165,15 @@ beforeEach(() => {
     name: "Oficina Norte",
     phone: null,
     customer: true,
-    customerLocationId: "main",
+    customerLocationIds: ["main"],
+    archivedAt: null,
+  });
+  firestore.seed(`${W}/customerLinks/main__oficina`, {
+    personId: "oficina",
+    locationId: "main",
+    name: "Oficina Norte",
+    phone: null,
+    createdAt: 1,
     archivedAt: null,
   });
   firestore.seed(`${W}/tickets/t1`, {
@@ -207,6 +222,8 @@ describe("configurar y armar la vitrina", () => {
   it("modo elegir sólo publica lo marcado; tras vender, la vitrina se pone al día", async () => {
     await seedStock();
     await store("primo", { publishMode: "selected" });
+    expect(listing("cable").published).toBe(false);
+    expect((await mark("primo", "main", ["cable"], true)).status).toBe(200);
     expect(listing("cable").published).toBe(true);
     expect(listing("laptop").published).toBe(false);
 
@@ -216,20 +233,31 @@ describe("configurar y armar la vitrina", () => {
     expect(listing("cable").qty).toBe(3);
   });
 
-  it("apagar 'se vende en línea' en el catálogo lo saca de la tienda aunque haya existencias", async () => {
+  it("lo que se apagó en el catálogo antes de la séptima tanda sigue oculto en la principal", async () => {
     await seedStock();
-    await store("primo");
-    expect(listing("laptop").published).toBe(true);
-
-    const found = await resolvePublicStore(firestore as never, "cdr", null);
     firestore.seed(
       `${W}/products/laptop`,
-      product("Laptop HP", { serialized: true, onlineVisible: false, updatedAt: Date.now() + 1 }),
+      product("Laptop HP", { serialized: true, onlineVisible: false }),
     );
-    await refreshListings(firestore as never, found!.storefront);
+    await store("primo");
     expect(listing("laptop")).toMatchObject({ qty: 1, published: false });
+    // Marcarlo en el Catálogo manda sobre lo de antes.
+    await mark("primo", "main", ["laptop"], true);
+    expect(listing("laptop").published).toBe(true);
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
     const visible = await loadListings(firestore as never, found!.storefront);
-    expect(visible.map((row) => row.productId)).toEqual(["cable"]);
+    expect(visible.map((row) => row.productId).sort()).toEqual(["cable", "laptop"]);
+  });
+
+  it("marcar en línea es de admin o ventas de esa ubicación", async () => {
+    expect((await mark("vendedor", "main", ["cable"], false)).status).toBe(200);
+    expect((await mark("ops", "main", ["cable"], false)).status).toBe(403);
+    expect((await mark("tiaadmin", "main", ["cable"], false)).status).toBe(403);
+    // Sin tienda guardada se marca igual: queda cerrada hasta que se configure.
+    expect(firestore.raw(`storefronts/${WID}__main`)).toMatchObject({
+      isOpen: false,
+      items: { cable: { published: false } },
+    });
   });
 
   it("guardar la tienda sólo rehace lo que cambió; cambiar el modo la rehace entera", async () => {
@@ -238,9 +266,14 @@ describe("configurar y armar la vitrina", () => {
     // Marca en la vitrina: si el guardado la reescribe, desaparece.
     firestore.seed(`publicListings/${WID}__main__laptop`, { ...listing("laptop"), marca: 1 });
 
-    await store("primo", { items: { cable: { published: false } } });
+    await mark("primo", "main", ["cable"], false);
     expect(listing("cable").published).toBe(false);
     expect(listing("laptop").marca).toBe(1);
+    // Guardar la configuración no pisa lo marcado.
+    await store("primo", { title: "Otro nombre" });
+    expect(firestore.raw(`storefronts/${WID}__main`)?.items).toMatchObject({
+      cable: { published: false },
+    });
 
     // El precio ya no viaja en la tienda: cambiar el directo lo recoge la vitrina al abrirse.
     firestore.seed(`${W}/productPricing/cable`, {
@@ -268,7 +301,6 @@ describe("configurar y armar la vitrina", () => {
             whatsapp: null,
             message: null,
             publishMode: "all",
-            items: {},
           },
         }),
       );
@@ -312,13 +344,19 @@ describe("tienda de un punto (Ajustes 5)", () => {
             whatsapp: null,
             message: null,
             publishMode: "all",
-            items: {},
             ...(conditions ? { conditions } : {}),
           },
         }),
       );
+    // Apagado en el catálogo de antes: el catálogo ya no apaga a los puntos.
+    firestore.seed(
+      `${W}/products/cable`,
+      product("Cable", { publicPriceCents: 20000, onlineVisible: false }),
+    );
     expect((await save()).status).toBe(200);
-    expect(listing("cable", "tia")).toMatchObject({ qty: 2, priceCents: 18000 });
+    expect(listing("cable", "tia")).toMatchObject({ qty: 2, priceCents: 18000, published: true });
+    await mark("tiaadmin", "tia", ["cable"], false);
+    expect(listing("cable", "tia").published).toBe(false);
     expect((await save(["good", "parts"])).status).toBe(200);
     expect(listing("cable", "tia")).toMatchObject({
       qty: 5,

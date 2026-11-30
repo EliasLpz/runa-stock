@@ -26,6 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
+import { usePagination } from "@/shared/hooks/usePagination";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
 
 const ALL = "__all__";
 
@@ -64,6 +66,8 @@ export function CustomersPanel() {
       ),
     [customers, search, showArchived],
   );
+
+  const pagination = usePagination(visible, undefined, `${filter}|${search}|${showArchived}`);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -150,8 +154,8 @@ export function CustomersPanel() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((customer) => (
-              <TableRow key={customer.id}>
+            {pagination.pageItems.map((customer) => (
+              <TableRow key={customer.linkId}>
                 <TableCell className="text-foreground">
                   <span className="flex min-w-0 flex-col">
                     <span className="font-medium">{customer.name}</span>
@@ -203,12 +207,10 @@ export function CustomersPanel() {
                     <ArchiveToggleButton
                       archived={Boolean(customer.archivedAt)}
                       noun="el cliente"
-                      description={
-                        customer.hasOtherRoles
-                          ? "Se archiva su ficha del directorio: deja de aparecer también como proveedor o encargado. Sus ventas se conservan."
-                          : "Deja de aparecer al vender o cotizar. Sus ventas se conservan."
+                      description="Deja de aparecer al vender o cotizar aquí. Sus ventas se conservan, y si compra en otro lugar ahí sigue."
+                      onToggle={(archive) =>
+                        setCustomerArchived(workspaceId, customer.linkId, archive)
                       }
-                      onToggle={(archive) => setCustomerArchived(workspaceId, customer.id, archive)}
                     />
                   </TableActionsCell>
                 )}
@@ -217,6 +219,7 @@ export function CustomersPanel() {
           </TableBody>
         </Table>
       )}
+      <PaginationBar {...pagination} onPageChange={pagination.setPage} />
     </div>
   );
 }

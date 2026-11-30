@@ -1,11 +1,10 @@
 "use client";
 
-import { ExternalLink, Loader2, Save, Search } from "lucide-react";
+import { ExternalLink, Loader2, Save } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, useStock } from "@/entities/inventory";
-import { productDisplayName, useProducts } from "@/entities/product";
-import { useLocationPrices, usePricingMap } from "@/entities/product-pricing";
+import { CONDITION_LABELS } from "@/entities/inventory";
 import {
   DEFAULT_STOREFRONT_CONDITIONS,
   PUBLISH_MODE_LABELS,
@@ -14,11 +13,8 @@ import {
   type PublishMode,
   type Storefront,
   type StorefrontCondition,
-  type StorefrontItem,
 } from "@/entities/storefront";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
-import { formatCents } from "@/shared/lib/format";
-import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
@@ -30,9 +26,9 @@ import { saveStorefront } from "../api/storefront";
 
 /**
  * Tienda de la ubicación activa (D-12.4): abrir o cerrar, nombre en el enlace (puntos), WhatsApp,
- * mensaje, qué condiciones ofrece y qué se publica. El precio ya no se pone aquí (Ajustes 5): es el
- * de la ubicación, el que el punto fija en Existencias (o el directo, en la principal), para que la
- * tienda y la venta digan lo mismo. Nunca se publica costo ni precio a punto.
+ * mensaje, qué condiciones ofrece y el modo de publicar. Qué producto sale ya no se elige aquí
+ * (séptima tanda): cada lugar lo marca en su pantalla, el punto en Existencias y la principal en
+ * Catálogo, junto al precio. Nunca se publica costo ni precio a punto.
  */
 export function StorefrontSettingsForm({
   workspaceId,
@@ -50,8 +46,7 @@ export function StorefrontSettingsForm({
   storefront: Storefront | null;
 }) {
   const { isOffline } = useNetworkStatus();
-  const { products } = useProducts(workspaceId);
-  const { stock } = useStock(workspaceId, locationId);
+  const productsHref = `/${workspaceSlug}/${atMain ? "catalogo" : "existencias"}`;
   const [title, setTitle] = useState(storefront?.title ?? locationName);
   const [isOpen, setIsOpen] = useState(storefront?.isOpen ?? false);
   const [branchSlug, setBranchSlug] = useState(storefront?.branchSlug ?? "");
@@ -61,42 +56,7 @@ export function StorefrontSettingsForm({
   const [conditions, setConditions] = useState<StorefrontCondition[]>(
     storefront?.conditions ?? DEFAULT_STOREFRONT_CONDITIONS,
   );
-  const [items, setItems] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      Object.entries(storefront?.items ?? {}).map(([id, item]) => [id, item.published]),
-    ),
-  );
-  const { pricing } = usePricingMap(atMain ? workspaceId : null);
-  const { prices } = useLocationPrices(atMain ? null : workspaceId, atMain ? null : locationId);
-  const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const here = new Map<string, number>();
-  for (const row of stock) {
-    if ((conditions as string[]).includes(row.condition)) {
-      here.set(row.productId, (here.get(row.productId) ?? 0) + row.qty);
-    }
-  }
-  // Lo que el catálogo ocultó (Ajustes 2) no se puede publicar aquí: va al final, apagado.
-  const active = products.filter((product) => !product.archivedAt);
-  const hiddenInCatalog = active.filter((product) => !product.onlineVisible).length;
-  const matched = active
-    .filter((product) =>
-      search.trim()
-        ? matchesSearch(search, [productDisplayName(product), ...product.barcodes])
-        : true,
-    )
-    .sort(
-      (a, b) =>
-        Number(b.onlineVisible) - Number(a.onlineVisible) ||
-        (here.get(b.id) ?? 0) - (here.get(a.id) ?? 0),
-    );
-  const rows = matched.slice(0, 60);
-  const markable = matched.filter((product) => product.onlineVisible);
-
-  const publishedOf = (productId: string) => items[productId] ?? mode === "all";
-  const priceOf = (productId: string, publicCents: number | null) =>
-    (atMain ? pricing[productId]?.directPriceCents : prices[productId]) ?? publicCents;
   const slugValid = atMain || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(branchSlug.trim());
   const ready = title.trim().length > 0 && slugValid && conditions.length > 0;
   const address = atMain ? `/${workspaceSlug}` : `/${workspaceSlug}/p/${branchSlug.trim() || "…"}`;
@@ -109,23 +69,8 @@ export function StorefrontSettingsForm({
     );
   }
 
-  /** Marca o desmarca de un jalón todo lo que coincide con la búsqueda (no sólo los 60 visibles). */
-  function markAll(published: boolean) {
-    setItems((current) => {
-      const next = { ...current };
-      for (const product of markable) {
-        next[product.id] = published;
-      }
-      return next;
-    });
-  }
-
   async function submit() {
     if (!ready) return;
-    const payload: Record<string, StorefrontItem> = {};
-    for (const [productId, published] of Object.entries(items)) {
-      payload[productId] = { published, priceCents: null };
-    }
     setBusy(true);
     try {
       await saveStorefront(workspaceId, {
@@ -137,7 +82,6 @@ export function StorefrontSettingsForm({
         message: message.trim() || null,
         publishMode: mode,
         conditions,
-        items: payload,
       });
       toast.success(isOpen ? "Tienda guardada y abierta" : "Tienda guardada (cerrada)");
     } catch (error) {
@@ -267,84 +211,23 @@ export function StorefrontSettingsForm({
         )}
       </p>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border bg-muted/40 p-3">
         <h2 className="text-sm font-medium text-foreground">Productos</h2>
         <p className="text-xs text-muted-foreground">
-          El precio de cada producto es el{" "}
-          {atMain ? "directo, que se pone en Productos" : "del punto, que se pone en Existencias"}{" "}
-          (sin precio, el público del catálogo): así la tienda y la venta dicen lo mismo. Lo que se
-          vende en línea o no se decide en el catálogo para todas las tiendas; aquí eliges cuáles de
-          esos muestra ésta.
-          {hiddenInCatalog > 0 && (
-            <>
-              {" "}
-              <span className="font-mono">{hiddenInCatalog}</span>{" "}
-              {hiddenInCatalog === 1 ? "producto está oculto" : "productos están ocultos"} en el
-              catálogo.
-            </>
-          )}
+          Qué sale y a qué precio se decide en{" "}
+          <Link
+            href={productsHref}
+            className="text-primary-text underline-offset-4 hover:underline"
+          >
+            {atMain ? "Catálogo" : "Existencias"}
+          </Link>
+          , producto por producto, con el interruptor «En línea»:{" "}
+          {mode === "all"
+            ? "con «Todo lo que hay en existencia», sale todo lo que no hayas apagado."
+            : "con «Sólo lo que yo elija», sale sólo lo que prendas."}{" "}
+          El precio es el {atMain ? "directo de Productos" : "del punto en Existencias"} (sin
+          precio, el público del catálogo), así la tienda y la venta dicen lo mismo.
         </p>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar producto"
-            className="pl-9"
-            aria-label="Buscar producto"
-          />
-        </div>
-        {markable.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => markAll(true)}>
-              {`Marcar ${search.trim() ? "los que coinciden" : "todos"} (${markable.length})`}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => markAll(false)}>
-              Desmarcar {search.trim() ? "los que coinciden" : "todos"}
-            </Button>
-          </div>
-        )}
-        <ul className="flex flex-col gap-2">
-          {rows.map((product) => {
-            const qty = here.get(product.id) ?? 0;
-            const price = priceOf(product.id, product.publicPriceCents);
-            return (
-              <li
-                key={product.id}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-border bg-card p-2"
-              >
-                <Checkbox
-                  disabled={!product.onlineVisible}
-                  checked={product.onlineVisible && publishedOf(product.id)}
-                  onCheckedChange={(checked) =>
-                    setItems((current) => ({ ...current, [product.id]: checked === true }))
-                  }
-                  aria-label={`Publicar ${productDisplayName(product)}`}
-                />
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm text-foreground">
-                    {productDisplayName(product)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {!product.onlineVisible && <>Oculto en el catálogo · </>}
-                    Hay <span className="font-mono">{qty}</span>
-                  </span>
-                </div>
-                <span className="text-right font-mono text-sm text-foreground">
-                  {price !== null ? formatCents(price) : "Sin precio"}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {matched.length > rows.length && (
-          <p className="text-xs text-muted-foreground">
-            Se muestran {rows.length} de {matched.length}; busca para ver el resto.
-          </p>
-        )}
       </section>
 
       <div className="flex justify-end border-t border-border pt-4">

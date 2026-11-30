@@ -36,6 +36,7 @@ import { ProductFormDialog } from "@/features/products";
 import { InventoryEntryDialog } from "@/features/receiving";
 import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
+import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
 
@@ -53,6 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
+import { PaginationBar } from "@/shared/ui/pagination-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import type { ActionRequest, PieceAction } from "./actions";
 import { PieceActionsMenu } from "./PieceActionsMenu";
@@ -74,7 +76,9 @@ export function InventoryPanel() {
   const { pricing } = usePricingMap(transferAccess.canAssign ? data.workspaceId : null);
   const [assignSeeds, setAssignSeeds] = useState<DraftLine[] | null>(null);
   const [search, setSearch] = useState("");
-  const [location, setLocation] = useState(ALL);
+  // Se entra viendo la bodega principal (séptima tanda): es lo que se trabaja casi siempre;
+  // "Ubicación: todas" sigue a un clic.
+  const [location, setLocation] = useState<string>(MAIN_LOCATION_ID);
   const [condition, setCondition] = useState(ALL);
   const [supplierId, setSupplierId] = useState(ALL);
   const [category, setCategory] = useState(ALL);
@@ -130,6 +134,8 @@ export function InventoryPanel() {
         );
       });
   }, [data.stock, productsById, location, condition, supplierId, category, search]);
+  const filterKey = [location, condition, supplierId, category, search].join("|");
+  const rowPages = usePagination(rows, undefined, filterKey);
 
   const units = useMemo(
     () =>
@@ -147,6 +153,7 @@ export function InventoryPanel() {
         .sort((a, b) => a.serial.localeCompare(b.serial)),
     [data.units, productsById, location, condition, supplierId, category, search],
   );
+  const unitPages = usePagination(units, undefined, filterKey);
 
   const selectedRows = rows.filter((row) => selected.has(row.id));
   const selectedPieces = selectedRows.reduce((sum, row) => sum + row.qty, 0);
@@ -466,7 +473,7 @@ export function InventoryPanel() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((row) => {
+                {rowPages.pageItems.map((row) => {
                   const product = productsById[row.productId];
                   const movable =
                     access.canMove &&
@@ -529,6 +536,7 @@ export function InventoryPanel() {
               </TableBody>
             </Table>
           )}
+          <PaginationBar {...rowPages} onPageChange={rowPages.setPage} />
         </TabsContent>
 
         <TabsContent value="units">
@@ -547,7 +555,7 @@ export function InventoryPanel() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {units.map((unit) => {
+                {unitPages.pageItems.map((unit) => {
                   const product = productsById[unit.productId];
                   return (
                     <TableRow key={unit.id}>
@@ -577,6 +585,7 @@ export function InventoryPanel() {
               </TableBody>
             </Table>
           )}
+          <PaginationBar {...unitPages} onPageChange={unitPages.setPage} />
         </TabsContent>
       </Tabs>
 

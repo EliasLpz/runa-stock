@@ -89,12 +89,19 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     `barcodes` intocable desde el cliente (nace `[]`), centavos enteros y máximo 6 fotos.
   - `people` (Ajustes 3, `tests/firestore-rules/people.test.ts`; antes `suppliers`,
     `customers` y `contacts`): una ficha por persona con banderas `customer` (+
-    `customerLocationId`), `supplier` (+ `supplierType` vendor | repair), `manager` y `partner`.
-    El admin de la principal ve y edita todo. Un proveedor lo lee la gente de la principal y lo
-    editan admin y operaciones de la principal (sólo sus campos de proveedor); un cliente lo lee y
-    edita quien vende en su ubicación (sólo sus campos de cliente). Quien no es admin da de alta
-    fichas de un solo papel y no archiva fichas con otros papeles. Las consultas filtran por
+    `customerLocationIds`, la lista de dónde compra; las fichas de antes traen
+    `customerLocationId`), `supplier` (+ `supplierType` vendor | repair), `manager` y `partner`,
+    y `phoneKey` (los últimos 10 dígitos). El admin de la principal ve y edita todo. Un proveedor
+    lo lee la gente de la principal y lo editan admin y operaciones de la principal (sólo sus
+    campos de proveedor). Un punto no lee el Directorio (séptima tanda). Las consultas filtran por
     igualdad sobre las banderas para que la regla sea probable.
+  - `customerLinks/{locationId}__{personId}` (séptima tanda, `people.test.ts`): el cliente en una
+    ubicación, con sus propios teléfono, correo, dirección, notas y descuento; el nombre es el de
+    la ficha. Lo leen admin y ventas de esa ubicación y el admin de la principal; quien vende ahí
+    edita sus datos y lo archiva, nunca `name`, `personId` ni `locationId`. Lo crea
+    `POST /api/customers` (reconoce un teléfono que ya existe y suma la ubicación a esa ficha) o el
+    admin de la principal desde el Directorio. Ventas y cotizaciones leen el vínculo de su
+    ubicación: un punto sólo vende a sus clientes.
   - `productPricing/{productId}`: `directPriceCents`, lectura y escritura `canPriceCatalog`.
   - `locationPrices/{locationId}__{productId}` (Ajustes 5): precio de venta del punto. Lo leen la
     gente del punto y la principal; lo escriben admin y ventas de ese punto (nunca `main`), entero

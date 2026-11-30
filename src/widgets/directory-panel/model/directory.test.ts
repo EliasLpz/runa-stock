@@ -11,7 +11,7 @@ const zulema = person({
   name: "Zulema Ruiz",
   phone: "55 1111 2222",
   customer: true,
-  customerLocationId: "norte",
+  customerLocationIds: ["norte"],
   manager: true,
 });
 const mayorista = person({

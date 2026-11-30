@@ -175,6 +175,9 @@ export function SupplierFormDialog({
               <Input
                 id="supplier-name"
                 placeholder="Nombre del proveedor"
+                // Elegida del Directorio, el nombre es el de la ficha: es la relación, no se edita.
+                readOnly={Boolean(fromPerson)}
+                className={fromPerson ? "bg-muted text-muted-foreground" : undefined}
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />

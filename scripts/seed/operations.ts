@@ -6,15 +6,15 @@ import { saleInputSchema } from "@/entities/sale/model/schema";
 import { createSale } from "@/entities/sale/server";
 import { storefrontInputSchema } from "@/entities/storefront/model/schema";
 import { saveStorefront } from "@/entities/storefront/server";
+import { customerLinkId } from "@/entities/customer/model/schema";
+import { phoneKey } from "@/shared/lib/phone";
 import { transferInputSchema } from "@/entities/transfer/model/schema";
 import { receiveTransfer, saveTransfer } from "@/entities/transfer/server";
 
 /** Ficha del Directorio sin papeles (Ajustes 3); cada alta enciende el suyo. */
 const NO_ROLES = {
   customer: false,
-  customerLocationId: null,
-  discountPct: null,
-  discountReason: null,
+  customerLocationIds: [] as string[],
   supplier: false,
   supplierType: null,
   contactPerson: null,
@@ -277,7 +277,6 @@ export async function openStore(
     whatsapp: input.whatsapp ?? null,
     message: "Pedidos de prueba: nada de esto es real.",
     publishMode: "all",
-    items: {},
   });
   return saveStorefront(ctx.db, {
     workspaceId: ctx.workspaceId,
@@ -287,6 +286,10 @@ export async function openStore(
   });
 }
 
+/**
+ * Clientes (séptima tanda): la ficha del Directorio y un vínculo por cada ubicación donde compra
+ * (`locationId` y, si compra en más, `alsoAt`), cada uno con los mismos datos de arranque.
+ */
 export async function writeCustomers(
   ctx: SeedContext,
   customers: Array<{
@@ -294,6 +297,7 @@ export async function writeCustomers(
     name: string;
     phone: string | null;
     locationId: string;
+    alsoAt?: string[];
     address?: string;
     email?: string;
     notes?: string;
@@ -304,6 +308,7 @@ export async function writeCustomers(
   const root = ctx.db.collection("workspaces").doc(ctx.workspaceId);
   const now = Date.now();
   for (const customer of customers) {
+    const locationIds = [customer.locationId, ...(customer.alsoAt ?? [])];
     await root
       .collection("people")
       .doc(customer.id)
@@ -311,18 +316,38 @@ export async function writeCustomers(
         ...NO_ROLES,
         name: customer.name,
         phone: customer.phone,
+        phoneKey: phoneKey(customer.phone),
         email: customer.email ?? null,
         address: customer.address ?? null,
         notes: customer.notes ?? null,
         customer: true,
-        customerLocationId: customer.locationId,
-        discountPct: customer.discountPct ?? null,
-        discountReason: customer.discountReason ?? null,
+        customerLocationIds: locationIds,
         createdAt: now,
         createdBy: ctx.actorUid,
         updatedAt: null,
         archivedAt: null,
       });
+    for (const locationId of locationIds) {
+      await root
+        .collection("customerLinks")
+        .doc(customerLinkId(locationId, customer.id))
+        .set({
+          personId: customer.id,
+          locationId,
+          name: customer.name,
+          phone: customer.phone,
+          email: customer.email ?? null,
+          address: customer.address ?? null,
+          location: null,
+          notes: customer.notes ?? null,
+          discountPct: customer.discountPct ?? null,
+          discountReason: customer.discountReason ?? null,
+          createdAt: now,
+          createdBy: ctx.actorUid,
+          updatedAt: null,
+          archivedAt: null,
+        });
+    }
   }
 }
 
@@ -338,7 +363,8 @@ export async function writePeople(
     phone: string | null;
     manager?: boolean;
     partner?: boolean;
-    customerLocationId?: string;
+    /** Además es cliente de estas ubicaciones. */
+    customerAt?: string[];
     notes?: string;
   }>,
 ) {
@@ -355,8 +381,9 @@ export async function writePeople(
         email: null,
         address: null,
         notes: person.notes ?? null,
-        customer: Boolean(person.customerLocationId),
-        customerLocationId: person.customerLocationId ?? null,
+        phoneKey: phoneKey(person.phone),
+        customer: (person.customerAt ?? []).length > 0,
+        customerLocationIds: person.customerAt ?? [],
         manager: person.manager ?? false,
         partner: person.partner ?? false,
         createdAt: now,
@@ -364,6 +391,24 @@ export async function writePeople(
         updatedAt: null,
         archivedAt: null,
       });
+    for (const locationId of person.customerAt ?? []) {
+      await root.collection("customerLinks").doc(customerLinkId(locationId, person.id)).set({
+        personId: person.id,
+        locationId,
+        name: person.name,
+        phone: person.phone,
+        email: null,
+        address: null,
+        location: null,
+        notes: null,
+        discountPct: null,
+        discountReason: null,
+        createdAt: now,
+        createdBy: ctx.actorUid,
+        updatedAt: null,
+        archivedAt: null,
+      });
+    }
   }
 }
 

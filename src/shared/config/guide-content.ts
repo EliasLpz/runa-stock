@@ -241,7 +241,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Lo que cambia según su papel",
-        body: "Como cliente eliges de qué ubicación es (lo ve quien vende ahí) y, si quieres, su descuento acordado. Como proveedor eliges si le compras mercancía o es técnico de reparación, y con quién tratas si es un negocio.",
+        body: "Como cliente marcas dónde compra (puede ser en varios lugares); cada uno lo ve entre sus clientes con sus propios datos, descuento y notas, y el nombre es el de la ficha. Como proveedor eliges si le compras mercancía o es técnico de reparación, y con quién tratas si es un negocio.",
       },
       {
         title: "Búscala y edítala",
@@ -255,7 +255,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "Clientes y Proveedores siguen ahí para el día a día: son las mismas fichas vistas por papel. Lo que das de alta en ellos aparece aquí solo.",
       "Si alguien ya está en el Directorio (como proveedor, socio o contacto), al dar de alta un cliente o un proveedor elígelo en «¿Ya está en el Directorio?»: se le suma el papel y no se duplica la ficha.",
-      "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal.",
+      "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal. Si un punto da de alta un teléfono que ya compra en otro lugar, se le suma esa misma ficha (con su nombre) y no se duplica.",
     ],
     screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },
   },
@@ -331,11 +331,11 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Decide qué se vende en línea",
-        body: 'En el Catálogo, el interruptor "En línea" de cada producto (o varios a la vez con la selección) decide si sale en las tiendas. Apagado, no sale en ninguna aunque haya existencias.',
+        body: 'Cada lugar decide lo suyo junto al precio: la bodega principal en Catálogo, con el interruptor "En línea" de cada producto (o varios a la vez con la selección), y cada punto en Existencias. Apagar algo en tu tienda no lo quita de la de tus puntos.',
       },
       {
         title: "Abre tu tienda",
-        body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
+        body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y si publicas todo lo que hay (menos lo que apagues) o sólo lo que prendas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
       },
       {
         title: "Atiende los tickets",

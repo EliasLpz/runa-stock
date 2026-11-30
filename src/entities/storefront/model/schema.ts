@@ -110,9 +110,34 @@ export const storefrontInputSchema = z.object({
     .min(1, "Elige al menos una condición")
     .max(STOREFRONT_CONDITIONS.length)
     .default(DEFAULT_STOREFRONT_CONDITIONS),
-  items: z.record(z.string().min(1).max(128), storefrontItemSchema).default({}),
 });
 export type StorefrontInput = z.infer<typeof storefrontInputSchema>;
+
+/**
+ * ¿Este producto sale en esta tienda? (séptima tanda: cada lugar en su pantalla). Lo marcado en
+ * Existencias (un punto) o en Catálogo (la principal) manda; sin marcar, decide el modo de la
+ * tienda ("todo" lo muestra, "elegir" no). En la principal, un producto que se apagó en el catálogo
+ * antes de esta tanda (`onlineVisible: false`) sigue oculto hasta que se marque. Una tienda que
+ * nunca se guardó vale como "todo".
+ */
+export function isPublishedIn(
+  storefront: Pick<Storefront, "publishMode" | "items" | "locationId"> | null,
+  productId: string,
+  product: { onlineVisible?: unknown } | null | undefined,
+  locationId: string = storefront?.locationId ?? "main",
+): boolean {
+  const item = storefront?.items[productId];
+  if (item) return item.published;
+  if (locationId === "main" && product?.onlineVisible === false) return false;
+  return (storefront?.publishMode ?? "all") === "all";
+}
+
+export const storefrontItemsInputSchema = z.object({
+  locationId: z.string().min(1).max(128),
+  productIds: z.array(z.string().min(1).max(128)).min(1).max(500),
+  published: z.boolean(),
+});
+export type StorefrontItemsInput = z.infer<typeof storefrontItemsInputSchema>;
 
 /** Si un producto sale en la vitrina: con existencia y, en modo "elegir", marcado. */
 export function isListed(listing: Pick<Listing, "qty" | "published">): boolean {

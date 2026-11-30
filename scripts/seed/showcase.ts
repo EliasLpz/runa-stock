@@ -535,6 +535,8 @@ export async function seedShowcase(options: SeedOptions) {
     ctx,
     customers.map((customer, index) => ({
       ...customer,
+      // Algunos compran en dos lugares (séptima tanda): una sola ficha, un vínculo en cada uno.
+      alsoAt: index === 2 ? ["plaza"] : index === 20 || index === 21 ? ["mercado"] : undefined,
       phone: `55100${String(index + 1).padStart(5, "0")}`,
       email: index % 3 === 0 ? `${slug(customer.name)}@example.com` : undefined,
       address:
@@ -560,7 +562,7 @@ export async function seedShowcase(options: SeedOptions) {
       name: "Raúl Ibarra",
       phone: "5500000021",
       manager: true,
-      customerLocationId: "main",
+      customerAt: ["main"],
       notes: "Encargado de Punto Mercado; también nos compra",
     },
     {

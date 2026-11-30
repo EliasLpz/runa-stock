@@ -46,15 +46,12 @@ export const personSchema = z.object({
   address: z.string().max(200).nullable().default(null),
   location: personLocationSchema.nullable().catch(null).default(null),
   notes: z.string().max(1000).nullable().default(null),
-  // Cliente: es de la ubicación donde se dio de alta (lo ve quien vende ahí).
-  customer: z.boolean().default(false),
-  customerLocationId: z.string().nullable().default(null),
   /**
-   * Descuento acordado (patrón de Runa Forge): un porcentaje mayor que cero ES la marca. Es
-   * sugerencia: la venta y la cotización lo enseñan, nunca lo aplican solas.
+   * Cliente (séptima tanda): las ubicaciones donde compra. Cada una tiene su vínculo
+   * `customerLinks/{loc}__{id}` con sus datos; aquí sólo queda la lista para el Directorio.
    */
-  discountPct: z.number().int().min(0).max(100).nullable().default(null),
-  discountReason: z.string().max(80).nullable().default(null),
+  customer: z.boolean().default(false),
+  customerLocationIds: z.array(z.string()).default([]),
   // Proveedor o técnico.
   supplier: z.boolean().default(false),
   supplierType: z.enum(SUPPLIER_TYPES).nullable().default(null),
@@ -98,18 +95,22 @@ export const personBaseInputSchema = z.object({
 
 export type PersonBaseInput = z.infer<typeof personBaseInputSchema>;
 
-/** Ficha completa del Directorio (la edita el admin de la principal). */
-export const personInputSchema = personBaseInputSchema.extend({
-  customer: z.boolean(),
-  customerLocationId: z.string(),
-  discountPct,
-  discountReason: z.string().trim().max(80, "Máximo 80 caracteres"),
-  supplier: z.boolean(),
-  supplierType: z.enum(SUPPLIER_TYPES),
-  contactPerson: z.string().trim().max(120, "Máximo 120 caracteres"),
-  manager: z.boolean(),
-  partner: z.boolean(),
-});
+/** Ficha completa del Directorio (la edita el admin de la principal). El descuento de un cliente
+ * es de cada ubicación y vive en su vínculo, no aquí. */
+export const personInputSchema = personBaseInputSchema
+  .extend({
+    customer: z.boolean(),
+    customerLocationIds: z.array(z.string()),
+    supplier: z.boolean(),
+    supplierType: z.enum(SUPPLIER_TYPES),
+    contactPerson: z.string().trim().max(120, "Máximo 120 caracteres"),
+    manager: z.boolean(),
+    partner: z.boolean(),
+  })
+  .refine((input) => !input.customer || input.customerLocationIds.length > 0, {
+    message: "Elige dónde compra",
+    path: ["customerLocationIds"],
+  });
 export type PersonInput = z.infer<typeof personInputSchema>;
 
 export { discountPct as discountPctInputSchema };
@@ -138,9 +139,7 @@ export function toPersonInput(
     location: person?.location ?? null,
     notes: person?.notes ?? "",
     customer: person?.customer ?? false,
-    customerLocationId: person?.customerLocationId ?? "main",
-    discountPct: person?.discountPct ? String(person.discountPct) : "",
-    discountReason: person?.discountReason ?? "",
+    customerLocationIds: person?.customerLocationIds ?? [],
     supplier: person?.supplier ?? false,
     supplierType: person?.supplierType ?? "vendor",
     contactPerson: person?.contactPerson ?? "",

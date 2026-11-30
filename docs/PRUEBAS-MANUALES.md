@@ -511,6 +511,32 @@ Directorio y contactos:
 - [ ] En un monitor grande las pantallas usan todo el ancho (sin franjas vacías a los lados).
 - [ ] Desplegar `firestore.rules` (precio del punto por condición).
 
+### Ajustes 3 · séptima tanda
+
+- [ ] Correr `npm run migrate:customer-links` (simulacro) y luego con `-- --write` en el proyecto
+      real, **antes** de abrir Clientes: los clientes de antes tenían una sola ubicación y sin el
+      vínculo no aparecen en su punto. Correrlo dos veces no duplica nada.
+- [ ] Desplegar `firestore.rules` (vínculos de cliente; un punto ya no lee el Directorio).
+- [ ] Super admin → Bodegas y Cuentas: el buscador encuentra por nombre, usuario o correo (en
+      Bodegas también por el correo del dueño) y respeta el filtro de estado.
+- [ ] Inventario abre en "Bodega principal"; "Todas" sigue a un clic.
+- [ ] Todas las tablas y listas largas paginan de 10 en 10 ("1–10 de 130"), en computadora y en
+      teléfono, y regresan a la primera página al buscar o filtrar.
+- [ ] Desde un punto, Nuevo cliente con el teléfono de alguien que ya compra en otro lugar (aunque
+      se escriba con espacios o guiones): sale "Ese teléfono ya era de…", queda con el nombre de la
+      ficha y el Directorio no se duplica. En el Directorio sale "Cliente · Bodega principal, Punto
+      Plaza".
+- [ ] Editar un cliente en un punto: el nombre no se puede tocar; teléfono, correo, descuento y
+      notas son de ese punto y no cambian en el otro. El dueño sí corrige el nombre y cambia en
+      todos los lugares.
+- [ ] Directorio → ficha → Cliente: "Compra en" con varias ubicaciones; quitar una lo deja de
+      enseñar ahí (sus ventas se conservan) y volver a ponerla lo recupera con lo que tenía.
+- [ ] Un punto no puede vender ni cotizar a un cliente que no es suyo.
+- [ ] Tienda en línea ya no tiene lista de productos. En un punto, Existencias trae "En línea" por
+      producto; en la principal, Catálogo (por fila y en lote). Apagar un producto en Catálogo ya no
+      lo quita de las tiendas de los puntos. Lo que estaba apagado en el catálogo sigue oculto en la
+      tienda de la principal hasta que lo prendas.
+
 ## Ajustes 5
 
 - [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y

@@ -337,16 +337,44 @@ service cloud.firestore {
 
       // Directorio (Ajustes 3): una sola ficha por persona o negocio, con sus papeles como
       // banderas (`customer`, `supplier`, `manager`, `partner`). El admin de la principal ve y
-      // edita todo. Además:
-      // - un cliente lo ve y edita quien vende en su ubicación (sólo sus datos de cliente);
-      // - un proveedor lo ve la gente de la principal y lo editan admin y operaciones (sólo sus
-      //   datos de proveedor). Un punto no necesita saber a quién se le compra.
+      // edita todo. Además, un proveedor lo ve la gente de la principal y lo editan admin y
+      // operaciones (sólo sus datos de proveedor). Un punto no necesita saber a quién se le compra.
+      // Desde la séptima tanda un cliente no se lee aquí sino en su vínculo (`customerLinks`): un
+      // punto no ve el Directorio, y el alta de un cliente va por `POST /api/customers`.
       // Cada pantalla consulta con igualdades sobre esas banderas para que la regla sea probable.
       // Archivar, no borrar; archivar una ficha con otros papeles es cosa del admin.
       match /people/{personId} {
         allow read: if isPlatformAdmin() || canReadPerson(wid);
         allow create: if canCreatePerson(wid);
         allow update: if canUpdatePerson(wid);
+        allow delete: if false;
+      }
+
+      // Cliente de una ubicación (séptima tanda): `{locationId}__{personId}`, con los datos de
+      // contacto, descuento y notas de ese lugar. Lo leen admin y ventas de su ubicación y el admin
+      // de la principal. Quien vende ahí edita sus datos y lo archiva, nunca el nombre (es el de la
+      // ficha) ni a quién o dónde apunta. Nace en el servidor (`POST /api/customers`) o desde el
+      // Directorio (admin de la principal).
+      match /customerLinks/{linkId} {
+        allow read: if isPlatformAdmin()
+          || (canUseWorkspace(wid)
+            && (roleAt(wid, 'main') == 'admin'
+              || roleAt(wid, resource.data.locationId) in ['admin', 'ventas']));
+        allow create: if canUseWorkspace(wid)
+          && roleAt(wid, 'main') == 'admin'
+          && linkId == request.resource.data.locationId + '__' + request.resource.data.personId
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('createdBy', null) == request.auth.uid
+          && isValidCustomerLink();
+        allow update: if canUseWorkspace(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['personId', 'locationId', 'createdAt', 'createdBy'])
+          && (roleAt(wid, 'main') == 'admin'
+            || (roleAt(wid, resource.data.locationId) in ['admin', 'ventas']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'phone', 'email', 'address', 'location', 'notes', 'discountPct',
+                'discountReason', 'updatedAt', 'archivedAt'])))
+          && isValidCustomerLink();
         allow delete: if false;
       }
 
@@ -679,9 +707,10 @@ service cloud.firestore {
     function isValidPerson() {
       let data = request.resource.data;
       return data.keys().hasOnly([
-          'name', 'phone', 'email', 'address', 'location', 'notes', 'customer', 'customerLocationId',
-          'discountPct', 'discountReason', 'supplier', 'supplierType', 'contactPerson', 'manager',
-          'partner', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
+          'name', 'phone', 'phoneKey', 'email', 'address', 'location', 'notes', 'customer',
+          'customerLocationIds', 'customerLocationId', 'discountPct', 'discountReason', 'supplier',
+          'supplierType', 'contactPerson', 'manager', 'partner', 'createdAt', 'createdBy',
+          'updatedAt', 'archivedAt'])
         && data.keys().hasAll(['name', 'customer', 'supplier', 'manager', 'partner', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1
@@ -695,9 +724,16 @@ service cloud.firestore {
         && data.supplier is bool
         && data.manager is bool
         && data.partner is bool
+        && isNullableString(data.get('phoneKey', null), 10)
+        // Cliente: las ubicaciones donde compra (séptima tanda). Las fichas de antes traen una
+        // sola, `customerLocationId`, hasta que se migran.
         && (data.customer == false
+          || (data.get('customerLocationIds', null) is list
+            && data.customerLocationIds.size() >= 1)
           || (data.get('customerLocationId', null) is string
             && data.customerLocationId.size() >= 1))
+        && (data.get('customerLocationIds', null) == null
+          || (data.customerLocationIds is list && data.customerLocationIds.size() <= 100))
         && isNullableString(data.get('customerLocationId', null), 128)
         // Descuento acordado (Ajustes 2): porcentaje entero; es sugerencia, nunca se aplica solo.
         && (data.get('discountPct', null) == null
@@ -721,6 +757,29 @@ service cloud.firestore {
           && location.label is string && location.label.size() <= 300);
     }
 
+    // Vínculo de un cliente con una ubicación (séptima tanda).
+    function isValidCustomerLink() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'personId', 'locationId', 'name', 'phone', 'email', 'address', 'location', 'notes',
+          'discountPct', 'discountReason', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
+        && data.keys().hasAll(['personId', 'locationId', 'name', 'createdAt'])
+        && data.personId is string && data.personId.size() >= 1 && data.personId.size() <= 128
+        && data.locationId is string && data.locationId.size() >= 1
+        && data.locationId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isNullableString(data.get('phone', null), 30)
+        && isNullableString(data.get('email', null), 120)
+        && isNullableString(data.get('address', null), 200)
+        && isValidMapLocation(data.get('location', null))
+        && isNullableString(data.get('notes', null), 1000)
+        && (data.get('discountPct', null) == null
+          || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
+        && isNullableString(data.get('discountReason', null), 80)
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
     // La ficha tiene ese papel y ningún otro.
     function isOnlyRole(data, role) {
       return data.get(role, false) == true
@@ -737,9 +796,7 @@ service cloud.firestore {
       let mainRole = roleAt(wid, 'main');
       return canUseWorkspace(wid)
         && (mainRole == 'admin'
-          || (data.get('supplier', false) == true && mainRole != null)
-          || (data.get('customer', false) == true
-            && roleAt(wid, data.get('customerLocationId', '')) in ['admin', 'ventas']));
+          || (data.get('supplier', false) == true && mainRole != null));
     }
 
     function canCreatePerson(wid) {
@@ -750,8 +807,6 @@ service cloud.firestore {
         && data.get('createdBy', null) == request.auth.uid
         && data.get('archivedAt', null) == null
         && (mainRole == 'admin'
-          || (isOnlyRole(data, 'customer')
-            && roleAt(wid, data.customerLocationId) in ['admin', 'ventas'])
           || (isOnlyRole(data, 'supplier') && mainRole in ['admin', 'operaciones']))
         && isValidPerson();
     }
@@ -762,15 +817,11 @@ service cloud.firestore {
       let before = resource.data;
       let changed = request.resource.data.diff(before).affectedKeys();
       let mainRole = roleAt(wid, 'main');
-      let common = ['name', 'phone', 'email', 'address', 'location', 'notes', 'updatedAt',
-        'archivedAt'];
+      let common = ['name', 'phone', 'phoneKey', 'email', 'address', 'location', 'notes',
+        'updatedAt', 'archivedAt'];
       return canUseWorkspace(wid)
         && !changed.hasAny(['createdAt', 'createdBy'])
         && (mainRole == 'admin'
-          || (before.get('customer', false) == true
-            && roleAt(wid, before.get('customerLocationId', '')) in ['admin', 'ventas']
-            && changed.hasOnly(common.concat(['discountPct', 'discountReason']))
-            && (!changed.hasAny(['archivedAt']) || isOnlyRole(before, 'customer')))
           || (before.get('supplier', false) == true
             && mainRole in ['admin', 'operaciones']
             && changed.hasOnly(common.concat(['supplierType', 'contactPerson']))

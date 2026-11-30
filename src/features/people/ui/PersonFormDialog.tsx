@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
+  basePersonDoc,
   createPerson,
   PERSON_ROLE_LABELS,
   PERSON_ROLES,
@@ -18,6 +19,7 @@ import {
   type PersonInput,
   type PersonRole,
 } from "@/entities/person";
+import { syncCustomerLinks } from "@/entities/customer";
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
 import { cn } from "@/shared/lib/utils";
@@ -107,13 +109,28 @@ export function PersonFormDialog({
     onOpenChange?.(next);
   }
 
+  /** Los vínculos de cliente siguen a la lista de ubicaciones (y al nombre). */
+  async function syncLinks(personId: string, values: PersonInput, before: string[]) {
+    const locationIds = values.customer ? values.customerLocationIds : [];
+    if (locationIds.length === 0 && before.length === 0) return;
+    const doc = basePersonDoc(values);
+    await syncCustomerLinks(
+      workspaceId,
+      personId,
+      { ...doc, customerLocationIds: locationIds },
+      uid,
+    );
+  }
+
   async function onSubmit(values: PersonInput) {
     try {
       if (person) {
         await updatePerson(workspaceId, person.id, values);
+        await syncLinks(person.id, values, person.customerLocationIds);
         toast.success("Ficha actualizada");
       } else {
         const personId = await createPerson(workspaceId, values, uid);
+        await syncLinks(personId, values, []);
         toast.success("Ficha creada");
         onCreated?.(personId, values);
       }
@@ -194,59 +211,45 @@ export function PersonFormDialog({
             {isCustomer && (
               <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-medium text-foreground">Como cliente</p>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="person-customer-location">Cliente de</Label>
-                  <Controller
-                    control={control}
-                    name="customerLocationId"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="person-customer-location" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {locations.map((location) => (
-                            <SelectItem key={location.id} value={location.id}>
+                <Controller
+                  control={control}
+                  name="customerLocationIds"
+                  render={({ field }) => (
+                    <fieldset className="flex flex-col gap-2">
+                      <legend className="mb-1 text-sm text-foreground">Compra en</legend>
+                      <div className="grid gap-1.5 sm:grid-cols-2">
+                        {locations.map((location) => {
+                          const checked = field.value.includes(location.id);
+                          return (
+                            <label
+                              key={location.id}
+                              className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2 text-sm"
+                            >
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={(next) =>
+                                  field.onChange(
+                                    next === true
+                                      ? [...field.value, location.id]
+                                      : field.value.filter((id) => id !== location.id),
+                                  )
+                                }
+                              />
                               {location.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Lo ve y le vende quien trabaja ahí.
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="person-discount">Descuento</Label>
-                    <div className="relative">
-                      <Input
-                        id="person-discount"
-                        inputMode="numeric"
-                        placeholder="0"
-                        className="pr-7 font-mono"
-                        aria-invalid={Boolean(errors.discountPct)}
-                        {...register("discountPct")}
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
-                        %
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="person-discount-reason">Motivo</Label>
-                    <Input
-                      id="person-discount-reason"
-                      placeholder="Cliente frecuente, familia…"
-                      {...register("discountReason")}
-                    />
-                  </div>
-                </div>
-                {errors.discountPct && (
-                  <p className="text-xs text-destructive">{errors.discountPct.message}</p>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+                />
+                {errors.customerLocationIds && (
+                  <p className="text-xs text-destructive">{errors.customerLocationIds.message}</p>
                 )}
+                <p className="text-xs text-muted-foreground">
+                  Cada lugar lo ve sólo entre sus clientes y guarda sus propios datos, descuento y
+                  notas. El nombre es el de esta ficha en todos.
+                </p>
               </div>
             )}
 

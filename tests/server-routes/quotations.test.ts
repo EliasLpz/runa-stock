@@ -169,7 +169,15 @@ beforeEach(() => {
     name: "Oficina Norte",
     phone: "5512345678",
     customer: true,
-    customerLocationId: "main",
+    customerLocationIds: ["main"],
+    archivedAt: null,
+  });
+  firestore.seed(`${W}/customerLinks/main__oficina`, {
+    personId: "oficina",
+    locationId: "main",
+    name: "Oficina Norte",
+    phone: "5512345678",
+    createdAt: 1,
     archivedAt: null,
   });
 });

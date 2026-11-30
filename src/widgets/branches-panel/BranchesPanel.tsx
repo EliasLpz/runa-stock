@@ -101,8 +101,6 @@ function BranchCard({
   );
 }
 
-const PAGE_SIZE = 12;
-
 /**
  * Puntos de la bodega: alta, edición y estado. Sólo desde la bodega principal (§9.2). Con muchos
  * puntos (Ajustes 3) se buscan y se paginan; los archivados van aparte con su interruptor.
@@ -137,7 +135,7 @@ export function BranchesPanel() {
       ])
     );
   });
-  const pagination = usePagination(filtered, PAGE_SIZE);
+  const pagination = usePagination(filtered);
   const activeCount = branches.length - archivedCount;
 
   return (

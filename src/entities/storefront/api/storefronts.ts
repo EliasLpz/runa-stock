@@ -1,4 +1,5 @@
 import { doc, onSnapshot } from "firebase/firestore";
+import { authedFetch } from "@/shared/api/authed-fetch";
 import { firestore } from "@/shared/api/firebase";
 import { storefrontId, storefrontSchema, type Storefront } from "../model/schema";
 
@@ -20,4 +21,17 @@ export function subscribeStorefront(
     },
     onError,
   );
+}
+
+/** Prende o apaga productos en la tienda de una ubicación (`POST /api/storefront/items`). */
+export function setStorefrontItems(
+  workspaceId: string,
+  locationId: string,
+  productIds: string[],
+  published: boolean,
+): Promise<{ storefrontId: string; updated: number }> {
+  return authedFetch("/api/storefront/items", {
+    method: "POST",
+    body: JSON.stringify({ workspaceId, items: { locationId, productIds, published } }),
+  });
 }

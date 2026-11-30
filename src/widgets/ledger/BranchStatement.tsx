@@ -25,6 +25,7 @@ import { Button } from "@/shared/ui/button";
 import { PeriodSelect } from "@/shared/ui/period-select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -217,40 +218,46 @@ export function BranchStatement({
         </p>
       )}
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Concepto</TableHead>
-              <TableHead className="text-right">Monto</TableHead>
-              <TableHead className="text-right">Saldo</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map(({ entry, running }) => (
-              <TableRow key={entry.id}>
-                <TableCell className="font-mono text-muted-foreground">{date(entry.at)}</TableCell>
-                <TableCell label="Concepto">
-                  <div className="flex flex-col">
-                    <span className="text-foreground">
-                      {LEDGER_ENTRY_LABELS[entry.type]}
-                      {entry.method ? ` · ${PAYMENT_METHOD_LABELS[entry.method]}` : ""}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {entry.note ?? "—"} · {entry.actorName ?? "—"}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell label="Monto" className="text-right font-mono">
-                  {formatCents(ledgerEffect(entry))}
-                </TableCell>
-                <TableCell label="Saldo" className="text-right font-mono text-muted-foreground">
-                  {formatCents(running)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Paginated items={rows} resetKey={period}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Concepto</TableHead>
+                  <TableHead className="text-right">Monto</TableHead>
+                  <TableHead className="text-right">Saldo</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map(({ entry, running }) => (
+                  <TableRow key={entry.id}>
+                    <TableCell className="font-mono text-muted-foreground">
+                      {date(entry.at)}
+                    </TableCell>
+                    <TableCell label="Concepto">
+                      <div className="flex flex-col">
+                        <span className="text-foreground">
+                          {LEDGER_ENTRY_LABELS[entry.type]}
+                          {entry.method ? ` · ${PAYMENT_METHOD_LABELS[entry.method]}` : ""}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {entry.note ?? "—"} · {entry.actorName ?? "—"}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell label="Monto" className="text-right font-mono">
+                      {formatCents(ledgerEffect(entry))}
+                    </TableCell>
+                    <TableCell label="Saldo" className="text-right font-mono text-muted-foreground">
+                      {formatCents(running)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
 
       {dialog === "pay" && (

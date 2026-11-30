@@ -36,8 +36,6 @@ import {
   type DirectoryFilter,
 } from "./model/directory";
 
-const PAGE_SIZE = 25;
-
 /**
  * Directorio (Ajustes 3): una sola ficha por persona o negocio, con todos sus papeles (cliente,
  * proveedor o técnico, encargado, socio). Clientes y Proveedores son vistas de estas mismas fichas.
@@ -74,7 +72,7 @@ export function DirectoryPanel() {
       matchesDirectoryFilter(person, filter) &&
       matchesSearch(search, directorySearchFields(person, tags)),
   );
-  const pagination = usePagination(visible, PAGE_SIZE);
+  const pagination = usePagination(visible);
 
   return (
     <div className="flex w-full flex-col gap-6">

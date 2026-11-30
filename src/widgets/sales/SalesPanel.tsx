@@ -20,6 +20,7 @@ import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 const ALL = FILTER_ALL;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -138,59 +139,63 @@ export function SalesPanel() {
         </div>
       )}
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Folio</TableHead>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Vendió</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((sale) => {
-              const balance = saleBalanceCents(sale);
-              return (
-                <TableRow key={sale.id}>
-                  <TableCell>
-                    <Link
-                      href={`/${slug}/ventas/${sale.id}`}
-                      className="font-mono font-medium text-foreground hover:underline"
-                    >
-                      {sale.folio}
-                    </Link>
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {SALE_ORIGIN_LABELS[sale.origin]}
-                    </span>
-                  </TableCell>
-                  <TableCell label="Fecha" className="font-mono text-muted-foreground">
-                    {when(sale.createdAt)}
-                  </TableCell>
-                  <TableCell label="Cliente" className="text-muted-foreground">
-                    {sale.customerName ?? "Mostrador"}
-                  </TableCell>
-                  <TableCell label="Vendió" className="text-muted-foreground">
-                    {sale.soldByName ?? "—"}
-                  </TableCell>
-                  <TableCell label="Estado">
-                    {sale.status === "cancelled" ? (
-                      <Badge variant="outline">{SALE_STATUS_LABELS.cancelled}</Badge>
-                    ) : balance > 0 ? (
-                      <Badge variant="secondary">Debe {formatCents(balance)}</Badge>
-                    ) : (
-                      <Badge variant="secondary">Pagada</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell label="Total" className="text-right font-mono">
-                    {formatCents(sale.totalCents)}
-                  </TableCell>
+        <Paginated items={rows} resetKey={`${range}|${seller}`}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Folio</TableHead>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Vendió</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {page.map((sale) => {
+                  const balance = saleBalanceCents(sale);
+                  return (
+                    <TableRow key={sale.id}>
+                      <TableCell>
+                        <Link
+                          href={`/${slug}/ventas/${sale.id}`}
+                          className="font-mono font-medium text-foreground hover:underline"
+                        >
+                          {sale.folio}
+                        </Link>
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {SALE_ORIGIN_LABELS[sale.origin]}
+                        </span>
+                      </TableCell>
+                      <TableCell label="Fecha" className="font-mono text-muted-foreground">
+                        {when(sale.createdAt)}
+                      </TableCell>
+                      <TableCell label="Cliente" className="text-muted-foreground">
+                        {sale.customerName ?? "Mostrador"}
+                      </TableCell>
+                      <TableCell label="Vendió" className="text-muted-foreground">
+                        {sale.soldByName ?? "—"}
+                      </TableCell>
+                      <TableCell label="Estado">
+                        {sale.status === "cancelled" ? (
+                          <Badge variant="outline">{SALE_STATUS_LABELS.cancelled}</Badge>
+                        ) : balance > 0 ? (
+                          <Badge variant="secondary">Debe {formatCents(balance)}</Badge>
+                        ) : (
+                          <Badge variant="secondary">Pagada</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell label="Total" className="text-right font-mono">
+                        {formatCents(sale.totalCents)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
       {sales.length >= SALES_PAGE_SIZE && (
         <p className="text-center text-xs text-muted-foreground">

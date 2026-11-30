@@ -169,7 +169,7 @@ export async function seedDemo(options: SeedOptions) {
       name: "Luis Herrera",
       phone: "5500000021",
       manager: true,
-      customerLocationId: "main",
+      customerAt: ["main"],
       notes: "Encargado de Punto Norte; también nos compra",
     },
   ]);

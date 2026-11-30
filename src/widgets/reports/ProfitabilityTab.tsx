@@ -9,6 +9,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Paginated } from "@/shared/ui/pagination-bar";
 
 const pct = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 const signed = (cents: number) => (
@@ -139,28 +140,32 @@ export function ProfitabilityTab({ workspaceId }: { workspaceId: string }) {
         {data.orders.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no hay compras recibidas.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Compra</TableHead>
-                <TableHead className="text-right">Pagado</TableHead>
-                <TableHead className="text-right">Recuperado</TableHead>
-                <TableHead className="text-right">Por recuperar</TableHead>
-                <TableHead className="text-right">Queda</TableHead>
-                <TableHead className="text-right">Resultado</TableHead>
-                <TableHead className="text-right">% merma</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.orders.map((order) => (
-                <OrderRow
-                  key={order.orderId}
-                  order={order}
-                  supplier={supplierName(order.supplierId)}
-                />
-              ))}
-            </TableBody>
-          </Table>
+          <Paginated items={data.orders}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Compra</TableHead>
+                    <TableHead className="text-right">Pagado</TableHead>
+                    <TableHead className="text-right">Recuperado</TableHead>
+                    <TableHead className="text-right">Por recuperar</TableHead>
+                    <TableHead className="text-right">Queda</TableHead>
+                    <TableHead className="text-right">Resultado</TableHead>
+                    <TableHead className="text-right">% merma</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {page.map((order) => (
+                    <OrderRow
+                      key={order.orderId}
+                      order={order}
+                      supplier={supplierName(order.supplierId)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paginated>
         )}
       </section>
 
@@ -175,49 +180,53 @@ export function ProfitabilityTab({ workspaceId }: { workspaceId: string }) {
         {data.products.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no hay ventas.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Producto</TableHead>
-                <TableHead className="text-right">Vendidas</TableHead>
-                <TableHead className="text-right">Venta prom.</TableHead>
-                <TableHead className="text-right">Costo prom.</TableHead>
-                <TableHead className="text-right">Margen</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.products.map((row) => (
-                <TableRow key={row.productId}>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-foreground">{row.name}</span>
-                      {row.suggestion && (
-                        <span className="flex items-center gap-1 text-xs text-destructive">
-                          <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-                          {row.suggestion}
+          <Paginated items={data.products}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Producto</TableHead>
+                    <TableHead className="text-right">Vendidas</TableHead>
+                    <TableHead className="text-right">Venta prom.</TableHead>
+                    <TableHead className="text-right">Costo prom.</TableHead>
+                    <TableHead className="text-right">Margen</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {page.map((row) => (
+                    <TableRow key={row.productId}>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-foreground">{row.name}</span>
+                          {row.suggestion && (
+                            <span className="flex items-center gap-1 text-xs text-destructive">
+                              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+                              {row.suggestion}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell label="Vendidas" className="text-right font-mono">
+                        {row.soldQty}
+                      </TableCell>
+                      <TableCell label="Venta prom." className="text-right font-mono">
+                        {row.avgSaleCents === null ? "—" : formatCents(row.avgSaleCents)}
+                      </TableCell>
+                      <TableCell label="Costo prom." className="text-right font-mono">
+                        {row.avgCostCents === null ? "—" : formatCents(row.avgCostCents)}
+                      </TableCell>
+                      <TableCell label="Margen" className="text-right font-mono">
+                        {row.soldQty > 0 ? signed(row.marginCents) : "—"}
+                        <span className="block text-xs text-muted-foreground">
+                          {pct(row.marginRate)}
                         </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell label="Vendidas" className="text-right font-mono">
-                    {row.soldQty}
-                  </TableCell>
-                  <TableCell label="Venta prom." className="text-right font-mono">
-                    {row.avgSaleCents === null ? "—" : formatCents(row.avgSaleCents)}
-                  </TableCell>
-                  <TableCell label="Costo prom." className="text-right font-mono">
-                    {row.avgCostCents === null ? "—" : formatCents(row.avgCostCents)}
-                  </TableCell>
-                  <TableCell label="Margen" className="text-right font-mono">
-                    {row.soldQty > 0 ? signed(row.marginCents) : "—"}
-                    <span className="block text-xs text-muted-foreground">
-                      {pct(row.marginRate)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paginated>
         )}
       </section>
 

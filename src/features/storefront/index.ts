@@ -9,4 +9,5 @@ export {
   type StoreCartLine,
 } from "./model/cart";
 export { StoreCheckout } from "./ui/StoreCheckout";
+export { StoreItemSwitch } from "./ui/StoreItemSwitch";
 export { StorefrontSettingsForm } from "./ui/StorefrontSettingsForm";
