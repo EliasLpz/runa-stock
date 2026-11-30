@@ -109,7 +109,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "4. Con quién se comparten",
     body: [
-      "Con Google (Firebase) como proveedor de infraestructura, que almacena la información en sus servidores. No se comparten con nadie más salvo obligación legal.",
+      "Con Google (Firebase) como proveedor de infraestructura, que almacena la información en sus servidores.",
+      "Con Resend como proveedor de envío de correo: recibe la dirección de quien recibe el correo y el contenido del mensaje (por ejemplo, una invitación al equipo o el aviso de que tu bodega fue aprobada), sólo para entregarlo.",
+      "No se comparten con nadie más salvo obligación legal.",
     ],
   },
   {

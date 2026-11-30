@@ -1,6 +1,7 @@
 # Análisis · Logs y correos (fase 2)
 
 > Modo 1 (Arquitecto). Sólo análisis: no hay código ni dependencias nuevas en este documento.
+> **Estado (30-nov-2026):** F2-1, F2-2, F2-4 y F2-5 implementadas en develop. Ver `ARCHITECTURE.md` §7.
 > Fecha: 30-nov-2026. Precios verificados ese día en las páginas oficiales (fuentes al final).
 > Abre lo que el §3.2 del plan dejó fuera ("sin Sentry ni Resend"): este documento propone
 > **qué** reabrir y **en qué orden**. Cada fase se pasa a `docs/phases/` cuando Elias la apruebe.
@@ -312,11 +313,11 @@ declarar a Resend (y a Sentry) como encargados, y quitar "no se comparten con na
 - **D-F2.1 · Proveedor de correo. CERRADA (Elias, 30-nov-2026): Resend por API REST, sin SDK.**
   Por qué: Google no tiene servicio de envío y Trigger Email obliga a Cloud Functions más un SMTP de
   terceros. Incluye actualizar el aviso de privacidad para declarar a Resend como encargado.
-- **D-F2.2 · Dominio de envío.** Abierta: falta saber si Runa Stock tendrá dominio propio o usa
-  `runaforge.app` (hoy la app está en `stock.runaforge.app`). Recomendado: un subdominio sólo de
-  envío para Resend y el dominio raíz en Firebase Auth. Dominios de clientes, después y a pedido.
-- **D-F2.3 · Primeros correos.** Recomendado: invitación y bodega aprobada (F2-5), luego cotización
-  con PDF (F2-6).
+- **D-F2.2 · Dominio de envío. CERRADA (Elias, 30-nov-2026):** `stock@runaforge.app`, en la misma
+  cuenta de Resend de Runa Forge (dominio ya verificado) con una API key propia. Nombre visible
+  "{Bodega} vía Runa Stock" y `Reply-To` de la bodega. La app queda en `stock.runaforge.app`.
+- **D-F2.3 · Primeros correos. CERRADA:** invitación y bodega aprobada (F2-5). Tope de 30 correos
+  por bodega al día porque el plan Free se comparte con Runa Forge.
 - **D-F2.4 · Sentry.** Recomendado: no por ahora; reevaluar a las 4–6 semanas con lo que muestre
   Error Reporting.
 

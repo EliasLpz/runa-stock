@@ -51,14 +51,20 @@ async function mutate(workspaceId: string, request: Promise<unknown>) {
   await queryClient.invalidateQueries({ queryKey: teamKey(workspaceId) });
 }
 
-export function inviteMember(workspaceId: string, email: string, access: LocationAccess) {
-  return mutate(
-    workspaceId,
-    authedFetch("/api/workspace/members", {
-      method: "POST",
-      body: JSON.stringify({ workspaceId, email, access }),
-    }),
-  );
+/** Qué pasó con el correo de la invitación (F2-5): `skipped` es sin llave de Resend o tope diario. */
+export type InviteEmailStatus = "sent" | "skipped" | "failed";
+
+export async function inviteMember(
+  workspaceId: string,
+  email: string,
+  access: LocationAccess,
+): Promise<InviteEmailStatus> {
+  const result = await authedFetch<{ emailStatus?: InviteEmailStatus }>("/api/workspace/members", {
+    method: "POST",
+    body: JSON.stringify({ workspaceId, email, access }),
+  });
+  await queryClient.invalidateQueries({ queryKey: teamKey(workspaceId) });
+  return result.emailStatus ?? "skipped";
 }
 
 export function updateMemberAccess(workspaceId: string, memberId: string, access: LocationAccess) {

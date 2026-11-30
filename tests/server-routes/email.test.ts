@@ -1,0 +1,229 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { authedRequest, createFakeAdminAuth, FakeAdminFirestore } from "./fake-admin";
+
+/**
+ * Fase 2 · correo con Resend (F2-4, F2-5) y pruebas de Super admin. `fetch` a Resend es un doble:
+ * lo que se afirma es a quién se manda, desde qué nombre, con qué Reply-To, que el tope diario por
+ * bodega se respeta y que sin llave no se manda nada ni se escribe nada.
+ */
+
+const state = vi.hoisted(() => ({
+  firestore: null as unknown,
+  claims: {} as Record<string, { email?: string; email_verified?: boolean }>,
+}));
+
+vi.mock("@/shared/api/firebase-admin", () => ({
+  getAdminFirestore: () => state.firestore,
+  getAdminAuth: () => createFakeAdminAuth(state.claims),
+  getAdminStorageBucket: () => null,
+  getStorageBucketName: () => "test-bucket",
+}));
+
+const members = await import("@/app/api/workspace/members/route");
+const { POST: workspaceStatus } = await import("@/app/api/admin/workspaces/[wid]/status/route");
+const { POST: diagnostics } = await import("@/app/api/admin/diagnostics/route");
+const { EMAIL_DAILY_LIMIT_PER_WORKSPACE, mexicoDay, sendWorkspaceEmail } =
+  await import("@/shared/api/email/server");
+
+const WID = "charly";
+const ADMIN = "elias";
+let firestore: FakeAdminFirestore;
+const fetchMock = vi.fn();
+
+function resendBody(call = 0): Record<string, unknown> {
+  const init = fetchMock.mock.calls[call]?.[1] as RequestInit;
+  return JSON.parse(String(init.body)) as Record<string, unknown>;
+}
+
+beforeEach(() => {
+  firestore = new FakeAdminFirestore();
+  state.firestore = firestore;
+  state.claims = {
+    [ADMIN]: { email: "elias@test.mx", email_verified: true },
+    [WID]: { email: "charly@test.mx", email_verified: true },
+  };
+  firestore.seed(`users/${ADMIN}`, { roles: ["admin"], status: "active", email: "elias@test.mx" });
+  firestore.seed(`users/${WID}`, {
+    roles: [],
+    status: "active",
+    email: "charly@test.mx",
+    displayName: "Charly",
+    memberships: [],
+  });
+  firestore.seed(`workspaces/${WID}`, {
+    status: "active",
+    name: "CDR",
+    username: "cdr",
+    ownerId: WID,
+  });
+
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(Response.json({ id: "re_123" }));
+  vi.stubGlobal("fetch", fetchMock);
+  process.env.RESEND_API_KEY = "re_test";
+  process.env.EMAIL_FROM_ADDRESS = "stock@runaforge.app";
+  process.env.NEXT_PUBLIC_APP_URL = "https://stock.runaforge.app";
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  delete process.env.RESEND_API_KEY;
+});
+
+describe("invitación por correo (POST /api/workspace/members)", () => {
+  const invite = () =>
+    members.POST(
+      authedRequest("http://localhost/api/workspace/members", {
+        uid: WID,
+        body: { workspaceId: WID, email: "nuevo@test.mx", access: { main: "ventas" } },
+      }),
+    );
+
+  it("manda el correo a nombre de la bodega, con Reply-To de quien invita, y deja bitácora", async () => {
+    const response = await invite();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ emailStatus: "sent" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.resend.com/emails");
+    const headers = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer re_test");
+    const body = resendBody();
+    expect(body).toMatchObject({
+      from: '"CDR vía Runa Stock" <stock@runaforge.app>',
+      to: ["nuevo@test.mx"],
+      reply_to: "charly@test.mx",
+      subject: "Te invitaron a CDR en Runa Stock",
+    });
+    expect(String(body.html)).toContain("https://stock.runaforge.app/login");
+    expect(String(body.text)).toContain("Charly te dio acceso a CDR");
+
+    const log = firestore.list(`workspaces/${WID}/emailLog`);
+    expect(log).toHaveLength(1);
+    expect(log[0]?.data).toMatchObject({
+      template: "invitacion",
+      to: "nuevo@test.mx",
+      status: "sent",
+      providerId: "re_123",
+    });
+  });
+
+  it("si Resend falla la invitación igual se crea y la respuesta lo dice", async () => {
+    fetchMock.mockResolvedValue(Response.json({ message: "domain not verified" }, { status: 403 }));
+    const response = await invite();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ emailStatus: "failed" });
+    expect(firestore.raw(`invites/${WID}__nuevo@test.mx`)).toBeDefined();
+  });
+
+  it("sin RESEND_API_KEY no llama a Resend ni escribe tope o bitácora", async () => {
+    delete process.env.RESEND_API_KEY;
+    const response = await invite();
+    expect(await response.json()).toMatchObject({ emailStatus: "skipped" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(firestore.list(`workspaces/${WID}/emailLog`)).toEqual([]);
+    expect(firestore.list(`workspaces/${WID}/emailUsage`)).toEqual([]);
+  });
+});
+
+describe("tope diario por bodega", () => {
+  it("pasado el tope no manda y lo anota como omitido", async () => {
+    const now = Date.UTC(2026, 10, 30, 18);
+    firestore.seed(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`, {
+      count: EMAIL_DAILY_LIMIT_PER_WORKSPACE,
+    });
+    const result = await sendWorkspaceEmail(firestore as never, {
+      workspaceId: WID,
+      template: "prueba",
+      actorUid: null,
+      to: "x@test.mx",
+      subject: "s",
+      html: "<p>h</p>",
+      text: "t",
+      now,
+    });
+    expect(result).toEqual({ status: "skipped", reason: "tope-diario" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(firestore.list(`workspaces/${WID}/emailLog`)[0]?.data).toMatchObject({
+      status: "skipped",
+      detail: "tope-diario",
+    });
+  });
+
+  it("cuenta por día de la Ciudad de México", () => {
+    // 05:00 UTC del 1-dic todavía es 30-nov en México.
+    expect(mexicoDay(Date.UTC(2026, 11, 1, 5))).toBe("2026-11-30");
+  });
+});
+
+describe("bodega aprobada (POST /api/admin/workspaces/{wid}/status)", () => {
+  it("al aprobar le avisa al dueño", async () => {
+    firestore.seed(`workspaces/${WID}`, {
+      status: "pending",
+      name: "CDR",
+      username: "cdr",
+      ownerId: WID,
+    });
+    const response = await workspaceStatus(
+      authedRequest(`http://localhost/api/admin/workspaces/${WID}/status`, {
+        uid: ADMIN,
+        body: { action: "approve" },
+      }),
+      { params: Promise.resolve({ wid: WID }) } as never,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "active", emailStatus: "sent" });
+    expect(resendBody()).toMatchObject({
+      to: ["charly@test.mx"],
+      from: '"Runa Stock" <stock@runaforge.app>',
+      reply_to: "support@runaforge.app",
+    });
+    expect(String(resendBody().html)).toContain("https://stock.runaforge.app/cdr");
+  });
+
+  it("suspender no manda correo", async () => {
+    await workspaceStatus(
+      authedRequest(`http://localhost/api/admin/workspaces/${WID}/status`, {
+        uid: ADMIN,
+        body: { action: "suspend", reason: "sin pago" },
+      }),
+      { params: Promise.resolve({ wid: WID }) } as never,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
+  const url = "http://localhost/api/admin/diagnostics";
+
+  it("sólo el super admin", async () => {
+    const response = await diagnostics(authedRequest(url, { uid: WID, body: { check: "email" } }));
+    expect(response.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("el correo de prueba va sólo al correo de quien lo pide", async () => {
+    const response = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email" } }),
+    );
+    expect(response.status).toBe(200);
+    expect(resendBody()).toMatchObject({ to: ["elias@test.mx"] });
+  });
+
+  it("sin llave avisa que falta en vez de fingir que salió", async () => {
+    delete process.env.RESEND_API_KEY;
+    const response = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email" } }),
+    );
+    expect(response.status).toBe(503);
+  });
+
+  it("la prueba de registro responde con la marca para buscarla", async () => {
+    const response = await diagnostics(authedRequest(url, { uid: ADMIN, body: { check: "log" } }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).marker).toMatch(/^prueba-/);
+  });
+});

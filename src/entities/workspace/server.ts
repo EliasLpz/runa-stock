@@ -21,6 +21,7 @@ import {
 export { nextWorkspaceStatus, WORKSPACE_STATUS_ACTIONS, WORKSPACE_STATUSES } from "./model/schema";
 export type { WorkspaceStatus, WorkspaceStatusAction } from "./model/schema";
 export { parseTheme } from "./model/theme";
+export { workspaceApprovedEmail } from "./lib/approved-email";
 export { renameWorkspaceIdentity, resetIdentityChanges } from "./api/identity.server";
 export type { IdentityResult } from "./api/identity.server";
 

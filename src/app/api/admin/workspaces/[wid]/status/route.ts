@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { changeWorkspaceStatus, WORKSPACE_STATUS_ACTIONS } from "@/entities/workspace/server";
+import {
+  changeWorkspaceStatus,
+  WORKSPACE_STATUS_ACTIONS,
+  workspaceApprovedEmail,
+} from "@/entities/workspace/server";
+import { emailBaseUrl, sendWorkspaceEmail, type SendEmailResult } from "@/shared/api/email/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -14,6 +19,43 @@ const bodySchema = z
     message: "Escribe el motivo de la suspensión",
     path: ["reason"],
   });
+
+/** F2-5: avisa al dueño que su bodega salió de revisión. Nunca lanza ni cambia la respuesta. */
+async function notifyApproved(
+  db: NonNullable<ReturnType<typeof getAdminFirestore>>,
+  wid: string,
+  actorUid: string,
+): Promise<SendEmailResult | null> {
+  try {
+    const workspace = (await db.collection("workspaces").doc(wid).get()).data() ?? {};
+    const ownerId = typeof workspace.ownerId === "string" ? workspace.ownerId : wid;
+    const owner = (await db.collection("users").doc(ownerId).get()).data() ?? {};
+    if (typeof owner.email !== "string" || !owner.email) return null;
+    const name =
+      typeof workspace.name === "string" && workspace.name ? workspace.name : "Tu bodega";
+    const slug = typeof workspace.username === "string" ? workspace.username : "";
+    const message = workspaceApprovedEmail({
+      workspaceName: name,
+      workspaceUrl: slug ? `${emailBaseUrl()}/${slug}` : `${emailBaseUrl()}/login`,
+    });
+    return await sendWorkspaceEmail(db, {
+      workspaceId: wid,
+      template: "bodega-aprobada",
+      actorUid,
+      to: owner.email,
+      replyTo: SUPPORT_EMAIL,
+      idempotencyKey: `approved-${wid}`,
+      tags: { template: "bodega-aprobada" },
+      ...message,
+    });
+  } catch (error) {
+    logger.serverError("notifyApproved", error, { wid });
+    return null;
+  }
+}
+
+/** Contacto de la plataforma, el mismo del aviso legal (`legal-content.ts`). */
+const SUPPORT_EMAIL = "support@runaforge.app";
 
 /**
  * Aprobar, suspender o reactivar una bodega (sólo super admin). Propaga el estado a sus miembros
@@ -54,7 +96,13 @@ export async function POST(
         { status: 409 },
       );
     }
-    return NextResponse.json({ status: result.status, membersUpdated: result.membersUpdated });
+    const email =
+      parsed.data.action === "approve" ? await notifyApproved(db, wid, auth.user.uid) : null;
+    return NextResponse.json({
+      status: result.status,
+      membersUpdated: result.membersUpdated,
+      ...(email ? { emailStatus: email.status } : {}),
+    });
   } catch (error) {
     logger.serverError("POST /api/admin/workspaces/[wid]/status", error, { wid });
     return NextResponse.json({ error: "No se pudo cambiar el estado" }, { status: 500 });

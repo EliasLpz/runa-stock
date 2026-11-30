@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ErrorListener } from "./providers/error-listener";
 import { PwaRegister } from "./providers/pwa-register";
 import { QueryProvider } from "./providers/query-provider";
 import { SessionProvider } from "./providers/session-provider";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toaster />
         </ThemeProvider>
         <PwaRegister />
+        <ErrorListener />
       </body>
     </html>
   );

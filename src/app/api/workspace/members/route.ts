@@ -5,12 +5,15 @@ import {
   adminLocationsOf,
   INVITE_EXPIRY_MS,
   inviteDocId,
+  inviteEmail,
   isMainAdmin,
+  loadActorName,
   loadWorkspaceActor,
   loadWorkspaceLocations,
   syncMembershipCache,
   type WorkspaceActor,
 } from "@/entities/member/server";
+import { emailBaseUrl, sendWorkspaceEmail } from "@/shared/api/email/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest, type RequestUser } from "@/shared/lib/verifyRequestUser";
@@ -142,7 +145,7 @@ export async function POST(request: Request) {
   const { workspaceId, email, access } = body.data;
   const context = await loadContext(request, workspaceId);
   if (!context.ok) return context.response;
-  const { db, actor, assignable, adminLocations } = context;
+  const { db, user, actor, assignable, adminLocations } = context;
 
   const locations = Object.keys(access);
   if (locations.some((location) => !assignable.includes(location))) {
@@ -192,7 +195,33 @@ export async function POST(request: Request) {
         invitedAt: now,
         expiresAt: now + INVITE_EXPIRY_MS,
       });
-    return NextResponse.json({ inviteId: id, expiresAt: now + INVITE_EXPIRY_MS });
+
+    // F2-5: avisarle por correo. La invitación ya existe pase lo que pase con el correo; la UI
+    // dice si salió para que, si no, se le avise por fuera.
+    const message = inviteEmail({
+      workspaceName: actor.workspace.name,
+      inviterName: await loadActorName(db, actor.uid),
+      email,
+      expiresAt: now + INVITE_EXPIRY_MS,
+      loginUrl: `${emailBaseUrl()}/login`,
+    });
+    const sent = await sendWorkspaceEmail(db, {
+      workspaceId,
+      template: "invitacion",
+      actorUid: actor.uid,
+      to: email,
+      fromName: `${actor.workspace.name} vía Runa Stock`,
+      replyTo: user.email,
+      idempotencyKey: `invite-${id}-${now}`,
+      tags: { template: "invitacion" },
+      ...message,
+      now,
+    });
+    return NextResponse.json({
+      inviteId: id,
+      expiresAt: now + INVITE_EXPIRY_MS,
+      emailStatus: sent.status,
+    });
   } catch (error) {
     logger.serverError("POST /api/workspace/members", error, { workspaceId });
     return NextResponse.json({ error: "No se pudo crear la invitación" }, { status: 500 });

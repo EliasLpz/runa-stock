@@ -166,6 +166,8 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   (`{lat, lon, label}`, opcional, lo elige quien edita los datos comunes de la ficha);
   `pushLog` cerrado (`if false`, lo escribe el servidor); `users.pushTokens` no lo escribe ningún
   cliente (lo guarda `/api/push/tokens`, máximo 10 por persona).
+- **Fase 2 · correo** (`inventory.test.ts`): `emailLog` y `emailUsage` bajo la bodega, cerrados
+  (`if false`); los escribe `sendWorkspaceEmail` con Admin SDK y se borran con la bodega.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
@@ -206,9 +208,29 @@ tiene `/admin`.
 
 ## 7. Observabilidad
 
-`shared/lib/logger.ts`: en desarrollo, salida con sitio de llamada; en producción una línea por
-`console.error` (Cloud Logging de App Hosting en servidor). Sin proveedor externo. Nunca se
-registran payloads con datos de clientes de una bodega.
+`shared/lib/logger.ts`: en desarrollo, salida con sitio de llamada. En producción (fase 2, sin
+proveedor externo, `docs/ANALISIS-LOGS-Y-CORREOS.md`):
+
+- **Servidor:** una línea JSON por error con el formato de Error Reporting
+  (`shared/lib/error-event.ts`, `@type: ReportedErrorEvent`, servicio `runa-stock-server`, versión
+  de `package.json`, etiqueta `workspaceId`). `src/instrumentation.ts` (`onRequestError`) cubre lo
+  que nadie atrapó.
+- **Navegador:** `shared/lib/client-error-sink.ts` junta los errores del logger, de `error.tsx`,
+  `global-error.tsx` y de `window` (`app/providers/error-listener.tsx`) y los manda a
+  `POST /api/client-errors` (pública, con topes de tamaño y por IP), que los escribe igual con el
+  servicio `runa-stock-web`. Los stacks llegan minificados; el contexto del logger dice qué falló.
+- Super admin → Sistema: botón que manda un error de prueba de cada lado.
+
+Nunca se registran payloads con datos de clientes de una bodega.
+
+## 7.0 Correo (fase 2)
+
+Resend por su API REST con `fetch` (`shared/api/email/server.ts`, sin SDK). `RESEND_API_KEY` es un
+secreto de App Hosting; sin ella no se envía nada y la operación sigue. Remitente
+`stock@runaforge.app` con nombre "{Bodega} vía Runa Stock" y `Reply-To` de quien actúa.
+`sendWorkspaceEmail` aplica un tope diario por bodega (30, porque el plan Free de Resend se comparte
+con Runa Forge) y deja bitácora en `workspaces/{wid}/emailLog`. Correos hoy: invitación al equipo y
+bodega aprobada. Plantillas en `shared/api/email/layout.ts` (HTML de tablas, sin `react-email`).
 
 ## 7.1 Mapa y avisos push (Ajustes 3, como Runa Forge)
 

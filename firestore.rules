@@ -675,6 +675,14 @@ service cloud.firestore {
       match /pushLog/{eventId} {
         allow read, write: if false;
       }
+      // Correo (fase 2, F2-4): bitácora de envíos y tope diario por bodega. Sólo el servidor; el
+      // cliente ni los lee (traen correos de terceros). Se borran con la bodega.
+      match /emailLog/{logId} {
+        allow read, write: if false;
+      }
+      match /emailUsage/{day} {
+        allow read, write: if false;
+      }
 
       // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {

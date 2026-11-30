@@ -1,0 +1,188 @@
+import "server-only";
+import type { Firestore } from "firebase-admin/firestore";
+import { logger } from "@/shared/lib/logger";
+
+/**
+ * Envío de correo con Resend (fase 2, F2-4; D-F2.1). Se llama a su API REST con `fetch`: no hay SDK
+ * ni dependencia nueva. https://resend.com/docs/api-reference/emails/send-email
+ *
+ * - `RESEND_API_KEY` (secreto en Cloud Secret Manager, `apphosting.yaml`). Sin ella **no se envía**
+ *   y la llamada devuelve `skipped`: local, emuladores y e2e nunca mandan correos reales.
+ * - `EMAIL_FROM_ADDRESS`: el remitente, de un dominio verificado en Resend
+ *   (`stock@runaforge.app`, D-F2.2). El nombre visible cambia por correo ("CDR vía Runa Stock").
+ *
+ * Nunca lanza: un correo que falla no puede tumbar la operación que lo pidió ("avisa y no
+ * bloquea"). Quien llama decide qué decirle a la persona según el `status`.
+ */
+
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const DEFAULT_FROM_ADDRESS = "stock@runaforge.app";
+const TIMEOUT_MS = 10_000;
+
+/** Tope de correos por bodega y por día (hora de México). El plan Free de Resend permite 100 al
+ * día **para toda la cuenta**, que se comparte con Runa Forge: una sola bodega no puede gastarlos. */
+export const EMAIL_DAILY_LIMIT_PER_WORKSPACE = 30;
+
+export type EmailAttachment = { filename: string; /** base64 */ content: string };
+
+export type SendEmailInput = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Nombre visible del remitente; por omisión "Runa Stock". */
+  fromName?: string;
+  replyTo?: string | null;
+  /** Evita duplicados si la misma operación se reintenta (Resend lo respeta 24 h). */
+  idempotencyKey?: string;
+  attachments?: EmailAttachment[];
+  /** Etiquetas de Resend para filtrar en su panel (sólo letras, números, `_` y `-`). */
+  tags?: Record<string, string>;
+};
+
+export type SendEmailResult =
+  | { status: "sent"; id: string }
+  | { status: "skipped"; reason: "sin-llave" | "tope-diario" }
+  | { status: "failed"; error: string };
+
+/** URL pública de la app para los enlaces de los correos. Sin `NEXT_PUBLIC_APP_URL` usa el host de
+ * producción (`PLATFORM_HOSTNAMES` en `entities/domain`), nunca el de la petición. */
+export function emailBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || "https://stock.runaforge.app").replace(/\/+$/, "");
+}
+
+/** Comillas, `<`, `>` y saltos de línea fuera: el nombre viaja dentro de la cabecera `From`. */
+function headerName(name: string): string {
+  return name
+    .replace(/[\r\n"<>\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+function tagValue(value: string): string {
+  return value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 256);
+}
+
+export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return { status: "skipped", reason: "sin-llave" };
+
+  const address = process.env.EMAIL_FROM_ADDRESS || DEFAULT_FROM_ADDRESS;
+  const name = headerName(input.fromName ?? "Runa Stock") || "Runa Stock";
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json",
+  };
+  if (input.idempotencyKey) headers["Idempotency-Key"] = input.idempotencyKey.slice(0, 256);
+
+  try {
+    const response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      body: JSON.stringify({
+        from: `"${name}" <${address}>`,
+        to: [input.to],
+        subject: input.subject.replace(/[\r\n]+/g, " ").slice(0, 200),
+        html: input.html,
+        text: input.text,
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+        ...(input.tags
+          ? {
+              tags: Object.entries(input.tags).map(([key, value]) => ({
+                name: tagValue(key),
+                value: tagValue(value),
+              })),
+            }
+          : {}),
+      }),
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      id?: unknown;
+      message?: unknown;
+    };
+    if (!response.ok || typeof payload.id !== "string") {
+      const error =
+        typeof payload.message === "string"
+          ? payload.message
+          : `Resend respondió ${response.status}`;
+      logger.serverError("sendEmail", new Error(error), { status: response.status });
+      return { status: "failed", error };
+    }
+    return { status: "sent", id: payload.id };
+  } catch (error) {
+    logger.serverError("sendEmail", error);
+    return { status: "failed", error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Día calendario en la Ciudad de México (`2026-11-30`), que es como cuenta el tope diario. */
+export function mexicoDay(now: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(now));
+}
+
+export type WorkspaceEmailInput = SendEmailInput & {
+  workspaceId: string;
+  /** Nombre de la plantilla para la bitácora ("invitacion", "bodega-aprobada"). */
+  template: string;
+  actorUid: string | null;
+  now?: number;
+};
+
+/**
+ * Correo a nombre de una bodega: cuenta contra su tope diario y deja bitácora en
+ * `workspaces/{wid}/emailLog` (Admin SDK; las reglas no la abren y se borra con la bodega).
+ * Nunca lanza.
+ */
+export async function sendWorkspaceEmail(
+  db: Firestore,
+  input: WorkspaceEmailInput,
+): Promise<SendEmailResult> {
+  // Sin llave (local, emuladores, pruebas) no se toca Firestore: ni tope ni bitácora.
+  if (!process.env.RESEND_API_KEY) return { status: "skipped", reason: "sin-llave" };
+
+  const now = input.now ?? Date.now();
+  const workspaceRef = db.collection("workspaces").doc(input.workspaceId);
+
+  let result: SendEmailResult;
+  try {
+    const usageRef = workspaceRef.collection("emailUsage").doc(mexicoDay(now));
+    const allowed = await db.runTransaction(async (transaction) => {
+      const usage = await transaction.get(usageRef);
+      const count = Number(usage.data()?.count ?? 0);
+      if (count >= EMAIL_DAILY_LIMIT_PER_WORKSPACE) return false;
+      transaction.set(usageRef, { count: count + 1, updatedAt: now }, { merge: true });
+      return true;
+    });
+    result = allowed ? await sendEmail(input) : { status: "skipped", reason: "tope-diario" };
+  } catch (error) {
+    logger.serverError("sendWorkspaceEmail", error, { workspaceId: input.workspaceId });
+    result = { status: "failed", error: error instanceof Error ? error.message : String(error) };
+  }
+
+  try {
+    await workspaceRef
+      .collection("emailLog")
+      .doc()
+      .set({
+        template: input.template,
+        to: input.to,
+        subject: input.subject,
+        status: result.status,
+        providerId: result.status === "sent" ? result.id : null,
+        detail: result.status === "sent" ? null : "reason" in result ? result.reason : result.error,
+        actorUid: input.actorUid,
+        createdAt: now,
+      });
+  } catch (error) {
+    logger.serverError("sendWorkspaceEmail.log", error, { workspaceId: input.workspaceId });
+  }
+  return result;
+}

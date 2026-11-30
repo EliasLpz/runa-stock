@@ -8,6 +8,7 @@ import { MAIN_LOCATION_ID, type LocationAccess, type LocationRole } from "@/enti
 
 /** Punto de entrada **sólo de servidor** (FIX-2018). */
 export { INVITE_EXPIRY_MS, inviteDocId } from "./model/schema";
+export { inviteEmail } from "./lib/invite-email";
 
 export type WorkspaceActor = {
   uid: string;
