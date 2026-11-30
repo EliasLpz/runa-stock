@@ -31,8 +31,13 @@ export const branchSchema = z.object({
   phone: z.string().max(30).nullable(),
   status: z.enum(BRANCH_STATUSES),
   defaultPaymentMode: z.enum(PAYMENT_MODES),
-  /** Margen sobre el precio directo para sugerir el precio a punto (D-6.4). `null` = sin margen. */
+  /** Antes (D-6.4): margen sobre el precio directo. Lo reemplaza `defaultDiscountPct`. */
   defaultMarkupPct: z.number().int().min(0).max(1000).nullable().optional(),
+  /**
+   * Descuento al punto (Ajustes 4): cuánto menos que el precio de la bodega (el directo o, sin él,
+   * el público) se le sugiere en cada asignación. `null` = sin descuento.
+   */
+  defaultDiscountPct: z.number().int().min(0).max(100).nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number().nullable().optional(),
   archivedAt: z.number().nullable(),
@@ -47,12 +52,12 @@ export const branchInputSchema = z.object({
   contactName: z.string().trim().max(80, "Máximo 80 caracteres"),
   phone: z.string().trim().max(30, "Máximo 30 caracteres"),
   defaultPaymentMode: z.enum(PAYMENT_MODES),
-  /** Texto del formulario: vacío = sin margen; entero de 0 a 1000. */
-  defaultMarkupPct: z
+  /** Texto del formulario: vacío = sin descuento; entero de 0 a 100. */
+  defaultDiscountPct: z
     .string()
     .trim()
-    .regex(/^(\d{1,4})?$/, "Un entero, sin %")
-    .refine((value) => value === "" || Number(value) <= 1000, "Máximo 1000 %"),
+    .regex(/^(\d{1,3})?$/, "Un entero, sin %")
+    .refine((value) => value === "" || Number(value) <= 100, "Máximo 100 %"),
 });
 export type BranchInput = z.infer<typeof branchInputSchema>;
 

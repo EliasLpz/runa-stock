@@ -15,9 +15,9 @@ import {
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
 import { normalizeBarcode, productDisplayName } from "@/entities/product";
-import { usePricingMap } from "@/entities/product-pricing";
+import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
-import { useTransferAccess } from "@/entities/team";
+import { useCatalogAccess, useTransferAccess } from "@/entities/team";
 import {
   ReclassifyDialog,
   SendToRepairDialog,
@@ -31,10 +31,12 @@ import {
   writeScannerMode,
   type ScannerMode,
 } from "@/features/scanner";
+import { ProductFormDialog } from "@/features/products";
 import { InventoryEntryDialog } from "@/features/receiving";
 import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { matchesSearch } from "@/shared/lib/text";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -78,6 +80,13 @@ export function InventoryPanel() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [sheetProductId, setSheetProductId] = useState<string | null>(null);
   const [request, setRequest] = useState<ActionRequest | null>(null);
+  const catalog = useCatalogAccess();
+  const { costs } = useProductCostMap(access.seesCosts ? data.workspaceId : null);
+  // Alta de producto desde la entrada de inventario (Ajustes 4).
+  const [quickCreate, setQuickCreate] = useState<{
+    name: string;
+    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void;
+  } | null>(null);
   const [requestKey, setRequestKey] = useState(0);
   const [mode, setMode] = useState<ScannerMode>(() =>
     typeof window === "undefined" ? "gun" : readScannerMode(),
@@ -144,6 +153,7 @@ export function InventoryPanel() {
   const assignable = selectedRows.filter(
     (row) => row.locationId === MAIN_LOCATION_ID && row.condition !== "in_repair",
   );
+  const assignablePieces = assignable.reduce((sum, row) => sum + row.qty, 0);
 
   function openAssign() {
     setRequestKey((key) => key + 1);
@@ -227,6 +237,10 @@ export function InventoryPanel() {
     <InventoryEntryDialog
       workspaceId={data.workspaceId}
       products={entryProducts}
+      avgCostCents={costs}
+      onCreateProduct={
+        catalog.canEdit ? (name, onCreated) => setQuickCreate({ name, onCreated }) : undefined
+      }
       trigger={
         <Button>
           <PackagePlus />
@@ -351,23 +365,57 @@ export function InventoryPanel() {
         </TabsList>
 
         <TabsContent value="stock" className="flex flex-col gap-3">
-          {selected.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm">
-              <span className="text-foreground">
-                <span className="font-mono">{selectedRows.length}</span> fila(s) ·{" "}
-                <span className="font-mono">{selectedPieces}</span> pieza(s)
-              </span>
+          {/* Ajustes 4: la barra está siempre, para que se entienda que asignar empieza por
+              marcar casillas (antes sólo aparecía al marcar una). */}
+          {(selected.size > 0 || (transferAccess.canAssign && rows.length > 0)) && (
+            <div
+              className={cn(
+                "sticky top-16 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm",
+                selected.size > 0
+                  ? "border-primary/50 bg-card shadow-sm"
+                  : "border-dashed border-border bg-card",
+              )}
+              aria-live="polite"
+            >
+              {selected.size === 0 ? (
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <Send className="size-4 shrink-0 text-primary-text" aria-hidden />
+                  Para asignar a un punto, marca las casillas de lo que va (la de arriba marca todo
+                  lo que ves).
+                </span>
+              ) : (
+                <span className="flex flex-col text-foreground">
+                  <span>
+                    <span className="font-mono">{selectedRows.length}</span> fila(s) ·{" "}
+                    <span className="font-mono">{selectedPieces}</span> pieza(s) marcadas
+                  </span>
+                  {assignable.length < selectedRows.length && (
+                    <span className="text-xs text-muted-foreground">
+                      <span className="font-mono">{selectedRows.length - assignable.length}</span>{" "}
+                      no se asignan: sólo sale lo que está en la principal y no en reparación.
+                    </span>
+                  )}
+                </span>
+              )}
               <div className="flex gap-2">
                 {transferAccess.canAssign && (
                   <Button size="sm" disabled={assignable.length === 0} onClick={openAssign}>
                     <Send />
-                    Asignar a punto
+                    {assignable.length > 0 ? (
+                      <>
+                        Asignar <span className="font-mono">{assignablePieces}</span> a un punto
+                      </>
+                    ) : (
+                      "Asignar a un punto"
+                    )}
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                  <X />
-                  Limpiar
-                </Button>
+                {selected.size > 0 && (
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                    <X />
+                    Limpiar
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -430,7 +478,7 @@ export function InventoryPanel() {
                     >
                       <TableCell>
                         <Checkbox
-                          aria-label="Seleccionar"
+                          aria-label={`Marcar ${product ? productDisplayName(product) : "fila"}`}
                           checked={selected.has(row.id)}
                           onCheckedChange={(checked) => toggle(row.id, checked === true)}
                         />
@@ -562,6 +610,7 @@ export function InventoryPanel() {
           seeds={assignSeeds}
           productsById={productsById}
           directPrices={pricing}
+          costs={access.seesCosts ? costs : undefined}
           onSaved={() => setSelected(new Set())}
         />
       )}
@@ -571,6 +620,23 @@ export function InventoryPanel() {
         selection={forAction("writeOff")}
         onClose={closeRequest}
       />
+      {quickCreate && (
+        <ProductFormDialog
+          workspaceId={data.workspaceId}
+          mode={{ kind: "create", barcodes: [], name: quickCreate.name }}
+          canSetDirectPrice={catalog.canSetDirectPrice}
+          suppliers={data.suppliers}
+          categories={[]}
+          open
+          onOpenChange={(open) => {
+            if (!open) setQuickCreate(null);
+          }}
+          onSaved={(productId, saved) => {
+            quickCreate.onCreated(productId, saved);
+            setQuickCreate(null);
+          }}
+        />
+      )}
     </div>
   );
 }

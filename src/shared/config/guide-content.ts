@@ -39,7 +39,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Carga el catálogo y lo que ya tienes",
-        body: "Da de alta tus productos y, si ya tienes la mercancía, usa Entrada de inventario (en Inventario o en la ficha del producto): pones cantidades o series y, si lo sabes, el costo. Lo que compres de aquí en adelante entra con una orden de compra.",
+        body: "Da de alta tus productos y, si ya tienes la mercancía, usa Entrada de inventario (en Inventario o en la ficha del producto): buscas el producto (o lo das de alta ahí mismo si no está en el catálogo), pones cantidades o series y lo que te costó cada pieza. Lo que compres de aquí en adelante entra con una orden de compra.",
       },
     ],
     tips: [
@@ -147,7 +147,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Selecciona en el inventario",
-        body: 'Marca lo que va y toca "Asignar a punto". Elige el punto, la forma de pago y el precio a punto (se sugiere el último o el margen del punto).',
+        body: 'Marca las casillas de lo que va (la de arriba marca todo) y toca "Asignar a un punto". Elige el punto y la forma de pago. El descuento al punto se aplica a todas las líneas sobre el precio de la bodega; cada línea dice el precio original, el descuento y si todavía ganas contra lo que te costó.',
       },
       {
         title: "Envía o guarda borrador",

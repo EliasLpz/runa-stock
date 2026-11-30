@@ -186,6 +186,28 @@ describe("Fase 2 · branches, members e invites", () => {
       );
     });
 
+    it("el descuento al punto es un entero de 0 a 100 (Ajustes 4)", async () => {
+      const db = asUser(env, WID);
+      await assertSucceeds(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/descuento`),
+          branch("Descuento", { defaultDiscountPct: 12 }),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/regalo`),
+          branch("Regalo", { defaultDiscountPct: 200 }),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          doc(db, `workspaces/${WID}/branches/fraccion`),
+          branch("Fraccion", { defaultDiscountPct: 1.5 }),
+        ),
+      );
+    });
+
     it("ni ventas ni el admin de un punto dan de alta puntos", async () => {
       await assertFails(
         setDoc(doc(asUser(env, "mama"), `workspaces/${WID}/branches/x`), branch("X")),

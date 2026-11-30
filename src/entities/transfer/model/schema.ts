@@ -128,20 +128,30 @@ export function lineOpenUnitIds(
 }
 
 /**
- * Precio a punto sugerido (D-6.4): el último que se le dio a ese punto por ese producto; si no
- * hay, el precio directo más el margen del punto; si tampoco, el directo o el público.
+ * Precio a punto sugerido (D-6.4, Ajustes 4): el último que se le dio a ese punto por ese
+ * producto; si no hay y el punto tiene descuento, el precio de la bodega (directo, si no el
+ * público) menos ese descuento; si no, el margen heredado sobre el directo; si tampoco, la base.
  */
 export function suggestBranchPrice(input: {
   lastPriceCents: number | null;
   directPriceCents: number | null;
-  markupPct: number | null;
   publicPriceCents: number | null;
+  discountPct?: number | null;
+  /** Heredado de antes del descuento: margen sobre el directo. */
+  markupPct?: number | null;
 }): number | null {
   if (input.lastPriceCents !== null) return input.lastPriceCents;
-  if (input.directPriceCents !== null) {
-    return Math.round((input.directPriceCents * (100 + (input.markupPct ?? 0))) / 100);
+  const base = input.directPriceCents ?? input.publicPriceCents;
+  if (base !== null && input.discountPct) return applyDiscount(base, input.discountPct);
+  if (input.directPriceCents !== null && input.markupPct) {
+    return Math.round((input.directPriceCents * (100 + input.markupPct)) / 100);
   }
-  return input.publicPriceCents;
+  return base;
+}
+
+/** Precio menos un descuento en porcentaje, redondeado al centavo. */
+export function applyDiscount(priceCents: number, discountPct: number): number {
+  return Math.round((priceCents * (100 - discountPct)) / 100);
 }
 
 /** Id de `branchPrices`: el último precio a punto por producto. */

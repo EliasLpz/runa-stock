@@ -1,11 +1,12 @@
 "use client";
 
-import { Loader2, PackagePlus, Search, Trash2 } from "lucide-react";
+import { Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CONDITION_LABELS, RECEIVE_CONDITIONS, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
+import { formatCents } from "@/shared/lib/format";
 import { centsToInput } from "@/shared/lib/money";
 import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
@@ -33,12 +34,23 @@ type InventoryEntryDialogProps = {
   avgCostCents?: Record<string, number | null>;
   /** Abre con este producto ya en la lista (desde la ficha del producto). */
   initialProductId?: string;
+  /**
+   * Alta de producto en el momento (Ajustes 4): quien monta el diálogo abre el formulario del
+   * catálogo con lo escrito y, al guardarse, avisa para que entre a la lista.
+   */
+  onCreateProduct?: (
+    name: string,
+    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void,
+  ) => void;
   trigger: React.ReactNode;
 };
 
 let nextKey = 0;
 
-function draftFor(product: Product, avgCostCents: number | null | undefined): EntryDraft {
+function draftFor(
+  product: Pick<Product, "id" | "serialized">,
+  avgCostCents: number | null | undefined,
+): EntryDraft {
   nextKey += 1;
   return {
     key: `d${nextKey}`,
@@ -62,6 +74,7 @@ export function InventoryEntryDialog({
   products,
   avgCostCents = {},
   initialProductId,
+  onCreateProduct,
   trigger,
 }: InventoryEntryDialogProps) {
   const { isOffline } = useNetworkStatus();
@@ -70,6 +83,8 @@ export function InventoryEntryDialog({
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  // Nombre de lo recién dado de alta mientras el catálogo lo trae.
+  const [createdNames, setCreatedNames] = useState<Record<string, string>>({});
 
   const active = products.filter((product) => !product.archivedAt);
   const byId = new Map(active.map((product) => [product.id, product]));
@@ -95,13 +110,20 @@ export function InventoryEntryDialog({
     setOpen(next);
   }
 
-  function add(product: Product) {
+  function add(product: Pick<Product, "id" | "serialized">) {
     setDrafts((current) =>
       current.some((draft) => draft.productId === product.id && !product.serialized)
         ? current
         : [...current, draftFor(product, avgCostCents[product.id])],
     );
     setSearch("");
+  }
+
+  function createProduct() {
+    onCreateProduct?.(query, (productId, saved) => {
+      setCreatedNames((current) => ({ ...current, [productId]: saved.name }));
+      add({ id: productId, serialized: saved.serialized });
+    });
   }
 
   function patch(key: string, fields: Partial<EntryDraft>) {
@@ -160,7 +182,7 @@ export function InventoryEntryDialog({
               className="pl-9"
               aria-label="Buscar producto"
             />
-            {matches.length > 0 && (
+            {query && (matches.length > 0 || onCreateProduct) && (
               <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
                 {matches.map((product) => (
                   <li key={product.id}>
@@ -178,20 +200,35 @@ export function InventoryEntryDialog({
                     </button>
                   </li>
                 ))}
+                {onCreateProduct && (
+                  <li className="border-t border-border">
+                    <button
+                      type="button"
+                      onClick={createProduct}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-primary-text hover:bg-muted"
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      <span className="truncate">Dar de alta “{query}” en el catálogo</span>
+                    </button>
+                  </li>
+                )}
               </ul>
             )}
           </div>
 
           {drafts.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Busca los productos que ya tienes. Si alguno no está en el catálogo, dalo de alta
-              primero.
+              Busca los productos que ya tienes o escanea su código. Si alguno no está en el
+              catálogo, escríbelo y dalo de alta desde aquí.
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
               {drafts.map((draft) => {
                 const product = byId.get(draft.productId);
-                const name = product ? productDisplayName(product) : "Producto";
+                const name = product
+                  ? productDisplayName(product)
+                  : (createdNames[draft.productId] ?? "Producto");
+                const average = avgCostCents[draft.productId] ?? null;
                 return (
                   <li
                     key={draft.key}
@@ -245,15 +282,29 @@ export function InventoryEntryDialog({
                         </div>
                       )}
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${draft.key}-cost`}>Costo por pieza</Label>
+                        <Label htmlFor={`${draft.key}-cost`}>¿Cuánto te costó cada una?</Label>
                         <Input
                           id={`${draft.key}-cost`}
                           inputMode="decimal"
                           className="font-mono"
-                          placeholder="No lo sé"
+                          placeholder="0.00"
+                          aria-describedby={`${draft.key}-cost-help`}
                           value={draft.cost}
                           onChange={(event) => patch(draft.key, { cost: event.target.value })}
                         />
+                        <span
+                          id={`${draft.key}-cost-help`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {average !== null ? (
+                            <>
+                              Hoy le promedias{" "}
+                              <span className="font-mono">{formatCents(average)}</span>
+                            </>
+                          ) : (
+                            "Lo que pagaste, no el precio de venta"
+                          )}
+                        </span>
                       </div>
                     </div>
                     {draft.serialized && (
@@ -283,8 +334,10 @@ export function InventoryEntryDialog({
           {drafts.length > 0 && (
             <>
               <p className="text-xs text-muted-foreground">
-                Sin costo, la pieza cuenta como $0 y su ganancia sale completa. Si no lo sabes,
-                mejor pon un estimado.
+                El costo es lo que pagaste por la pieza y sirve para saber cuánto ganas al venderla.
+                No viene del catálogo porque el catálogo guarda precios de venta, y una misma pieza
+                puede costarte distinto en cada compra (se promedia). Si no lo sabes, pon un
+                estimado; vacío cuenta como $0 y la ganancia saldría completa.
               </p>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="entry-notes">Nota (opcional)</Label>

@@ -66,10 +66,10 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
       contactName: branch?.contactName ?? "",
       phone: branch?.phone ?? "",
       defaultPaymentMode: branch?.defaultPaymentMode ?? "consignment",
-      defaultMarkupPct:
-        branch?.defaultMarkupPct === null || branch?.defaultMarkupPct === undefined
+      defaultDiscountPct:
+        branch?.defaultDiscountPct === null || branch?.defaultDiscountPct === undefined
           ? ""
-          : String(branch.defaultMarkupPct),
+          : String(branch.defaultDiscountPct),
     },
   });
 
@@ -199,20 +199,21 @@ export function BranchFormDialog({ workspaceId, branch, trigger }: BranchFormDia
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="branch-markup">Margen sobre precio directo (%)</Label>
+              <Label htmlFor="branch-discount">Descuento al punto (%)</Label>
               <Input
-                id="branch-markup"
+                id="branch-discount"
                 inputMode="numeric"
                 className="font-mono"
-                placeholder="Ej. 10"
-                aria-invalid={!!errors.defaultMarkupPct}
-                {...register("defaultMarkupPct")}
+                placeholder="Ej. 15"
+                aria-invalid={!!errors.defaultDiscountPct}
+                {...register("defaultDiscountPct")}
               />
-              {errors.defaultMarkupPct ? (
-                <p className="text-xs text-destructive">{errors.defaultMarkupPct.message}</p>
+              {errors.defaultDiscountPct ? (
+                <p className="text-xs text-destructive">{errors.defaultDiscountPct.message}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Para sugerir el precio a punto cuando todavía no le has asignado ese producto.
+                  Cuánto menos que el precio de tu bodega le das a este punto. Al asignar se aplica
+                  a todo y ves si aún te deja ganancia.
                 </p>
               )}
             </div>

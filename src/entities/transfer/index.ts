@@ -14,6 +14,7 @@ export {
   lineOutstanding,
   MAX_PRICE_CENTS,
   MAX_TRANSFER_LINES,
+  applyDiscount,
   suggestBranchPrice,
   TRANSFER_STATUS_LABELS,
   TRANSFER_STATUSES,

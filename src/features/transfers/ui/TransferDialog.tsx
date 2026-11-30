@@ -12,10 +12,11 @@ import {
 import { CONDITION_LABELS } from "@/entities/inventory";
 import type { Product } from "@/entities/product";
 import type { ProductPricing } from "@/entities/product-pricing";
-import { suggestBranchPrice, useBranchPrices } from "@/entities/transfer";
+import { applyDiscount, suggestBranchPrice, useBranchPrices } from "@/entities/transfer";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
-import { centsToInput, parsePesosInput } from "@/shared/lib/money";
+import { centsToInput } from "@/shared/lib/money";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import {
@@ -49,6 +50,8 @@ export type TransferDialogProps = {
   seeds: DraftLine[];
   productsById: Record<string, Product | undefined>;
   directPrices: Record<string, ProductPricing>;
+  /** Costo promedio por producto; sólo quien ve costos lo recibe. */
+  costs?: Record<string, number>;
   transferId?: string | null;
   initialBranchId?: string | null;
   initialPaymentMode?: PaymentMode | null;
@@ -59,8 +62,10 @@ export type TransferDialogProps = {
 };
 
 /**
- * Asignar a un punto (D-6.1 a D-6.5): tabla editable con precio sugerido por punto, "aplicar a
- * todos", series a elegir, forma de pago y total. Una sola pieza usa el mismo diálogo.
+ * Asignar a un punto (D-6.1 a D-6.5): tabla editable con precio sugerido por punto, descuento del
+ * punto aplicado a todas las líneas (Ajustes 4), series a elegir, forma de pago y total. Cada línea
+ * enseña el precio de la bodega, el descuento que resulta y si todavía queda ganancia. Una sola
+ * pieza usa el mismo diálogo.
  */
 export function TransferDialog({
   workspaceId,
@@ -70,6 +75,7 @@ export function TransferDialog({
   seeds,
   productsById,
   directPrices,
+  costs,
   transferId = null,
   initialBranchId = null,
   initialPaymentMode = null,
@@ -83,11 +89,21 @@ export function TransferDialog({
   const branch = active.find((candidate) => candidate.id === branchId) ?? null;
   const [paymentMode, setPaymentMode] = useState<PaymentMode | null>(initialPaymentMode);
   const [lines, setLines] = useState<DraftLine[]>(seeds);
-  const [bulkPrice, setBulkPrice] = useState("");
+  /** `null` = el descuento que tiene guardado el punto. */
+  const [discountDraft, setDiscountDraft] = useState<string | null>(null);
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [busy, setBusy] = useState<"draft" | "send" | null>(null);
   const lastPrices = useBranchPrices(workspaceId, branchId || null);
   const mode: PaymentMode = paymentMode ?? branch?.defaultPaymentMode ?? "consignment";
+  const discountText = discountDraft ?? String(branch?.defaultDiscountPct ?? "");
+  const discountPct = parseDiscount(discountText);
+
+  /** Precio de la bodega: el directo y, si no hay, el público del catálogo. */
+  function basePrice(productId: string): number | null {
+    return (
+      directPrices[productId]?.directPriceCents ?? productsById[productId]?.publicPriceCents ?? null
+    );
+  }
 
   /** Lo que se ve y se manda: el precio tecleado o el sugerido para ese punto. */
   const effective = lines.map((line) => {
@@ -95,6 +111,7 @@ export function TransferDialog({
     const suggestion = suggestBranchPrice({
       lastPriceCents: lastPrices[line.productId] ?? null,
       directPriceCents: directPrices[line.productId]?.directPriceCents ?? null,
+      discountPct: branch?.defaultDiscountPct ?? null,
       markupPct: branch?.defaultMarkupPct ?? null,
       publicPriceCents: productsById[line.productId]?.publicPriceCents ?? null,
     });
@@ -110,10 +127,17 @@ export function TransferDialog({
   }
 
   function applyToAll() {
-    const cents = parsePesosInput(bulkPrice);
-    if (cents === null || Number.isNaN(cents)) return;
+    if (discountPct === null) return;
     setLines((current) =>
-      current.map((line) => ({ ...line, price: centsToInput(cents), priceTouched: true })),
+      current.map((line) => {
+        const base = basePrice(line.productId);
+        if (base === null) return line;
+        return {
+          ...line,
+          price: centsToInput(applyDiscount(base, discountPct)),
+          priceTouched: true,
+        };
+      }),
     );
   }
 
@@ -170,6 +194,7 @@ export function TransferDialog({
                 onChange={(next) => {
                   setBranchId(next ?? "");
                   setPaymentMode(null);
+                  setDiscountDraft(null);
                 }}
                 placeholder="Elige el punto"
                 searchPlaceholder="Buscar punto"
@@ -199,27 +224,41 @@ export function TransferDialog({
           </div>
         </div>
 
-        <div className="flex items-end gap-2">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label htmlFor="transfer-bulk">Aplicar precio a todos</Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="transfer-discount">Descuento al punto (%)</Label>
+          <div className="flex items-center gap-2">
             <Input
-              id="transfer-bulk"
-              inputMode="decimal"
-              className="font-mono"
-              placeholder="0.00"
-              value={bulkPrice}
-              onChange={(event) => setBulkPrice(event.target.value)}
+              id="transfer-discount"
+              inputMode="numeric"
+              className="w-24 text-right font-mono"
+              placeholder="0"
+              value={discountText}
+              aria-invalid={discountText.trim() !== "" && discountPct === null}
+              onChange={(event) => setDiscountDraft(event.target.value)}
             />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={applyToAll}
+              disabled={discountPct === null || lines.length === 0}
+            >
+              Aplicar a todos
+            </Button>
           </div>
-          <Button type="button" variant="outline" onClick={applyToAll}>
-            Aplicar
-          </Button>
+          <p className="text-xs text-muted-foreground">
+            Se descuenta del precio de la bodega de cada producto.
+            {branch?.defaultDiscountPct
+              ? ` ${branch.name} tiene ${branch.defaultDiscountPct}% guardado.`
+              : " Puedes guardar uno fijo en los datos del punto."}
+          </p>
         </div>
 
         <ul className="flex flex-col gap-3">
           {effective.map((line) => {
             const qty = draftQty(line);
             const price = draftPrice(line);
+            const base = basePrice(line.productId);
+            const cost = costs ? (costs[line.productId] ?? null) : undefined;
             return (
               <li
                 key={line.key}
@@ -301,6 +340,7 @@ export function TransferDialog({
                     </span>
                   </div>
                 </div>
+                <LineMargin base={base} price={price} cost={cost} qty={qty ?? 0} />
               </li>
             );
           })}
@@ -343,5 +383,74 @@ export function TransferDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Un entero de 0 a 100; vacío o inválido es `null`. */
+function parseDiscount(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d{1,3}$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value <= 100 ? value : null;
+}
+
+/**
+ * El precio de la bodega, cuánto se le descuenta al punto y si todavía queda ganancia contra el
+ * costo promedio. Avisa y no bloquea: dar bajo costo se permite.
+ */
+function LineMargin({
+  base,
+  price,
+  cost,
+  qty,
+}: {
+  base: number | null;
+  price: number | null;
+  /** `undefined` = quien asigna no ve costos. */
+  cost: number | null | undefined;
+  qty: number;
+}) {
+  if (price === null) return null;
+  const off = base !== null && base > 0 ? Math.round(((base - price) / base) * 100) : null;
+  const profit = cost != null ? price - cost : null;
+  return (
+    <p
+      className={cn(
+        "text-xs",
+        profit !== null && profit < 0 ? "text-destructive" : "text-muted-foreground",
+      )}
+      aria-live="polite"
+    >
+      {base !== null ? (
+        <span>
+          Precio de la bodega <span className="font-mono">{formatCents(base)}</span>
+          {off !== null && off !== 0 && (
+            <>
+              {" "}
+              · {off > 0 ? "−" : "+"}
+              <span className="font-mono">{Math.abs(off)}%</span>
+            </>
+          )}{" "}
+          · a punto <span className="font-mono">{formatCents(price)}</span>
+        </span>
+      ) : (
+        <span>Sin precio de bodega en el catálogo</span>
+      )}
+      {cost === null && <span> · Sin costo registrado para calcular la ganancia</span>}
+      {profit !== null && (
+        <span>
+          {" "}
+          · {profit < 0 ? "Pierdes" : "Ganas"}{" "}
+          <span className="font-mono">{formatCents(Math.abs(profit))}</span> c/u
+          {qty > 1 && (
+            <>
+              {" "}
+              (<span className="font-mono">{formatCents(Math.abs(profit) * qty)}</span> en total)
+            </>
+          )}{" "}
+          contra un costo de <span className="font-mono">{formatCents(cost ?? 0)}</span>
+        </span>
+      )}
+    </p>
   );
 }

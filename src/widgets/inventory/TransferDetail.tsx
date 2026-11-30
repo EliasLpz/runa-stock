@@ -7,9 +7,9 @@ import { toast } from "sonner";
 import { PAYMENT_MODE_LABELS, useBranches } from "@/entities/branch";
 import { CONDITION_LABELS, useLiveUnits, useStock } from "@/entities/inventory";
 import { useProducts, type Product } from "@/entities/product";
-import { usePricingMap } from "@/entities/product-pricing";
+import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceId } from "@/entities/session";
-import { useTransferAccess } from "@/entities/team";
+import { useInventoryAccess, useTransferAccess } from "@/entities/team";
 import { lineOutstanding, TRANSFER_STATUS_LABELS, useTransfer } from "@/entities/transfer";
 import {
   buildDraftLines,
@@ -57,6 +57,8 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
   const { units } = useLiveUnits(editor);
   const { branches } = useBranches(editor);
   const { pricing } = usePricingMap(editor);
+  const { seesCosts } = useInventoryAccess();
+  const { costs } = useProductCostMap(seesCosts ? editor : null);
   const [dialog, setDialog] = useState<"edit" | "receive" | "return" | null>(null);
   const [dialogKey, setDialogKey] = useState(0);
 
@@ -253,6 +255,7 @@ export function TransferDetail({ transferId, backHref }: { transferId: string; b
           branches={branches}
           productsById={productsById}
           directPrices={pricing}
+          costs={seesCosts ? costs : undefined}
           transferId={transfer.id}
           initialBranchId={transfer.toLocationId}
           initialPaymentMode={transfer.paymentMode}

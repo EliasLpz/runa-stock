@@ -461,6 +461,15 @@ Directorio y contactos:
       cuántas pides. Se escribe la cantidad a mano; pedir más de lo que hay avisa y deja enviar.
 - [ ] Asignaciones: la tabla dice el estatus con su aclaración (sin enviar / falta que el punto la
       reciba) y un borrador se envía desde la tabla, con confirmación, sin entrar al detalle.
+- [ ] Entrada de inventario: al buscar algo que no está en el catálogo sale "Dar de alta … en el
+      catálogo"; al guardarlo entra a la lista. El costo dice "¿Cuánto te costó cada una?", trae el
+      promedio de hoy y explica por qué no sale del catálogo.
+- [ ] Inventario: sin nada marcado, la barra de arriba explica que se marcan casillas para asignar;
+      al marcar dice cuántas piezas van y cuántas no se pueden asignar (otro punto o reparación).
+- [ ] Puntos → editar: "Descuento al punto (%)". Al asignar a ese punto sale prellenado; "Aplicar a
+      todos" pone cada línea en precio de la bodega menos el descuento, y cada línea dice el precio
+      original, el descuento, el precio a punto y cuánto ganas contra el costo (en rojo si pierdes).
+      Si no hay último precio para ese punto, la sugerencia ya trae el descuento.
 
 ## Ajustes 5
 

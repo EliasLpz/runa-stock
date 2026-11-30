@@ -14,14 +14,14 @@ import {
 import { CONDITION_LABELS, useLiveUnits, useStock } from "@/entities/inventory";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useProducts, type Product } from "@/entities/product";
-import { usePricingMap } from "@/entities/product-pricing";
+import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import {
   useCurrentUserId,
   useCurrentWorkspaceId,
   useCurrentWorkspaceSlug,
   useSessionStore,
 } from "@/entities/session";
-import { canWriteModule } from "@/entities/team";
+import { canWriteModule, useInventoryAccess } from "@/entities/team";
 import { AnswerRequestDialog, NewRequestDialog } from "@/features/branch-requests";
 import { buildDraftLines, TransferDialog } from "@/features/transfers";
 import { Badge } from "@/shared/ui/badge";
@@ -157,6 +157,8 @@ export function RequestsPanel() {
   const { units } = useLiveUnits(assigner);
   const { branches } = useBranches(assigner);
   const { pricing } = usePricingMap(assigner);
+  const { seesCosts } = useInventoryAccess();
+  const { costs } = useProductCostMap(seesCosts ? assigner : null);
   const productsById = Object.fromEntries(products.map((p) => [p.id, p])) as Record<
     string,
     Product | undefined
@@ -318,6 +320,7 @@ export function RequestsPanel() {
           branches={branches}
           productsById={productsById}
           directPrices={pricing}
+          costs={seesCosts ? costs : undefined}
           initialBranchId={dialog.request.branchId}
           initialNotes={`Solicitud de ${dialog.request.branchName}`}
           requestId={dialog.request.id}

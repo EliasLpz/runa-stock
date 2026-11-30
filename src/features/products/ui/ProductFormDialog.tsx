@@ -55,7 +55,8 @@ type ProductFormDialogProps = {
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onSaved?: (productId: string) => void;
+  /** El segundo argumento sirve a quien da de alta en el momento (sabe ya si va por unidad). */
+  onSaved?: (productId: string, saved: { name: string; serialized: boolean }) => void;
 };
 
 function defaultsFor(mode: ProductFormMode): ProductInput {
@@ -176,7 +177,7 @@ export function ProductFormDialog({
         toast.success(editing ? "Producto actualizado" : "Producto creado");
       }
       setOpen(false);
-      onSaved?.(result.productId);
+      onSaved?.(result.productId, { name: values.name, serialized: values.serialized });
     } catch (error) {
       logger.firestoreError("ProductFormDialog.onSubmit", error, {
         path: `workspaces/${workspaceId}/products`,

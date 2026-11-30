@@ -274,7 +274,7 @@ service cloud.firestore {
         allow create: if isMainAdmin(wid)
           && request.resource.data.keys().hasOnly([
             'name', 'managerId', 'contactName', 'phone', 'status', 'defaultPaymentMode',
-            'defaultMarkupPct', 'createdAt', 'updatedAt', 'archivedAt'])
+            'defaultMarkupPct', 'defaultDiscountPct', 'createdAt', 'updatedAt', 'archivedAt'])
           && isValidBranchFields()
           && request.resource.data.status == 'active'
           && request.resource.data.createdAt is int
@@ -282,7 +282,7 @@ service cloud.firestore {
         allow update: if isMainAdmin(wid)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['name', 'managerId', 'contactName', 'phone', 'defaultPaymentMode',
-              'defaultMarkupPct', 'updatedAt'])
+              'defaultMarkupPct', 'defaultDiscountPct', 'updatedAt'])
           && isValidBranchFields();
         allow delete: if false;
       }
@@ -641,7 +641,12 @@ service cloud.firestore {
         && (request.resource.data.get('defaultMarkupPct', null) == null
           || (request.resource.data.defaultMarkupPct is int
             && request.resource.data.defaultMarkupPct >= 0
-            && request.resource.data.defaultMarkupPct <= 1000));
+            && request.resource.data.defaultMarkupPct <= 1000))
+        // Descuento al punto sobre el precio de la bodega (Ajustes 4), de 0 a 100.
+        && (request.resource.data.get('defaultDiscountPct', null) == null
+          || (request.resource.data.defaultDiscountPct is int
+            && request.resource.data.defaultDiscountPct >= 0
+            && request.resource.data.defaultDiscountPct <= 100));
     }
 
     function isValidPdfCondition() {

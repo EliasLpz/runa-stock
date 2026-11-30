@@ -115,7 +115,8 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   escriben `/api/inventory/{reclassify,write-off,repairs}` en transacción.
 - **Fase 6** (`tests/firestore-rules/transfers.test.ts`): `transfers` los lee la gente de la
   principal o del punto destino (`toLocationId`); `branchPrices` (último precio por punto) sólo
-  `canPriceCatalog`. `branches.defaultMarkupPct` editable por el admin de la principal. Todo
+  `canPriceCatalog`. `branches.defaultDiscountPct` (entero 0-100, descuento sobre el precio de la bodega, Ajustes 4;
+  `defaultMarkupPct` queda heredado y se escribe `null`) editable por el admin de la principal. Todo
   `write: false`: lo escribe `/api/transfers/*` en transacción.
 - **Fase 7** (`tests/firestore-rules/sales.test.ts`): `sales` las lee quien vende en su
   `locationId` (admin o ventas) y el admin de la principal; `saleCosts` (costo de lo vendido) sólo
