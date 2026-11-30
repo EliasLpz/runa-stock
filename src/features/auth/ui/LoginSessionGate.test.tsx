@@ -48,6 +48,23 @@ describe("login de la tienda con una sesión ya abierta", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/seed-presentacion/inicio"));
   });
 
+  it("dueño de otra bodega que es miembro de un punto de ésta: entra a ésta, no a la suya", async () => {
+    // Héctor tiene su bodega y ayuda a Charly en un punto: desde la tienda de CDR entra a CDR.
+    useSessionStore.getState().setUser({ uid: "hector", email: "hector@example.com" } as User);
+    useSessionStore.getState().setAccount("ready", {
+      username: "hector",
+      homeSlug: "hector",
+      workspaceIds: ["hector", "w-cdr"],
+    });
+    render(
+      <LoginSessionGate target={{ workspaceId: "w-cdr", slug: "cdr", name: "CDR" }}>
+        formulario
+      </LoginSessionGate>,
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/cdr/inicio"));
+    expect(replace).not.toHaveBeenCalledWith("/hector/inicio");
+  });
+
   it("sin sesión muestra el formulario", () => {
     useSessionStore.getState().setUser(null);
     const { getByText } = render(<LoginSessionGate target={store}>formulario</LoginSessionGate>);
