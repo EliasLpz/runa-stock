@@ -1,12 +1,4 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  onSnapshot,
-  setDoc,
-  updateDoc,
-  type Unsubscribe,
-} from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, setDoc, type Unsubscribe } from "firebase/firestore";
 import { firestore } from "@/shared/api/firebase";
 import {
   buildNewWorkspace,
@@ -95,9 +87,4 @@ export function subscribeAllWorkspaces(
       ),
     onError,
   );
-}
-
-/** El dueño renombra su bodega (sólo `active`; lo exige la regla). */
-export async function updateWorkspaceName(workspaceId: string, name: string): Promise<void> {
-  await updateDoc(getWorkspaceDocRef(workspaceId), { name: name.trim(), updatedAt: Date.now() });
 }

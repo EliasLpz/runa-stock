@@ -313,7 +313,13 @@ export class FakeTransaction {
 
   constructor(private readonly db: FakeAdminFirestore) {}
 
-  async get(ref: FakeDocRef): Promise<FakeDocSnapshot> {
+  async get(ref: FakeDocRef): Promise<FakeDocSnapshot>;
+  async get(ref: FakeQuery | FakeCollectionRef): Promise<FakeQuerySnapshot>;
+  async get(
+    ref: FakeDocRef | FakeQuery | FakeCollectionRef,
+  ): Promise<FakeDocSnapshot | FakeQuerySnapshot> {
+    // Como el SDK real, una transacción también lee consultas (siempre antes de escribir).
+    if (!(ref instanceof FakeDocRef)) return ref.get();
     return new FakeDocSnapshot(ref.id, this.db.readDoc(ref.path), ref);
   }
 

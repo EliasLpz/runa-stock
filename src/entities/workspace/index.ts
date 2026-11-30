@@ -3,7 +3,6 @@ export {
   parseWorkspace,
   subscribeAllWorkspaces,
   subscribeWorkspace,
-  updateWorkspaceName,
   getOwnWorkspaceStatus,
   workspaceExists,
 } from "./api/workspace";

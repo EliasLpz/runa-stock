@@ -72,8 +72,11 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     sólo edita `displayName` y la aceptación legal. Roles y estado: sólo servidor.
   - `usernames/{slug}`: lectura pública por id, sin listado; sólo se reserva antes de tener perfil.
   - `workspaces/{wid}`: el dueño activo lee su bodega en cualquier estado; la crea `pending` (o
-    `active` si `requireWorkspaceApproval` está apagado); edita nombre y ajustes sólo si está
-    `active`. Estado y sellos: sólo servidor. Subcolecciones cerradas hasta la Fase 2.
+    `active` si `requireWorkspaceApproval` está apagado); edita sus ajustes sólo si está
+    `active`. Estado y sellos: sólo servidor. Nombre y enlace (Ajustes 5): sólo servidor, por
+    `/api/workspace/identity` (un cambio del dueño, `identityChangeCount`) o por el super admin;
+    el enlace viejo queda en `usernames/` como alias (`aliasOf`) de la misma bodega.
+    Subcolecciones cerradas hasta la Fase 2.
   - `appConfig/featureFlags`: lectura pública; escritura del super admin, sólo booleanos conocidos.
 - **Fase 2** (`tests/firestore-rules/branches-members.test.ts`): helpers `myMember`,
   `canUseWorkspace`, `roleAt`, `canAccessLocation`, `isMainAdmin`. `branches`: los ve quien trabaja

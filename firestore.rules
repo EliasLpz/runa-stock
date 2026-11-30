@@ -252,16 +252,14 @@ service cloud.firestore {
         && request.resource.data.get('suspendedBy', null) == null
         && request.resource.data.get('suspendedReason', null) == null;
 
-      // El dueño de una bodega ACTIVA edita nombre y ajustes. Estado, sellos y marca (`theme`,
-      // Fase 13, vía /api/workspace/theme) son del servidor.
+      // El dueño de una bodega ACTIVA edita sus ajustes. Estado, sellos, marca (`theme`, Fase 13,
+      // vía /api/workspace/theme) y el nombre y enlace (Ajustes 5: un solo cambio, vía
+      // /api/workspace/identity, que mueve todas sus copias y lleva la cuenta) son del servidor.
       allow update: if isOwner(wid)
         && isActiveUser()
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['name', 'settings', 'updatedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 1
-        && request.resource.data.name.size() <= 80
+          .hasOnly(['settings', 'updatedAt'])
         && request.resource.data.settings is map;
 
       allow delete: if false;

@@ -21,6 +21,14 @@ import {
 export { nextWorkspaceStatus, WORKSPACE_STATUS_ACTIONS, WORKSPACE_STATUSES } from "./model/schema";
 export type { WorkspaceStatus, WorkspaceStatusAction } from "./model/schema";
 export { parseTheme } from "./model/theme";
+export { renameWorkspaceIdentity, resetIdentityChanges } from "./api/identity.server";
+export type { IdentityResult } from "./api/identity.server";
+
+/** Lo que manda el cambio de nombre y enlace (Ajustes 5). El enlace se valida aparte. */
+export const identityInputSchema = z.object({
+  name: z.string().trim().min(1, "Ponle nombre a la bodega").max(80, "Máximo 80 caracteres"),
+  username: z.string().trim().min(1).max(80),
+});
 export type { WorkspaceTheme } from "./model/theme";
 
 /** Lo que manda la pantalla de marca (D-13.1, D-13.4). */

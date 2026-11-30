@@ -1,9 +1,10 @@
 "use client";
 
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
-import { useCurrentWorkspaceId } from "@/entities/session";
+import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
 import { parseTheme, useWorkspace, workspaceLabelsSchema } from "@/entities/workspace";
 import { BrandingForm } from "@/features/branding";
+import { IdentityCard } from "@/features/workspace-identity";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 /** Marca de toda la bodega (Fase 13): la cambia el dueño o el admin de la principal. */
@@ -12,6 +13,7 @@ export function BrandingPanel() {
   const { locationId, role } = useActiveLocation();
   const { workspace, isLoading } = useWorkspace(workspaceId);
   const allowed = locationId === MAIN_LOCATION_ID && role === "admin";
+  const isOwner = useCurrentUserId() === workspace?.ownerId;
 
   if (!allowed) {
     return (
@@ -32,10 +34,11 @@ export function BrandingPanel() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Marca</h1>
         <p className="text-sm text-muted-foreground">
-          Los colores y el logo de tu bodega en el panel y en la tienda en línea. Los puntos la
-          heredan.
+          El nombre, el enlace, los colores y el logo de tu bodega en el panel y en la tienda en
+          línea. Los puntos la heredan.
         </p>
       </div>
+      {workspace && isOwner && <IdentityCard workspace={workspace} />}
       {isLoading || !workspace ? (
         <Skeleton className="h-96 w-full" />
       ) : (

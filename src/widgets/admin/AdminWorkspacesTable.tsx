@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { WorkspaceStatusActions } from "@/features/admin";
 import { WorkspaceFlagsDialog } from "@/features/feature-flags";
+import { AdminIdentityDialog } from "@/features/workspace-identity";
 import {
   useAllWorkspaces,
   WORKSPACE_STATUS_LABELS,
@@ -86,7 +87,9 @@ export function AdminWorkspacesTable() {
                 <TableRow key={workspace.workspaceId}>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-medium text-foreground">{workspace.name}</span>
+                      <span className="font-medium text-foreground uppercase">
+                        {workspace.name}
+                      </span>
                       <span className="font-mono text-xs text-muted-foreground">
                         /{workspace.username}
                       </span>
@@ -107,6 +110,7 @@ export function AdminWorkspacesTable() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <AdminIdentityDialog workspace={workspace} />
                       <WorkspaceFlagsDialog workspace={workspace} />
                       <WorkspaceStatusActions workspace={workspace} />
                     </div>

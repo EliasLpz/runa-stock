@@ -353,8 +353,12 @@ export const GUIDE_MODULES: GuideModule[] = [
     title: "Marca y dominio propio",
     who: "Admin de la principal",
     summary:
-      "Tus colores, tu logo y cómo llamas a tus puntos; y, si quieres, tu tienda en tu propio dominio.",
+      "Tu nombre y enlace, tus colores, tu logo y cómo llamas a tus puntos; y, si quieres, tu tienda en tu propio dominio.",
     steps: [
+      {
+        title: "Nombre y enlace de tu bodega",
+        body: "El dueño, en Marca, cambia una vez el nombre con el que su gente ve la bodega y el enlace de su panel y su tienda (por ejemplo /cdr). Los enlaces viejos siguen llegando. Si necesitas otro cambio, pídelo a soporte.",
+      },
       {
         title: "Pon tus colores y logo",
         body: "En Marca eliges color principal, secundario y de acento, con vista previa en claro y oscuro. Avisa si un color se lee mal.",

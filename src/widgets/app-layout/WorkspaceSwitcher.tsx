@@ -33,14 +33,18 @@ export function WorkspaceSwitcher({ currentName }: { currentName: string }) {
   ].filter((option, index, all) => all.findIndex((other) => other.slug === option.slug) === index);
 
   if (options.length <= 1) {
-    return <span className="truncate text-sm font-semibold text-foreground">{currentName}</span>;
+    return (
+      <span className="truncate text-sm font-semibold tracking-wide text-foreground uppercase">
+        {currentName}
+      </span>
+    );
   }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="min-w-0 px-1.5 font-semibold">
-          <span className="truncate">{currentName}</span>
+          <span className="truncate tracking-wide uppercase">{currentName}</span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -54,7 +58,7 @@ export function WorkspaceSwitcher({ currentName }: { currentName: string }) {
             onSelect={() => router.push(`/${option.slug}/inicio`)}
           >
             <Warehouse className="size-4" aria-hidden />
-            {option.name}
+            <span className="uppercase">{option.name}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

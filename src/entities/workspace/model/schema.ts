@@ -34,6 +34,12 @@ export const workspaceSchema = z.object({
     .unknown()
     .optional()
     .transform((value) => parseFeatureOverrides(value)),
+  /**
+   * Cambios de nombre y enlace ya usados (Ajustes 5). Sólo lo escribe el servidor; el super admin
+   * puede renombrar sin gastarlo o reponerlo.
+   */
+  identityChangeCount: z.number().int().min(0).default(0),
+  identityChangedAt: z.number().nullable().default(null),
   createdAt: z.number(),
   /** Último cambio del dueño (nombre, ajustes). Lo que cambia el servidor lleva su propio sello. */
   updatedAt: z.number().optional(),
@@ -84,7 +90,7 @@ export function buildNewWorkspace(input: {
   name: string;
   status: WorkspaceStatus;
   now?: number;
-}): Omit<Workspace, "featureOverrides"> {
+}): Omit<Workspace, "featureOverrides" | "identityChangeCount" | "identityChangedAt"> {
   return {
     workspaceId: input.uid,
     ownerId: input.uid,

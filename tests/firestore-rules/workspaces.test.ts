@@ -97,12 +97,19 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertFails(getDoc(doc(db, "workspaces/charly/sinAbrir/s1")));
     });
 
-    it("el dueño de una bodega activa cambia nombre y ajustes, nunca el estado", async () => {
+    it("el dueño de una bodega activa cambia sus ajustes; el nombre y el estado, nunca", async () => {
       await seedDoc(env, "users/charly", userDoc("charly"));
       await seedDoc(env, "workspaces/charly", workspaceDoc("charly", { status: "active" }));
       const db = asUser(env, "charly");
       await assertSucceeds(
+        updateDoc(doc(db, "workspaces/charly"), { settings: { a: 1 }, updatedAt: 2 }),
+      );
+      // Ajustes 5: el nombre y el enlace van por /api/workspace/identity (un solo cambio).
+      await assertFails(
         updateDoc(doc(db, "workspaces/charly"), { name: "Bodega Charly", updatedAt: 2 }),
+      );
+      await assertFails(
+        updateDoc(doc(db, "workspaces/charly"), { identityChangeCount: 0, updatedAt: 2 }),
       );
       await assertFails(updateDoc(doc(db, "workspaces/charly"), { status: "pending" }));
       await assertFails(updateDoc(doc(db, "workspaces/charly"), { suspendedReason: "nada" }));

@@ -476,3 +476,10 @@ Directorio y contactos:
 - [ ] Tienda de un punto que nunca se guardó: al poner el nombre en el enlace y guardar, el enlace de
       arriba se actualiza sin recargar.
 - [ ] Desplegar `firestore.rules` y `firestore.indexes.json` (precios del punto e índice nuevo).
+- [ ] El encabezado muestra el nombre de la bodega en mayúsculas (no el nombre de quien la creó)
+      para todos los que entran.
+- [ ] Marca (sólo el dueño): "Cambiar nombre y enlace" revisa en vivo si el enlace está libre; al
+      usar el cambio, el panel se abre en el nuevo enlace, el viejo sigue llegando y redirige, y la
+      tarjeta dice que ya se usó. Un empleado ve el nombre nuevo en su selector de bodegas.
+- [ ] Super admin → Bodegas → "Nombre": renombra sin gastar el cambio del dueño, o "Devolver cambio"
+      para que el dueño lo vuelva a usar.

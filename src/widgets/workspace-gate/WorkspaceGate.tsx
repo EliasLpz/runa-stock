@@ -2,6 +2,7 @@
 
 import { Ban, Clock, SearchX, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { LogoutButton, VerifyInviteScreen } from "@/features/auth";
 import {
@@ -73,6 +74,15 @@ export function WorkspaceGate({ slug, children }: { slug: string; children: Reac
   useEffect(() => {
     if (workspaceId) writeLastWorkspaceSlug(uid, slug);
   }, [workspaceId, slug, uid]);
+
+  // Un enlace viejo (alias tras cambiar el nombre, Ajustes 5) sigue llegando: se pasa al vigente.
+  const router = useRouter();
+  const pathname = usePathname();
+  const canonical = workspace?.username;
+  useEffect(() => {
+    if (!canonical || canonical === slug || !pathname.startsWith(`/${slug}`)) return;
+    router.replace(`/${canonical}${pathname.slice(slug.length + 1)}${window.location.search}`);
+  }, [canonical, slug, pathname, router]);
 
   if (isProfileLoading) return <FullScreenLoader />;
 
