@@ -145,7 +145,12 @@ function sampleEmail(
     case "bodega-aprobada":
       // Como el real (`/api/admin/workspaces/[wid]/status`): de "Runa Stock", contestar a soporte.
       return {
-        ...workspaceApprovedEmail({ workspaceName: brand.workspaceName, workspaceUrl }),
+        ...workspaceApprovedEmail({
+          workspaceName: brand.workspaceName,
+          workspaceUrl,
+          approverName: brand.inviterName,
+          approvedAt: Date.now(),
+        }),
         replyTo: "support@runaforge.app",
       };
     case "ticket-recibido":
