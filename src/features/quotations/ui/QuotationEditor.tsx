@@ -57,6 +57,7 @@ import { issueQuotation, saveQuotation } from "../api/quotations";
 import { priceSummary } from "../model/summary";
 import {
   belowReference,
+  editorShortages,
   editorTotals,
   editorToLines,
   fromQuotation,
@@ -65,6 +66,7 @@ import {
   newKey,
   type EditorLine,
 } from "../model/editor";
+import { StockShortageNotice } from "./StockShortageNotice";
 
 /**
  * Editor del borrador (D-8.2): cliente, líneas del catálogo (cualquier producto, haya o no
@@ -82,7 +84,7 @@ export function QuotationEditor({
   onSaved: (quotationId: string) => void;
 }) {
   const { isOffline } = useNetworkStatus();
-  const { workspaceId, access, context, customers } = useSellData(true);
+  const { workspaceId, access, context, customers, isLoading } = useSellData(true);
   const refOf = (productId: string, condition: Condition) =>
     context.price(productId, condition).refCents;
   const [lines, setLines] = useState<EditorLine[]>(() =>
@@ -159,6 +161,18 @@ export function QuotationEditor({
     taxPct: pdfSettings.taxPct,
     cost,
   });
+  // Se cotiza haya o no existencia (D-8.2), pero se avisa desde aquí si no alcanza en la ubicación
+  // (sólo informativo); al aprobar vuelve a salir el aviso, ya con la venta enfrente.
+  const shortages = isLoading
+    ? []
+    : editorShortages(lines, (productId, condition) =>
+        context.productsById[productId]?.serialized
+          ? context.units.filter(
+              (unit) => unit.productId === productId && unit.condition === condition,
+            ).length
+          : (context.stock.find((row) => row.productId === productId && row.condition === condition)
+              ?.qty ?? 0),
+      );
   const daysValid = days >= 1 && days <= 365;
   const ready = payloadLines !== null && customerId !== null && discountValid && daysValid;
 
@@ -563,6 +577,7 @@ export function QuotationEditor({
       {/* El resumen se queda a la vista (Runa Forge): `top-20` libra la barra superior pegajosa. */}
       <aside className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-20 lg:self-start">
         <h2 className="text-sm font-medium text-foreground">Resumen</h2>
+        <StockShortageNotice shortages={shortages} locationName={access.locationName} />
         <MoneySummary {...summary} />
         <div className="flex flex-col gap-2">
           <Button onClick={() => void submit(true)} disabled={busy !== null || isOffline || !ready}>

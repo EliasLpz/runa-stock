@@ -3,6 +3,7 @@ import {
   approvalShortages,
   belowReference,
   editorTotals,
+  editorShortages,
   editorToLines,
   type EditorLine,
 } from "./editor";
@@ -85,5 +86,28 @@ describe("editor de cotización", () => {
       { lineId: "l1", description: "Cable", missing: 2 },
     ]);
     expect(approvalShortages({ lines }, () => -1)[0].missing).toBe(7);
+  });
+
+  it("avisa lo que no alcanza al cotizar, por producto y condición", () => {
+    const stock: Record<string, number> = { "cable|good": 2, "cable|detail": 9 };
+    const available = (productId: string, condition: string) =>
+      stock[`${productId}|${condition}`] ?? 0;
+    expect(editorShortages([cable, install], available)).toEqual([
+      {
+        productId: "cable",
+        condition: "good",
+        name: "Cable",
+        required: 3,
+        available: 2,
+        missing: 1,
+      },
+    ]);
+    expect(editorShortages([{ ...cable, condition: "detail" }], available)).toEqual([]);
+    // Sin existencias (o en negativo) falta todo; una cantidad inválida no cuenta todavía.
+    expect(editorShortages([{ ...cable, productId: "nada" }], () => -4)[0]).toMatchObject({
+      available: 0,
+      missing: 3,
+    });
+    expect(editorShortages([{ ...cable, qty: "" }], () => 0)).toEqual([]);
   });
 });

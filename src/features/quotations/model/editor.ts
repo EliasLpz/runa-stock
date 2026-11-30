@@ -122,3 +122,47 @@ export function approvalShortages(
     return missing > 0 ? [{ lineId: line.lineId, description: line.description, missing }] : [];
   });
 }
+
+export type EditorShortage = {
+  productId: string;
+  condition: Condition;
+  name: string;
+  required: number;
+  available: number;
+  missing: number;
+};
+
+/**
+ * Lo que no alcanza mientras se cotiza (Runa Forge, "avisa y se aparta"): por producto y condición,
+ * cuántas piezas pide el borrador contra las que hay en la ubicación. Es sólo informativo: la misma
+ * cuenta vuelve a salir al aprobar (`approvalShortages`), que es cuando se descuenta.
+ */
+export function editorShortages(
+  lines: EditorLine[],
+  available: (productId: string, condition: Condition) => number,
+): EditorShortage[] {
+  const wanted = new Map<string, EditorShortage>();
+  for (const line of lines) {
+    if (line.kind !== "product") continue;
+    const qty = lineQty(line);
+    if (qty === null) continue;
+    const key = `${line.productId}|${line.condition}`;
+    const current = wanted.get(key);
+    if (current) {
+      current.required += qty;
+    } else {
+      wanted.set(key, {
+        productId: line.productId,
+        condition: line.condition,
+        name: line.name,
+        required: qty,
+        available: Math.max(0, available(line.productId, line.condition)),
+        missing: 0,
+      });
+    }
+  }
+  return [...wanted.values()].flatMap((entry) => {
+    const missing = entry.required - entry.available;
+    return missing > 0 ? [{ ...entry, missing }] : [];
+  });
+}
