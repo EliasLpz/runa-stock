@@ -1,6 +1,8 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import { HEX_COLOR } from "@/shared/lib/contrast";
 import { logger } from "@/shared/lib/logger";
+import type { EmailBrand } from "./layout";
 
 /**
  * Envío de correo con Resend (fase 2, F2-4; D-F2.1). Se llama a su API REST con `fetch`: no hay SDK
@@ -59,6 +61,40 @@ export type SendEmailResult =
  * producción (`PLATFORM_HOSTNAMES` en `entities/domain`), nunca el de la petición. */
 export function emailBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "https://stock.runaforge.app").replace(/\/+$/, "");
+}
+
+/**
+ * Marca de la bodega para sus correos, leída de `workspaces/{wid}` (`name` y `theme.logoUrl` /
+ * `theme.primary`, Fase 13). Se valida aquí sin depender de `entities/workspace`: sólo un logo
+ * `https` y un color `#rrggbb`. `name` reemplaza al de la bodega (p. ej. el título de su tienda).
+ */
+export function emailBrandFromWorkspace(
+  data: Record<string, unknown> | undefined,
+  name?: string | null,
+): EmailBrand {
+  const theme = (data?.theme ?? {}) as Record<string, unknown>;
+  const logo = typeof theme.logoUrl === "string" ? theme.logoUrl : null;
+  const color = typeof theme.primary === "string" ? theme.primary : null;
+  return {
+    name: name?.trim() || (typeof data?.name === "string" ? data.name : "") || "Runa Stock",
+    logoUrl: logo && logo.startsWith("https://") ? logo : null,
+    color: color && HEX_COLOR.test(color) ? color.toLowerCase() : null,
+  };
+}
+
+/** Lee la bodega y arma su marca; si no se puede leer, sólo el nombre dado. Nunca lanza. */
+export async function loadWorkspaceEmailBrand(
+  db: Firestore,
+  workspaceId: string,
+  name?: string | null,
+): Promise<EmailBrand> {
+  try {
+    const snapshot = await db.collection("workspaces").doc(workspaceId).get();
+    return emailBrandFromWorkspace(snapshot.data(), name);
+  } catch (error) {
+    logger.serverError("loadWorkspaceEmailBrand", error, { workspaceId });
+    return { name: name?.trim() || "Runa Stock" };
+  }
 }
 
 /** Comillas, `<`, `>` y saltos de línea fuera: el nombre viaja dentro de la cabecera `From`. */

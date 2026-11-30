@@ -4,7 +4,7 @@ import { inviteEmail } from "@/entities/member/server";
 import { ticketCustomerEmail } from "@/entities/ticket/server";
 import { workspaceApprovedEmail } from "@/entities/workspace/server";
 import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
-import { emailBaseUrl, sendEmail } from "@/shared/api/email/server";
+import { emailBaseUrl, emailBrandFromWorkspace, sendEmail } from "@/shared/api/email/server";
 import type { Firestore } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -64,6 +64,9 @@ type SampleBrand = {
   replyTo: string | null;
   /** Quien "invita" en la invitación de ejemplo: el super admin. */
   inviterName: string | null;
+  /** Logo y color de la bodega; sin ellos, la marca de Runa Stock. */
+  logoUrl: string | null;
+  color: string | null;
 };
 
 const SAMPLE_BRAND: SampleBrand = {
@@ -72,6 +75,8 @@ const SAMPLE_BRAND: SampleBrand = {
   slug: null,
   replyTo: null,
   inviterName: null,
+  logoUrl: null,
+  color: null,
 };
 
 async function loadSampleBrand(db: Firestore | null, uid: string): Promise<SampleBrand> {
@@ -98,6 +103,8 @@ async function loadSampleBrand(db: Firestore | null, uid: string): Promise<Sampl
       slug: typeof data?.username === "string" && data.username ? data.username : null,
       replyTo: typeof email === "string" && email ? email : null,
       inviterName,
+      logoUrl: emailBrandFromWorkspace(data).logoUrl ?? null,
+      color: emailBrandFromWorkspace(data).color ?? null,
     };
   } catch (error) {
     logger.serverError("diagnostics.loadSampleBrand", error);
@@ -119,9 +126,11 @@ function sampleEmail(
 ): SampleEmail {
   const base = emailBaseUrl();
   const workspaceUrl = brand.slug ? `${base}/${brand.slug}` : `${base}/login`;
+  const emailBrand = (name: string) => ({ name, logoUrl: brand.logoUrl, color: brand.color });
   const ticket = {
     ...SAMPLE_TICKET,
     storeTitle: brand.storeTitle,
+    brand: emailBrand(brand.storeTitle),
     // El pedido de ejemplo no existe: el enlace lleva a la tienda, que sí.
     trackingUrl: workspaceUrl,
   };
@@ -139,6 +148,7 @@ function sampleEmail(
           email: "persona@ejemplo.com",
           expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
           loginUrl: `${base}/login`,
+          brand: emailBrand(brand.workspaceName),
         }),
         fromName: `${brand.workspaceName} vía Runa Stock`,
       };
@@ -150,6 +160,7 @@ function sampleEmail(
           workspaceUrl,
           approverName: brand.inviterName,
           approvedAt: Date.now(),
+          brand: emailBrand(brand.workspaceName),
         }),
         replyTo: "support@runaforge.app",
       };

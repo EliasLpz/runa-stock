@@ -237,7 +237,9 @@ ticket tiene correo, el estado coincide y el cambio es de los últimos 10 minuto
 bitácora (`ticket-listo__{id}`) evita repetirlos. Remitente "{Tienda} vía Runa Stock", `Reply-To`
 el correo público de la bodega (`pdfSettings/main`). `/admin` → Pruebas manda cualquier plantilla
 con datos de ejemplo sólo al super admin. Plantillas en `shared/api/email/layout.ts` (HTML de
-tablas, sin `react-email`).
+tablas, sin `react-email`). Cada correo de una bodega lleva su marca (`emailBrandFromWorkspace`): el logo de
+`theme.logoUrl` como imagen por su URL pública de Storage (con token, nunca adjunto) o su nombre en
+texto si no hay logo, y el botón con `theme.primary` ajustado a contraste sobre blanco.
 
 ## 7.1 Mapa y avisos push (Ajustes 3, como Runa Forge)
 

@@ -13,7 +13,11 @@ import {
   syncMembershipCache,
   type WorkspaceActor,
 } from "@/entities/member/server";
-import { emailBaseUrl, sendWorkspaceEmail } from "@/shared/api/email/server";
+import {
+  emailBaseUrl,
+  sendWorkspaceEmail,
+  loadWorkspaceEmailBrand,
+} from "@/shared/api/email/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest, type RequestUser } from "@/shared/lib/verifyRequestUser";
@@ -204,6 +208,7 @@ export async function POST(request: Request) {
       email,
       expiresAt: now + INVITE_EXPIRY_MS,
       loginUrl: `${emailBaseUrl()}/login`,
+      brand: await loadWorkspaceEmailBrand(db, workspaceId, actor.workspace.name),
     });
     const sent = await sendWorkspaceEmail(db, {
       workspaceId,
