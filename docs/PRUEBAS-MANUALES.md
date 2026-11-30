@@ -1,0 +1,633 @@
+# Pruebas manuales pendientes (Elias)
+
+Lo que no se puede probar desde la nube: sesión real, consola de Firebase, cámara y teléfonos.
+Se acumula fase por fase y se corre completo al terminar las fases, para sacar de ahí lo que hay
+que pulir. Antes de empezar: `git pull origin develop`, `npm install`,
+`firebase deploy --only firestore:rules,storage,firestore:indexes` y, con App Check en enforce,
+el debug token en `.env.local` para `npm run dev`.
+
+## Configuración (una sola vez)
+
+- [ ] `apphosting.yaml` con los valores de la consola (API_KEY, STORAGE_BUCKET, APP_ID, APP_URL).
+- [ ] `INITIAL_ADMIN_EMAIL` en `.env.local` y en App Hosting.
+- [ ] Auth: proveedores Google y correo/contraseña activos.
+- [ ] Textos legales revisados (datos confirmados el 29-nov; idealmente, que los lea un abogado).
+- [ ] Al desplegar `storage.rules`, aceptar el permiso IAM de reglas cruzadas con Firestore.
+
+## Fase 1 · Identidad y super admin
+
+- [ ] Registro con correo (verificación) y con Google.
+- [ ] Bodega nueva nace pendiente; el super admin la aprueba desde `/admin` y luego la suspende y
+      reactiva. Una bodega suspendida no entra al panel.
+
+## Fase 2 · Puntos y equipo
+
+- [ ] Crear un punto, invitar a alguien con rol por ubicación, aceptar la invitación con correo
+      verificado desde otra cuenta.
+- [ ] Una persona en dos puntos cambia de ubicación activa y sólo ve lo de cada una.
+- [ ] Suspender a un miembro en un punto le quita el acceso sólo ahí.
+
+## Fase 3 · Catálogo
+
+- [ ] Alta de producto con fotos (se comprimen), varios códigos y la pistola en el campo de código.
+- [ ] Código repetido en otro producto: lo rechaza.
+- [ ] Ventas de la principal ve precio directo y no el costo; un vendedor de punto no ve ni
+      proveedores ni precio directo.
+- [ ] Duplicar producto (sin fotos ni códigos) y archivar.
+- [ ] Barra inferior en el teléfono con "Más" cuando hay más de cinco módulos.
+
+## Fase 4 · Órdenes de compra y recepción
+
+- [ ] Orden mixta (laptop suelta + caja surtida) con fotos de la factura; aviso si lo pagado no
+      cuadra.
+- [ ] Recibir con pistola; código desconocido → alta rápida con el código precargado.
+- [ ] **Cámara en un iPhone y en un Android reales** (permiso, lectura, negar el permiso).
+- [ ] Producto serializado pide serie; serie repetida se rechaza.
+- [ ] Prorratear la caja: la merma queda en $0 y el resumen cuadra con el total.
+- [ ] Operaciones recibe sin ver costos; sin conexión se deshabilita la recepción.
+- [ ] Cambiar `serializado` en un producto que ya tiene stock: no lo deja.
+
+## Fase 5 · Inventario global, reparaciones y merma
+
+- [ ] `/inventario` con piezas en varias condiciones: filtros por ubicación, condición, proveedor y
+      categoría; ficha lateral del producto con historial.
+- [ ] Escanear un código abre el producto; escanear una serie abre su ficha (pistola y cámara).
+- [ ] Reclasificar 2 de 5 cables a "Con detalle"; reclasificar una laptop por su serie.
+- [ ] Mandar una laptop al técnico (proveedor tipo reparación) con 1 día esperado y ver al día
+      siguiente el aviso de vencida; recibirla de vuelta con costo como admin; operaciones la
+      recibe sin campo de costo.
+- [ ] Mandar a reparar piezas de una caja sin prorratear: debe pedir prorratear primero.
+- [ ] Dar de baja con motivo (pide confirmación con el botón rojo) y marcar una reparación como
+      perdida: la pieza sale del inventario y queda en su historial.
+- [ ] Ventas de la principal ve el inventario sin costos ni reparaciones; un punto no lo ve.
+
+## Fase 6 · Asignaciones a puntos
+
+- [ ] Ponerle a un punto "margen sobre precio directo" (p. ej. 20 %) y forma de pago por omisión.
+- [ ] En `/inventario`, seleccionar 2–3 filas de la principal → "Asignar a punto": el precio sale
+      sugerido; "aplicar a todos" lo cambia; en un serializado se eligen las series.
+- [ ] Guardar como borrador, abrirlo en `/asignaciones`, editarlo y enviarlo; otro borrador
+      cancelarlo (no mueve piezas).
+- [ ] Poner un precio a punto por debajo del costo: avisa y deja seguir.
+- [ ] Al enviar, el inventario global muestra las piezas "En camino a un punto"; la segunda
+      asignación al mismo punto sugiere el último precio usado.
+- [ ] Entrar como operaciones del punto: `/existencias` muestra "Por recibir"; escanear palomea;
+      recibir mete las piezas a su existencia. Otro punto no ve esa asignación.
+- [ ] Rechazar una pieza que viene en camino y luego recibir el resto; devolver después una pieza
+      ya recibida: regresan a la principal con su condición.
+- [ ] Descargar la remisión PDF (folio, líneas, precios, forma de pago y firmas).
+- [ ] Ventas de la principal asigna pero no ve costos; operaciones de la principal no asigna.
+
+## Fase 7 · Ventas
+
+- [ ] En la principal, botón "Vender": escanear un código suma piezas; escanear una serie la
+      agrega; "Usar cámara" funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
+- [ ] Bajar un precio por debajo del directo: avisa en pantalla y deja cobrar; bajo costo, el
+      aviso llega al cobrar.
+- [ ] Venta normal con cliente, dos líneas y pago parcial: queda "Debe $…"; abonar el resto desde
+      el detalle.
+- [ ] En un punto con piezas en consignación de dos asignaciones: vender más de las que trae la
+      primera; en el detalle de cada asignación aparecen las "vendidas".
+- [ ] Ventas del punto no ve ventas de otro punto ni de la principal; operaciones no ve "Vender".
+- [ ] Cancelar una venta como admin (pide motivo): las piezas regresan y queda "Cancelada"; como
+      ventas no aparece el botón.
+- [ ] Descargar la nota PDF y mandarla por WhatsApp al teléfono del cliente.
+- [ ] Sin conexión: el botón de cobrar se deshabilita.
+
+## Fase 8 · Cotizaciones
+
+- [ ] Nueva cotización con cliente, dos productos (uno por serie), un concepto libre y descuento
+      con motivo: guardar borrador, editarlo y emitirlo.
+- [ ] Emitida ya no se edita; descargar el PDF (agrupado por condición) y mandarla por WhatsApp.
+- [ ] Registrar un anticipo y aprobar: pide las series; si no alcanzan las piezas por cantidad,
+      avisa y deja aprobar; se abre la venta con el anticipo y el inventario queda en negativo.
+- [ ] Abonar el resto desde la cotización y desde la venta: ambas muestran lo mismo; "Por cobrar"
+      de la lista baja.
+- [ ] Cancelar esa venta: la cotización vuelve a "Emitida". Rechazarla y descongelarla como admin;
+      como ventas no aparece "Descongelar".
+- [ ] En un punto: sólo ve sus cotizaciones; operaciones no ve "Cotizaciones".
+
+## Fase 9 · Cuenta corriente y reportes
+
+- [ ] Asignar a crédito a un punto: en "Cuentas" aparece debiendo el precio a punto; devolver
+      piezas baja el saldo.
+- [ ] Asignar en consignación: no carga hasta que el punto vende; cancelar esa venta lo revierte.
+- [ ] Registrar un pago parcial (con método) y un ajuste a favor (pide motivo): el saldo y la
+      antigüedad se mueven; el estado de cuenta muestra el saldo corrido y exporta a CSV.
+- [ ] Como admin del punto: ve sólo su cuenta, sin botones de pago ni ajuste; ventas del punto no
+      ve "Cuentas".
+- [ ] Reportes: ganancia del punto, de la bodega (con costo sólo para el admin), inventario por
+      ubicación, merma por proveedor y ventas por vendedor; cambiar el periodo y bajar cada CSV.
+
+## Fase 12 · Tienda y tickets
+
+- [ ] Como admin de la principal, en "Tienda en línea": abrirla, poner WhatsApp y mensaje, cambiar
+      el precio de vitrina de un producto y guardar. Abrir `/{bodega}` en una ventana privada: se
+      ve lo que hay (sin costos), con el público tachado si es mayor.
+- [ ] Vender una pieza en el panel y recargar la tienda: la existencia baja sola.
+- [ ] Modo "sólo lo que yo elija": desmarcar un producto y confirmar que desaparece.
+- [ ] Desde la ventana privada: agregar al pedido, mandarlo con nombre y teléfono; abre el
+      seguimiento. Cerrar la tienda y confirmar que ya no deja pedir.
+- [ ] En "Tickets": arrastrar el ticket a "Preparando" y "Listo" (en el teléfono, con "Mover a");
+      entregarlo con "Entregar y registrar venta", cargar sus productos y cobrar. El ticket muestra
+      "Ver venta" y la venta dice "Ticket".
+- [ ] Otro ticket → "A cotización": abre la cotización con sus líneas; al guardarla queda ligada.
+- [ ] Tienda de un punto con su dirección (`/{bodega}/p/{dirección}`); su gente sólo ve sus
+      tickets y la principal ve todos. Operaciones ve el tablero pero no mueve.
+
+## Fase 13 · Marca por bodega
+
+- [ ] Como dueño, en "Marca": elegir un principal, secundario y acento; la vista previa en claro y
+      oscuro cambia al momento. Con un amarillo claro de principal aparecen los avisos y aun así
+      deja guardar.
+- [ ] Guardar: el panel entero (botones, enlaces, foco, gráficas de Reportes, diálogos) toma los
+      colores, en claro y en oscuro. Quitar los colores regresa al verde de Runa Stock.
+- [ ] Subir un logo y elegir "Siempre oscuro": `/{bodega}` y el seguimiento de un pedido salen en
+      oscuro con el logo y los colores; la tienda de un punto también.
+- [ ] Poner "Sucursal / Sucursales": la navegación dice "Sucursales".
+- [ ] Como admin de un punto o como ventas no aparece "Marca"; como admin de la principal (no
+      dueño) sí, y guarda.
+
+## Fase 14 · Dominios propios
+
+- [ ] En `/admin` → Dominios: dar de alta un dominio de prueba para una bodega; "Encender" sigue
+      apagado hasta marcar las tres casillas. Apagarlo pide confirmación.
+- [ ] Con un dominio real conectado (runbook §6): `/` muestra la tienda, `/p/{punto}` la del punto y
+      `/login` el login con logo y colores de la bodega.
+- [ ] En ese login: una cuenta de la bodega entra a su inicio; una cuenta ajena sale con "Esta
+      cuenta no pertenece a …" y no se le crea bodega propia.
+- [ ] Ya dentro, navegar por el panel en el dominio propio (ventas, catálogo, salir y volver a
+      entrar) sin errores de login de Google (dominio autorizado) ni de App Check.
+- [ ] En `runastock.app/login` cualquiera sigue entrando como siempre.
+
+## Fase 10 · Rentabilidad
+
+- [ ] Recibir una caja surtida con una pieza de merma y una orden de piezas sueltas. En Reportes →
+      Rentabilidad: la orden sale "Abierta", con lo pagado, nada recuperado y la proyección a
+      precio directo; la caja se despliega aparte y su % merma cuadra.
+- [ ] Vender en la principal (con descuento) y asignar + vender en un punto: lo recuperado sube por
+      el precio cobrado (principal) y por el precio a punto (punto), no por lo que cobró el punto.
+- [ ] Registrar una reparación con costo: la orden muestra "reparaciones" y el resultado baja.
+- [ ] El detalle de la orden de compra muestra la tarjeta de rentabilidad (sólo el admin).
+- [ ] Un producto con precio directo menor al costo promedio sale con "sube el precio"; nada cambia
+      solo. Proveedores ordenados del que más deja al que menos.
+- [ ] Como ventas u operaciones no aparece la pestaña.
+
+## Fase 11 · Solicitudes de punto
+
+- [ ] Como gente de un punto: Solicitudes → Pedir. La lista muestra lo que hay en la principal sólo
+      con cantidades (sin precios ni costos). Pedir 2 productos y mandarlo; queda "Pendiente".
+- [ ] Mandar una pregunta ("¿Llegan fundas?"); sin texto no deja.
+- [ ] En la principal, "Solicitudes" muestra el número de pendientes (en el teléfono, un punto en el
+      ícono o en "Más").
+- [ ] Contestar la pregunta: el punto ve la respuesta y el estado "Contestada".
+- [ ] "Surtir con asignación" en el pedido: abre la asignación con el punto y las cantidades ya
+      puestas y el precio sugerido. Guardar como borrador no la cierra; al enviarla, la solicitud
+      queda "Surtida" con "Ver asignación" (en el punto abre la que viene en camino).
+- [ ] "No se surte" con un motivo: queda cerrada y ya no ofrece acciones.
+- [ ] Como operaciones de la principal se ve la bandeja pero sin botones; otro punto no ve las
+      solicitudes ajenas.
+
+## Fase 15 · Módulos por bodega
+
+- [ ] En `/admin` → Bodegas → "Módulos" de una bodega: apagar "Ventas". En esa bodega desaparece
+      Ventas de la navegación y el botón de venta rápida; otra bodega sigue igual.
+- [ ] Con Ventas apagada en la bodega, intentar vender (pestaña vieja abierta): el servidor lo
+      rechaza.
+- [ ] Apagar "Tiendas públicas" a la bodega: `/{bodega}` da 404; regresarla a "Como la global" la
+      vuelve a mostrar.
+- [ ] Apagar una bandera global y encenderla sólo para una bodega: esa bodega la ve y las demás no.
+
+## Fase 16 · Cierre V1
+
+- [ ] Poner `SEED_PASSWORD` en `.env.local` y correr `npm run seed:demo -- --yes`: entrar como
+      `seed-demo@example.com` y recorrer la Bodega Demo (dos puntos, lote surtido con merma,
+      ventas, deuda del Punto Centro). Correrlo otra vez la rehace sin duplicar.
+- [ ] `npm run test:e2e:emulators` en tu máquina: los tres specs en verde.
+- [ ] `npm run seed:e2e -- --yes && npm run test:e2e` contra el proyecto real (con App Check en monitor, y
+      con el token de depuración cuando esté en enforce).
+- [ ] La landing (`/`) y la guía (`/guia`): textos, enlaces y que se vea bien en el teléfono.
+- [ ] Al entrar con una cuenta existente pide aceptar los términos nuevos una sola vez. Revisar en
+      `/legal/terminos` y `/legal/privacidad` los datos del responsable, el pago y los plazos.
+- [ ] App Check según el runbook §4: una semana en monitor y luego enforce.
+
+## Ajustes 1 · PWA, textos y landing (29-nov-2026)
+
+PWA e íconos (sólo con build de producción o desplegado: en `npm run dev` el worker no se registra):
+
+- [ ] En Chrome de escritorio aparece el ícono de "Instalar Runa Stock" en la barra de direcciones;
+      instalarla abre en ventana propia con el ícono de las runas R y S y entra directo al panel si
+      ya hay sesión.
+- [ ] En Android (Chrome): menú → "Instalar app". El ícono en la pantalla de inicio se ve completo
+      (sin puntas recortadas) y la barra superior es oscura.
+- [ ] En iPhone (Safari): Compartir → "Agregar a inicio". Ícono correcto y abre sin barra de Safari.
+- [ ] Pestaña del navegador con el favicon nuevo (runas en teal sobre negro), en claro y en oscuro.
+- [ ] Con la app instalada, quitar internet y abrirla: sale "Sin conexión" con "Reintentar", nunca
+      una pantalla a medias.
+- [ ] Tras desplegar una versión nueva, la app instalada la toma al cerrarla y abrirla de nuevo.
+
+Responsive (se revisaron 22 pantallas a 390 px y a 820 px sin desborde horizontal; falta el
+teléfono real):
+
+- [ ] Recorrer en el teléfono inicio, inventario, compras, recibir, venta rápida, venta normal,
+      cuentas y reportes: nada se sale de lado y la barra inferior no tapa botones.
+- [ ] En Ventas → Nueva y Cotizaciones → Nueva ya no aparece el botón flotante "Vender" (tapaba
+      "Registrar").
+
+Textos:
+
+- [ ] Compras: el botón dice "Lote surtido", y el formulario, la recepción, el prorrateo
+      ("Prorratear lote"), Reportes → Rentabilidad y la guía hablan de "lote surtido", no de caja.
+- [ ] Catálogo → Nuevo producto: los ejemplos ya no hablan de laptops, IMEI, cables ni mouse.
+- [ ] Revisar con ojo de un giro distinto (p. ej. juguetes) que ningún texto de ayuda suene a
+      electrónica. Lo que encuentres me lo pasas en la lista.
+
+Escáner (con la pistola):
+
+- [ ] Inventario, Recibir y Venta rápida en la computadora: al abrir la pantalla el campo ya tiene
+      el foco; escanear varias veces seguidas sin tocar nada.
+- [ ] Dar clic en otra cosa (una casilla de la tabla, un botón, la condición en Recibir) y escanear
+      sin volver a dar clic al campo: el código llega igual.
+- [ ] Mientras escribes en otro campo (búsqueda, costo, nota) la pistola no te roba lo que
+      escribes.
+- [ ] Catálogo → producto → códigos: con el foco en el switch o en un botón del formulario,
+      escanear agrega el código.
+- [ ] En el teléfono con la cámara: leer varios códigos seguidos sin que se abra el teclado.
+- [ ] En el teléfono con pistola Bluetooth: escanear sin tocar el campo.
+
+Landing, guía y capturas:
+
+- [ ] `/` con la estructura de Runa Forge: versión arriba (`v0.1 · …`), título grande, "Entrar a
+      mi bodega", capturas (clic → se ven en grande), funciones, cómo funciona y pie.
+- [ ] `/guia`: selector de pasos numerado a la izquierda (en el teléfono, tira deslizable arriba);
+      saltar del paso 1 al 10 directo. Cada paso con su captura ampliable.
+- [ ] `npm run capture:guide:emulators` en tu máquina (JDK 21+) regenera las capturas sin tocar
+      el proyecto real.
+
+Dominio propio:
+
+- [ ] En la tienda (`/{slug}` y `dominio.com/`) aparece "Entrar" arriba a la derecha y lleva al
+      login con la marca de la bodega; con una cuenta de la bodega entra a su panel.
+
+## Ajustes 2 · Correcciones de tus pruebas (29-nov-2026)
+
+Errores:
+
+- [ ] Dentro de tu bodega abre la Guía desde el menú y regresa con "atrás" del navegador (y con el
+      gesto de atrás en el teléfono): vuelves al panel sin la pantalla de error de
+      `useCurrentWorkspaceSlug`. Repetirlo dos o tres veces seguidas.
+- [ ] Super admin: "Super admin" en el menú abre la consola con el menú lateral, como cualquier
+      otro módulo. Entrar a `/admin` directo te manda a `/{tu-bodega}/admin`.
+- [ ] Con una cuenta que no es super admin, `/{slug}/admin` dice "Sólo super admin".
+
+Venta rápida y menú:
+
+- [ ] Teléfono: el botón flotante es un círculo con carrito y rayo; abre el cajón desde abajo y se
+      cierra deslizándolo.
+- [ ] Computadora: el botón dice "Venta rápida" y abre un diálogo centrado (Esc o la X lo cierran).
+- [ ] Menú lateral por secciones (Operación, Mercancía, Dinero, Personas, Ajustes, Ayuda,
+      Plataforma). Con un rol que no ve módulos de una sección, la sección desaparece con su título.
+- [ ] "Compras" ahora se llama "Órdenes de compra" en el menú y en el título de la pantalla.
+
+Inicio y catálogo:
+
+- [ ] Inicio como dueño en la principal: ventas de hoy y del mes, ganancia neta del mes, lo que te
+      deben los puntos, lo que se está acabando (3 piezas o menos), cotizaciones pendientes,
+      órdenes por recibir y tickets/solicitudes por atender. Cada tarjeta lleva a su pantalla.
+- [ ] Inicio desde un punto (cambia de ubicación arriba): sólo lo de ese punto y su saldo con la
+      bodega. Con rol de ventas no aparece la ganancia.
+- [ ] Catálogo: en cada fila, lápiz (edita sin salir de la tabla, conserva las fotos), duplicar
+      (pregunta y dice el nombre de la copia: "X (copia)", "X (copia 2)") y archivar (pregunta).
+
+Tienda y ayuda:
+
+- [ ] Tienda en línea: arriba aparecen los enlaces de la tienda (el de la plataforma y, si tienes
+      dominio propio activo, el de tu dominio) con botón de copiar y de abrir. En un punto, los
+      dos llevan a `/p/{dirección-del-punto}`.
+- [ ] Botón "?" en el encabezado de cada módulo: abre la explicación de esa pantalla con su
+      captura (en el teléfono como cajón) y un botón para abrirla en la guía.
+- [ ] **Requiere desplegar `firestore.rules`**: la bodega ya puede leer sus dominios activos.
+
+Clientes y proveedores:
+
+- [ ] Cliente: dirección y descuento acordado (porcentaje entero + motivo). En la tabla se ve el
+      descuento; al elegir ese cliente en una venta o cotización aparece el recordatorio debajo
+      (no se aplica solo).
+- [ ] Proveedor: persona de contacto, teléfono, correo y dirección. La dirección abre el mapa.
+- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de clientes y proveedores).
+
+Reportes:
+
+- [ ] Reportes y estado de cuenta de un punto: además de los atajos, "Un mes…" (eliges el mes),
+      "Un año…" (eliges el año) y "Entre fechas…" (desde y hasta, los dos días cuentan).
+- [ ] Con un año o un rango de más de un mes aparece la pestaña "Mes a mes" (y se abre sola): como
+      dueño, ingresos, costo, reparaciones y ganancia por mes; como ventas o admin de punto,
+      cuántas ventas y cuánto se cobró. El año en curso llega hasta hoy. CSV incluido.
+
+Tienda en línea desde el catálogo:
+
+- [ ] Catálogo: columna "En línea" con interruptor por producto y filtro "Se venden en línea /
+      Ocultos en línea". Marca varias filas (o todas con la casilla del encabezado) y usa "Vender
+      en línea" u "Ocultar en línea".
+- [ ] Un producto oculto en el catálogo deja de salir en la tienda de la principal **y** en la de
+      cada punto al recargarlas, aunque tenga existencias.
+- [ ] Tienda en línea: lo oculto en el catálogo aparece al final, apagado, con "Oculto en el
+      catálogo". "Marcar todos" / "Desmarcar todos" aplica a todo lo que coincide con la búsqueda.
+- [ ] Duplicar un producto: la copia nace oculta de la tienda en línea (lo dice la confirmación).
+- [ ] Productos de antes siguen saliendo igual (sin el campo cuentan como "se vende en línea").
+- [ ] **Requiere desplegar `firestore.rules`** (campo nuevo del producto).
+
+Entrada de inventario directa:
+
+- [ ] Inventario (como admin de la principal): botón "Entrada de inventario". Busca productos por
+      nombre o código (Enter agrega el primero), pon cantidad o series (una por renglón), estado y
+      costo por pieza (vacío = "no lo sé", cuenta como $0 y lo avisa). "Dar entrada" los deja en
+      la bodega principal, listos para vender con Venta rápida o asignar.
+- [ ] Desde la ficha de un producto: "Dar entrada" abre lo mismo con ese producto ya puesto y su
+      costo promedio propuesto.
+- [ ] En Órdenes de compra queda una orden cerrada con proveedor "Entrada de inventario" (folio y
+      costo, para que reportes y rentabilidad la cuenten igual).
+- [ ] Una serie que ya existe rechaza la entrada completa sin dejar nada a medias.
+
+Documentos PDF:
+
+- [ ] Ajustes → "Documentos PDF" (sólo admin de la principal): nombre en los documentos (vacío =
+      el de la bodega), datos de contacto, pie de página, vigencia por defecto y "Poner el logo"
+      (el logo y el color salen de Marca).
+- [ ] Descarga la cotización, la nota de venta y la remisión: las tres salen con logo, nombre,
+      contacto, la raya y el título en el color de la marca, y el pie en todas las páginas.
+- [ ] Condiciones guardadas: crea, edita y archiva. Las marcadas "Ponerla siempre" ya vienen
+      escritas en cada cotización nueva; las demás se agregan con "Agregar guardada" (sin
+      repetirse). Una cotización nueva propone la vigencia configurada.
+- [ ] Un borrador o una cotización ya emitida no cambia sus condiciones ni su vigencia al editar
+      la configuración.
+- [ ] Un vendedor ve las condiciones al cotizar pero no entra a "Documentos PDF".
+- [ ] **Requiere desplegar `firestore.rules`** (`pdfSettings` y `pdfConditions`).
+
+Directorio y contactos:
+
+- [ ] Personas → "Directorio" (sólo admin de la principal): clientes de todos los puntos,
+      proveedores y contactos en una sola lista, con buscador (nombre, teléfono con o sin espacios,
+      correo, dirección, notas) y filtro Todos / Clientes / Proveedores / Contactos.
+- [ ] "Nuevo contacto": nombre, si es encargado, socio u otro, teléfono, correo, dirección y
+      notas. Se edita y se archiva desde el Directorio; clientes y proveedores se siguen editando
+      en su pantalla (el botón de la fila te lleva).
+- [ ] Puntos → Nuevo o Editar: "Encargado del directorio" llena nombre y teléfono del encargado
+      con un contacto (encargados primero). Se puede seguir escribiendo a mano.
+- [ ] Un vendedor o el admin de un punto no ven el Directorio.
+- [ ] **Requiere desplegar `firestore.rules`** (`contacts`).
+
+## Ajustes 3 · Tercera tanda (29-nov-2026)
+
+- [ ] Invitado nuevo que se da de alta con correo y contraseña: no se le crea bodega propia; ve
+      "Verifica tu correo para entrar" (reenviar enlace / "Ya lo verifiqué") y al verificar entra
+      a la bodega que lo invitó. Con Google entra directo.
+- [ ] Una cuenta que ya tenía bodega propia en revisión y acepta una invitación aterriza en la
+      bodega que la invitó.
+- [ ] Tienda en línea: "Enlaces de tu tienda" con el enlace completo, copiar y abrir, aun antes de
+      guardar la tienda por primera vez.
+- [ ] Botón sol/luna junto al "?": Claro, Oscuro o Como el dispositivo (se recuerda en este
+      dispositivo).
+- [ ] Menú "Ajustes" único con pestañas Tienda en línea / Marca / Documentos PDF (en un punto sólo
+      Tienda).
+- [ ] Documentos PDF: nombre del negocio (vacío = sólo logo), RFC, teléfono, correo, sitio y
+      dirección en campos separados; marca de agua opcional con su texto; "Guardar y ver ejemplo"
+      abre una cotización de muestra con lo guardado.
+- [ ] Condiciones guardadas con grupo (tiempos de entrega, pago, envíos, cambios y devoluciones,
+      garantías y políticas, otras), agrupadas en la lista y en "Agregar guardada" de la
+      cotización (con "Todas" por grupo).
+- [ ] Directorio con una sola ficha por persona: "Nueva ficha" con varios papeles a la vez (Cliente,
+      Proveedor, Encargado, Socio; sin marcar nada queda como contacto). La ficha sale con todas sus
+      insignias, se filtra por papel, se busca por teléfono con o sin espacios y pagina de 25 en 25.
+- [ ] Un cliente que además es encargado aparece en Clientes de su ubicación y en el selector de
+      encargado de un punto nuevo; editarlo en un lado se ve en el otro.
+- [ ] Clientes y Proveedores siguen igual para el día a día (alta, edición, archivar); lo que se da
+      de alta ahí aparece en el Directorio. Archivar una ficha con otros papeles avisa que la quita
+      de todo.
+- [ ] Quien vende en un punto sólo ve y da de alta los clientes de su punto; operaciones de la
+      principal ve y edita proveedores pero no los datos de cliente.
+- [ ] Venta, cotización, orden de compra y mandar a reparar siguen encontrando a su cliente,
+      proveedor o técnico.
+- [ ] Guía: página nueva "Directorio" (el "?" de Directorio, Clientes y Proveedores lleva ahí) y la
+      captura de Venta rápida en escritorio.
+- [ ] Selectores con búsqueda: cliente (venta rápida, venta, cotización), proveedor (producto,
+      orden de compra), técnico (mandar a reparar), producto (línea de la orden y "Pieza sin
+      código" al recibir) y punto (asignación). Teclado: flechas, Enter y Escape.
+- [ ] Alta en el momento desde el selector: "Nuevo cliente", "Nuevo proveedor", "Nuevo técnico",
+      "Nuevo producto" y "Nuevo encargado" abren el formulario con lo que escribiste, y al guardar
+      queda elegido sin cerrar lo que estabas haciendo.
+- [ ] Punto: el encargado sólo se elige del Directorio (o se da de alta ahí mismo); su teléfono
+      llena el del punto si estaba vacío. Un punto viejo con encargado escrito a mano lo avisa.
+- [ ] Con 8 o más ubicaciones, el selector de ubicación del encabezado y los filtros de punto,
+      proveedor, categoría y vendedor se vuelven buscables.
+- [x] ~~`npm run migrate:people`~~: se quitó antes de la v1 (la base arranca de cero).
+- [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`, y
+      la colección `people` del Directorio).
+- [ ] Puntos con muchos (20 o más): buscador por nombre, encargado o teléfono, paginación de 12 en
+      12 y "Archivados" aparte.
+- [ ] Equipo → Invitar con muchos puntos: buscar ubicación, "Sólo con acceso", "A todos los
+      puntos" con un rol y "Quitar todo". El selector de ubicación del topbar se busca a partir de
+      8 ubicaciones.
+
+### Ajustes 4
+
+- [ ] Asignación enviada: desde la bodega principal no aparecen Recibir, Rechazar ni Devolver
+      (sale "En camino. La recibe o rechaza…"); con la sesión del punto sí. La API responde 403 a
+      un admin o ventas de la principal.
+- [ ] Remisión, cotización y nota en PDF con logo de Marca: salen con el logo y sin error de CORS
+      en la consola (el logo ya no se lee de Storage desde el navegador sino por
+      `/api/workspace/logo`, y el WebP se convierte a PNG). No hace falta `gsutil cors set`.
+- [ ] Tienda de la bodega principal (`/{tu-bodega}`): si nunca se guardó, sale "cerrada" con el
+      nombre de la bodega en vez de 404; al guardarla abierta, sale con sus productos.
+- [ ] Tienda de un punto: el campo ahora es "Nombre en el enlace", con `/{tu-bodega}/p/` delante y
+      la aclaración de que no es la dirección física. Los espacios se vuelven guiones.
+- [ ] Un usuario con rol de ventas (en la principal o en un punto) ve Ajustes → Tienda en línea y
+      la guarda; no ve Marca ni Documentos PDF. Operaciones no ve Ajustes.
+- [ ] Órdenes de compra, "Contar y revisar": en un lote surtido se cuentan productos de todo tipo
+      (escaneando, buscando o dando de alta uno nuevo), también los de por unidad. Lo contado sale
+      "por revisar", NO aparece en el inventario y se corrige con − y +.
+- [ ] "Clasificar": por cantidad se reparte entre condiciones; por unidad pide cada serie. Lo
+      clasificado aparece en el inventario y se puede vender aunque la orden siga abierta.
+- [ ] La flecha de una etiqueta ("2 Bueno ↺") regresa piezas a por revisar si siguen en la
+      principal sin vender; si ya se vendieron o asignaron, lo avisa.
+- [ ] No se puede prorratear un lote ni cerrar la orden con piezas por revisar. El Inventario
+      muestra arriba cuántas hay por revisar y en qué orden.
+- [ ] La tabla de órdenes trae "Contar y revisar", editar y cerrar sin entrar al detalle, y una
+      columna "Por revisar".
+- [ ] Solicitud del punto ("Pedir a la bodega"): la lista sale al escribir en el buscador, con
+      cualquier condición asignable (no lo que está en reparación); cada renglón dice cuántas hay y
+      cuántas pides. Se escribe la cantidad a mano; pedir más de lo que hay avisa y deja enviar.
+- [ ] Asignaciones: la tabla dice el estatus con su aclaración (sin enviar / falta que el punto la
+      reciba) y un borrador se envía desde la tabla, con confirmación, sin entrar al detalle.
+- [ ] Entrada de inventario: al buscar algo que no está en el catálogo sale "Dar de alta … en el
+      catálogo"; al guardarlo entra a la lista. El costo dice "¿Cuánto te costó cada una?", trae el
+      promedio de hoy y explica por qué no sale del catálogo.
+- [ ] Inventario: sin nada marcado, la barra de arriba explica que se marcan casillas para asignar;
+      al marcar dice cuántas piezas van y cuántas no se pueden asignar (otro punto o reparación).
+- [ ] Puntos → editar: "Descuento al punto (%)". Al asignar a ese punto sale prellenado; "Aplicar a
+      todos" pone cada línea en precio de la bodega menos el descuento, y cada línea dice el precio
+      original, el descuento, el precio a punto y cuánto ganas contra el costo (en rojo si pierdes).
+      Si no hay último precio para ese punto, la sugerencia ya trae el descuento.
+
+### Ajustes 3 · mapa y avisos push
+
+- [ ] Directorio, Clientes o Proveedores → editar: "Ubicación en el mapa (opcional)". "Usar la
+      dirección" busca lo escrito; al elegir un resultado sale el mapa con el alfiler y "Cómo
+      llegar". Al guardar, la dirección de la lista lleva un alfiler y abre la ruta en Google Maps.
+- [ ] Poner `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (Firebase → Configuración del proyecto → Cloud
+      Messaging → Certificados push web → Generar par de claves) en `.env.local` y en
+      `apphosting.yaml`. Sin ella la campana no aparece.
+- [ ] Al entrar sale una vez "Entérate al momento"; "Ahora no" no vuelve a salir. La campana activa
+      o desactiva los avisos en ese dispositivo.
+- [ ] Con los avisos activos en dos cuentas: un pedido de la tienda avisa a admin y ventas de esa
+      ubicación; una solicitud de un punto avisa a la principal; responderla avisa a quien la hizo;
+      enviar una asignación avisa a admin y operaciones del punto; aprobar una cotización avisa al
+      admin. Quien hizo la acción no recibe su propio aviso. Con la app al frente sale como toast con
+      "Ver"; cerrada, como notificación del sistema y al tocarla abre la pantalla.
+- [ ] Desplegar `firestore.rules` (ubicación de las fichas y `pushLog`).
+
+### Ajustes 3 · sexta tanda
+
+- [ ] Correr `npm install` después de bajar los cambios (sube `@react-pdf/renderer` a 4.9.2). Ver
+      el ejemplo de cotización, la nota de venta y la remisión: ya se generan.
+- [ ] `npm run seed:presentacion` dice a qué proyecto escribiría y no hace nada; con
+      `npm run seed:presentacion -- --yes` siembra "Bodega Muestra" (`/seed-presentacion`, unos 140
+      productos, dos meses de historia). Entrar con las tres cuentas (contraseña de
+      `SEED_PASSWORD`): `seed-presentacion@example.com` (dueño),
+      `seed-presentacion-punto@example.com` (encargada de Punto Plaza) y
+      `seed-presentacion-ayudante@example.com` (operaciones en la principal). Correrlo otra vez
+      deja lo mismo y no toca ninguna otra bodega.
+- [ ] Existencias del punto: una fila por producto **y condición**, con etiqueta de color. "Con
+      detalle" y "Para piezas" tienen su propio "Tu precio" y su propio "Te costó". La venta rápida
+      del punto sugiere el de esa condición; sin el suyo, el de la buena.
+- [ ] Las etiquetas de color de la condición salen igual en Inventario, la ficha del producto, la
+      venta, la cotización, la asignación y la solicitud, en claro y en oscuro.
+- [ ] Clientes → Nuevo cliente (como dueño): "¿Ya está en el Directorio?" lista a quien todavía no
+      es cliente; al elegir a alguien se llenan sus datos y "Hacerlo cliente" le suma el papel sin
+      duplicarlo. Lo mismo en Proveedores. Un vendedor de un punto no ve ese selector.
+- [ ] Cuentas: cada punto trae "Estado de cuenta" y "Registrar pago" en su fila.
+- [ ] En un monitor grande las pantallas usan todo el ancho (sin franjas vacías a los lados).
+- [ ] Desplegar `firestore.rules` (precio del punto por condición).
+
+### Ajustes 3 · séptima tanda
+
+- [x] ~~`npm run migrate:customer-links`~~: se quitó antes de la v1 (la base arranca de cero).
+- [ ] Desplegar `firestore.rules` (vínculos de cliente; un punto ya no lee el Directorio).
+- [ ] Super admin → Bodegas y Cuentas: el buscador encuentra por nombre, usuario o correo (en
+      Bodegas también por el correo del dueño) y respeta el filtro de estado.
+- [ ] Inventario abre en "Bodega principal"; "Todas" sigue a un clic.
+- [ ] Todas las tablas y listas largas paginan de 10 en 10 ("1–10 de 130"), en computadora y en
+      teléfono, y regresan a la primera página al buscar o filtrar.
+- [ ] Desde un punto, Nuevo cliente con el teléfono de alguien que ya compra en otro lugar (aunque
+      se escriba con espacios o guiones): sale "Ese teléfono ya era de…", queda con el nombre de la
+      ficha y el Directorio no se duplica. En el Directorio sale "Cliente · Bodega principal, Punto
+      Plaza".
+- [ ] Editar un cliente en un punto: el nombre no se puede tocar; teléfono, correo, descuento y
+      notas son de ese punto y no cambian en el otro. El dueño sí corrige el nombre y cambia en
+      todos los lugares.
+- [ ] Directorio → ficha → Cliente: "Compra en" con varias ubicaciones; quitar una lo deja de
+      enseñar ahí (sus ventas se conservan) y volver a ponerla lo recupera con lo que tenía.
+- [ ] Un punto no puede vender ni cotizar a un cliente que no es suyo.
+- [ ] Tienda en línea ya no tiene lista de productos. En un punto, Existencias trae "En línea" por
+      producto; en la principal, Catálogo (por fila y en lote). Apagar un producto en Catálogo ya no
+      lo quita de las tiendas de los puntos. Lo que estaba apagado en el catálogo sigue oculto en la
+      tienda de la principal hasta que lo prendas.
+
+### Ajustes 3 · octava tanda
+
+- [ ] Menú: "Contactos" (Directorio, Clientes, Proveedores) y "Organización" (Puntos, Equipo).
+- [ ] Equipo → Invitar con muchos puntos: el diálogo no hace scroll; sólo la lista de ubicaciones, y
+      el botón "Invitar" queda a la vista sin espacio de sobra debajo. Igual al editar el acceso.
+- [ ] Equipo: buscador (nombre, correo, punto o rol) y páginas de 10 en miembros e invitaciones.
+- [ ] Documentos PDF → "IVA incluido en tus precios (%)" (16 de inicio, 0 = no se desglosa).
+- [ ] Cotización nueva: productos con el mismo autocompletado que clientes; descuento en %; con un
+      cliente que tiene descuento sale "10% acordado con este cliente" y "Aplicar descuento" llena
+      porcentaje y motivo. El resumen de la derecha da subtotal, descuento, total, IVA incluido,
+      costo y ganancia (sólo quien ve costos).
+- [ ] Un borrador de antes, con descuento en pesos, se abre con el porcentaje equivalente.
+- [ ] Detalle de cotización y de venta: tarjeta del cliente con "Contactar por WhatsApp",
+      liquidación (total, pagado, saldo, tabla de pagos) y "Registrar un pago" con "Liquidar $X".
+      En una emitida se llama "Registrar anticipo".
+- [ ] PDF de cotización, nota y remisión: abre la vista previa; desde ahí Compartir (teléfono),
+      Abrir o Descargar. La cotización y la nota dicen "Incluye IVA (16%)".
+- [ ] Ventas y Cotizaciones: columna de acciones (Ver/Cobrar, PDF, WhatsApp) sin entrar al detalle.
+- [ ] Venta: el buscador de productos es el autocompletado, con piezas disponibles y precio.
+- [ ] Inventario: Reclasificar, Reparar y Baja como botones en la fila (ya no en los tres puntos).
+- [ ] Desplegar `firestore.rules` (tasa de IVA en Documentos PDF).
+
+### Ajustes 3 · novena tanda
+
+- [ ] Guardar y emitir una cotización, volver a Cotizaciones → Nueva cotización: sale en blanco (ya
+      no con la anterior). Lo mismo con Ventas → Venta normal después de cobrar una.
+- [ ] Pedir algo en la tienda: la pantalla del pedido dice "¡Recibimos tu pedido!" y trae "PDF del
+      pedido", "Mandar el enlace" (WhatsApp, a quien elijas) y "Copiar enlace". El PDF lista lo
+      pedido, el total estimado, el aviso de que es antes de cualquier cambio de precio y que la
+      tienda se comunica, y el enlace de seguimiento (se puede tocar).
+- [ ] "Escribir a la tienda por WhatsApp" y el WhatsApp desde la tarjeta del ticket llevan el
+      enlace del pedido en el mensaje.
+- [ ] Tickets: un ticket abierto sin venta ni cotización trae "Vender" y "Generar cotización" con
+      la explicación de cuándo cotizar. Con cotización o venta, sólo "Ver cotización"/"Ver venta".
+- [ ] Menú: Existencias en Mercancía; en un punto ya no sale Catálogo; Tickets dice cuántos nuevos
+      esperan (en la principal, los de todos los lugares).
+- [ ] La principal estrena **Existencias**: una fila por producto y calidad con piezas, costo
+      (sólo admin), público, su precio (sin él, el directo del catálogo) y «En línea». Con la
+      selección se prende o apaga en lote.
+- [ ] El Catálogo ya no tiene «En línea» ni selección: es el diccionario.
+- [ ] Tienda: un mouse bueno y uno para piezas salen como dos artículos, cada uno con su precio y
+      su etiqueta de calidad; en el carrito y el ticket se ve cuál se pidió. Vender el ticket carga
+      esa calidad.
+- [ ] Prender en Existencias una calidad que la tienda no ofrece por defecto la publica igual.
+- [ ] Al abrir por primera vez una tienda que ya existía, la vitrina se rehace sola por calidad.
+- [ ] El menú lateral ya no tiene "Guía"; el ícono de ayuda (?) de arriba lleva a la guía de la
+      pantalla, con "Ver toda la guía", y en una pantalla sin página propia abre el índice.
+
+### Tanda final antes de la v1 (30-nov-2026)
+
+- [ ] En el teléfono y en la computadora, baja hasta el final de Ventas, Catálogo y Existencias: el
+      botón flotante de venta rápida ya no tapa la última fila ni los botones de paginación.
+- [ ] Menú: Inicio va solo arriba, sin título. Mercancía en orden Catálogo → Órdenes de compra →
+      Inventario → Asignaciones → Existencias → Solicitudes.
+- [ ] Ventas, Cotizaciones, Nueva venta y Nueva cotización traen la nota de qué es cada una.
+- [ ] `/guia/roles`: la tabla de roles de la principal y de los puntos. Cada página de la guía (y el
+      botón de ayuda de cada pantalla) trae su tablita "Quién entra".
+- [ ] `/guia/calculos`: costo de compra y de lote, costo promedio, ganancia, descuento, IVA
+      incluido y cuenta de los puntos, con ejemplos. `/guia/existencias` nueva.
+- [ ] Super admin → Bodegas → Módulos: sólo "Como la global" y "Apagado". Apaga Ventas en la global
+      con una bodega que antes la tenía "Encendido": la bodega queda sin Ventas (D-15.4).
+- [ ] `npm run capture:guide:emulators` ahora siembra y captura la bodega de presentación.
+
+### Últimos ajustes antes de la v1 (30-nov-2026)
+
+- [ ] Tienda: tocar la foto la abre en grande; cada artículo trae su calidad con el color del
+      panel (bueno en verde, con detalle en ámbar, para piezas en violeta…).
+- [ ] Tienda: filtro de calidad (sólo si hay más de una), orden por nombre, precio (de menor a mayor
+      y al revés) y disponibles; 10 por página y al cambiar de página sube al principio de la lista.
+- [ ] Tienda: el botón de arriba dice "Acceso del equipo" y lleva al login de la bodega.
+- [ ] Marca → "Tus datos" → Exportar toda la bodega: baja `runa-stock-{enlace}-{fecha}.json` en
+      español, con nombres en vez de ids y el dinero en pesos. Ventas o un admin de punto no lo ven.
+- [ ] Super admin → Bodegas → "Exportar" en una bodega suspendida también funciona.
+- [ ] `npm run seed:borrar -- presentacion` sin `--yes` sólo dice qué borraría; con `--yes` borra
+      la bodega, sus archivos y sus tres cuentas. Después `npm run seed:presentacion -- --yes` la
+      vuelve a crear igual.
+
+## Ajustes 5
+
+- [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y
+      "Tu precio". Al escribir sale en vivo cuánto ganas (o pierdes) por pieza y por todas;
+      "Aplicar" lo guarda. Vacío y "Aplicar" regresa al público.
+- [ ] Venta rápida en el punto: sugiere tu precio; cada línea dice "Ganas $X · te costó $Y" y abajo
+      la ganancia de la venta. En la principal, el admin la ve contra el costo promedio (ventas no).
+- [ ] Al cambiar de ubicación, la venta rápida empieza vacía.
+- [ ] Tienda en línea: ya no pide precios; enseña el de la ubicación (el del punto o el directo) y
+      eso mismo sale en la tienda pública. Se eligen las condiciones que ofrece (por ejemplo "Para
+      piezas") y el público ve "Hay 5 (3 para piezas)".
+- [ ] Tienda de un punto que nunca se guardó: al poner el nombre en el enlace y guardar, el enlace de
+      arriba se actualiza sin recargar.
+- [ ] Desplegar `firestore.rules` y `firestore.indexes.json` (precios del punto e índice nuevo).
+- [ ] El encabezado muestra el nombre de la bodega en mayúsculas (no el nombre de quien la creó)
+      para todos los que entran.
+- [ ] Marca (sólo el dueño): "Cambiar nombre y enlace" revisa en vivo si el enlace está libre; al
+      usar el cambio, el panel se abre en el nuevo enlace, el viejo sigue llegando y redirige, y la
+      tarjeta dice que ya se usó. Un empleado ve el nombre nuevo en su selector de bodegas.
+- [ ] Super admin → Bodegas → "Nombre": renombra sin gastar el cambio del dueño, o "Devolver cambio"
+      para que el dueño lo vuelva a usar.

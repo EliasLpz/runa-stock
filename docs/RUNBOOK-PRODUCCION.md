@@ -1,0 +1,143 @@
+# Runbook de producción · Runa Stock
+
+> Lo ejecuta Elias. Cerrado para la V1 en la Fase 16.
+
+## 1. Proyecto y backend
+
+- Proyecto de Firebase: `runa-stock` (número 5360005604). Backend de App Hosting: `runa-stock`.
+- Variables de entorno: lista completa en `.env.example`; las `NEXT_PUBLIC_*` con BUILD + RUNTIME
+  en `apphosting.yaml` o en la consola.
+
+## 2. Release
+
+Ver `CLAUDE.md` § Flujo de ramas: validar en local → `npm version` en `develop` → PR a `main` →
+tag → deploy desde `main`.
+
+## 3. Reglas e índices
+
+`firebase deploy --only firestore:rules,firestore:indexes,storage` cuando un release cambie
+`firestore.rules`, `firestore.indexes.json` o `storage.rules`.
+
+Sin scripts de migración: se quitaron antes de la v1 (30-nov-2026) porque la base se arranca de
+cero. Si algún día hace falta mover datos viejos, se escribe uno nuevo para ese cambio.
+
+## 4. App Check
+
+App Check protege el acceso de **cliente** a Firestore y Storage (las rutas `/api` usan el Admin
+SDK y no pasan por él). El orden no es negociable: **monitor una semana, después enforce**.
+
+**Registrar (una vez)**
+
+- [ ] Google Cloud → reCAPTCHA → crear una clave **v3** (no Enterprise) con el dominio de App
+      Hosting, `localhost` y cada dominio propio de bodega (§6).
+- [ ] Firebase → App Check → Apps → la app web → reCAPTCHA v3 con el **secreto** de esa clave.
+- [ ] Firebase → App Check → Apps → Tokens de depuración: registrar uno para tu máquina y ponerlo en
+      `.env.local` como `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` (los e2e lo necesitan con enforce).
+
+**Monitor (día 0)**
+
+- [ ] App Hosting: `NEXT_PUBLIC_ENABLE_APP_CHECK=true` y `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` (la clave de sitio), las dos con BUILD + RUNTIME. Desplegar.
+- [ ] Abrir el panel, una tienda pública (`/{bodega}`) y un seguimiento de pedido: en la consola
+      del navegador no debe salir el error "NEXT_PUBLIC_ENABLE_APP_CHECK=true sin
+      NEXT_PUBLIC_RECAPTCHA_SITE_KEY".
+- [ ] Firebase → App Check → APIs → Cloud Firestore y Cloud Storage: deben empezar a aparecer
+      peticiones **verificadas**. Dejarlo en _monitor_ (no tocar "Aplicar").
+
+**Una semana después**
+
+- [ ] En la métrica de cada API, las **no verificadas** deben ser casi cero y explicables (bots,
+      versiones viejas en caché). Si hay muchas, buscar de dónde antes de seguir: una lectura de
+      cliente desde el servidor (FIX-2018) o un dominio propio que falte en la clave de reCAPTCHA.
+- [ ] Probar con cuentas reales: venta rápida en un punto, recepción con escáner, la tienda pública
+      sin sesión levantando un ticket, el seguimiento del pedido y un login en un dominio propio.
+
+**Enforce**
+
+- [ ] Firebase → App Check → APIs → Cloud Firestore → **Aplicar**. Esperar 15 minutos y repetir
+      las pruebas de arriba.
+- [ ] Lo mismo para Cloud Storage (fotos del catálogo, logo de la marca).
+- [ ] Si algo se rompe: el mismo botón deja de aplicar al instante. No hace falta redeploy.
+
+## 5. Super admin
+
+1. En la consola de App Hosting (o `apphosting.yaml`), `INITIAL_ADMIN_EMAIL` con tu correo, sólo
+   RUNTIME. En local va en `.env.local`.
+2. Firebase Console → Authentication → Sign-in method: activar **Google** y **Correo/contraseña**.
+   En Settings → Authorized domains, agregar el dominio de App Hosting.
+3. Entrar con ese correo (Google, o correo/contraseña **ya verificado**). El primer login crea tu
+   perfil y tu bodega, y `POST /api/account/bootstrap` te da el rol `admin` y aprueba tu bodega.
+4. En `/admin` → Bodegas: las nuevas aparecen "En revisión". Aprobar, suspender (con motivo) o
+   reactivar. Suspender no borra nada y corta el acceso en reglas y en `/api`.
+5. `/admin` → Módulos: `requireWorkspaceApproval` apagado deja que las bodegas nuevas nazcan
+   activas. Déjalo encendido mientras no se abra el alta al público.
+6. `/admin` → Bodegas → "Módulos" de una bodega (Fase 15): fija un módulo encendido o apagado sólo
+   para esa bodega; "Como la global" la regresa a la bandera de la plataforma.
+
+## 6. Dominios propios
+
+Una bodega puede servirse en su propio dominio (`cdr.com.mx`): `/` es su tienda, `/p/{punto}` la
+de un punto y `/login` su login con marca, que sólo deja entrar a su gente. El ruteo lo hace
+`src/proxy.ts` leyendo `domains/{hostname}` (caché de un minuto por instancia). No es frontera de
+seguridad: las reglas siguen mandando. El panel sigue en `/{slug}/…` dentro del mismo dominio.
+
+**Alta (en este orden):**
+
+1. `/admin` → Dominios → "Dar de alta": dominio y bodega. Nace **Configurando** (el ruteo lo ignora).
+2. **App Hosting**: consola → App Hosting → backend → Settings → "Add custom domain". Poner en el DNS
+   del cliente los registros que pida el asistente (A, CNAME `_acme-challenge…`, TXT opcional) y
+   quitar A/AAAA/CNAME que apunten a otro proveedor. La propagación puede tardar hasta 24 h y el
+   certificado unas horas más. No borrar nunca el CNAME `_acme-challenge`: renueva el certificado.
+   Si se queda en "Pending", revisar registros CAA (deben permitir `letsencrypt.org` y `pki.goog`).
+   Si el cliente quiere `www`, darlo de alta también (el ruteo cae de `www.x` a `x` solo).
+3. **Auth**: consola → Authentication → Settings → Authorized domains → agregar el dominio (sin
+   esto Google y el correo fallan con `auth/unauthorized-domain`).
+4. **App Check**: Google Cloud → reCAPTCHA → la clave de `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` → agregar el
+   dominio a su lista (sin esto, con enforce, toda lectura falla en ese dominio).
+5. Marcar las tres casillas en `/admin` y "Encender". En un minuto el dominio sirve la bodega.
+
+**Verificar:** abrir `https://dominio/` (tienda), `https://dominio/login` (login con marca), entrar
+con una cuenta de la bodega (llega a `/{slug}/inicio`) y con una ajena (la saca con "Esta cuenta
+no pertenece a …").
+
+**Revertir:** "Apagar" en `/admin` (el dominio deja de rutear en un minuto; la bodega sigue en
+`runastock.app/{slug}`). Para soltarlo del todo, quitarlo después en App Hosting, Auth y reCAPTCHA.
+
+**[VERIFICAR, titular]** La documentación de App Hosting (nov-2026) no dice cuántos dominios admite
+un backend ni si acepta comodines (`*.cdr.com`); sus ejemplos son sólo dominios y subdominios
+concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
+
+## 7. Incidentes
+
+- **Logs:** Google Cloud → Logging, recurso del backend de App Hosting `runa-stock`. Los errores
+  de rutas salen con su contexto (`POST /api/...`) desde `logger.serverError`.
+- **Una bodega abusa o no pagó:** `/admin` → Bodegas → Suspender (con motivo). Corta reglas y
+  `/api` al momento y no borra nada; Reactivar la deja como estaba.
+- **Un módulo falla en una bodega:** `/admin` → Bodegas → Módulos → Apagado para esa bodega (las
+  rutas responden 404). Para toda la plataforma, `/admin` → Módulos.
+- **Revertir un release:** App Hosting → Rollouts → volver al rollout anterior. Si el release
+  cambió reglas, `git checkout vX.Y.Z -- firestore.rules storage.rules` del tag anterior y
+  `firebase deploy --only firestore:rules,storage`.
+- **App Check bloquea algo legítimo:** quitar "Aplicar" en la API afectada (§4) y revisar.
+
+## 8. Datos de prueba y e2e
+
+- `npm run seed:demo` siembra "Bodega Demo" (`/seed-demo`), `npm run seed:e2e` "Bodega E2E"
+  (`/seed-e2e`) y `npm run seed:presentacion` "Bodega Muestra" (`/seed-presentacion`, para enseñar
+  el sistema) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
+  `@example.com`. Contra el proyecto real piden `-- --yes`; sin él sólo dicen qué harían. Volver a
+  correrlo rehace sólo esa bodega; nunca toca una bodega real.
+- `npm run seed:borrar -- presentacion --yes` (o `demo`, `e2e`) borra esa bodega por completo y no
+  la vuelve a crear: datos, archivos en Storage y sus cuentas `@example.com` en Auth. A una persona
+  real que se haya invitado a la bodega de prueba sólo le quita esa bodega de su lista.
+
+## 9. Exportar la bodega de un cliente
+
+En Marca → "Tus datos" (dueño o admin de la principal) o en Super admin → Bodegas → "Exportar"
+(funciona aunque esté suspendida). Es un JSON en español armado por lista blanca: sin ids, uids,
+rutas ni campos técnicos, con nombres en vez de referencias y el dinero en pesos. Las fotos van
+como cantidad, no como enlace. Lo que protege los datos son las reglas y el servidor, no esconder
+la forma del archivo.
+
+- `npm run test:e2e` corre los specs contra el proyecto de `.env.local` (antes `seed:e2e`).
+- `npm run test:e2e:emulators` hace todo contra los emuladores (Auth, Firestore, Storage), sin
+  tocar el proyecto real ni necesitar `.env.local`. Requiere JDK 21+.

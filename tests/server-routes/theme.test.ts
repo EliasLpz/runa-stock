@@ -1,0 +1,106 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { authedRequest, createFakeAdminAuth, FakeAdminFirestore } from "./fake-admin";
+
+/** Fase 13 · marca: sólo dueño o admin de la principal; el logo tiene que ser de su bodega. */
+const WID = "charly";
+const W = `workspaces/${WID}`;
+
+const state = vi.hoisted(() => ({ firestore: null as unknown }));
+
+vi.mock("@/shared/api/firebase-admin", () => ({
+  getAdminFirestore: () => state.firestore,
+  getAdminAuth: () => createFakeAdminAuth({}),
+  getAdminStorageBucket: () => null,
+  getStorageBucketName: () => "test-bucket",
+}));
+
+const { POST } = await import("@/app/api/workspace/theme/route");
+const { resolvePublicStore } = await import("@/entities/storefront/server");
+
+let firestore: FakeAdminFirestore;
+
+function member(access: Record<string, string>) {
+  return {
+    status: "active",
+    access,
+    locationIds: Object.keys(access),
+    workspaceStatus: "active",
+    suspendedLocations: [],
+  };
+}
+
+const LOGO = `https://firebasestorage.googleapis.com/v0/b/test-bucket/o/workspaces%2F${WID}%2Fbranding%2Flogo.png?alt=media&token=x`;
+
+function save(uid: string, theme: Record<string, unknown> = {}, labels = {}) {
+  return POST(
+    authedRequest("http://localhost/api/workspace/theme", {
+      uid,
+      body: {
+        workspaceId: WID,
+        theme: { primary: "#2563EB", colorScheme: "dark", logoUrl: LOGO, ...theme },
+        labels: { branchSingular: "Sucursal", branchPlural: "Sucursales", ...labels },
+      },
+    }),
+  );
+}
+
+beforeEach(() => {
+  firestore = new FakeAdminFirestore();
+  state.firestore = firestore;
+  for (const uid of [WID, "primo", "vendedor", "tiaadmin"]) {
+    firestore.seed(`users/${uid}`, { roles: [], status: "active", displayName: uid });
+  }
+  firestore.seed(W, {
+    status: "active",
+    name: "Charly",
+    ownerId: WID,
+    username: "cdr",
+    settings: { otra: 1 },
+  });
+  firestore.seed("usernames/cdr", { ownerId: WID });
+  firestore.seed(`${W}/members/primo`, member({ main: "admin" }));
+  firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
+  firestore.seed(`${W}/members/tiaadmin`, member({ tia: "admin" }));
+  firestore.seed(`storefronts/${WID}__main`, {
+    workspaceId: WID,
+    workspaceSlug: "cdr",
+    locationId: "main",
+    branchSlug: null,
+    title: "Charly",
+    isOpen: true,
+    whatsapp: null,
+    message: null,
+    publishMode: "all",
+    listingsBuiltAt: null,
+  });
+});
+
+describe("marca de la bodega", () => {
+  it("dueño y admin de la principal la cambian; ventas y el admin de un punto no", async () => {
+    expect((await save("vendedor")).status).toBe(403);
+    expect((await save("tiaadmin")).status).toBe(403);
+    expect((await save("primo")).status).toBe(200);
+    expect((await save(WID, { primary: "#0f766e" })).status).toBe(200);
+    const workspace = firestore.raw(W)!;
+    expect(workspace.theme).toMatchObject({ primary: "#0f766e", colorScheme: "dark" });
+    expect(workspace.settings).toEqual({
+      otra: 1,
+      labels: { branchSingular: "Sucursal", branchPlural: "Sucursales" },
+    });
+  });
+
+  it("rechaza colores inválidos y logos de fuera de la bodega", async () => {
+    expect((await save(WID, { primary: "red" })).status).toBe(400);
+    expect((await save(WID, { logoUrl: "https://evil.example/pixel.png" })).status).toBe(400);
+    const otherWorkspace = LOGO.replace(`workspaces%2F${WID}`, "workspaces%2Fotra");
+    expect((await save(WID, { logoUrl: otherWorkspace })).status).toBe(400);
+    expect((await save(WID, { logoUrl: null })).status).toBe(200);
+  });
+
+  it("la tienda pública lee la marca de la bodega", async () => {
+    await save(WID);
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    expect(found?.theme).toMatchObject({ primary: "#2563eb", colorScheme: "dark", logoUrl: LOGO });
+  });
+});

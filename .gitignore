@@ -13,6 +13,20 @@
 # testing
 /coverage
 
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# firebase emulator
+firestore-debug.log
+firebase-debug.log
+firebase-debug.*.log
+storage-debug.log
+ui-debug.log
+.firebase/
+
 # next.js
 /.next/
 /out/
@@ -30,8 +44,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files: toda variable nueva va en el mismo commit a .env.example
 .env*
+!.env.example
 
 # vercel
 .vercel

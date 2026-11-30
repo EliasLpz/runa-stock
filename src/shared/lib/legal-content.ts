@@ -1,0 +1,146 @@
+export type LegalSection = {
+  title: string;
+  body: string[];
+};
+
+/**
+ * Texto legal de Runa Stock: fuente única de `/legal/terminos`, `/legal/privacidad` y del
+ * `LegalAcceptanceGate`.
+ *
+ * Datos del responsable, pago, plazos y jurisdicción confirmados por Elias (29-nov-2026). Conviene
+ * que un abogado lo revise; no es asesoría legal.
+ *
+ * `LEGAL_TERMS_VERSION` se sube sólo cuando cambia una cláusula de fondo: hacerlo obliga a todas
+ * las cuentas a volver a aceptar.
+ */
+export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
+/** Versión con la que sale la V1 (Fase 16): suma la tienda pública, los dominios propios, la baja
+ * y la jurisdicción. */
+export const LEGAL_TERMS_VERSION = "2026-12-01.2";
+
+export const TERMS_SECTIONS: LegalSection[] = [
+  {
+    title: "1. Quién presta el servicio",
+    body: [
+      "Runa Stock es un sistema de inventario y ventas para bodegas y sus puntos de venta, operado por José Elías López Durán, con domicilio en Mineral de la Reforma, Hidalgo, México. Contacto: support@runaforge.app.",
+    ],
+  },
+  {
+    title: "2. Cuentas y bodegas",
+    body: [
+      "Cada cuenta puede crear una bodega propia. Una bodega nueva queda en revisión hasta que el administrador de la plataforma la aprueba; mientras tanto no puede operar.",
+      "Eres responsable de lo que hagan las personas a las que des acceso a tu bodega o a tus puntos, y de mantener segura tu contraseña.",
+    ],
+  },
+  {
+    title: "3. Pago y suspensión",
+    body: [
+      "El uso de Runa Stock se acuerda y se paga fuera de la plataforma. El precio se pacta con cada bodega, en pesos mexicanos, por periodo mensual o anual, y se paga por transferencia bancaria. El IVA se aplica como se indique en la cotización. Si necesitas factura (CFDI) la pides al pagar; si no, el pago se incluye en la factura global. Al renovar, el precio puede ajustarse; el cambio se avisa con al menos 30 días de anticipación al fin del periodo.",
+      "El responsable puede suspender una bodega o una cuenta por falta de pago, uso indebido o a petición de su dueño. Suspender no borra la información: al reactivarse, todo sigue donde estaba.",
+    ],
+  },
+  {
+    title: "4. Tu información",
+    body: [
+      "Los productos, compras, ventas, precios, clientes y movimientos que registres son tuyos. El responsable no los vende ni los usa para fines distintos a prestarte el servicio.",
+      "Puedes pedir una copia o la baja de tu información escribiendo a support@runaforge.app.",
+    ],
+  },
+  {
+    title: "5. Disponibilidad y responsabilidad",
+    body: [
+      "Runa Stock requiere conexión a internet. Se procura que el servicio esté disponible siempre, pero puede haber interrupciones por mantenimiento o fallas de terceros (Google Firebase).",
+      "Las cifras de inventario, deuda y utilidad dependen de lo que se capture. Revisa tus movimientos; el responsable no responde por decisiones tomadas con datos mal capturados. En cualquier caso, su responsabilidad se limita al monto que la bodega le haya pagado en los 12 meses anteriores al hecho que la origine.",
+    ],
+  },
+  {
+    title: "6. Tienda en línea, tickets y dominio propio",
+    body: [
+      "Si abres una tienda en línea, tú decides qué publicas y a qué precio, y respondes ante tus clientes por lo que vendes y entregas. Runa Stock no cobra ni procesa pagos: un pedido de la tienda es un ticket para que tú lo atiendas.",
+      "Si conectas un dominio propio, debe ser tuyo o tener permiso de su titular. El responsable puede desconectarlo si se usa para engañar o para algo ilícito.",
+    ],
+  },
+  {
+    title: "7. Uso aceptable",
+    body: [
+      "No se permite usar Runa Stock para mercancía ilícita, para suplantar a otro negocio, ni para intentar entrar a bodegas ajenas o saturar el servicio. Hacerlo es motivo de suspensión inmediata.",
+    ],
+  },
+  {
+    title: "8. Baja y conservación",
+    body: [
+      "Puedes pedir la baja de tu bodega en cualquier momento. Antes se te entrega una copia de tu información si la pides; después se borra en un plazo de 30 días, salvo lo que la ley obligue a conservar (por ejemplo, los registros fiscales, durante 5 años).",
+    ],
+  },
+  {
+    title: "9. Ley aplicable",
+    body: [
+      "Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Cualquier controversia se atiende ante los tribunales competentes de Pachuca de Soto, Hidalgo, salvo que la ley de protección al consumidor disponga otra cosa.",
+    ],
+  },
+  {
+    title: "10. Cambios a estos términos",
+    body: [
+      "Si cambia algo de fondo, se te pedirá aceptar la nueva versión al entrar. Sin aceptarla no se puede seguir usando el panel.",
+    ],
+  },
+];
+
+export const PRIVACY_SECTIONS: LegalSection[] = [
+  {
+    title: "1. Responsable",
+    body: [
+      "José Elías López Durán, con domicilio en Mineral de la Reforma, Hidalgo, México, es el responsable del tratamiento de tus datos personales. Para cualquier tema de privacidad, incluidos tus derechos ARCO, escribe a support@runaforge.app.",
+    ],
+  },
+  {
+    title: "2. Qué datos se tratan",
+    body: [
+      "De tu cuenta: correo, nombre visible y los datos de inicio de sesión que entrega Google o Firebase Authentication.",
+      "De tu operación: lo que registres en tu bodega y tus puntos, incluidos datos de contacto de tus clientes si decides capturarlos.",
+    ],
+  },
+  {
+    title: "3. Para qué",
+    body: [
+      "Para darte acceso, operar tu inventario, ventas y cuenta corriente, y para avisos sobre el estado de tu bodega. No se usan para publicidad.",
+    ],
+  },
+  {
+    title: "4. Con quién se comparten",
+    body: [
+      "Con Google (Firebase) como proveedor de infraestructura, que almacena la información en sus servidores. No se comparten con nadie más salvo obligación legal.",
+    ],
+  },
+  {
+    title: "5. Clientes de tu tienda",
+    body: [
+      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+    ],
+  },
+  {
+    title: "6. Cookies y almacenamiento del navegador",
+    body: [
+      "Se guarda en tu navegador lo necesario para mantener tu sesión abierta y recordar la ubicación en la que trabajas. No se usan cookies de publicidad ni de rastreo.",
+      "Para frenar el abuso, la plataforma puede usar Google reCAPTCHA (App Check), que recibe datos técnicos del navegador según la política de privacidad de Google.",
+    ],
+  },
+  {
+    title: "7. Dónde se guardan y por cuánto tiempo",
+    body: [
+      "La información se guarda en servidores de Google que pueden estar fuera de México. Se conserva mientras tu bodega esté activa o suspendida y se borra a los 30 días de darla de baja, salvo lo que la ley obligue a conservar (los registros fiscales se guardan 5 años, art. 30 del Código Fiscal de la Federación).",
+    ],
+  },
+  {
+    title: "8. Tus derechos",
+    body: [
+      "Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO), o revocar tu consentimiento, escribiendo a support@runaforge.app. Se responde en un plazo máximo de 20 días hábiles.",
+    ],
+  },
+  {
+    title: "9. Cambios a este aviso",
+    body: [
+      "Si este aviso cambia de fondo se te pedirá aceptarlo de nuevo al entrar, con la fecha de la última actualización arriba.",
+    ],
+  },
+];

@@ -1,0 +1,120 @@
+import { CheckCircle2, PartyPopper } from "lucide-react";
+import type { PdfBrand } from "@/entities/pdf-settings";
+import {
+  TICKET_PUBLIC_LABELS,
+  ticketCode,
+  ticketLineKey,
+  ticketLineName,
+  type TicketLine,
+  type TicketStatus,
+} from "@/entities/ticket/model/schema";
+import { OrderShareActions } from "@/features/storefront";
+import { formatCents } from "@/shared/lib/format";
+
+const STEPS: TicketStatus[] = ["new", "in_progress", "ready", "delivered"];
+
+/**
+ * Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). Desde Ajustes 9
+ * trae el PDF del pedido y el enlace para mandárselo por WhatsApp: quien cerraba esta pantalla ya
+ * no tenía cómo saber en qué iba su pedido. Recién pedido (`justPlaced`) lo dice arriba.
+ */
+export function TicketTracking({
+  ticketId,
+  status,
+  storeTitle,
+  whatsapp,
+  lines,
+  totalCents,
+  customerName,
+  createdAt,
+  brand,
+  justPlaced = false,
+}: {
+  ticketId: string;
+  status: TicketStatus;
+  storeTitle: string;
+  whatsapp: string | null;
+  lines: TicketLine[];
+  totalCents: number;
+  customerName: string | null;
+  createdAt: number | null;
+  brand: PdfBrand;
+  justPlaced?: boolean;
+}) {
+  const reached = STEPS.indexOf(status);
+  const code = ticketCode(ticketId);
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10">
+      {justPlaced && (
+        <div className="flex gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+          <PartyPopper className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-foreground">¡Recibimos tu pedido!</p>
+            <p className="text-muted-foreground">
+              Guarda el PDF o mándate el enlace por WhatsApp: con él ves en qué va tu pedido aunque
+              cierres esta página.
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">{storeTitle}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Pedido <span className="font-mono">{code}</span>
+        </h1>
+        <p className="text-foreground">{TICKET_PUBLIC_LABELS[status]}</p>
+      </div>
+      {status !== "cancelled" && (
+        <ol className="flex flex-col gap-2">
+          {STEPS.map((step, index) => (
+            <li
+              key={step}
+              className={`flex items-center gap-2 text-sm ${index <= reached ? "text-foreground" : "text-muted-foreground"}`}
+            >
+              <CheckCircle2
+                className={`size-4 ${index <= reached ? "text-primary-text" : "text-muted-foreground"}`}
+                aria-hidden
+              />
+              {TICKET_PUBLIC_LABELS[step]}
+            </li>
+          ))}
+        </ol>
+      )}
+      <ul className="flex flex-col gap-2">
+        {lines.map((line) => (
+          <li
+            key={ticketLineKey(line)}
+            className="flex justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+          >
+            <span className="text-foreground">
+              <span className="font-mono">{line.qty}</span> × {ticketLineName(line)}
+            </span>
+            <span className="font-mono text-muted-foreground">
+              {line.priceCents !== null ? formatCents(line.qty * line.priceCents) : "—"}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-right text-sm text-muted-foreground">
+        Total estimado{" "}
+        <span className="font-mono text-lg text-foreground">{formatCents(totalCents)}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Es el total con los precios de la tienda al pedir, antes de cualquier cambio. {storeTitle}{" "}
+        se pondrá en contacto contigo para confirmar el precio final y la entrega.
+      </p>
+      <OrderShareActions
+        order={{
+          code,
+          storeTitle,
+          customerName,
+          createdAt,
+          lines,
+          totalCents,
+          whatsapp,
+          brand,
+        }}
+      />
+    </div>
+  );
+}

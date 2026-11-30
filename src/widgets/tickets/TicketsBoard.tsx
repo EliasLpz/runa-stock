@@ -1,0 +1,355 @@
+"use client";
+
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { FileText, MessageCircle, Receipt, Ticket as TicketIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { useBranches } from "@/entities/branch";
+import { MAIN_LOCATION_ID } from "@/entities/location";
+import { whatsAppNumber } from "@/entities/sale";
+import {
+  useCurrentWorkspaceId,
+  useCurrentWorkspaceSlug,
+  useSessionStore,
+} from "@/entities/session";
+import { useSaleAccess } from "@/entities/team";
+import {
+  canMoveTicket,
+  moveTicket,
+  TICKET_STATUS_LABELS,
+  TICKET_STATUSES,
+  ticketCode,
+  ticketLineKey,
+  ticketLineName,
+  useTickets,
+  type Ticket,
+  type TicketStatus,
+} from "@/entities/ticket";
+import { ConfirmTicketMoveDialog } from "@/features/tickets";
+import { useNow } from "@/shared/hooks/useNow";
+import { useOrigin } from "@/shared/hooks/useOrigin";
+import { formatCents } from "@/shared/lib/format";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Skeleton } from "@/shared/ui/skeleton";
+
+/** Cerrados recientes por columna (lo viejo se consulta en ventas). */
+const CLOSED_LIMIT = 15;
+
+function ago(ms: number, now: number) {
+  const minutes = Math.max(0, Math.round((now - ms) / 60_000));
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `hace ${hours} h`;
+  return new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+}
+
+function Column({
+  status,
+  count,
+  children,
+}: {
+  status: TicketStatus;
+  count: number;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  return (
+    <section
+      ref={setNodeRef}
+      className={`flex min-h-40 w-72 shrink-0 flex-col gap-2 rounded-xl border p-2 ${
+        isOver ? "border-primary bg-muted" : "border-border bg-card"
+      }`}
+    >
+      <h2 className="flex items-center justify-between px-1 text-sm font-medium text-foreground">
+        {TICKET_STATUS_LABELS[status]}
+        <span className="font-mono text-xs text-muted-foreground">{count}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Card({
+  ticket,
+  movable,
+  locationName,
+  slug,
+  now,
+  canLink,
+  onMove,
+}: {
+  ticket: Ticket;
+  movable: boolean;
+  locationName: string | null;
+  slug: string;
+  now: number;
+  canLink: boolean;
+  onMove: (to: TicketStatus) => void;
+}) {
+  const origin = useOrigin();
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: ticket.id,
+    disabled: !movable,
+  });
+  const number = whatsAppNumber(ticket.customerPhone);
+  const open = ticket.status !== "delivered" && ticket.status !== "cancelled";
+  // El mensaje lleva el enlace de seguimiento (Ajustes 9): el cliente lo conserva en su chat.
+  const tracking = origin ? ` ${origin}/${slug}/pedido/${ticket.id}` : "";
+  const undecided = canLink && open && !ticket.saleId && !ticket.quotationId;
+  return (
+    <article
+      ref={setNodeRef}
+      style={
+        transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined
+      }
+      className={`flex flex-col gap-2 rounded-lg border border-border bg-background p-3 text-sm ${
+        isDragging ? "z-10 shadow-lg" : ""
+      } ${movable ? "cursor-grab touch-none" : ""}`}
+      {...(movable ? listeners : {})}
+      {...attributes}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-mono font-medium text-foreground">{ticketCode(ticket.id)}</span>
+        <span className="text-xs text-muted-foreground">{ago(ticket.createdAt, now)}</span>
+      </div>
+      {locationName && (
+        <Badge variant="outline" className="w-fit">
+          {locationName}
+        </Badge>
+      )}
+      <div className="flex flex-col">
+        <span className="text-foreground">{ticket.customerName}</span>
+        {number ? (
+          <a
+            href={`https://wa.me/${number}?text=${encodeURIComponent(`Hola ${ticket.customerName}, sobre tu pedido ${ticketCode(ticket.id)}. Aquí ves en qué va:${tracking}`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex w-fit items-center gap-1 font-mono text-xs text-primary-text underline-offset-4 hover:underline"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <MessageCircle className="size-3.5" aria-hidden />
+            {ticket.customerPhone}
+          </a>
+        ) : (
+          <span className="font-mono text-xs text-muted-foreground">{ticket.customerPhone}</span>
+        )}
+      </div>
+      <ul className="flex flex-col text-xs text-muted-foreground">
+        {ticket.lines.map((line) => (
+          <li key={ticketLineKey(line)} className="truncate">
+            <span className="font-mono">{line.qty}</span> × {ticketLineName(line)}
+          </li>
+        ))}
+      </ul>
+      {ticket.note && <p className="text-xs text-foreground">“{ticket.note}”</p>}
+      <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
+      <div className="flex flex-wrap gap-1" onPointerDown={(event) => event.stopPropagation()}>
+        {movable && (
+          <Select value={ticket.status} onValueChange={(next) => onMove(next as TicketStatus)}>
+            <SelectTrigger className="h-8 w-full" aria-label={`Mover ${ticketCode(ticket.id)}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TICKET_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {TICKET_STATUS_LABELS[status]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {ticket.saleId && (
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/${slug}/ventas/${ticket.saleId}`}>
+              <Receipt />
+              Ver venta
+            </Link>
+          </Button>
+        )}
+        {ticket.quotationId && (
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/${slug}/cotizaciones/${ticket.quotationId}`}>
+              <FileText />
+              Ver cotización
+            </Link>
+          </Button>
+        )}
+        {!ticket.saleId && canLink && ticket.status === "delivered" && (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
+              <Receipt />
+              Registrar venta
+            </Link>
+          </Button>
+        )}
+      </div>
+      {undecided && (
+        // ¿Cotizar o vender? (Ajustes 9). Con el precio de la tienda basta la venta; la cotización
+        // es para cuando hay que acordar algo antes: precio, descuento, anticipo o condiciones.
+        <div
+          className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className="flex flex-col gap-1">
+            <Button asChild size="sm">
+              <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
+                <Receipt />
+                Vender
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/${slug}/cotizaciones/nueva?ticket=${ticket.id}`}>
+                <FileText />
+                Generar cotización
+              </Link>
+            </Button>
+          </div>
+          <p className="text-xs leading-snug text-muted-foreground">
+            Con el precio de la tienda, véndelo directo. Cotiza sólo si vas a acordar precio,
+            descuento, anticipo o condiciones.
+          </p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/**
+ * Tablero de tickets de la tienda (§7): se arrastra entre columnas (o con "Mover a" en el
+ * teléfono). En la principal se ven los de todas las ubicaciones; los mueve quien vende en la
+ * ubicación del ticket o el admin de la principal (espejo de `firestore.rules`).
+ */
+export function TicketsBoard() {
+  const workspaceId = useCurrentWorkspaceId();
+  const slug = useCurrentWorkspaceSlug();
+  const router = useRouter();
+  const access = useSaleAccess();
+  const now = useNow();
+  const byName = useSessionStore((state) => state.user?.displayName ?? state.user?.email ?? null);
+  const { tickets, isLoading, error } = useTickets(
+    access.locationId ? workspaceId : null,
+    access.atMain ? null : access.locationId,
+  );
+  const { branches } = useBranches(access.atMain ? workspaceId : null);
+  const [confirm, setConfirm] = useState<{
+    ticket: Ticket;
+    to: "delivered" | "cancelled";
+  } | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const mainAdmin = access.atMain && access.canCancel;
+  const movable = (ticket: Ticket) =>
+    !["delivered", "cancelled"].includes(ticket.status) &&
+    ((access.canSell && ticket.locationId === access.locationId) || mainAdmin);
+  const canLink = (ticket: Ticket) => access.canSell && ticket.locationId === access.locationId;
+  const nameOf = (locationId: string) =>
+    !access.atMain
+      ? null
+      : locationId === MAIN_LOCATION_ID
+        ? "Principal"
+        : (branches.find((branch) => branch.id === locationId)?.name ?? "Punto");
+
+  async function move(ticket: Ticket, to: TicketStatus) {
+    if (!canMoveTicket(ticket.status, to) || !movable(ticket)) return;
+    if (to === "delivered" || to === "cancelled") {
+      setConfirm({ ticket, to });
+      return;
+    }
+    try {
+      await moveTicket(workspaceId, ticket.id, to, byName);
+    } catch {
+      toast.error("No se pudo mover el ticket");
+    }
+  }
+
+  function onDragEnd(event: DragEndEvent) {
+    const ticket = tickets.find((candidate) => candidate.id === event.active.id);
+    const to = event.over?.id as TicketStatus | undefined;
+    if (ticket && to) void move(ticket, to);
+  }
+
+  if (!access.locationId) return null;
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tickets</h1>
+        <p className="text-sm text-muted-foreground">
+          {access.atMain ? "Todas las tiendas" : access.locationName} · lo que piden en la tienda en
+          línea
+        </p>
+      </div>
+      {error && <p className="text-sm text-destructive">No se pudieron cargar los tickets.</p>}
+      {isLoading ? (
+        <Skeleton className="h-60 w-full" />
+      ) : tickets.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center">
+          <TicketIcon className="size-6 text-muted-foreground" aria-hidden />
+          <p className="text-sm text-muted-foreground">
+            Todavía no llegan pedidos. Abre la tienda en “Tienda” y comparte su enlace.
+          </p>
+        </div>
+      ) : (
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+            {TICKET_STATUSES.map((status) => {
+              const all = tickets.filter((ticket) => ticket.status === status);
+              const shown =
+                status === "delivered" || status === "cancelled" ? all.slice(0, CLOSED_LIMIT) : all;
+              return (
+                <Column key={status} status={status} count={all.length}>
+                  {shown.map((ticket) => (
+                    <Card
+                      key={ticket.id}
+                      ticket={ticket}
+                      movable={movable(ticket)}
+                      locationName={nameOf(ticket.locationId)}
+                      slug={slug}
+                      now={now}
+                      canLink={canLink(ticket)}
+                      onMove={(to) => void move(ticket, to)}
+                    />
+                  ))}
+                </Column>
+              );
+            })}
+          </div>
+        </DndContext>
+      )}
+      {confirm && (
+        <ConfirmTicketMoveDialog
+          workspaceId={workspaceId}
+          ticket={confirm.ticket}
+          to={confirm.to}
+          byName={byName}
+          onClose={() => setConfirm(null)}
+          onDelivered={(registerSale) => {
+            const ticket = confirm.ticket;
+            setConfirm(null);
+            if (registerSale && canLink(ticket)) {
+              router.push(`/${slug}/ventas/nueva?ticket=${ticket.id}`);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}

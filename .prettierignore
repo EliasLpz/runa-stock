@@ -1,0 +1,14 @@
+.next
+out
+build
+coverage
+node_modules
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+pnpm-lock.yaml
+package-lock.json
+.claude/skills
+.agents/skills
+test-results
+playwright-report

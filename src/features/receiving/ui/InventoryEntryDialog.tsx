@@ -1,0 +1,368 @@
+"use client";
+
+import { Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { CONDITION_LABELS, RECEIVE_CONDITIONS, type ReceiveCondition } from "@/entities/inventory";
+import { productDisplayName, type Product } from "@/entities/product";
+import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
+import { formatCents } from "@/shared/lib/format";
+import { centsToInput } from "@/shared/lib/money";
+import { matchesSearch } from "@/shared/lib/text";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/responsive-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Textarea } from "@/shared/ui/textarea";
+import { createInventoryEntry } from "../api/entry";
+import { draftPieces, draftsToLines, type EntryDraft } from "../model/entry";
+
+type InventoryEntryDialogProps = {
+  workspaceId: string;
+  products: Product[];
+  /** El costo de referencia que se propone (precio directo no; el costo promedio si lo hay). */
+  avgCostCents?: Record<string, number | null>;
+  /** Abre con este producto ya en la lista (desde la ficha del producto). */
+  initialProductId?: string;
+  /**
+   * Alta de producto en el momento (Ajustes 4): quien monta el diálogo abre el formulario del
+   * catálogo con lo escrito y, al guardarse, avisa para que entre a la lista.
+   */
+  onCreateProduct?: (
+    name: string,
+    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void,
+  ) => void;
+  trigger: React.ReactNode;
+};
+
+let nextKey = 0;
+
+function draftFor(
+  product: Pick<Product, "id" | "serialized">,
+  avgCostCents: number | null | undefined,
+): EntryDraft {
+  nextKey += 1;
+  return {
+    key: `d${nextKey}`,
+    productId: product.id,
+    serialized: product.serialized,
+    condition: "good",
+    qty: "1",
+    serials: "",
+    cost: avgCostCents ? centsToInput(avgCostCents) : "",
+  };
+}
+
+/**
+ * Entrada de inventario directa (Ajustes 2): para lo que ya está en la bodega y nunca pasó por una
+ * orden de compra (el inventario con el que se arranca, un regalo, algo que apareció). Se buscan
+ * los productos por nombre o código, se ponen cantidades (o series) y, si se sabe, el costo. Entra
+ * a la bodega principal, lista para vender o asignar.
+ */
+export function InventoryEntryDialog({
+  workspaceId,
+  products,
+  avgCostCents = {},
+  initialProductId,
+  onCreateProduct,
+  trigger,
+}: InventoryEntryDialogProps) {
+  const { isOffline } = useNetworkStatus();
+  const [open, setOpen] = useState(false);
+  const [drafts, setDrafts] = useState<EntryDraft[]>([]);
+  const [search, setSearch] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Nombre de lo recién dado de alta mientras el catálogo lo trae.
+  const [createdNames, setCreatedNames] = useState<Record<string, string>>({});
+
+  const active = products.filter((product) => !product.archivedAt);
+  const byId = new Map(active.map((product) => [product.id, product]));
+  const query = search.trim();
+  const matches = query
+    ? active
+        .filter(
+          (product) =>
+            product.barcodes.includes(query) ||
+            matchesSearch(query, [productDisplayName(product), product.category]),
+        )
+        .slice(0, 8)
+    : [];
+  const pieces = drafts.reduce((sum, draft) => sum + draftPieces(draft), 0);
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      const initial = initialProductId ? byId.get(initialProductId) : undefined;
+      setDrafts(initial ? [draftFor(initial, avgCostCents[initial.id])] : []);
+      setSearch("");
+      setNotes("");
+    }
+    setOpen(next);
+  }
+
+  function add(product: Pick<Product, "id" | "serialized">) {
+    setDrafts((current) =>
+      current.some((draft) => draft.productId === product.id && !product.serialized)
+        ? current
+        : [...current, draftFor(product, avgCostCents[product.id])],
+    );
+    setSearch("");
+  }
+
+  function createProduct() {
+    onCreateProduct?.(query, (productId, saved) => {
+      setCreatedNames((current) => ({ ...current, [productId]: saved.name }));
+      add({ id: productId, serialized: saved.serialized });
+    });
+  }
+
+  function patch(key: string, fields: Partial<EntryDraft>) {
+    setDrafts((current) =>
+      current.map((draft) => (draft.key === key ? { ...draft, ...fields } : draft)),
+    );
+  }
+
+  async function submit() {
+    const { lines, error } = draftsToLines(drafts, (id) => byId.get(id)?.name ?? "el producto");
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await createInventoryEntry({ workspaceId, lines, notes: notes.trim() });
+      toast.success(`Entraron ${result.pieces} piezas a la bodega principal`, {
+        description: [`Folio ${result.folio}`, ...result.warnings].join(" · "),
+      });
+      setOpen(false);
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "No se pudo dar la entrada");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange} repositionInputs={false}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Entrada de inventario</DialogTitle>
+          <DialogDescription>
+            Para lo que ya tienes y no pasó por una orden de compra. Entra a la bodega principal,
+            listo para vender o asignar.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && matches[0]) {
+                  event.preventDefault();
+                  add(matches[0]);
+                }
+              }}
+              placeholder="Busca por nombre o escanea el código"
+              className="pl-9"
+              aria-label="Buscar producto"
+            />
+            {query && (matches.length > 0 || onCreateProduct) && (
+              <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
+                {matches.map((product) => (
+                  <li key={product.id}>
+                    <button
+                      type="button"
+                      onClick={() => add(product)}
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                    >
+                      <span className="truncate text-foreground">
+                        {productDisplayName(product)}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {product.serialized ? "Por unidad" : "Cantidad"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {onCreateProduct && (
+                  <li className="border-t border-border">
+                    <button
+                      type="button"
+                      onClick={createProduct}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-primary-text hover:bg-muted"
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      <span className="truncate">Dar de alta “{query}” en el catálogo</span>
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+
+          {drafts.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Busca los productos que ya tienes o escanea su código. Si alguno no está en el
+              catálogo, escríbelo y dalo de alta desde aquí.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {drafts.map((draft) => {
+                const product = byId.get(draft.productId);
+                const name = product
+                  ? productDisplayName(product)
+                  : (createdNames[draft.productId] ?? "Producto");
+                const average = avgCostCents[draft.productId] ?? null;
+                return (
+                  <li
+                    key={draft.key}
+                    className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-medium text-foreground">{name}</span>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Quitar ${name}`}
+                        onClick={() =>
+                          setDrafts((current) => current.filter((item) => item.key !== draft.key))
+                        }
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`${draft.key}-condition`}>Estado</Label>
+                        <Select
+                          value={draft.condition}
+                          onValueChange={(value) =>
+                            patch(draft.key, { condition: value as ReceiveCondition })
+                          }
+                        >
+                          <SelectTrigger id={`${draft.key}-condition`} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {RECEIVE_CONDITIONS.map((condition) => (
+                              <SelectItem key={condition} value={condition}>
+                                {CONDITION_LABELS[condition]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {!draft.serialized && (
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`${draft.key}-qty`}>Cantidad</Label>
+                          <Input
+                            id={`${draft.key}-qty`}
+                            inputMode="numeric"
+                            className="font-mono"
+                            value={draft.qty}
+                            onChange={(event) => patch(draft.key, { qty: event.target.value })}
+                          />
+                        </div>
+                      )}
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`${draft.key}-cost`}>¿Cuánto te costó cada una?</Label>
+                        <Input
+                          id={`${draft.key}-cost`}
+                          inputMode="decimal"
+                          className="font-mono"
+                          placeholder="0.00"
+                          aria-describedby={`${draft.key}-cost-help`}
+                          value={draft.cost}
+                          onChange={(event) => patch(draft.key, { cost: event.target.value })}
+                        />
+                        <span
+                          id={`${draft.key}-cost-help`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {average !== null ? (
+                            <>
+                              Hoy le promedias{" "}
+                              <span className="font-mono">{formatCents(average)}</span>
+                            </>
+                          ) : (
+                            "Lo que pagaste, no el precio de venta"
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    {draft.serialized && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`${draft.key}-serials`}>
+                          Números de serie{" "}
+                          <span className="font-mono text-muted-foreground">
+                            ({draftPieces(draft)})
+                          </span>
+                        </Label>
+                        <Textarea
+                          id={`${draft.key}-serials`}
+                          rows={3}
+                          className="font-mono"
+                          placeholder="Uno por renglón (la pistola deja cada uno en su renglón)"
+                          value={draft.serials}
+                          onChange={(event) => patch(draft.key, { serials: event.target.value })}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {drafts.length > 0 && (
+            <>
+              <p className="text-xs text-muted-foreground">
+                El costo es lo que pagaste por la pieza y sirve para saber cuánto ganas al venderla.
+                No viene del catálogo porque el catálogo guarda precios de venta, y una misma pieza
+                puede costarte distinto en cada compra (se promedia). Si no lo sabes, pon un
+                estimado; vacío cuenta como $0 y la ganancia saldría completa.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="entry-notes">Nota (opcional)</Label>
+                <Input
+                  id="entry-notes"
+                  maxLength={500}
+                  placeholder="Ej. inventario inicial"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+              </div>
+            </>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            type="button"
+            onClick={() => void submit()}
+            disabled={busy || isOffline || drafts.length === 0}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <PackagePlus />}
+            Dar entrada{pieces > 0 && <span className="font-mono">({pieces})</span>}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

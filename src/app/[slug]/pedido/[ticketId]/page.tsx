@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import {
+  DEFAULT_TAX_PCT,
+  parsePdfSettings,
+  pdfContactLine,
+  PDF_SETTINGS_DOC_ID,
+} from "@/entities/pdf-settings/model/schema";
+import { storefrontId, storefrontSchema } from "@/entities/storefront/model/schema";
+import { loadTrackedTicket } from "@/entities/storefront/server";
+import { ticketSchema } from "@/entities/ticket/model/schema";
+import { parseTheme } from "@/entities/workspace/model/theme";
+import { BrandFrame } from "@/entities/workspace/ui/BrandFrame";
+import { getAdminFirestore } from "@/shared/api/firebase-admin";
+import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
+import { TicketTracking } from "@/widgets/storefront";
+
+export const metadata: Metadata = { title: "Tu pedido", robots: { index: false } };
+
+function millis(value: unknown): number | null {
+  return value && typeof (value as { toMillis?: unknown }).toMillis === "function"
+    ? (value as { toMillis: () => number }).toMillis()
+    : null;
+}
+
+async function Tracking({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; ticketId: string }>;
+  searchParams: Promise<{ nuevo?: string | string[] }>;
+}) {
+  const { slug, ticketId } = await params;
+  const { nuevo } = await searchParams;
+  await connection();
+  const db = getAdminFirestore();
+  if (!db) notFound();
+  const owner = (await db.collection("usernames").doc(decodeURIComponent(slug)).get()).data()
+    ?.ownerId;
+  if (typeof owner !== "string") notFound();
+  const raw = await loadTrackedTicket(db, owner, ticketId);
+  const ticket = raw
+    ? ticketSchema.safeParse({
+        ...raw,
+        id: ticketId,
+        createdAt: 0,
+        updatedAt: null,
+      })
+    : null;
+  if (!ticket?.success) notFound();
+  const sfId = storefrontId(owner, ticket.data.locationId);
+  const storefront = storefrontSchema.safeParse({
+    ...(await db.collection("storefronts").doc(sfId).get()).data(),
+    id: sfId,
+  });
+  const [workspaceSnapshot, settingsSnapshot] = await Promise.all([
+    db.collection("workspaces").doc(owner).get(),
+    db.collection("workspaces").doc(owner).collection("pdfSettings").doc(PDF_SETTINGS_DOC_ID).get(),
+  ]);
+  const theme = parseTheme(workspaceSnapshot.data()?.theme);
+  const settings = settingsSnapshot.exists ? parsePdfSettings(settingsSnapshot.data()) : null;
+  const storeTitle = storefront.success ? storefront.data.title : "Tienda";
+  return (
+    <BrandFrame theme={theme}>
+      <TicketTracking
+        ticketId={ticketId}
+        status={ticket.data.status}
+        storeTitle={storeTitle}
+        whatsapp={storefront.success ? storefront.data.whatsapp : null}
+        lines={ticket.data.lines}
+        totalCents={ticket.data.totalCents}
+        customerName={ticket.data.customerName}
+        createdAt={millis(raw?.createdAt)}
+        justPlaced={nuevo === "1"}
+        // La marca del PDF del pedido, sin logo: ése se lee con sesión (ver `order-pdf`).
+        brand={{
+          businessName: settings?.businessName || storeTitle,
+          contactLine: settings ? pdfContactLine(settings) : null,
+          watermark: null,
+          footer: settings?.footer ?? null,
+          logo: null,
+          accentHex: theme.primary,
+          taxPct: settings?.taxPct ?? DEFAULT_TAX_PCT,
+        }}
+      />
+    </BrandFrame>
+  );
+}
+
+/** Seguimiento público de un ticket (el id largo hace de llave; no se indexa). */
+export default function PedidoPage(props: PageProps<"/[slug]/pedido/[ticketId]">) {
+  return (
+    <Suspense fallback={<FullScreenLoader />}>
+      <Tracking params={props.params} searchParams={props.searchParams} />
+    </Suspense>
+  );
+}

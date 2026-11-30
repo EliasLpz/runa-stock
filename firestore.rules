@@ -1,18 +1,942 @@
-rules_version='2'
+rules_version = '2';
 
+// Runa Stock · reglas de Firestore.
+//
+// Todo lo que no se abre explícitamente aquí está cerrado (`match /{document=**}` al final).
+// El Admin SDK no pasa por estas reglas: lo que mueve inventario o dinero, y todo cambio de estado
+// de bodegas y cuentas, va por rutas `/api/*` que validan con `authorizeRequest`.
+//
+// Fase 1: identidad (users, usernames), bodega raíz (workspaces/{wid}), banderas globales.
+// Fase 2: puntos, miembros con acceso por ubicación (`access`) e invitaciones.
+// Fase 3: catálogo (proveedores, productos, precio directo, costos) y clientes por ubicación.
+// Fase 4: órdenes de compra e inventario. Todo lo escribe /api/inventory/* (D-4.4).
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------ helpers de identidad
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function myUser() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    // Cuenta con perfil y no suspendida (D-1.3). Una cuenta suspendida sólo puede leer su propio
+    // perfil (para ver el aviso); todo lo demás le queda cerrado.
+    function isActiveUser() {
+      return isAuthenticated()
+        && exists(userPath(request.auth.uid))
+        && myUser().status == 'active';
+    }
+
+    // Super admin (Elias). El rol sólo lo pone el servidor (`/api/account/bootstrap`).
+    function isPlatformAdmin() {
+      return isActiveUser() && 'admin' in myUser().roles;
+    }
+
+    // ------------------------------------------------------------------ helpers de bodega
+
+    function workspacePath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid);
+    }
+
+    // wid == uid del dueño (D-1.1).
+    function isOwner(wid) {
+      return isSelf(wid);
+    }
+
+    function isWorkspaceActive(wid) {
+      return exists(workspacePath(wid)) && get(workspacePath(wid)).data.status == 'active';
+    }
+
+    // D-9: sin documento de banderas, o con el flag encendido, una bodega nace en revisión.
+    function requiresWorkspaceApproval() {
+      let flagsPath = /databases/$(database)/documents/appConfig/featureFlags;
+      return !exists(flagsPath)
+        || get(flagsPath).data.get('requireWorkspaceApproval', true) != false;
+    }
+
+    // ------------------------------------------------------------------ helpers de miembro (Fase 2)
+
+    function memberPath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/members/$(request.auth.uid);
+    }
+
+    // Una sola lectura del documento de miembro: acceso por ubicación y copias de estado.
+    function myMember(wid) {
+      return get(memberPath(wid)).data;
+    }
+
+    function hasMemberDoc(wid) {
+      return isActiveUser() && exists(memberPath(wid)) && myMember(wid).status == 'active';
+    }
+
+    // Puede trabajar en la bodega: dueño con bodega activa, o miembro activo de una bodega activa
+    // (D-1.4: el estado viene copiado en su documento).
+    function canUseWorkspace(wid) {
+      return isActiveUser()
+        && ((isOwner(wid) && isWorkspaceActive(wid))
+          || (hasMemberDoc(wid) && myMember(wid).workspaceStatus == 'active'));
+    }
+
+    // Rol en una ubicación. El dueño es admin en todas; un punto suspendido o archivado no da
+    // rol a sus miembros (D-2.6).
+    function roleAt(wid, loc) {
+      return isOwner(wid)
+        ? 'admin'
+        : (loc in myMember(wid).suspendedLocations ? null : myMember(wid).access.get(loc, null));
+    }
+
+    function canAccessLocation(wid, loc) {
+      return canUseWorkspace(wid) && roleAt(wid, loc) != null;
+    }
+
+    // Dueño o admin de la bodega principal.
+    function isMainAdmin(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') == 'admin';
+    }
+
+    // Fase 3. Catálogo: lo editan admin y operaciones de la bodega principal; el precio de venta
+    // directa lo ven y ponen admin y ventas de la principal (D-3.1).
+    function canEditCatalog(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') in ['admin', 'operaciones'];
+    }
+
+    function canPriceCatalog(wid) {
+      return canUseWorkspace(wid) && roleAt(wid, 'main') in ['admin', 'ventas'];
+    }
+
+    // Clientes: quien vende en esa ubicación (admin o ventas).
+    // Fase 12. Alta anónima de un ticket: forma exacta, tienda abierta y bodega activa.
+    function isValidNewTicket(wid, data) {
+      return data.keys().hasOnly(['storefrontId', 'locationId', 'status', 'customerName',
+          'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
+        && data.keys().hasAll(['storefrontId', 'locationId', 'status', 'customerName',
+          'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
+        && data.status == 'new'
+        && data.locationId is string
+        && data.storefrontId == wid + '__' + data.locationId
+        && data.customerName is string && data.customerName.size() >= 2
+        && data.customerName.size() <= 80
+        && data.customerPhone is string && data.customerPhone.size() >= 7
+        && data.customerPhone.size() <= 20
+        && (data.note == null || (data.note is string && data.note.size() <= 500))
+        && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 30
+        && data.totalCents is int && data.totalCents >= 0
+        && data.createdAt == request.time
+        && get(/databases/$(database)/documents/workspaces/$(wid)).data.status == 'active'
+        && get(/databases/$(database)/documents/storefronts/$(data.storefrontId)).data.isOpen
+          == true;
+    }
+
+    function canSellAt(wid, loc) {
+      return canUseWorkspace(wid) && roleAt(wid, loc) in ['admin', 'ventas'];
+    }
+
+    function isNullableTimestamp(value) {
+      return value == null || value is int;
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.matches('^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$');
+    }
+
+    // Primer segmento de la URL del panel: no puede tapar una ruta de la app. Espejo corto de
+    // `RESERVED_USERNAMES` (entities/username); el cliente ya los descarta.
+    function isReservedSlug(slug) {
+      return slug in ['admin', 'api', 'login', 'logout', 'registro', 'reset-password', 'legal',
+        'privacidad', 'terminos', 'tienda', 'store', 'inicio', 'runa-stock', 'www'];
+    }
+
+    function isNullableString(value, maxSize) {
+      return value == null || (value is string && value.size() <= maxSize);
+    }
+
+    // ------------------------------------------------------------------ users/{uid}
+
+    match /users/{uid} {
+      allow get: if isSelf(uid) || isPlatformAdmin();
+      allow list: if isPlatformAdmin();
+
+      // Alta acotada: sin roles, `active`, sin aceptación legal ni membresías, con el username
+      // ya reservado a su nombre en `usernames/`.
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'username', 'displayName', 'roles', 'status', 'legalAcceptedAt',
+          'legalAcceptedVersion', 'memberships', 'createdAt', 'suspendedAt', 'suspendedReason'])
+        && request.resource.data.keys().hasAll(['uid', 'username', 'roles', 'status', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.get('email', null)
+        && isNullableString(request.resource.data.get('displayName', null), 120)
+        && request.resource.data.roles == []
+        && request.resource.data.status == 'active'
+        && request.resource.data.get('memberships', []) == []
+        && request.resource.data.get('legalAcceptedAt', null) == null
+        && request.resource.data.get('legalAcceptedVersion', null) == null
+        && request.resource.data.get('suspendedAt', null) == null
+        && request.resource.data.get('suspendedReason', null) == null
+        && request.resource.data.createdAt is int
+        && isValidSlug(request.resource.data.username)
+        && get(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+          .data.ownerId == uid;
+
+      // El dueño sólo cambia su nombre visible y su aceptación legal. Roles, estado, username y
+      // membresías son del servidor.
+      allow update: if isSelf(uid)
+        && isActiveUser()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'legalAcceptedAt', 'legalAcceptedVersion'])
+        && isNullableString(request.resource.data.get('displayName', null), 120)
+        && (request.resource.data.get('legalAcceptedAt', null) == null
+          || request.resource.data.legalAcceptedAt is int)
+        && isNullableString(request.resource.data.get('legalAcceptedVersion', null), 40);
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ usernames/{slug}
+
+    // Namespace único de slugs. Lectura pública por id (resolver `/{slug}`), sin listado.
+    // Sólo se reserva antes de tener perfil: una cuenta con `users/{uid}` ya no acapara más.
+    match /usernames/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && !exists(userPath(request.auth.uid))
+        && isValidSlug(slug)
+        && !isReservedSlug(slug)
+        && request.resource.data.keys().hasOnly(['username', 'ownerId', 'createdAt'])
+        && request.resource.data.username == slug
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------ workspaces/{wid}
+
+    match /workspaces/{wid} {
+      // Dueño y miembros leen la bodega en cualquier estado (para ver "en revisión" o
+      // "suspendida"), siempre que su cuenta esté activa.
+      allow get: if isPlatformAdmin() || (isOwner(wid) && isActiveUser()) || hasMemberDoc(wid);
+      allow list: if isPlatformAdmin();
+
+      // Alta de la bodega propia: `pending` mientras el super admin exija aprobación (D-9),
+      // sin sellos de aprobación ni suspensión.
+      allow create: if isOwner(wid)
+        && isActiveUser()
+        && request.resource.data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'name', 'username', 'status', 'settings', 'createdAt',
+          'approvedAt', 'approvedBy', 'suspendedAt', 'suspendedBy', 'suspendedReason'])
+        && request.resource.data.workspaceId == wid
+        && request.resource.data.ownerId == wid
+        && request.resource.data.username == myUser().username
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.settings is map
+        && request.resource.data.createdAt is int
+        && request.resource.data.status == (requiresWorkspaceApproval() ? 'pending' : 'active')
+        && request.resource.data.get('approvedAt', null) == null
+        && request.resource.data.get('approvedBy', null) == null
+        && request.resource.data.get('suspendedAt', null) == null
+        && request.resource.data.get('suspendedBy', null) == null
+        && request.resource.data.get('suspendedReason', null) == null;
+
+      // El dueño de una bodega ACTIVA edita sus ajustes. Estado, sellos, marca (`theme`, Fase 13,
+      // vía /api/workspace/theme) y el nombre y enlace (Ajustes 5: un solo cambio, vía
+      // /api/workspace/identity, que mueve todas sus copias y lleva la cuenta) son del servidor.
+      allow update: if isOwner(wid)
+        && isActiveUser()
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['settings', 'updatedAt'])
+        && request.resource.data.settings is map;
+
+      allow delete: if false;
+
+      // Puntos (Fase 2). Los ve quien trabaja en la bodega principal y, cada uno, quien tiene
+      // acceso a ese punto. Alta y edición de datos: dueño o admin de la bodega principal. El
+      // estado (suspender, archivar, reactivar) va por /api: hay que copiarlo a los miembros.
+      match /branches/{branchId} {
+        allow get: if isPlatformAdmin() || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, branchId);
+        allow list: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow create: if isMainAdmin(wid)
+          && request.resource.data.keys().hasOnly([
+            'name', 'managerId', 'contactName', 'phone', 'status', 'defaultPaymentMode',
+            'defaultMarkupPct', 'defaultDiscountPct', 'createdAt', 'updatedAt', 'archivedAt'])
+          && isValidBranchFields()
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if isMainAdmin(wid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'managerId', 'contactName', 'phone', 'defaultPaymentMode',
+              'defaultMarkupPct', 'defaultDiscountPct', 'updatedAt'])
+          && isValidBranchFields();
+        allow delete: if false;
+      }
+
+      // Miembros: cada quien lee el suyo (aunque la bodega esté suspendida, para ver el aviso);
+      // dueño, admin de la bodega principal y super admin leen todos. Escritura sólo por /api.
+      match /members/{memberId} {
+        allow get: if (isSelf(memberId) && isActiveUser()) || isMainAdmin(wid) || isPlatformAdmin();
+        allow list: if isMainAdmin(wid) || isPlatformAdmin();
+        allow write: if false;
+      }
+
+      // ---------------------------------------------------------------- catálogo (Fase 3)
+
+      // Documentos PDF (Ajustes 2): los lee toda la gente activa de la bodega (cualquiera que
+      // vende descarga una nota o una cotización); los escribe el admin de la principal.
+      match /pdfSettings/{docId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow write: if docId == 'main'
+          && isMainAdmin(wid)
+          && request.resource.data.keys().hasOnly([
+            'businessName', 'phone', 'email', 'address', 'website', 'taxId', 'footer',
+            'validDays', 'showLogo', 'taxPct', 'watermarkEnabled', 'watermarkText', 'updatedAt'])
+          && isNullableString(request.resource.data.get('businessName', null), 80)
+          && isNullableString(request.resource.data.get('phone', null), 30)
+          && isNullableString(request.resource.data.get('email', null), 120)
+          && isNullableString(request.resource.data.get('address', null), 200)
+          && isNullableString(request.resource.data.get('website', null), 120)
+          && isNullableString(request.resource.data.get('taxId', null), 20)
+          && isNullableString(request.resource.data.get('watermarkText', null), 40)
+          && request.resource.data.get('watermarkEnabled', false) is bool
+          && isNullableString(request.resource.data.get('footer', null), 500)
+          && request.resource.data.validDays is int
+          && request.resource.data.validDays >= 1
+          && request.resource.data.validDays <= 365
+          && request.resource.data.showLogo is bool
+          && request.resource.data.get('taxPct', 16) is number
+          && request.resource.data.get('taxPct', 16) >= 0
+          && request.resource.data.get('taxPct', 16) <= 100
+          && isNullableTimestamp(request.resource.data.get('updatedAt', null));
+      }
+
+      // Condiciones guardadas: se copian como texto a cada cotización; archivar, no borrar.
+      match /pdfConditions/{conditionId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow create: if isMainAdmin(wid)
+          && isValidPdfCondition()
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('archivedAt', null) == null;
+        allow update: if isMainAdmin(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
+          && isValidPdfCondition();
+        allow delete: if false;
+      }
+
+      // Directorio (Ajustes 3): una sola ficha por persona o negocio, con sus papeles como
+      // banderas (`customer`, `supplier`, `manager`, `partner`). El admin de la principal ve y
+      // edita todo. Además, un proveedor lo ve la gente de la principal y lo editan admin y
+      // operaciones (sólo sus datos de proveedor). Un punto no necesita saber a quién se le compra.
+      // Desde la séptima tanda un cliente no se lee aquí sino en su vínculo (`customerLinks`): un
+      // punto no ve el Directorio, y el alta de un cliente va por `POST /api/customers`.
+      // Cada pantalla consulta con igualdades sobre esas banderas para que la regla sea probable.
+      // Archivar, no borrar; archivar una ficha con otros papeles es cosa del admin.
+      match /people/{personId} {
+        allow read: if isPlatformAdmin() || canReadPerson(wid);
+        allow create: if canCreatePerson(wid);
+        allow update: if canUpdatePerson(wid);
+        allow delete: if false;
+      }
+
+      // Cliente de una ubicación (séptima tanda): `{locationId}__{personId}`, con los datos de
+      // contacto, descuento y notas de ese lugar. Lo leen admin y ventas de su ubicación y el admin
+      // de la principal. Quien vende ahí edita sus datos y lo archiva, nunca el nombre (es el de la
+      // ficha) ni a quién o dónde apunta. Nace en el servidor (`POST /api/customers`) o desde el
+      // Directorio (admin de la principal).
+      match /customerLinks/{linkId} {
+        allow read: if isPlatformAdmin()
+          || (canUseWorkspace(wid)
+            && (roleAt(wid, 'main') == 'admin'
+              || roleAt(wid, resource.data.locationId) in ['admin', 'ventas']));
+        allow create: if canUseWorkspace(wid)
+          && roleAt(wid, 'main') == 'admin'
+          && linkId == request.resource.data.locationId + '__' + request.resource.data.personId
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('createdBy', null) == request.auth.uid
+          && isValidCustomerLink();
+        allow update: if canUseWorkspace(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['personId', 'locationId', 'createdAt', 'createdBy'])
+          && (roleAt(wid, 'main') == 'admin'
+            || (roleAt(wid, resource.data.locationId) in ['admin', 'ventas']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'phone', 'email', 'address', 'location', 'notes', 'discountPct',
+                'discountReason', 'updatedAt', 'archivedAt'])))
+          && isValidCustomerLink();
+        allow delete: if false;
+      }
+
+      // Productos: los lee toda la gente activa de la bodega (el punto busca qué vender). Los
+      // códigos (`barcodes`) sólo los escribe /api/catalog/barcodes, que mantiene el índice único.
+      match /products/{productId} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow create: if canEditCatalog(wid)
+          && isValidProduct()
+          && request.resource.data.barcodes == []
+          && request.resource.data.createdAt is int
+          && request.resource.data.get('createdBy', null) == request.auth.uid
+          && request.resource.data.get('archivedAt', null) == null;
+        // `hasStock` lo pone el servidor al recibir la primera pieza; desde ahí `serialized` ya no
+        // cambia (las unidades o capas existentes dependen de él).
+        allow update: if canEditCatalog(wid)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['barcodes', 'createdAt', 'createdBy', 'hasStock'])
+          && (resource.data.get('hasStock', false) != true
+            || request.resource.data.serialized == resource.data.serialized)
+          && isValidProduct();
+        allow delete: if false;
+      }
+
+      // Precio de venta directa: documento aparte porque las reglas no ocultan campos (D-3.1).
+      match /productPricing/{productId} {
+        allow read: if isPlatformAdmin() || canPriceCatalog(wid);
+        allow create, update: if canPriceCatalog(wid)
+          && request.resource.data.keys().hasOnly(['directPriceCents', 'updatedAt', 'updatedBy'])
+          && (request.resource.data.directPriceCents == null
+            || (request.resource.data.directPriceCents is int
+              && request.resource.data.directPriceCents >= 0))
+          && request.resource.data.updatedAt is int
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if false;
+      }
+
+      // Precio de venta de una ubicación por producto (Ajustes 5; la principal desde Ajustes 9): lo
+      // fija admin o ventas de ahí en Existencias y es el que usan por defecto su venta y su tienda.
+      // Lo lee la gente de la ubicación y la principal. `{locationId}__{productId}`; borrarlo
+      // regresa al de respaldo (el directo de la principal o el público del catálogo).
+      match /locationPrices/{priceId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow create, update: if canUseWorkspace(wid)
+          && request.resource.data.keys().hasOnly(['locationId', 'productId', 'condition',
+            'priceCents', 'updatedAt', 'updatedBy', 'updatedByName'])
+          && request.resource.data.locationId is string
+          // Ajustes 9: la principal también fija aquí su precio por calidad (sus Existencias).
+          && request.resource.data.productId is string
+          // Sexta tanda: precio por condición. La buena conserva su id sin el campo; las demás
+          // lo llevan y su id termina en la condición (lo que está en reparación no se vende).
+          && (('condition' in request.resource.data) == false
+            ? priceId == request.resource.data.locationId + '__' + request.resource.data.productId
+            : (request.resource.data.condition in ['detail', 'repairable', 'scrap', 'parts']
+              && priceId == request.resource.data.locationId + '__'
+                + request.resource.data.productId + '__' + request.resource.data.condition))
+          && roleAt(wid, request.resource.data.locationId) in ['admin', 'ventas']
+          && request.resource.data.priceCents is int
+          && request.resource.data.priceCents >= 0
+          && request.resource.data.priceCents <= 100000000
+          && request.resource.data.updatedAt is int
+          && request.resource.data.updatedBy == request.auth.uid
+          && isNullableString(request.resource.data.get('updatedByName', null), 120)
+          && (resource == null
+            || (resource.data.locationId == request.resource.data.locationId
+              && resource.data.productId == request.resource.data.productId
+              && resource.data.get('condition', null)
+                == request.resource.data.get('condition', null)));
+        allow delete: if canUseWorkspace(wid)
+          && roleAt(wid, resource.data.locationId) in ['admin', 'ventas'];
+      }
+
+      // Costo promedio (WAC): lo escribe el servidor al recibir (Fase 4) y lo lee sólo el admin
+      // de la bodega principal ("ventas ve el inventario sin costos", §9.2).
+      match /productCosts/{productId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // `barcodeIndex/{code}` (D-3.3): lo lee y escribe sólo el servidor (unicidad del código).
+      match /barcodeIndex/{code} {
+        allow read, write: if false;
+      }
+
+      // ---------------------------------------------------------------- compras e inventario (Fase 4)
+
+      // La orden completa (con lo pagado y el costo de cada línea) sólo la ve el admin de la
+      // principal; operaciones ve el espejo sin costos que el servidor mantiene en la misma
+      // transacción. Ninguna se escribe desde el cliente.
+      match /purchaseOrders/{orderId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /purchaseOrderViews/{orderId} {
+        allow read: if isPlatformAdmin() || canEditCatalog(wid);
+        allow write: if false;
+      }
+
+      // Existencias y unidades: la gente de la principal ve todo (inventario global, D-5.1, ventas
+      // sin costos: aquí no hay costos); un punto ve lo que está en su ubicación.
+      match /stock/{stockId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      match /units/{unitId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      // Costos por pieza y capas de costo: sólo el admin de la principal.
+      match /unitCosts/{unitId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /stockCostLayers/{layerId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Libro de movimientos (inmutable): lo ve la gente de la principal.
+      match /stockMovements/{movementId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, 'main');
+        allow write: if false;
+      }
+
+      // Costo de lo que salió por baja o pérdida (merma): sólo el admin de la principal.
+      match /movementCosts/{movementId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Reparaciones (Fase 5): la completa (con lo que cobró el técnico) sólo el admin de la
+      // principal; operaciones ve el espejo sin costo. Las escribe el servidor.
+      match /repairs/{repairId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      match /repairViews/{repairId} {
+        allow read: if isPlatformAdmin() || canEditCatalog(wid);
+        allow write: if false;
+      }
+
+      // Asignaciones a puntos (Fase 6): las ve la gente de la principal y el punto destino (con
+      // sus precios a punto, que no son costos). Las escribe `/api/transfers` en transacción.
+      match /transfers/{transferId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.toLocationId);
+        allow write: if false;
+      }
+
+      // Último precio a punto por producto (para sugerir, D-6.4): quien asigna.
+      match /branchPrices/{priceId} {
+        allow read: if isPlatformAdmin() || canPriceCatalog(wid);
+        allow write: if false;
+      }
+
+      // Ventas (Fase 7): las ve quien vende en esa ubicación y el admin de la principal. Las
+      // escribe `/api/sales` en transacción (descuenta stock y carga la consignación).
+      match /sales/{saleId} {
+        allow read: if isPlatformAdmin()
+          || isMainAdmin(wid)
+          || canSellAt(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      // Costo de lo vendido (para la utilidad, Fase 10): sólo el admin de la principal.
+      match /saleCosts/{saleId} {
+        allow read: if isPlatformAdmin() || isMainAdmin(wid);
+        allow write: if false;
+      }
+
+      // Fase 8. Cotizaciones: las lee quien cotiza en su ubicación (admin o ventas) y el admin de
+      // la principal. Las escribe sólo `/api/quotations/*`: el borrador se edita ahí y lo emitido,
+      // aprobado o rechazado queda congelado (D-8.1, D-8.6).
+      match /quotations/{quotationId} {
+        allow read: if isPlatformAdmin()
+          || isMainAdmin(wid)
+          || canSellAt(wid, resource.data.locationId);
+        allow write: if false;
+      }
+
+      // Tickets de la tienda (Fase 12, D-12.2): el cliente los levanta sin cuenta si la tienda está
+      // abierta; los ve la gente de la ubicación y toda la principal; los mueve quien vende ahí o
+      // el admin de la principal. Entregado y cancelado no se mueven; la venta o cotización ligada
+      // la pone el servidor.
+      match /tickets/{ticketId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow create: if isValidNewTicket(wid, request.resource.data);
+        allow update: if (canSellAt(wid, resource.data.locationId) || isMainAdmin(wid))
+          && !(resource.data.status in ['delivered', 'cancelled'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt', 'updatedByName'])
+          && request.resource.data.status in ['new', 'in_progress', 'ready', 'delivered', 'cancelled']
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.updatedByName == null
+            || (request.resource.data.updatedByName is string
+              && request.resource.data.updatedByName.size() <= 120));
+        allow delete: if false;
+      }
+
+      // Solicitudes del punto (Fase 11, D-11.1): las crea la gente del punto (sólo para el suyo);
+      // las ve el punto y toda la principal; contestan admin o ventas de la principal. Surtirla
+      // (`fulfilled` + `transferId`) lo escribe el servidor al enviar la asignación (D-11.3).
+      match /branchRequests/{requestId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.branchId);
+        allow create: if request.resource.data.branchId is string
+          && request.resource.data.branchId != 'main'
+          && canAccessLocation(wid, request.resource.data.branchId)
+          && request.resource.data.keys().hasOnly(['branchId', 'branchName', 'type', 'lines',
+            'text', 'status', 'answer', 'answeredByName', 'answeredAt', 'transferId', 'createdBy',
+            'createdByName', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['branchId', 'branchName', 'type', 'lines',
+            'text', 'status', 'createdBy', 'createdAt'])
+          && request.resource.data.type in ['restock', 'ask']
+          && request.resource.data.status == 'open'
+          && request.resource.data.lines is list
+          && request.resource.data.lines.size() <= 30
+          && (request.resource.data.type == 'ask' || request.resource.data.lines.size() >= 1)
+          && isNullableString(request.resource.data.text, 1000)
+          && (request.resource.data.type == 'restock'
+            || (request.resource.data.text is string && request.resource.data.text.size() >= 3))
+          && request.resource.data.branchName is string
+          && request.resource.data.branchName.size() <= 120
+          && request.resource.data.get('answer', null) == null
+          && request.resource.data.get('answeredByName', null) == null
+          && request.resource.data.get('answeredAt', null) == null
+          && request.resource.data.get('transferId', null) == null
+          && request.resource.data.createdBy == request.auth.uid
+          && isNullableString(request.resource.data.get('createdByName', null), 120)
+          && request.resource.data.createdAt == request.time;
+        allow update: if canUseWorkspace(wid)
+          && roleAt(wid, 'main') in ['admin', 'ventas']
+          && resource.data.status in ['open', 'answered']
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'answer', 'answeredByName', 'answeredAt', 'updatedAt'])
+          && request.resource.data.status in ['answered', 'declined']
+          && request.resource.data.answer is string
+          && request.resource.data.answer.size() >= 1
+          && request.resource.data.answer.size() <= 1000
+          && isNullableString(request.resource.data.answeredByName, 120)
+          && request.resource.data.answeredAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Cuenta corriente (Fase 9, §9.2): la ve admin y ventas de la principal y el admin del punto
+      // dueño. Libro inmutable y saldo denormalizado: sólo los escribe el servidor.
+      function canReadLedger(wid, branchId) {
+        return canUseWorkspace(wid)
+          && (roleAt(wid, 'main') in ['admin', 'ventas'] || roleAt(wid, branchId) == 'admin');
+      }
+
+      match /branchLedger/{entryId} {
+        allow read: if isPlatformAdmin() || canReadLedger(wid, resource.data.branchId);
+        allow write: if false;
+      }
+
+      match /branchBalances/{branchId} {
+        allow read: if isPlatformAdmin() || canReadLedger(wid, branchId);
+        allow write: if false;
+      }
+
+      // Índice de series y folios consecutivos: sólo el servidor, dentro de sus transacciones.
+      match /serialIndex/{serial} {
+        allow read, write: if false;
+      }
+      match /counters/{counterId} {
+        allow read, write: if false;
+      }
+      // Registro de avisos push ya mandados (Ajustes 3): lo escribe sólo el servidor, para que
+      // un mismo hecho se avise una vez.
+      match /pushLog/{eventId} {
+        allow read, write: if false;
+      }
+
+      // El resto de subcolecciones, cerradas hasta su fase.
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
+
+    function isValidBranchFields() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        // Encargado del Directorio (Ajustes 3) y su nombre copiado.
+        && isNullableString(request.resource.data.get('managerId', null), 128)
+        && isNullableString(request.resource.data.get('contactName', null), 80)
+        && isNullableString(request.resource.data.get('phone', null), 30)
+        && request.resource.data.defaultPaymentMode in ['credit', 'consignment', 'prepaid']
+        && (request.resource.data.get('defaultMarkupPct', null) == null
+          || (request.resource.data.defaultMarkupPct is int
+            && request.resource.data.defaultMarkupPct >= 0
+            && request.resource.data.defaultMarkupPct <= 1000))
+        // Descuento al punto sobre el precio de la bodega (Ajustes 4), de 0 a 100.
+        && (request.resource.data.get('defaultDiscountPct', null) == null
+          || (request.resource.data.defaultDiscountPct is int
+            && request.resource.data.defaultDiscountPct >= 0
+            && request.resource.data.defaultDiscountPct <= 100));
+    }
+
+    function isValidPdfCondition() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'title', 'body', 'category', 'defaultOn', 'createdAt', 'updatedAt', 'archivedAt'])
+        && data.get('category', 'other')
+          in ['delivery', 'payment', 'shipping', 'changes', 'policies', 'other']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.defaultOn is bool
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    // Ficha del Directorio. Un cliente siempre trae su ubicación; un proveedor, su tipo.
+    function isValidPerson() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'phone', 'phoneKey', 'email', 'address', 'location', 'notes', 'customer',
+          'customerLocationIds', 'customerLocationId', 'discountPct', 'discountReason', 'supplier',
+          'supplierType', 'contactPerson', 'manager', 'partner', 'createdAt', 'createdBy',
+          'updatedAt', 'archivedAt'])
+        && data.keys().hasAll(['name', 'customer', 'supplier', 'manager', 'partner', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && isNullableString(data.get('phone', null), 30)
+        && isNullableString(data.get('email', null), 120)
+        && isNullableString(data.get('address', null), 200)
+        && isValidMapLocation(data.get('location', null))
+        && isNullableString(data.get('notes', null), 1000)
+        && data.customer is bool
+        && data.supplier is bool
+        && data.manager is bool
+        && data.partner is bool
+        && isNullableString(data.get('phoneKey', null), 10)
+        // Cliente: las ubicaciones donde compra (séptima tanda). Las fichas de antes traen una
+        // sola, `customerLocationId`, hasta que se migran.
+        && (data.customer == false
+          || (data.get('customerLocationIds', null) is list
+            && data.customerLocationIds.size() >= 1)
+          || (data.get('customerLocationId', null) is string
+            && data.customerLocationId.size() >= 1))
+        && (data.get('customerLocationIds', null) == null
+          || (data.customerLocationIds is list && data.customerLocationIds.size() <= 100))
+        && isNullableString(data.get('customerLocationId', null), 128)
+        // Descuento acordado (Ajustes 2): porcentaje entero; es sugerencia, nunca se aplica solo.
+        && (data.get('discountPct', null) == null
+          || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
+        && isNullableString(data.get('discountReason', null), 80)
+        && (data.supplier == false || data.get('supplierType', null) in ['vendor', 'repair'])
+        && data.get('supplierType', null) in [null, 'vendor', 'repair']
+        && isNullableString(data.get('contactPerson', null), 120)
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    // Punto en el mapa de una ficha (Ajustes 3): coordenadas válidas y la etiqueta que se eligió.
+    function isValidMapLocation(location) {
+      return location == null
+        || (location is map
+          && location.keys().hasOnly(['lat', 'lon', 'label'])
+          && location.keys().hasAll(['lat', 'lon', 'label'])
+          && location.lat is number && location.lat >= -90 && location.lat <= 90
+          && location.lon is number && location.lon >= -180 && location.lon <= 180
+          && location.label is string && location.label.size() <= 300);
+    }
+
+    // Vínculo de un cliente con una ubicación (séptima tanda).
+    function isValidCustomerLink() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'personId', 'locationId', 'name', 'phone', 'email', 'address', 'location', 'notes',
+          'discountPct', 'discountReason', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
+        && data.keys().hasAll(['personId', 'locationId', 'name', 'createdAt'])
+        && data.personId is string && data.personId.size() >= 1 && data.personId.size() <= 128
+        && data.locationId is string && data.locationId.size() >= 1
+        && data.locationId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isNullableString(data.get('phone', null), 30)
+        && isNullableString(data.get('email', null), 120)
+        && isNullableString(data.get('address', null), 200)
+        && isValidMapLocation(data.get('location', null))
+        && isNullableString(data.get('notes', null), 1000)
+        && (data.get('discountPct', null) == null
+          || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
+        && isNullableString(data.get('discountReason', null), 80)
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    // La ficha tiene ese papel y ningún otro.
+    function isOnlyRole(data, role) {
+      return data.get(role, false) == true
+        && (role == 'customer' || data.get('customer', false) == false)
+        && (role == 'supplier' || data.get('supplier', false) == false)
+        && data.get('manager', false) == false
+        && data.get('partner', false) == false;
+    }
+
+    // Las tres reglas del Directorio calculan el rol de la principal una vez y validan la forma
+    // al final: es lo más caro y así no se pasa del tope de expresiones por petición.
+    function canReadPerson(wid) {
+      let data = resource.data;
+      let mainRole = roleAt(wid, 'main');
+      return canUseWorkspace(wid)
+        && (mainRole == 'admin'
+          || (data.get('supplier', false) == true && mainRole != null));
+    }
+
+    function canCreatePerson(wid) {
+      let data = request.resource.data;
+      let mainRole = roleAt(wid, 'main');
+      return canUseWorkspace(wid)
+        && data.createdAt is int
+        && data.get('createdBy', null) == request.auth.uid
+        && data.get('archivedAt', null) == null
+        && (mainRole == 'admin'
+          || (isOnlyRole(data, 'supplier') && mainRole in ['admin', 'operaciones']))
+        && isValidPerson();
+    }
+
+    // Quien no es admin sólo toca los datos comunes y los de su papel, y archivar (o recuperar)
+    // una ficha que tiene otros papeles es cosa del admin.
+    function canUpdatePerson(wid) {
+      let before = resource.data;
+      let changed = request.resource.data.diff(before).affectedKeys();
+      let mainRole = roleAt(wid, 'main');
+      let common = ['name', 'phone', 'phoneKey', 'email', 'address', 'location', 'notes',
+        'updatedAt', 'archivedAt'];
+      return canUseWorkspace(wid)
+        && !changed.hasAny(['createdAt', 'createdBy'])
+        && (mainRole == 'admin'
+          || (before.get('supplier', false) == true
+            && mainRole in ['admin', 'operaciones']
+            && changed.hasOnly(common.concat(['supplierType', 'contactPerson']))
+            && (!changed.hasAny(['archivedAt']) || isOnlyRole(before, 'supplier'))))
+        && isValidPerson();
+    }
+
+    function isValidProduct() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name', 'brand', 'model', 'category', 'barcodes', 'supplierId', 'images',
+          'publicPriceCents', 'serialized', 'notes', 'createdAt', 'createdBy', 'updatedAt',
+          'archivedAt', 'hasStock', 'onlineVisible'])
+        && data.keys().hasAll(['name', 'barcodes', 'images', 'serialized', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && isNullableString(data.get('brand', null), 60)
+        && isNullableString(data.get('model', null), 80)
+        && isNullableString(data.get('category', null), 60)
+        && isNullableString(data.get('supplierId', null), 128)
+        && isNullableString(data.get('notes', null), 1000)
+        && data.barcodes is list
+        && data.images is list
+        && data.images.size() <= 6
+        && data.serialized is bool
+        // Se vende en línea (Ajustes 2); sin el campo vale true.
+        && data.get('onlineVisible', true) is bool
+        && (data.get('publicPriceCents', null) == null
+          || (data.publicPriceCents is int && data.publicPriceCents >= 0))
+        && isNullableTimestamp(data.get('updatedAt', null))
+        && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    // ------------------------------------------------------------------ invites/{id}
+
+    // Invitaciones pendientes (D-2.5). Raíz para buscarlas por correo al aceptar. Las lee el
+    // admin de la bodega principal y quien invitó; las escribe sólo /api/workspace/members.
+    match /invites/{inviteId} {
+      allow read: if isPlatformAdmin()
+        || isMainAdmin(resource.data.workspaceId)
+        || (isActiveUser() && resource.data.invitedBy == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------ tiendas (Fase 12)
+
+    // Configuración de la tienda de cada ubicación: la ve su gente; la escribe `/api/storefront`
+    // (que rehace la vitrina). Las páginas públicas la leen con el Admin SDK (D-12.5).
+    match /storefronts/{storefrontId} {
+      // Antes de guardarse por primera vez el documento no existe: la llave `{wid}__{loc}` dice de
+      // quién es. Sin esto el listener de la pantalla moría con permission-denied y el enlace no se
+      // actualizaba al guardar hasta recargar (Ajustes 5).
+      allow read: if isPlatformAdmin()
+        || (resource == null
+          ? storefrontId.split('__').size() == 2
+            && canAccessLocation(storefrontId.split('__')[0], storefrontId.split('__')[1])
+          : canAccessLocation(resource.data.workspaceId, resource.data.locationId));
+      allow write: if false;
+    }
+
+    // Vitrina de la tienda pública: la arma y la lee sólo el servidor (Admin SDK, D-12.6).
+    match /publicListings/{listingId} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------ domains (Fase 14)
+
+    // Dominio propio → bodega. Sólo el super admin lo edita (el ruteo lo lee con el Admin SDK en
+    // `src/proxy.ts`). La gente de la bodega ve sus dominios activos, para copiar el enlace de su
+    // tienda (Ajustes 2): el nombre de un dominio no es secreto, cualquiera lo ve en el navegador.
+    // Se apaga con `status: 'disabled'`, no se borra.
+    match /domains/{hostname} {
+      allow read: if isPlatformAdmin()
+        || (resource.data.status == 'active' && canUseWorkspace(resource.data.workspaceId));
+      allow create, update: if isPlatformAdmin()
+        && hostname.matches('^[a-z0-9][a-z0-9.-]*[a-z0-9]$')
+        && request.resource.data.keys().hasOnly([
+          'hostname', 'workspaceId', 'status', 'checklist', 'note', 'createdAt', 'updatedAt'])
+        && request.resource.data.hostname == hostname
+        && request.resource.data.workspaceId is string
+        && exists(workspacePath(request.resource.data.workspaceId))
+        && request.resource.data.status in ['pending', 'active', 'disabled']
+        && request.resource.data.checklist is map
+        && request.resource.data.checklist.keys().hasOnly(['appHosting', 'authDomain', 'recaptcha'])
+        && (request.resource.data.note == null
+          || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
+        && request.resource.data.updatedAt is int
+        && (resource == null || request.resource.data.workspaceId == resource.data.workspaceId);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ appConfig
+
+    // Banderas globales: lectura pública (no hay secretos; el alta necesita
+    // `requireWorkspaceApproval`), escritura sólo del super admin y sólo booleanos conocidos.
+    match /appConfig/featureFlags {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'requireWorkspaceApproval', 'enablePurchaseOrders', 'enableAssignments', 'enableSales',
+          'enableQuotations', 'enableBranchLedger', 'enableBranchRequests', 'enableStorefronts'])
+        && request.resource.data.values().hasOnly([true, false]);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ todo lo demás
+
     match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 12, 28);
+      allow read, write: if false;
     }
   }
 }

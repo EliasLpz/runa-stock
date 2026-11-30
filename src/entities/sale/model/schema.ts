@@ -1,0 +1,184 @@
+import { z } from "zod";
+import { CONDITIONS } from "@/entities/inventory/model/schema";
+
+/**
+ * Ventas (§4.6, D-7.1 a D-7.6). Una sola colección para todas las formas de vender; `origin` dice
+ * de dónde salió. Todo en centavos enteros. Se cancela con movimiento inverso, nunca se borra.
+ */
+export const SALE_ORIGINS = ["quick", "normal", "quotation", "ticket"] as const;
+export type SaleOrigin = (typeof SALE_ORIGINS)[number];
+
+export const SALE_ORIGIN_LABELS: Record<SaleOrigin, string> = {
+  quick: "Rápida",
+  normal: "Normal",
+  quotation: "Cotización",
+  ticket: "Ticket",
+};
+
+export const SALE_STATUSES = ["completed", "cancelled"] as const;
+export type SaleStatus = (typeof SALE_STATUSES)[number];
+
+export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
+  completed: "Completada",
+  cancelled: "Cancelada",
+};
+
+export const PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Efectivo",
+  card: "Tarjeta",
+  transfer: "Transferencia",
+  other: "Otro",
+};
+
+export const MAX_SALE_LINES = 100;
+export const MAX_SALE_PRICE_CENTS = 100_000_000;
+
+/** De qué asignación salió cada pieza vendida en un punto (D-7.5). */
+export const saleConsumptionSchema = z.object({
+  transferId: z.string(),
+  lineId: z.string(),
+  qty: z.number().int(),
+  unitIds: z.array(z.string()),
+  branchPriceCents: z.number().int(),
+  consignment: z.boolean(),
+});
+export type SaleConsumption = z.infer<typeof saleConsumptionSchema>;
+
+export const saleLineSchema = z.object({
+  lineId: z.string(),
+  productId: z.string(),
+  productName: z.string(),
+  condition: z.enum(CONDITIONS),
+  qty: z.number().int(),
+  unitIds: z.array(z.string()),
+  serials: z.array(z.string()),
+  unitPriceCents: z.number().int(),
+  /** Precio de referencia (D-7.2): directo en la principal, precio a punto en un punto. */
+  refPriceCents: z.number().int().nullable(),
+  consumption: z.array(saleConsumptionSchema),
+});
+export type SaleLine = z.infer<typeof saleLineSchema>;
+
+/** Concepto libre (de una cotización): no mueve inventario ni tiene costo. */
+export const saleExtraLineSchema = z.object({
+  lineId: z.string(),
+  description: z.string(),
+  qty: z.number().int(),
+  unitPriceCents: z.number().int(),
+});
+export type SaleExtraLine = z.infer<typeof saleExtraLineSchema>;
+
+export const salePaymentSchema = z.object({
+  at: z.number(),
+  amountCents: z.number().int(),
+  method: z.enum(PAYMENT_METHODS),
+  byName: z.string().nullable(),
+});
+export type SalePayment = z.infer<typeof salePaymentSchema>;
+
+export const saleSchema = z.object({
+  id: z.string(),
+  folio: z.string(),
+  locationId: z.string(),
+  locationName: z.string(),
+  origin: z.enum(SALE_ORIGINS),
+  originId: z.string().nullable(),
+  status: z.enum(SALE_STATUSES),
+  customerId: z.string().nullable(),
+  customerName: z.string().nullable(),
+  customerPhone: z.string().nullable(),
+  lines: z.array(saleLineSchema),
+  /** Conceptos libres y descuento: sólo las ventas que vienen de una cotización (Fase 8). */
+  extraLines: z.array(saleExtraLineSchema).default([]),
+  discountCents: z.number().int().default(0),
+  discountReason: z.string().nullable().default(null),
+  totalCents: z.number().int(),
+  paidCents: z.number().int(),
+  payments: z.array(salePaymentSchema),
+  notes: z.string().nullable(),
+  soldBy: z.string(),
+  soldByName: z.string().nullable(),
+  createdAt: z.number(),
+  cancelledAt: z.number().nullable(),
+  cancelledByName: z.string().nullable(),
+  cancelReason: z.string().nullable(),
+});
+export type Sale = z.infer<typeof saleSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .default(null)
+    .transform((value) => (value ? value : null));
+
+/** Costo de lo vendido (`saleCosts/{saleId}`, sólo admin): base de la utilidad. */
+export const saleCostSchema = z.object({
+  id: z.string(),
+  locationId: z.string(),
+  totalCostCents: z.number().int(),
+  pending: z.boolean(),
+  createdAt: z.number(),
+  cancelledAt: z.number().nullable(),
+});
+export type SaleCost = z.infer<typeof saleCostSchema>;
+
+/** Lo que manda el cliente al vender. */
+export const saleLineInputSchema = z.object({
+  productId: z.string().min(1).max(128),
+  condition: z
+    .enum(CONDITIONS)
+    .refine((condition) => condition !== "in_repair", "Lo que está en reparación no se vende"),
+  qty: z.number().int().min(1).max(10_000),
+  unitIds: z.array(z.string().min(1).max(128)).max(100).default([]),
+  unitPriceCents: z.number().int().min(0).max(MAX_SALE_PRICE_CENTS),
+});
+export type SaleLineInput = z.infer<typeof saleLineInputSchema>;
+
+export const saleInputSchema = z.object({
+  locationId: z.string().min(1).max(128),
+  origin: z.enum(["quick", "normal"]),
+  customerId: z.string().min(1).max(128).nullable().default(null),
+  lines: z.array(saleLineInputSchema).min(1).max(MAX_SALE_LINES),
+  /** Lo que se cobró ahora (0 a total); el resto queda por cobrar. */
+  paidCents: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
+  method: z.enum(PAYMENT_METHODS),
+  notes: optionalText(500),
+  /** Venta al entregar un ticket de la tienda (D-12.3): queda `origin: ticket` y se liga. */
+  ticketId: z.string().min(1).max(128).optional(),
+});
+export type SaleInput = z.infer<typeof saleInputSchema>;
+
+export function formatSaleFolio(sequence: number): string {
+  return `V-${String(sequence).padStart(4, "0")}`;
+}
+
+export function saleTotalCents(lines: Array<Pick<SaleLine, "qty" | "unitPriceCents">>): number {
+  return lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+}
+
+/** Lo que falta por cobrar (nunca negativo). */
+export function saleBalanceCents(sale: Pick<Sale, "totalCents" | "paidCents">): number {
+  return Math.max(0, sale.totalCents - sale.paidCents);
+}
+
+/** Cambio a regresar con "Paga con" (no se guarda, D-7.3). `null` si no alcanza. */
+export function changeCents(totalCents: number, paysWithCents: number): number | null {
+  return paysWithCents >= totalCents ? paysWithCents - totalCents : null;
+}
+
+/** Teléfono para `wa.me`: sólo dígitos; 10 dígitos se toman como México (52). */
+export function whatsAppNumber(phone: string | null): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return `52${digits}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : null;
+}
