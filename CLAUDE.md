@@ -61,9 +61,10 @@ Referencia completa: `.skills/fsd-architecture.md`.
   y se deja seguir, salvo que la regla de negocio diga lo contrario.
 - Requiere conexión (D-4): sin cola offline de escrituras. Aviso claro de "sin conexión" que
   deshabilita venta y recepción (`useNetworkStatus`).
-- Toda variable de entorno nueva se documenta **en el mismo commit** en `.env.example`. **Nunca** se
-  agrega a `apphosting.yaml` (decisión de Elias, 30-nov-2026): él carga variables y secretos en la
-  consola de App Hosting. Si el código necesita un valor por omisión, va en el código.
+- Toda variable de entorno nueva se documenta **en el mismo commit** en `.env.example` y en la
+  tabla del runbook (§1). `apphosting.yaml` **no lleva ninguna variable** (decisión de Elias,
+  30-nov-2026): él carga todas, también las `NEXT_PUBLIC_*` y los secretos, en la consola de App
+  Hosting. Si el código necesita un valor por omisión, va en el código.
 - Todo lo que `firestore.rules` no abre explícitamente está cerrado; `storage.rules` sigue cerrado
   (`if false`). Cada fase que abre una ruta la acompaña de su prueba en `tests/firestore-rules` o
   `tests/storage-rules`. Estado vigente en `ARCHITECTURE.md` §5.
