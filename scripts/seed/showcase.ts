@@ -872,23 +872,27 @@ export async function seedShowcase(options: SeedOptions) {
       lines: [{ kind: "bundle", label: "Caja surtida Steren #2", bundleTotalCents: peso(2_900) }],
     });
     const lineId = box.lineIds[0]!;
-    // Contado: queda "por revisar" (todavía no está en el inventario).
-    const counted: Array<[number, number]> = [
-      [10, 2],
-      [11, 1],
-      [12, 3],
-      [13, 2],
-      [14, 1],
-      [15, 2],
-      [0, 1],
+    // Contado entre dos, a la vez (Ajustes 10): queda "por revisar" (todavía no está en el
+    // inventario) y cada producto dice quién lo contó.
+    const counted: Array<[number, number, SeedContext]> = [
+      [10, 2, helperCtx],
+      [11, 1, ctx],
+      [12, 2, helperCtx],
+      [12, 1, ctx],
+      [13, 2, helperCtx],
+      [14, 1, ctx],
+      [15, 2, helperCtx],
+      [0, 1, ctx],
     ];
-    for (const [index, qty] of counted) {
+    for (const [index, delta, who] of counted) {
       await setPendingCount(db, {
         workspaceId: SHOWCASE.id,
         orderId: box.orderId,
         lineId,
         productId: STEREN_BOX[index]!.id,
-        qty,
+        delta,
+        actorUid: who.actorUid,
+        actorName: who.actorName,
       });
     }
     // Ya probado y clasificado: entra al inventario aunque la orden siga abierta.

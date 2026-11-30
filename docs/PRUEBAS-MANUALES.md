@@ -716,3 +716,9 @@ Directorio y contactos:
       mete, clasificar sí, prorratear reparte el costo, cerrar sólo pone candado) y lo que falta
       para cerrarla. Cuando no falta nada dice que ya se puede cerrar. En una cerrada no sale. El
       diálogo de "Cerrar orden" dice que cerrar no mete nada al inventario.
+- [ ] Conteo entre varios: abrir "Contar y revisar" de la misma orden en dos teléfonos (dueño y
+      Toño). Escanear en los dos: el número sube en ambos al momento. Mientras uno escribe un número a
+      mano, el otro escanea: al guardar, se suma la diferencia que escribió y no se pierde lo que el
+      otro contó. Debajo de cada producto sale "Contaron: Toño 3 · Dueño 2" (y "quitó" si alguien
+      corrigió para abajo). Clasificar no borra esa línea. En la caja surtida Steren #2 del seed ya
+      sale.

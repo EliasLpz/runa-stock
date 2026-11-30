@@ -22,6 +22,7 @@ export {
 } from "./model/schema";
 export type {
   ClassifiedCount,
+  CountedBy,
   LineInput,
   PendingCount,
   LineKind,

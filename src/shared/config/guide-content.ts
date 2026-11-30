@@ -153,7 +153,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "¿Clasificaste algo mal? Mientras la orden siga abierta, regrésalo a por revisar con la flecha de su etiqueta.",
       "Lo que está por revisar se ve arriba del Inventario para no olvidarlo.",
       "Arriba de cada orden abierta, «¿Cuándo entra al inventario?» te dice qué falta para cerrarla.",
-      "Varias personas pueden contar la misma orden a la vez desde su teléfono: cada escaneo suma al mismo conteo y todos lo ven al momento.",
+      "Varias personas pueden contar la misma orden a la vez desde su teléfono: cada escaneo (o número escrito a mano) suma al mismo conteo sin pisar al otro, todos lo ven al momento y cada producto dice quién lo contó.",
       "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Entrada de inventario.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
