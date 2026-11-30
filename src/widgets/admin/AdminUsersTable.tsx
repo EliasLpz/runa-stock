@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { UserStatusAction } from "@/features/admin";
+import { DeleteUserDialog, DeleteWorkspaceDialog, UserStatusAction } from "@/features/admin";
 import { useCurrentUserId } from "@/entities/session";
-import { isPlatformAdmin, useAllUserProfiles, USER_STATUS_LABELS } from "@/entities/user";
+import {
+  isPlatformAdmin,
+  useAllUserProfiles,
+  USER_STATUS_LABELS,
+  type UserProfile,
+} from "@/entities/user";
+import { useAllWorkspaces } from "@/entities/workspace";
 import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
@@ -17,6 +23,8 @@ const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
 export function AdminUsersTable() {
   const currentUid = useCurrentUserId();
   const { profiles, isLoading, error } = useAllUserProfiles();
+  const { workspaces } = useAllWorkspaces();
+  const owned = new Map(workspaces.map((workspace) => [workspace.ownerId, workspace]));
   const [search, setSearch] = useState("");
   const sorted = [...profiles]
     .filter((profile) =>
@@ -24,6 +32,16 @@ export function AdminUsersTable() {
     )
     .sort((a, b) => b.createdAt - a.createdAt);
   const pagination = usePagination(sorted, undefined, search);
+
+  /** Ni uno mismo ni otro super admin. El dueño de una bodega se elimina con ella. */
+  function deleteAction(profile: UserProfile) {
+    if (profile.uid === currentUid || isPlatformAdmin(profile)) return null;
+    const workspace = owned.get(profile.uid);
+    if (workspace) {
+      return <DeleteWorkspaceDialog workspace={workspace} confirmWithEmail={profile.email} />;
+    }
+    return <DeleteUserDialog profile={profile} />;
+  }
 
   if (isLoading) return <Skeleton className="h-40 w-full" />;
   if (error) {
@@ -73,8 +91,11 @@ export function AdminUsersTable() {
                   <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">
                     {dateFormatter.format(profile.createdAt)}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <UserStatusAction profile={profile} currentUid={currentUid} />
+                  <TableCell>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <UserStatusAction profile={profile} currentUid={currentUid} />
+                      {deleteAction(profile)}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
