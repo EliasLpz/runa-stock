@@ -30,6 +30,34 @@ No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el 
 identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
 `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` (son de local).
 
+### 1.1 Dar de alta un secreto (p. ej. `RESEND_API_KEY`)
+
+Un secreto no basta con escribirlo en la consola: el backend necesita permiso para leerlo. Pasos
+(los mismos que en Runa Forge):
+
+1. **Crearlo** en Google Cloud → Secret Manager (proyecto `runa-stock`) con el nombre de la
+   variable (`RESEND_API_KEY`) y la llave como valor. O desde la terminal:
+   `firebase apphosting:secrets:set RESEND_API_KEY --project runa-stock`.
+2. **Referenciarlo** en la consola de App Hosting → backend → Configuración → Entorno: variable
+   `RESEND_API_KEY`, tipo **secreto**, versión `latest`, disponible en RUNTIME (BUILD sólo si el
+   build lo necesita; los secretos nunca van en `NEXT_PUBLIC_*`).
+3. **Dar acceso al backend** (sin esto el rollout falla):
+
+   ```
+   firebase apphosting:backends:list --project runa-stock
+   firebase apphosting:secrets:grantaccess RESEND_API_KEY --backend <backend> --project runa-stock
+   ```
+
+   El `<backend>` es el ID que muestra `backends:list` (hoy `runa-stock`). Le da a la cuenta de
+   servicio del backend el rol `Secret Manager Secret Accessor` sobre ese secreto.
+
+4. Nuevo rollout (merge a `main` o "Crear rollout" en la consola). Cambiar el valor del secreto
+   (nueva versión) también pide un rollout para que lo tome.
+
+**Síntoma conocido:** el rollout falla en el build con `Error resolving secret version` (o
+`Permission denied on secret`). Casi siempre falta el paso 3; también pasa si el nombre en la
+consola no coincide con el de Secret Manager o si el secreto no tiene ninguna versión habilitada.
+
 ## 2. Release
 
 Ver `CLAUDE.md` § Flujo de ramas: validar en local → `npm version` en `develop` → PR a `main` →
@@ -153,13 +181,15 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
   cambió reglas, `git checkout vX.Y.Z -- firestore.rules storage.rules` del tag anterior y
   `firebase deploy --only firestore:rules,storage`.
 - **App Check bloquea algo legítimo:** quitar "Aplicar" en la API afectada (§4) y revisar.
+- **Rollout falla con `Error resolving secret version`:** al backend le falta acceso a un secreto
+  (o el nombre no coincide). Ver §1.1, paso 3.
 
 ## 7.1 Correo con Resend (fase 2)
 
 1. Resend (misma cuenta de Runa Forge, dominio `runaforge.app` ya verificado) → API Keys → nueva,
    permiso **Sending access**, dominio `runaforge.app`.
-2. Consola de App Hosting → backend `runa-stock` → Configuración → Entorno: `RESEND_API_KEY` como
-   **secreto** (versión `latest`), disponible en runtime. `EMAIL_FROM_ADDRESS` es opcional: sin
+2. Secreto `RESEND_API_KEY` siguiendo §1.1 (crear en Secret Manager, referenciar en la consola
+   como secreto `latest` en runtime y `grantaccess` al backend). `EMAIL_FROM_ADDRESS` es opcional: sin
    ella sale de `stock@runaforge.app`. Nada de esto va en `apphosting.yaml`.
 3. Local (opcional, para probar envíos reales): `RESEND_API_KEY` en `.env.local`. Vacía no manda
    nada.
