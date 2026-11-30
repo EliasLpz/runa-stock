@@ -218,8 +218,8 @@ Workspace. Descartado.
 - **Sin dependencia nueva:** la API es `POST https://api.resend.com/emails` con
   `Authorization: Bearer`. Se llama con `fetch` desde una ruta `/api` o `server.ts`; el SDK `resend`
   y `react-email` no hacen falta. Soporta adjuntos (cotización en PDF) y cabecera de idempotencia.
-- La llave va en **Secret Manager** y se referencia en `apphosting.yaml` con `secret:` (regla del
-  proyecto: también en `.env.example` en el mismo commit). Sigue siendo infraestructura de Google.
+- La llave va en **Secret Manager** como secreto `RESEND_API_KEY`, cargado por Elias en la consola
+  de App Hosting (no en `apphosting.yaml`; documentada en `.env.example`). Sigue siendo infraestructura de Google.
 - Privacidad: Resend recibe el correo y el contenido del mensaje. Hay que declararlo en el aviso
   de privacidad como encargado (igual que Sentry, §2.7).
 

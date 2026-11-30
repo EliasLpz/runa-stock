@@ -5,8 +5,9 @@
 ## 1. Proyecto y backend
 
 - Proyecto de Firebase: `runa-stock` (número 5360005604). Backend de App Hosting: `runa-stock`.
-- Variables de entorno: lista completa en `.env.example`; las `NEXT_PUBLIC_*` con BUILD + RUNTIME
-  en `apphosting.yaml` o en la consola.
+- Variables de entorno: lista completa en `.env.example`. Las nuevas (y los secretos) se cargan en
+  la consola de App Hosting (Configuración → Entorno), no en `apphosting.yaml`; las `NEXT_PUBLIC_*`
+  con BUILD + RUNTIME.
 
 ## 2. Release
 
@@ -136,16 +137,16 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
 
 1. Resend (misma cuenta de Runa Forge, dominio `runaforge.app` ya verificado) → API Keys → nueva,
    permiso **Sending access**, dominio `runaforge.app`.
-2. Secreto de App Hosting: `firebase apphosting:secrets:set resend-api-key` (pegar la llave y
-   aceptar darle acceso al backend). `apphosting.yaml` ya lo referencia como `RESEND_API_KEY`;
-   sin el secreto creado el rollout falla.
+2. Consola de App Hosting → backend `runa-stock` → Configuración → Entorno: `RESEND_API_KEY` como
+   **secreto** (versión `latest`), disponible en runtime. `EMAIL_FROM_ADDRESS` es opcional: sin
+   ella sale de `stock@runaforge.app`. Nada de esto va en `apphosting.yaml`.
 3. Local (opcional, para probar envíos reales): `RESEND_API_KEY` en `.env.local`. Vacía no manda
    nada.
 4. Desplegar y probar con `/admin` → Pruebas → "Mandarme un correo de prueba".
 
 El plan Free de Resend (100 al día, 3,000 al mes) es de toda la cuenta y se comparte con Runa
 Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_PER_WORKSPACE`
-(está comentada en `apphosting.yaml`). La cuenta diaria de cada bodega está en
+(número, en la consola de App Hosting). La cuenta diaria de cada bodega está en
 `workspaces/{wid}/emailUsage/{día}`.
 
 ## 8. Datos de prueba y e2e

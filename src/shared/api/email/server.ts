@@ -6,10 +6,10 @@ import { logger } from "@/shared/lib/logger";
  * Envío de correo con Resend (fase 2, F2-4; D-F2.1). Se llama a su API REST con `fetch`: no hay SDK
  * ni dependencia nueva. https://resend.com/docs/api-reference/emails/send-email
  *
- * - `RESEND_API_KEY` (secreto en Cloud Secret Manager, `apphosting.yaml`). Sin ella **no se envía**
+ * - `RESEND_API_KEY` (secreto cargado en la consola de App Hosting). Sin ella **no se envía**
  *   y la llamada devuelve `skipped`: local, emuladores y e2e nunca mandan correos reales.
- * - `EMAIL_FROM_ADDRESS`: el remitente, de un dominio verificado en Resend
- *   (`stock@runaforge.app`, D-F2.2). El nombre visible cambia por correo ("CDR vía Runa Stock").
+ * - `EMAIL_FROM_ADDRESS` (opcional): el remitente, de un dominio verificado en Resend. Sin ella,
+ *   `stock@runaforge.app` (D-F2.2). El nombre visible cambia por correo ("CDR vía Runa Stock").
  *
  * Nunca lanza: un correo que falla no puede tumbar la operación que lo pidió ("avisa y no
  * bloquea"). Quien llama decide qué decirle a la persona según el `status`.
