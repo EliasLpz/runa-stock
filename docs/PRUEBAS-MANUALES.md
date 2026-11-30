@@ -663,3 +663,23 @@ Directorio y contactos:
       y la cotización queda rechazada.
 - [ ] Cancelar la venta de un ticket entregado: el ticket vuelve a "Listo para entregar", sin venta.
 - [ ] Desplegar `firestore.rules` (entregar exige venta, cancelar no la admite).
+
+## Super admin · eliminar cuentas y bodegas (30-nov-2026)
+
+- [ ] Super admin → Cuentas → "Eliminar" en una cuenta que sólo trabaja en bodegas ajenas: el modal
+      dice a qué bodegas pierde el acceso y el botón "Descargar y eliminar" sigue apagado hasta
+      escribir su correo exacto (da igual mayúsculas). Al confirmar baja
+      `runa-stock-cuenta-{usuario}-{fecha}.json` (en español, sin ids) y luego la borra: desaparece
+      de Cuentas, del equipo de cada bodega y de Authentication (consola de Firebase).
+- [ ] Sus ventas, cotizaciones y movimientos siguen en esa bodega con su nombre (Ventas, filtro por
+      vendedor y el reporte por vendedor).
+- [ ] Una cuenta con bodega propia (por ejemplo una de prueba que se registró sola y quedó "En
+      revisión"): en Cuentas, "Eliminar" abre el modal de su bodega, que se confirma con su correo y
+      lista qué cuentas se van con ella. Baja `runa-stock-{enlace}-{fecha}.json` y borra todo.
+- [ ] Super admin → Bodegas → "Eliminar": se confirma con el enlace. "Cuentas que se eliminan" =
+      dueño y gente que sólo trabajaba ahí; "Siguen en otra bodega" sólo la pierden (revisar que
+      siguen entrando a la otra). Fotos y logo se borran de Storage; el enlace y el dominio quedan
+      libres.
+- [ ] Tu propia cuenta y la de otro super admin no tienen "Eliminar"; tu bodega tampoco.
+- [ ] Cortar la red justo después de pulsar: si la descarga falla no se borra nada. Si el borrado
+      falla a medias, la bodega sigue en la lista y volver a eliminarla termina el trabajo.

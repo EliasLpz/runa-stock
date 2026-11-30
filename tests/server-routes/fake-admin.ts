@@ -122,6 +122,15 @@ export class FakeAdminFirestore {
     return new FakeWriteBatch(this);
   }
 
+  /** Como `recursiveDelete` del Admin SDK: el documento y todo lo que cuelga de él. */
+  async recursiveDelete(ref: FakeDocRef): Promise<void> {
+    for (const path of [...this.documents.keys()]) {
+      if (path === ref.path || path.startsWith(`${ref.path}/`)) {
+        this.applyWrite({ kind: "delete", path });
+      }
+    }
+  }
+
   /**
    * Transacción. Lee en vivo y **acumula las escrituras hasta que el callback resuelve**, igual
    * que el Admin SDK: eso hace observable que un rechazo a media transacción no deje ni una
