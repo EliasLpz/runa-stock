@@ -201,11 +201,35 @@ describe("bodega aprobada (POST /api/admin/workspaces/{wid}/status)", () => {
       reply_to: "support@runaforge.app",
     });
     expect(String(resendBody().html)).toContain("https://stock.runaforge.app/cdr");
-    // Tono de aviso (1.1.4): datos concretos y enlace de texto, sin botón de color.
+    // Datos concretos (1.1.4) y botón de vuelta (1.1.5).
     expect(String(resendBody().subject)).toMatch(/^Bodega aprobada: /);
     expect(String(resendBody().text)).toMatch(/Aprobada\s+\d+ de \w+ de \d{4}/);
-    expect(String(resendBody().text)).toContain("Entrar: https://stock.runaforge.app/cdr");
-    expect(String(resendBody().html)).not.toContain("background:#0f766e");
+    expect(String(resendBody().text)).toContain("Abrir mi bodega: https://stock.runaforge.app/cdr");
+    // Sin marca guardada: nombre arriba y botón con el teal de Runa Stock.
+    expect(String(resendBody().html)).toContain("background:#0f766e");
+    expect(String(resendBody().html)).not.toContain("<img");
+  });
+
+  it("con marca, el correo lleva el logo de Storage y el botón con el color de la bodega", async () => {
+    const logo =
+      "https://firebasestorage.googleapis.com/v0/b/runa-stock.appspot.com/o/workspaces%2Fcharly%2Fbranding%2Flogo.png?alt=media&token=abc";
+    firestore.seed(`workspaces/${WID}`, {
+      status: "pending",
+      name: "CDR",
+      username: "cdr",
+      ownerId: WID,
+      theme: { primary: "#c2410c", logoUrl: logo },
+    });
+    await workspaceStatus(
+      authedRequest(`http://localhost/api/admin/workspaces/${WID}/status`, {
+        uid: ADMIN,
+        body: { action: "approve" },
+      }),
+      { params: Promise.resolve({ wid: WID }) } as never,
+    );
+    const html = String(resendBody().html);
+    expect(html).toContain(`<img src="${logo.replace(/&/g, "&amp;")}" alt="CDR"`);
+    expect(html).toContain("background:#c2410c");
   });
 
   it("suspender no manda correo", async () => {

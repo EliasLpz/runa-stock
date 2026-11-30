@@ -1,4 +1,4 @@
-import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
+import { renderEmail, type EmailBrand, type RenderedEmail } from "@/shared/api/email/layout";
 import { formatCents } from "@/shared/lib/format";
 import { ticketCode, ticketLineName, type TicketLine } from "../model/schema";
 
@@ -21,6 +21,8 @@ export type TicketEmailInput = {
   trackingUrl: string;
   /** WhatsApp de la tienda, si tiene: el cliente sabe por dónde preguntar. */
   whatsapp: string | null;
+  /** Marca de la bodega (logo y color); el nombre es el de la tienda. */
+  brand?: EmailBrand;
 };
 
 export function ticketCustomerEmail(input: TicketEmailInput): RenderedEmail & { subject: string } {
@@ -47,6 +49,7 @@ export function ticketCustomerEmail(input: TicketEmailInput): RenderedEmail & { 
         total: { label: "Total aproximado", value: formatCents(input.totalCents) },
         after: [ask],
         cta: { label: "Ver mi pedido", url: input.trackingUrl },
+        brand: input.brand,
       }),
     };
   }
@@ -62,6 +65,7 @@ export function ticketCustomerEmail(input: TicketEmailInput): RenderedEmail & { 
           ask,
         ],
         cta: { label: "Ver mi pedido", url: input.trackingUrl },
+        brand: input.brand,
       }),
     };
   }
@@ -82,6 +86,7 @@ export function ticketCustomerEmail(input: TicketEmailInput): RenderedEmail & { 
         ask,
       ],
       cta: { label: "Ver mi pedido", url: input.trackingUrl },
+      brand: input.brand,
     }),
   };
 }

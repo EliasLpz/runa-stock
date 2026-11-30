@@ -5,7 +5,12 @@ import {
   WORKSPACE_STATUS_ACTIONS,
   workspaceApprovedEmail,
 } from "@/entities/workspace/server";
-import { emailBaseUrl, sendWorkspaceEmail, type SendEmailResult } from "@/shared/api/email/server";
+import {
+  emailBaseUrl,
+  emailBrandFromWorkspace,
+  sendWorkspaceEmail,
+  type SendEmailResult,
+} from "@/shared/api/email/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -40,6 +45,7 @@ async function notifyApproved(
       workspaceUrl: slug ? `${emailBaseUrl()}/${slug}` : `${emailBaseUrl()}/login`,
       approverName: typeof approver === "string" ? approver : null,
       approvedAt: Date.now(),
+      brand: emailBrandFromWorkspace(workspace, name),
     });
     return await sendWorkspaceEmail(db, {
       workspaceId: wid,

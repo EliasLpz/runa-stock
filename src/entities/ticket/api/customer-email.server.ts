@@ -1,6 +1,11 @@
 import "server-only";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
-import { emailBaseUrl, sendWorkspaceEmail, type SendEmailResult } from "@/shared/api/email/server";
+import {
+  emailBaseUrl,
+  emailBrandFromWorkspace,
+  sendWorkspaceEmail,
+  type SendEmailResult,
+} from "@/shared/api/email/server";
 import { logger } from "@/shared/lib/logger";
 import { ticketCustomerEmail, type TicketEmailKind } from "../lib/customer-email";
 import { ticketLineSchema } from "../model/schema";
@@ -90,6 +95,7 @@ export async function sendTicketCustomerEmail(
       note: typeof ticket.note === "string" ? ticket.note : null,
       trackingUrl: `${emailBaseUrl()}/${slug}/pedido/${ticketId}`,
       whatsapp,
+      brand: emailBrandFromWorkspace(workspace.data(), storeTitle),
     });
     return await sendWorkspaceEmail(db, {
       workspaceId,

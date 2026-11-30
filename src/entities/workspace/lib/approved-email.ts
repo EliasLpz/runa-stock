@@ -1,9 +1,8 @@
-import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
+import { renderEmail, type EmailBrand, type RenderedEmail } from "@/shared/api/email/layout";
 
 /**
  * Aviso al dueño de que su bodega salió de revisión (fase 2, F2-5; D-9). Escrito como constancia
- * (qué, quién, cuándo y dónde entrar) y no como bienvenida: con tono de anuncio Gmail lo mandaba a
- * Promociones.
+ * (qué, quién, cuándo y dónde entrar) y no como bienvenida.
  */
 export function workspaceApprovedEmail(input: {
   workspaceName: string;
@@ -11,6 +10,7 @@ export function workspaceApprovedEmail(input: {
   /** Quién la aprobó; sin nombre, "Runa Stock". */
   approverName?: string | null;
   approvedAt: number;
+  brand?: EmailBrand;
 }): RenderedEmail & { subject: string } {
   const date = new Intl.DateTimeFormat("es-MX", {
     timeZone: "America/Mexico_City",
@@ -34,7 +34,8 @@ export function workspaceApprovedEmail(input: {
         { label: "Enlace", value: link },
       ],
       after: ["Si algo no cuadra, contesta este correo."],
-      cta: { label: "Entrar", url: input.workspaceUrl },
+      cta: { label: "Abrir mi bodega", url: input.workspaceUrl },
+      brand: input.brand,
     }),
   };
 }

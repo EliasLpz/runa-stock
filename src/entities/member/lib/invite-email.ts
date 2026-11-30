@@ -1,4 +1,4 @@
-import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
+import { renderEmail, type EmailBrand, type RenderedEmail } from "@/shared/api/email/layout";
 
 /**
  * Correo de invitación al equipo (fase 2, F2-5). Hasta ahora no se mandaba nada (D-2.5): la persona
@@ -10,6 +10,7 @@ export function inviteEmail(input: {
   email: string;
   expiresAt: number;
   loginUrl: string;
+  brand?: EmailBrand;
 }): RenderedEmail & { subject: string } {
   const expires = new Intl.DateTimeFormat("es-MX", {
     timeZone: "America/Mexico_City",
@@ -32,7 +33,8 @@ export function inviteEmail(input: {
         { label: "Vence", value: expires },
       ],
       after: ["Inicia sesión con ese mismo correo, con Google o con correo y contraseña."],
-      cta: { label: "Entrar", url: input.loginUrl },
+      cta: { label: "Entrar a Runa Stock", url: input.loginUrl },
+      brand: input.brand,
       footnote: "Si no esperabas esta invitación, ignora este correo.",
     }),
   };
