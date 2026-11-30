@@ -4,12 +4,9 @@ import { AlertTriangle, Info, Loader2, Plus, Save, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-  COLOR_SCHEME_LABELS,
-  COLOR_SCHEMES,
   parseTheme,
   themeVars,
   themeWarnings,
-  type ColorScheme,
   type ThemeVars,
   type WorkspaceLabels,
   type WorkspaceTheme,
@@ -23,7 +20,6 @@ import { Button } from "@/shared/ui/button";
 import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { deleteBrandLogo, saveBrand, uploadBrandLogo } from "../api/branding";
 
 type ColorKey = "primary" | "secondary" | "accent";
@@ -180,8 +176,10 @@ function Preview({
 }
 
 /**
- * Marca de la bodega (Fase 13): colores, esquema de la tienda, logo y cómo se llaman los puntos,
- * con vista previa en vivo en claro y oscuro. El contraste AA avisa y no bloquea (D-13.3).
+ * Marca de la bodega (Fase 13): colores, logo y cómo se llaman los puntos, con vista previa en
+ * vivo en claro y oscuro. El contraste AA avisa y no bloquea (D-13.3). El esquema claro u oscuro
+ * de la tienda se elige en Tienda en línea (Ajustes 10, `StorefrontSchemeCard`): aquí se guarda
+ * tal como esté.
  */
 export function BrandingForm({
   workspaceId,
@@ -200,7 +198,6 @@ export function BrandingForm({
     secondary: theme.secondary ?? "",
     accent: theme.accent ?? "",
   });
-  const [scheme, setScheme] = useState<ColorScheme>(theme.colorScheme);
   const [logo, setLogo] = useState<GalleryItem[]>(
     urlsToGallery(theme.logoUrl ? [theme.logoUrl] : []),
   );
@@ -217,7 +214,7 @@ export function BrandingForm({
     primary: normalizeHex(colors.primary),
     secondary: normalizeHex(colors.secondary),
     accent: normalizeHex(colors.accent),
-    colorScheme: scheme,
+    colorScheme: theme.colorScheme,
     logoUrl: logoItem?.kind === "url" ? logoItem.url : null,
   });
   const vars = themeVars(draft);
@@ -293,28 +290,14 @@ export function BrandingForm({
           businessName={businessName}
           branchLabel={branchLabel}
         />
+        <p className="text-xs text-muted-foreground lg:col-span-2">
+          Si la tienda en línea se ve clara, oscura o como la tenga el cliente se elige en Tienda en
+          línea. El panel respeta lo que elija cada quien en su teléfono.
+        </p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-scheme">Esquema de la tienda en línea</Label>
-          <Select value={scheme} onValueChange={(next) => setScheme(next as ColorScheme)}>
-            <SelectTrigger id="brand-scheme" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {COLOR_SCHEMES.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {COLOR_SCHEME_LABELS[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            El panel respeta lo que elija cada quien en su teléfono.
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label>Logo</Label>
           <ImageGalleryField
             value={logo}

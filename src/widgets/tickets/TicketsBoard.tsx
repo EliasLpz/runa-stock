@@ -188,7 +188,8 @@ function Card({
             </Link>
           </Button>
         )}
-        {!ticket.saleId && canLink && ticket.status === "delivered" && (
+        {/* Entregados de antes de exigir la venta: todavía se les puede registrar. */}
+        {!ticket.saleId && !ticket.quotationId && canLink && ticket.status === "delivered" && (
           <Button asChild size="sm" variant="outline">
             <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
               <Receipt />
@@ -337,16 +338,16 @@ export function TicketsBoard() {
       {confirm && (
         <ConfirmTicketMoveDialog
           workspaceId={workspaceId}
+          slug={slug}
           ticket={confirm.ticket}
           to={confirm.to}
           byName={byName}
+          canSell={canLink(confirm.ticket)}
           onClose={() => setConfirm(null)}
-          onDelivered={(registerSale) => {
+          onSell={() => {
             const ticket = confirm.ticket;
             setConfirm(null);
-            if (registerSale && canLink(ticket)) {
-              router.push(`/${slug}/ventas/nueva?ticket=${ticket.id}`);
-            }
+            router.push(`/${slug}/ventas/nueva?ticket=${ticket.id}&entregar=1`);
           }}
         />
       )}

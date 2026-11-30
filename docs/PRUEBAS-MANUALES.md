@@ -645,3 +645,80 @@ Directorio y contactos:
       sesión con "Esta cuenta no pertenece a …".
 - [ ] Un miembro (por ejemplo la encargada del punto) entra por el login de su tienda y aterriza
       en su bodega.
+
+## Cotización y tickets · un solo camino (30-nov-2026)
+
+- [ ] Nueva cotización con más piezas de las que hay (o en una calidad sin existencias): arriba del
+      resumen sale "Con lo que hay en … no alcanza", con lo que falta; deja emitirla. Al aprobar
+      vuelve a salir el aviso de siempre.
+- [ ] Ticket sin nada ligado → arrastrar a Entregado: pide "Vender y entregar"; al registrar la venta
+      el ticket queda entregado con "Ver venta".
+- [ ] Ticket con cotización emitida → Entregado: abre "¿Aprobar … y entregar T-…?". Si no alcanza o
+      ya venció, no deja; si alcanza, aprueba, descuenta una sola vez y el ticket queda entregado.
+- [ ] Ticket con cotización en borrador o rechazada → Entregado: explica qué falta y lleva a la
+      cotización.
+- [ ] Ticket con cotización: "Vender" ya no aparece y la venta normal con `?ticket=` no lo liga.
+- [ ] Aprobar la cotización desde su detalle: el ticket muestra "Ver venta" y ya no ofrece venderlo.
+- [ ] Cancelar un ticket con venta: no deja (primero la venta). Con cotización pendiente: se cancela
+      y la cotización queda rechazada.
+- [ ] Cancelar la venta de un ticket entregado: el ticket vuelve a "Listo para entregar", sin venta.
+- [ ] Desplegar `firestore.rules` (entregar exige venta, cancelar no la admite).
+
+## Super admin · eliminar cuentas y bodegas (30-nov-2026)
+
+- [ ] Super admin → Cuentas → "Eliminar" en una cuenta que sólo trabaja en bodegas ajenas: el modal
+      dice a qué bodegas pierde el acceso y el botón "Descargar y eliminar" sigue apagado hasta
+      escribir su correo exacto (da igual mayúsculas). Al confirmar baja
+      `runa-stock-cuenta-{usuario}-{fecha}.json` (en español, sin ids) y luego la borra: desaparece
+      de Cuentas, del equipo de cada bodega y de Authentication (consola de Firebase).
+- [ ] Sus ventas, cotizaciones y movimientos siguen en esa bodega con su nombre (Ventas, filtro por
+      vendedor y el reporte por vendedor).
+- [ ] Una cuenta con bodega propia (por ejemplo una de prueba que se registró sola y quedó "En
+      revisión"): en Cuentas, "Eliminar" abre el modal de su bodega, que se confirma con su correo y
+      lista qué cuentas se van con ella. Baja `runa-stock-{enlace}-{fecha}.json` y borra todo.
+- [ ] Super admin → Bodegas → "Eliminar": se confirma con el enlace. "Cuentas que se eliminan" =
+      dueño y gente que sólo trabajaba ahí; "Siguen en otra bodega" sólo la pierden (revisar que
+      siguen entrando a la otra). Fotos y logo se borran de Storage; el enlace y el dominio quedan
+      libres.
+- [ ] Tu propia cuenta y la de otro super admin no tienen "Eliminar"; tu bodega tampoco.
+- [ ] Cortar la red justo después de pulsar: si la descarga falla no se borra nada. Si el borrado
+      falla a medias, la bodega sigue en la lista y volver a eliminarla termina el trabajo.
+
+## Ajustes 10 · seed, cuentas y órdenes de compra (30-nov-2026)
+
+- [ ] `npm run seed:presentacion -- --yes` deja siete puntos (Plaza, Mercado, Centro, Norte, Sur,
+      Tianguis del Domingo y Universidad) y una cuarta cuenta,
+      `seed-presentacion-varios@example.com` (Lalo): admin en Punto Centro, ventas en Punto Mercado y
+      operaciones en Punto Norte. En Equipo sale con sus tres ubicaciones y su rol en cada una; al
+      entrar con ella, el selector de ubicación muestra los tres puntos y el menú cambia según el
+      rol de cada uno.
+- [ ] Equipo → Invitar: con los siete puntos salen el buscador de ubicaciones, "Sólo con acceso" y
+      "A todos los puntos"; la lista tiene su propio scroll y el botón Invitar sigue a la vista.
+- [ ] Compras: hay dos órdenes de "Steren Mayoreo" con "Caja surtida Steren", productos todos
+      distintos. La #1 está cerrada y prorrateada (con una pieza de merma y una para piezas). La #2
+      está recibiéndose: tiene piezas por revisar (no están en el inventario), unas ya clasificadas
+      (sí están y se venden) y sin prorratear.
+- [ ] Reportes → Merma: salen filas por proveedor (también Steren Mayoreo) con lo que llegó como
+      merma y las bajas: tazas rotas, vasos estrellados, lámparas mojadas por la gotera, un cable
+      perdido en Punto Plaza y una bocina desarmada. En Inventario, "Lámpara LED de escritorio
+      blanco" y "Foco LED 9 W luz cálida" tienen piezas en Merma.
+- [ ] Quién me debe: por omisión sólo salen los puntos que deben (Plaza, Mercado, Norte y Centro).
+      El filtro cambia a "Los que no deben" (Sur, Tianguis y Universidad) o "Todos". El buscador
+      encuentra por nombre del punto o del encargado. "Ordenar" por mayor saldo, más días sin pagar
+      (Norte arriba, con saldo en 31–60 días) o nombre. Las columnas dicen "0–30 días", etc., y
+      "¿Cómo leo los días?" explica que es antigüedad del cargo, no mes del calendario. El CSV baja
+      lo que se ve.
+- [ ] Tienda en línea (admin de la principal): arriba sale "Claro u oscuro"; al cambiarlo se guarda
+      solo y la tienda pública (de la bodega y de un punto) cambia. En Marca ya no está ese campo y
+      guardar la marca no lo regresa a como estaba. Ventas de la principal o la gente de un punto no
+      ven ese selector.
+- [ ] Orden de compra abierta: arriba de las líneas sale "¿Cuándo entra al inventario?" (contar no
+      mete, clasificar sí, prorratear reparte el costo, cerrar sólo pone candado) y lo que falta
+      para cerrarla. Cuando no falta nada dice que ya se puede cerrar. En una cerrada no sale. El
+      diálogo de "Cerrar orden" dice que cerrar no mete nada al inventario.
+- [ ] Conteo entre varios: abrir "Contar y revisar" de la misma orden en dos teléfonos (dueño y
+      Toño). Escanear en los dos: el número sube en ambos al momento. Mientras uno escribe un número a
+      mano, el otro escanea: al guardar, se suma la diferencia que escribió y no se pierde lo que el
+      otro contó. Debajo de cada producto sale "Contaron: Toño 3 · Dueño 2" (y "quitó" si alguien
+      corrigió para abajo). Clasificar no borra esa línea. En la caja surtida Steren #2 del seed ya
+      sale.

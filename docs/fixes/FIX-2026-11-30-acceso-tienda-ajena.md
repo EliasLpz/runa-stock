@@ -76,7 +76,8 @@ sitio lo quitaba.
 
 - [x] `LoginSessionGate` con `target` ya no redirige a nadie que no sea del equipo: muestra, con la
       marca de esa bodega, "Tienes la sesión abierta con {correo}, que no es del equipo de {bodega}"
-      con "Entrar con otra cuenta" (cierra sesión y recarga a ese mismo login) e "Ir a mi bodega".
+      con "Cerrar sesión y entrar con otra cuenta" (cierra sesión y recarga a ese mismo login), un
+      aviso en rojo de que se cierra la sesión actual, e "Ir a mi bodega".
 - [x] `LoginForm` en el login de una bodega trata igual al super admin que a todos: si no es del
       equipo, cierra sesión y avisa "Esta cuenta no pertenece a …".
 - [x] Pruebas: `LoginSessionGate.test.tsx`.

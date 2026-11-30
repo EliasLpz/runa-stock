@@ -104,6 +104,11 @@ export type SaleFromQuotation = {
   discountCents: number;
   discountReason: string | null;
   payments: SalePayment[];
+  /**
+   * Al entregar su ticket no se avisa y sigue: si no alcanza, no se aprueba (no se entrega lo que
+   * no hay).
+   */
+  strictStock?: boolean;
   read: (transaction: Transaction) => Promise<void>;
   write: (transaction: Transaction, sale: { saleId: string; folio: string; now: number }) => void;
 };
@@ -281,7 +286,7 @@ export async function createSale(
       let short = 0;
       if (!serialized) {
         const key = stockKeyOf(line.productId, line.condition);
-        if (quotation) {
+        if (quotation && !quotation.strictStock) {
           short = Math.max(0, line.qty - Math.max(0, stock.qty(key)));
           if (short > 0) warnings.push(shortageWarning(name, short));
         } else {
@@ -524,7 +529,15 @@ export async function createSale(
       updatedAt: now,
     });
     quotation?.write(transaction, { saleId, folio, now });
-    if (ticket) linkTicket(transaction, ticket, "saleId", saleId);
+    if (ticket) {
+      linkTicket(
+        transaction,
+        ticket,
+        "saleId",
+        saleId,
+        sale.deliverTicket ? { now, byName: input.actorName } : null,
+      );
+    }
     return { saleId, folio, warnings: [...new Set(warnings)] };
   });
 }
@@ -585,6 +598,13 @@ export async function cancelSale(
     const transfers = await readMany(transaction, transferIds, s.transfer);
     const quotationRef = quotationOf(sale, s);
     const quotationSnapshot = quotationRef ? await transaction.get(quotationRef) : null;
+    // El ticket de la tienda que se cerró con esta venta (directa o por su cotización).
+    const ticketId =
+      sale.origin === "ticket"
+        ? text(sale.originId)
+        : text(quotationSnapshot?.data()?.ticketId ?? null);
+    const ticketDoc = ticketId ? ticketRef(db, input.workspaceId, ticketId) : null;
+    const ticketData = ticketDoc ? (await transaction.get(ticketDoc)).data() : undefined;
 
     // --- escrituras
     const now = serverNow();
@@ -685,6 +705,16 @@ export async function cancelSale(
         approvedAt: null,
         approvedByName: null,
         updatedAt: now,
+      });
+    }
+    // Sin venta no hay entrega: el ticket se suelta (y si ya estaba entregado vuelve a "Listo para
+    // entregar"). Ahí el equipo decide: venderlo o aprobar su cotización otra vez, o cancelarlo.
+    if (ticketDoc && ticketData?.saleId === input.saleId) {
+      transaction.update(ticketDoc, {
+        saleId: null,
+        ...(ticketData.status === "delivered"
+          ? { status: "ready", updatedAt: now, updatedByName: input.actorName }
+          : {}),
       });
     }
     transaction.update(s.sale(input.saleId), {

@@ -11,6 +11,7 @@ import {
   where,
   type DocumentData,
 } from "firebase/firestore";
+import { authedFetch } from "@/shared/api/authed-fetch";
 import { firestore } from "@/shared/api/firebase";
 import {
   ticketSchema,
@@ -147,4 +148,15 @@ export function moveTicket(
     updatedAt: serverTimestamp(),
     updatedByName: byName,
   });
+}
+
+/**
+ * Cancela por el servidor un ticket que va con cotización: la rechaza en la misma transacción
+ * (las reglas no dejan cancelarlo desde el tablero).
+ */
+export function cancelTicketWithQuotation(workspaceId: string, ticketId: string) {
+  return authedFetch<{ status: "cancelled"; quotationRejected: boolean }>(
+    `/api/tickets/${encodeURIComponent(ticketId)}/cancel`,
+    { method: "POST", body: JSON.stringify({ workspaceId }) },
+  );
 }

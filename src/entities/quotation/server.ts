@@ -324,6 +324,11 @@ export async function addQuotationPayment(
 export type ApproveQuotationInput = Scope & {
   /** Series elegidas por línea de producto serializado. */
   units: Record<string, string[]>;
+  /**
+   * Aprobar para entregar su ticket: la vigencia debe seguir y lo que va por cantidad debe
+   * alcanzar (no se entrega lo que no hay). Sin esto, avisa y sigue como siempre.
+   */
+  deliverTicket?: boolean;
 };
 
 /**
@@ -340,6 +345,19 @@ export async function approveQuotation(
   const data = snapshot.data();
   if (!snapshot.exists || !data) throw new InventoryError(404, "La cotización no existe");
   if (data.status !== "sent") throw new InventoryError(409, "Sólo se aprueba una emitida");
+  const ticketId = text(data.ticketId ?? null);
+  const deliver = input.deliverTicket === true;
+  if (deliver && !ticketId) throw new InventoryError(400, "Esta cotización no viene de un ticket");
+  if (deliver && num(data.validUntil) > 0 && serverNow() > num(data.validUntil)) {
+    throw new InventoryError(
+      409,
+      "La cotización ya venció: descongélala para ajustarla y vuelve a emitirla",
+    );
+  }
+  const ticket = ticketId ? ticketRef(db, input.workspaceId, ticketId) : null;
+  // El ticket se liga a la venta al aprobar ("Ver venta"). Si se canceló o ya no existe, la
+  // cotización se aprueba igual sin él, salvo que se esté entregando.
+  let linkTicketToSale = false;
   const version = num(data.updatedAt);
   const lines = asLines(data.lines);
   const saleLines: SaleLineInput[] = lines
@@ -390,11 +408,28 @@ export async function approveQuotation(
       discountCents: num(data.discountCents),
       discountReason: text(data.discountReason),
       payments: asPayments(data.payments),
+      strictStock: deliver,
       read: async (transaction) => {
         const fresh = await readQuotation(transaction, ref);
         if (fresh.status !== "sent" || num(fresh.updatedAt) !== version) {
           throw new InventoryError(409, "La cotización cambió mientras la aprobabas: revisa");
         }
+        if (!ticket) return;
+        if (deliver) {
+          await readLinkableTicket(
+            transaction,
+            ticket,
+            String(data.locationId),
+            "saleId",
+            input.quotationId,
+          );
+          linkTicketToSale = true;
+          return;
+        }
+        const current = (await transaction.get(ticket)).data();
+        if (!current || current.status === "cancelled") return;
+        if (current.saleId) throw new InventoryError(409, "Ese ticket ya tiene su venta");
+        linkTicketToSale = true;
       },
       write: (transaction, sale) => {
         transaction.update(ref, {
@@ -405,6 +440,15 @@ export async function approveQuotation(
           approvedByName: input.actorName,
           updatedAt: sale.now,
         });
+        if (ticket && linkTicketToSale) {
+          linkTicket(
+            transaction,
+            ticket,
+            "saleId",
+            sale.saleId,
+            deliver ? { now: sale.now, byName: input.actorName } : null,
+          );
+        }
       },
     },
   );

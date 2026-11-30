@@ -13,7 +13,8 @@ const bodySchema = z.object({
 
 /**
  * Cuenta lo que llegó (Ajustes 4): fija cuántas piezas de un producto hay "por revisar" en una
- * línea. No toca el inventario. Admin u operaciones de la principal.
+ * línea. No toca el inventario. Admin u operaciones de la principal. Apunta quién contó (Ajustes
+ * 10); la pantalla manda `delta` para que varios cuenten a la vez sin pisarse.
  */
 export async function POST(
   request: Request,
@@ -27,7 +28,12 @@ export async function POST(
   const guard = await guardInventory(request, body.data.workspaceId, ["admin", "operaciones"]);
   if (!guard.ok) return guard.response;
   try {
-    const result = await setPendingCount(guard.context.db, { ...body.data, orderId });
+    const result = await setPendingCount(guard.context.db, {
+      ...body.data,
+      orderId,
+      actorUid: guard.context.uid,
+      actorName: guard.context.actorName,
+    });
     return NextResponse.json(result);
   } catch (error) {
     return inventoryErrorResponse("POST .../count", error, {

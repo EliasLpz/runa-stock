@@ -142,6 +142,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   sólo el servidor). `workspaces/{wid}/tickets`: alta anónima validada (`isValidNewTicket`: forma,
   tienda abierta, bodega activa); lectura de la ubicación y de toda la principal; cambio de estado
   por quien vende ahí o el admin de la principal, sin tocar terminales ni lo que liga el servidor.
+  Un solo camino por ticket: `delivered` sólo con `saleId` (la venta descuenta) y `cancelled` sólo
+  sin `saleId` ni `quotationId`; el que va con cotización se cancela por
+  `/api/tickets/{id}/cancel`, que la rechaza en la misma transacción.
 - **Fase 13** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.theme` no lo escribe
   ningún cliente; lo pone `/api/workspace/theme` (dueño o admin de la principal), que también
   fusiona `settings.labels`. La tienda pública lo lee de la bodega con el Admin SDK.
@@ -181,6 +184,13 @@ sólo para `INITIAL_ADMIN_EMAIL` con correo verificado pone `roles: ['admin']` y
 ruta `/api`. Aprobar, suspender y reactivar bodegas o cuentas va por
 `/api/admin/workspaces/{wid}/status` y `/api/admin/users/{uid}/status` (sólo super admin); el estado
 de la bodega se copia a `members/{uid}.workspaceStatus` en el mismo batch (D-1.4).
+Eliminar una cuenta o una bodega completa también es sólo del super admin:
+`DELETE /api/admin/users/{uid}` y `DELETE /api/admin/workspaces/{wid}` (con `GET` de vista previa),
+lógica en `features/admin/server` (la comparte `npm run seed:borrar`). Ambas exigen el correo o el
+enlace escrito tal cual; la UI baja antes la exportación (`/api/admin/users/{uid}/export` o
+`/api/workspace/export`). No se borra uno mismo, otro super admin ni la bodega de uno; el dueño de una
+bodega se va con ella; una cuenta que sigue en otra bodega sólo pierde ésta. El historial guarda el
+nombre congelado (`soldByName`, `actorName`…), así que no se rompe.
 
 El panel de una bodega vive en `/{slug}/…` (`app/[slug]/(private)`): `AuthGuard` → `WorkspaceGate`
 (resuelve el slug, muestra "en revisión", "suspendida" o "sin acceso") → `AppLayout`. El super admin

@@ -17,6 +17,7 @@ import {
   type LineInput,
   type PurchaseOrderInput,
   type ClassifiedCount,
+  type CountedBy,
   type PendingCount,
   type PurchaseOrderLine,
 } from "./model/schema";
@@ -134,6 +135,11 @@ function buildLine(
       allocatedAt: null,
       pending: counted > 0 ? [{ productId: input.productId, qty: counted }] : [],
       classified: previous?.classified ?? [],
+      // Quién contó también sigue a la línea, ya con el producto nuevo.
+      countedBy: (previous?.countedBy ?? []).reduce<CountedBy[]>(
+        (list, entry) => addCountedBy(list, { ...entry, productId: input.productId }, entry.qty),
+        [],
+      ),
     };
   }
   const totalChanged =
@@ -152,7 +158,24 @@ function buildLine(
     allocatedAt: previous?.allocatedAt ?? null,
     pending: previous?.pending ?? [],
     classified: previous?.classified ?? [],
+    countedBy: previous?.countedBy ?? [],
   };
+}
+
+/** Suma (o resta) a lo que contó una persona de un producto; un neto en cero desaparece. */
+function addCountedBy(
+  list: CountedBy[],
+  who: { productId: string; uid: string; name: string | null },
+  delta: number,
+): CountedBy[] {
+  if (delta === 0) return list;
+  const match = (entry: CountedBy) => entry.productId === who.productId && entry.uid === who.uid;
+  const next = list.some(match)
+    ? list.map((entry) =>
+        match(entry) ? { ...entry, name: who.name ?? entry.name, qty: entry.qty + delta } : entry,
+      )
+    : [...list, { productId: who.productId, uid: who.uid, name: who.name, qty: delta }];
+  return next.filter((entry) => entry.qty !== 0);
 }
 
 function pendingTotal(pending: PendingCount[] | undefined): number {
@@ -312,6 +335,7 @@ async function readOrderContext(
     ...line,
     pending: line.pending ?? [],
     classified: line.classified ?? [],
+    countedBy: line.countedBy ?? [],
   }));
   const lineIndex = lines.findIndex((line) => line.lineId === input.lineId);
   if (lineIndex < 0) throw new InventoryError(404, "La línea no existe");
@@ -624,6 +648,9 @@ export async function setPendingCount(
     /** Total por revisar; o `delta` para sumar o restar (cada escaneo suma uno). */
     qty?: number;
     delta?: number;
+    /** Quién cuenta (Ajustes 10): se le apunta lo que cambió de verdad. */
+    actorUid?: string;
+    actorName?: string | null;
   },
 ): Promise<{ pending: number }> {
   const value = input.delta ?? input.qty;
@@ -642,12 +669,19 @@ export async function setPendingCount(
         ? line.pending.map((entry) => (entry.productId === productId ? { ...entry, qty } : entry))
         : [...line.pending, { productId, qty }]
     ).filter((entry) => entry.qty > 0);
+    const countedBy = input.actorUid
+      ? addCountedBy(
+          line.countedBy,
+          { productId, uid: input.actorUid, name: input.actorName ?? null },
+          qty - current,
+        )
+      : line.countedBy;
     const now = serverNow();
     writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
       ...order,
       status: order.status === "draft" ? "receiving" : order.status,
       lines: lines.map((existing, index) =>
-        index === lineIndex ? { ...existing, pending: ordered } : existing,
+        index === lineIndex ? { ...existing, pending: ordered, countedBy } : existing,
       ),
       updatedAt: now,
     });

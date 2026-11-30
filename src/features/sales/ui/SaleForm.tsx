@@ -25,10 +25,13 @@ import { CartEditor } from "./CartEditor";
 export function SaleForm({
   onSaved,
   ticketId = null,
+  deliverTicket = false,
 }: {
   onSaved: (saleId: string) => void;
-  /** Venta al entregar un ticket de la tienda (D-12.3): se liga y se sugieren sus líneas. */
+  /** Venta de un ticket de la tienda (D-12.3): se liga y se sugieren sus líneas. */
   ticketId?: string | null;
+  /** Además entrega el ticket con esta venta. */
+  deliverTicket?: boolean;
 }) {
   const { isOffline } = useNetworkStatus();
   const { workspaceId, access, context, customers, isLoading } = useSellData(true);
@@ -42,6 +45,7 @@ export function SaleForm({
   const linkable =
     ticket !== null &&
     !ticket.saleId &&
+    !ticket.quotationId &&
     ticket.status !== "cancelled" &&
     ticket.locationId === access.locationId;
 
@@ -99,9 +103,15 @@ export function SaleForm({
         paidCents,
         method,
         notes: notes.trim() || null,
-        ...(linkable && ticket ? { ticketId: ticket.id } : {}),
+        ...(linkable && ticket
+          ? { ticketId: ticket.id, ...(deliverTicket ? { deliverTicket: true } : {}) }
+          : {}),
       });
-      toast.success(`${result.folio} registrada`);
+      toast.success(
+        linkable && ticket && deliverTicket
+          ? `${result.folio} registrada y ${ticketCode(ticket.id)} entregado`
+          : `${result.folio} registrada`,
+      );
       for (const warning of result.warnings) toast.warning(warning);
       onSaved(result.saleId);
     } catch (error) {
@@ -118,11 +128,18 @@ export function SaleForm({
           <span className="text-foreground">
             Ticket <span className="font-mono">{ticketCode(ticket.id)}</span> ·{" "}
             {ticket.customerName}
+            {linkable && deliverTicket && (
+              <span className="block text-xs text-muted-foreground">
+                Al registrar la venta, el ticket queda entregado.
+              </span>
+            )}
             {!linkable && (
               <span className="block text-xs text-muted-foreground">
                 {ticket.saleId
                   ? "Ya tiene su venta registrada."
-                  : "Es de otra ubicación o se canceló."}
+                  : ticket.quotationId
+                    ? "Va con su cotización: la venta sale al aprobarla."
+                    : "Es de otra ubicación o se canceló."}
               </span>
             )}
           </span>

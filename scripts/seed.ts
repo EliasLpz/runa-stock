@@ -5,7 +5,8 @@
  *   merma, asignaciones a crédito y a consignación, ventas en los tres lugares, un abono, deuda y pedidos de la tienda.
  * - `e2e`: "Bodega E2E" (`seed-e2e`) con lo que esperan los specs de `e2e/`.
  * - `presentacion`: "Bodega Muestra" (`seed-presentacion`) para enseñar el sistema: dueño, encargada
- *   de un punto y ayudante de bodega, más de cien productos y dos meses de historia.
+ *   de un punto, ayudante de bodega y alguien con rol distinto en tres puntos; siete puntos, más de
+ *   cien productos, lotes surtidos de Steren, merma y dos meses de historia.
  *
  * Todo es ficticio (correos `@example.com`). Se escribe con el Admin SDK y con las mismas
  * funciones de servidor que usan las rutas. Volver a correrlo borra **sólo** la bodega que sembró

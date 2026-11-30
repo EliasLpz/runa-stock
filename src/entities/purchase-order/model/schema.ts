@@ -44,6 +44,19 @@ export const pendingCountSchema = z.object({
 });
 export type PendingCount = z.infer<typeof pendingCountSchema>;
 
+/**
+ * Quién contó (Ajustes 10, conteo entre varios): neto de lo que cada persona sumó o quitó de "por
+ * revisar" de un producto. Es historia del conteo: clasificar no lo cambia. Una corrección de otra
+ * persona puede dejar su neto en negativo ("quitó 1").
+ */
+export const countedBySchema = z.object({
+  productId: z.string(),
+  uid: z.string(),
+  name: z.string().nullable(),
+  qty: z.number().int(),
+});
+export type CountedBy = z.infer<typeof countedBySchema>;
+
 /** Resumen sin costos de lo ya clasificado (para verlo y deshacerlo desde la orden). */
 export const classifiedCountSchema = z.object({
   productId: z.string(),
@@ -68,6 +81,7 @@ export const lineSchema = z.object({
   /** Contadas y sin clasificar: no están en el inventario. */
   pending: z.array(pendingCountSchema).default([]),
   classified: z.array(classifiedCountSchema).default([]),
+  countedBy: z.array(countedBySchema).default([]),
 });
 export type PurchaseOrderLine = z.infer<typeof lineSchema>;
 

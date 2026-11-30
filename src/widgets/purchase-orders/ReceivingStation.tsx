@@ -17,7 +17,12 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CONDITION_LABELS, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
-import { pendingQty, usePurchaseOrder, type PurchaseOrder } from "@/entities/purchase-order";
+import {
+  pendingQty,
+  usePurchaseOrder,
+  type CountedBy,
+  type PurchaseOrder,
+} from "@/entities/purchase-order";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSuppliers } from "@/entities/supplier";
 import { useCatalogAccess, usePurchaseAccess } from "@/entities/team";
@@ -69,10 +74,32 @@ function lineRows(line: Line) {
     productId,
     pending: line.pending.find((entry) => entry.productId === productId)?.qty ?? 0,
     classified: line.classified.filter((entry) => entry.productId === productId),
+    countedBy: line.countedBy.filter((entry) => entry.productId === productId),
   }));
 }
 
-/** Por revisar, editable: guarda al salir del campo o con Enter; − y + guardan al momento. */
+/** "Contaron: Toño 5 · Lalo 3" (Ajustes 10): quién contó cada producto, con varios a la vez. */
+function CountedByNote({ entries }: { entries: CountedBy[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      Contaron:{" "}
+      {entries.map((entry, index) => (
+        <span key={entry.uid}>
+          {index > 0 && " · "}
+          {entry.name?.split(" (")[0] ?? "Alguien"} {entry.qty < 0 && "quitó "}
+          <span className="font-mono">{Math.abs(entry.qty)}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Por revisar, editable: guarda al salir del campo o con Enter; − y + guardan al momento. Con
+ * varios contando a la vez (Ajustes 10), escribir un número manda la **diferencia** contra lo que
+ * había al empezar a escribir, así no se pisa lo que otro sumó mientras tanto.
+ */
 function CountCell({
   value,
   disabled,
@@ -82,14 +109,14 @@ function CountCell({
   value: number;
   disabled: boolean;
   label: string;
-  onCommit: (next: { qty: number } | { delta: number }) => void;
+  onCommit: (next: { delta: number }) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ text: string; base: number } | null>(null);
   const commit = () => {
     if (draft === null) return;
-    const next = Number.parseInt(draft, 10);
+    const next = Number.parseInt(draft.text, 10);
     setDraft(null);
-    if (!Number.isNaN(next) && next !== value) onCommit({ qty: next });
+    if (!Number.isNaN(next) && next !== draft.base) onCommit({ delta: next - draft.base });
   };
   return (
     <div className="flex items-center gap-1">
@@ -109,8 +136,10 @@ function CountCell({
         aria-label={`Por revisar de ${label}`}
         className="h-8 w-16 text-center font-mono"
         disabled={disabled}
-        value={draft ?? String(value)}
-        onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
+        value={draft?.text ?? String(value)}
+        onChange={(event) =>
+          setDraft({ text: event.target.value.replace(/\D/g, ""), base: draft?.base ?? value })
+        }
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -200,7 +229,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
     refocus();
   }
 
-  async function count(productId: string, change: { qty: number } | { delta: number }) {
+  async function count(productId: string, change: { delta: number }) {
     if (!line || !order) return;
     setBusy((value) => value + 1);
     try {
@@ -300,7 +329,8 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
         <p className="text-sm text-muted-foreground">
           Primero cuenta lo que llegó: queda <strong className="font-medium">por revisar</strong> y
           todavía no está en el inventario, así que corregirlo es sólo cambiar el número. Después, a
-          tu ritmo, clasifica lo que pruebes: eso entra al inventario y ya se vende.
+          tu ritmo, clasifica lo que pruebes: eso entra al inventario y ya se vende. Varias personas
+          pueden contar esta orden a la vez: cada quien suma al mismo conteo.
           {totalPending > 0 && (
             <>
               {" "}
@@ -455,10 +485,10 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
                         <span className="text-xs text-muted-foreground">
                           {product?.serialized ? "Por unidad" : "Por cantidad"} · Por revisar
                         </span>
+                        <CountedByNote entries={row.countedBy} />
                       </div>
                       <div className="flex items-center gap-2">
                         <CountCell
-                          key={row.pending}
                           value={row.pending}
                           label={name}
                           disabled={disabled}

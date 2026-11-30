@@ -187,6 +187,34 @@ describe("contar y clasificar", () => {
     ).toBe(409);
   });
 
+  it("varios cuentan a la vez: se suma y queda quién contó (Ajustes 10)", async () => {
+    const { body } = await create();
+    const bundle = lines(body.orderId)[0];
+    const at = { lineId: bundle.lineId, productId: "cable" };
+    await count("ops", body.orderId, { ...at, delta: 1 });
+    await count("primo", body.orderId, { ...at, delta: 1 });
+    await count("ops", body.orderId, { ...at, delta: 1 });
+    // Primo escribe 3 a mano cuando veía 1: manda la diferencia (+2), no pisa a ops.
+    await count("primo", body.orderId, { ...at, delta: 2 });
+    // Un ajuste absoluto también se apunta por lo que cambió de verdad.
+    await count("ops", body.orderId, { ...at, qty: 4 });
+    const line = lines(body.orderId)[0] as Line & {
+      countedBy: Array<{ productId: string; uid: string; name: string | null; qty: number }>;
+    };
+    expect(line.pending).toEqual([{ productId: "cable", qty: 4 }]);
+    expect(line.countedBy).toEqual([
+      { productId: "cable", uid: "ops", name: "ops", qty: 1 },
+      { productId: "cable", uid: "primo", name: "primo", qty: 3 },
+    ]);
+    // Clasificar no borra la historia del conteo; el espejo sin costos también la trae.
+    await classify("ops", body.orderId, { ...at, groups: [{ condition: "good", qty: 4 }] });
+    expect((lines(body.orderId)[0] as typeof line).countedBy).toHaveLength(2);
+    const view = firestore.raw(`${W}/purchaseOrderViews/${body.orderId}`)?.lines as Array<{
+      countedBy: unknown[];
+    }>;
+    expect(view[0].countedBy).toHaveLength(2);
+  });
+
   it("clasificar mete al inventario lo contado, por cantidad o con serie", async () => {
     const { body } = await create();
     const bundle = lines(body.orderId)[0];

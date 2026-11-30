@@ -584,6 +584,14 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'updatedAt', 'updatedByName'])
           && request.resource.data.status in ['new', 'in_progress', 'ready', 'delivered', 'cancelled']
+          // Un solo camino por ticket: se entrega sólo con su venta ligada (la venta descuenta) y
+          // no se cancela si la tiene. El que va con cotización se cancela por el servidor, que
+          // la rechaza junto con él (/api/tickets/{id}/cancel).
+          && (request.resource.data.status != 'delivered'
+            || resource.data.get('saleId', null) is string)
+          && (request.resource.data.status != 'cancelled'
+            || (resource.data.get('saleId', null) == null
+              && resource.data.get('quotationId', null) == null))
           && request.resource.data.updatedAt == request.time
           && (request.resource.data.updatedByName == null
             || (request.resource.data.updatedByName is string

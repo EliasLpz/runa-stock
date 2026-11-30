@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { WorkspaceStatusActions } from "@/features/admin";
+import { DeleteWorkspaceDialog, WorkspaceStatusActions } from "@/features/admin";
 import { WorkspaceFlagsDialog } from "@/features/feature-flags";
 import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { AdminIdentityDialog } from "@/features/workspace-identity";
@@ -11,7 +11,7 @@ import {
   WORKSPACE_STATUSES,
   type WorkspaceStatus,
 } from "@/entities/workspace";
-import { useAllUserProfiles } from "@/entities/user";
+import { isPlatformAdmin, useAllUserProfiles } from "@/entities/user";
 import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
@@ -146,6 +146,9 @@ export function AdminWorkspacesTable() {
                         size="sm"
                       />
                       <WorkspaceStatusActions workspace={workspace} />
+                      {!isPlatformAdmin(owners.get(workspace.ownerId)) && (
+                        <DeleteWorkspaceDialog workspace={workspace} />
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

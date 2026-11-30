@@ -4,6 +4,7 @@ import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useStorefront } from "@/entities/storefront";
 import { canWriteModule } from "@/entities/team";
+import { StorefrontSchemeCard } from "@/features/branding";
 import { StorefrontSettingsForm } from "@/features/storefront";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { StoreLinks } from "./StoreLinks";
@@ -14,6 +15,8 @@ export function StorefrontSettingsPanel() {
   const slug = useCurrentWorkspaceSlug();
   const { locationId, role, name } = useActiveLocation();
   const atMain = locationId === MAIN_LOCATION_ID;
+  // El esquema es de toda la bodega: lo cambia sólo quien cambia la marca (admin de la principal).
+  const canEditScheme = atMain && role === "admin";
   const canEdit = locationId !== null && canWriteModule("storefront", locationId, role);
   const { storefront, isLoading } = useStorefront(canEdit ? workspaceId : null, locationId);
   const locationName = atMain ? "Bodega principal" : (name ?? "Punto");
@@ -41,6 +44,7 @@ export function StorefrontSettingsPanel() {
           isOpen={storefront ? storefront.isOpen : null}
         />
       )}
+      {canEditScheme && <StorefrontSchemeCard workspaceId={workspaceId} />}
       {isLoading ? (
         <Skeleton className="h-80 w-full" />
       ) : (

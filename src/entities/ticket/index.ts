@@ -1,4 +1,5 @@
 export {
+  cancelTicketWithQuotation,
   createTicket,
   moveTicket,
   parseTicket,
@@ -10,6 +11,8 @@ export {
 export { useNewTicketCount, useTicket, useTickets } from "./lib/useTickets";
 export {
   canMoveTicket,
+  ticketCancelPath,
+  ticketDeliverPath,
   MAX_TICKET_LINES,
   TERMINAL_TICKET_STATUSES,
   TICKET_PUBLIC_LABELS,

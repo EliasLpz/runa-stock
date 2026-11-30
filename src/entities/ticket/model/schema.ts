@@ -3,8 +3,9 @@ import { CONDITION_LABELS } from "@/entities/inventory/model/schema";
 
 /**
  * Tickets de la tienda (§7, D-12.2, D-12.3): el cliente lo levanta sin cuenta (reglas validan el
- * alta), el equipo lo mueve en el tablero y, al entregarlo, se ofrece registrar la venta. El ticket
- * sugiere la venta, no la genera. Entregado y cancelado son terminales (también en reglas).
+ * alta) y el equipo lo mueve en el tablero. El ticket sólo lleva el estado: quien descuenta es su
+ * venta, directa o al aprobar su cotización (un solo camino). Entregado exige la venta y cancelado
+ * no la admite; los dos son terminales (también en reglas).
  */
 export const TICKET_STATUSES = ["new", "in_progress", "ready", "delivered", "cancelled"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -102,4 +103,26 @@ export function ticketTotalCents(lines: Array<Pick<TicketLine, "qty" | "priceCen
 /** A dónde puede pasar un ticket (los terminales no se mueven). */
 export function canMoveTicket(from: TicketStatus, to: TicketStatus): boolean {
   return from !== to && !TERMINAL_TICKET_STATUSES.includes(from);
+}
+
+/**
+ * Cómo se entrega un ticket: ya con su venta, sólo se cierra; con cotización, se aprueba y se
+ * entrega en un paso; sin nada ligado, se vende ahí mismo. Nunca se entrega sin venta.
+ */
+export function ticketDeliverPath(
+  ticket: Pick<Ticket, "saleId" | "quotationId">,
+): "close" | "approve" | "sell" {
+  if (ticket.saleId) return "close";
+  return ticket.quotationId ? "approve" : "sell";
+}
+
+/**
+ * Cómo se cancela: con venta no se puede (primero se cancela la venta); con cotización, por el
+ * servidor, que la rechaza junto con el ticket; sin nada ligado, desde el tablero.
+ */
+export function ticketCancelPath(
+  ticket: Pick<Ticket, "saleId" | "quotationId">,
+): "blocked" | "server" | "direct" {
+  if (ticket.saleId) return "blocked";
+  return ticket.quotationId ? "server" : "direct";
 }
