@@ -67,3 +67,16 @@ sitio lo quitaba.
 - [x] Dominios: `stock.runaforge.app` cuenta como host de la plataforma aunque falte
       `NEXT_PUBLIC_APP_URL`, y el formulario de Dominios no deja dar de alta el host de la plataforma.
 - [x] Pruebas: `BrandFrame.test.tsx`, `rewrite.test.ts`.
+
+## 1.0.2 · con sesión abierta, el login de una tienda ajena se queda en esa tienda
+
+> Con mi sesión abierta entré a la tienda de Bodega Muestra y le di a "Acceso del equipo": ya no
+> entro a la muestra, pero me lleva a mi propia bodega. Debería mostrarme el login de esa bodega.
+> — Elias
+
+- [x] `LoginSessionGate` con `target` ya no redirige a nadie que no sea del equipo: muestra, con la
+      marca de esa bodega, "Tienes la sesión abierta con {correo}, que no es del equipo de {bodega}"
+      con "Entrar con otra cuenta" (cierra sesión y recarga a ese mismo login) e "Ir a mi bodega".
+- [x] `LoginForm` en el login de una bodega trata igual al super admin que a todos: si no es del
+      equipo, cierra sesión y avisa "Esta cuenta no pertenece a …".
+- [x] Pruebas: `LoginSessionGate.test.tsx`.

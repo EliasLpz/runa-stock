@@ -15,6 +15,10 @@ describe("login acotado a la bodega del dominio", () => {
     expect(belongsToWorkspace({ memberships: [membership("cdr")] }, "u1", "cdr")).toBe(true);
   });
 
+  it("el dueño de otra bodega que es miembro de un punto de ésta sí entra", () => {
+    expect(belongsToWorkspace({ memberships: [membership("cdr")] }, "hector", "cdr")).toBe(true);
+  });
+
   it("alguien de otra bodega no", () => {
     expect(belongsToWorkspace({ memberships: [membership("otra")] }, "u1", "cdr")).toBe(false);
   });

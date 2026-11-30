@@ -8,7 +8,7 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 function signIn(workspaceIds: string[]) {
-  useSessionStore.getState().setUser({ uid: "elias" } as User);
+  useSessionStore.getState().setUser({ uid: "elias", email: "elias@example.com" } as User);
   useSessionStore.getState().setAccount("ready", {
     username: "elias",
     homeSlug: "elias",
@@ -16,25 +16,53 @@ function signIn(workspaceIds: string[]) {
   });
 }
 
-const store = { workspaceId: "w-muestra", slug: "seed-presentacion" };
+const store = { workspaceId: "w-muestra", slug: "seed-presentacion", name: "Bodega Muestra" };
 
-describe("login de la tienda con una sesión ya abierta (hotfix 1.0.1)", () => {
+describe("login de la tienda con una sesión ya abierta", () => {
   beforeEach(() => {
     replace.mockClear();
     useSessionStore.getState().setUser(null);
   });
 
-  it("quien no es de esa bodega (super admin incluido) va a la suya, no a la de la tienda", async () => {
+  it("quien no es de esa bodega (super admin incluido) se queda en su login, sin redirigir (1.0.2)", () => {
     signIn(["elias"]);
-    render(<LoginSessionGate target={store}>formulario</LoginSessionGate>);
+    const { getByText, queryByText } = render(
+      <LoginSessionGate target={store}>formulario</LoginSessionGate>,
+    );
+    expect(replace).not.toHaveBeenCalled();
+    expect(queryByText("formulario")).toBeNull();
+    expect(getByText("elias@example.com")).toBeInTheDocument();
+    expect(getByText("Entrar con otra cuenta")).toBeInTheDocument();
+    expect(getByText("Ir a mi bodega").closest("a")).toHaveAttribute("href", "/elias/inicio");
+  });
+
+  it("en el login general con sesión abierta va a su bodega", async () => {
+    signIn(["elias"]);
+    render(<LoginSessionGate>formulario</LoginSessionGate>);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/elias/inicio"));
-    expect(replace).not.toHaveBeenCalledWith("/seed-presentacion/inicio");
   });
 
   it("un miembro de la bodega de la tienda entra directo a ella", async () => {
     signIn(["elias", "w-muestra"]);
     render(<LoginSessionGate target={store}>formulario</LoginSessionGate>);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/seed-presentacion/inicio"));
+  });
+
+  it("dueño de otra bodega que es miembro de un punto de ésta: entra a ésta, no a la suya", async () => {
+    // Héctor tiene su bodega y ayuda a Charly en un punto: desde la tienda de CDR entra a CDR.
+    useSessionStore.getState().setUser({ uid: "hector", email: "hector@example.com" } as User);
+    useSessionStore.getState().setAccount("ready", {
+      username: "hector",
+      homeSlug: "hector",
+      workspaceIds: ["hector", "w-cdr"],
+    });
+    render(
+      <LoginSessionGate target={{ workspaceId: "w-cdr", slug: "cdr", name: "CDR" }}>
+        formulario
+      </LoginSessionGate>,
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/cdr/inicio"));
+    expect(replace).not.toHaveBeenCalledWith("/hector/inicio");
   });
 
   it("sin sesión muestra el formulario", () => {
