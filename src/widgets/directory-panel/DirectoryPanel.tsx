@@ -7,6 +7,7 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import { setPersonArchived, usePeople } from "@/entities/person";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { PersonFormDialog } from "@/features/people";
+import { AddressLink } from "@/shared/ui/address-link";
 import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
@@ -207,18 +208,7 @@ export function DirectoryPanel() {
                     </span>
                   </TableCell>
                   <TableCell label="Dirección" className="text-muted-foreground">
-                    {person.address ? (
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(person.address)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:underline"
-                      >
-                        {person.address}
-                      </a>
-                    ) : (
-                      "—"
-                    )}
+                    <AddressLink address={person.address} location={person.location} />
                   </TableCell>
                   <TableActionsCell>
                     {!person.archivedAt && (

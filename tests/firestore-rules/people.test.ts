@@ -133,6 +133,25 @@ describe("Ajustes 3 · directorio (people)", () => {
       setDoc(doc(db, `${people}/x7`), customer("admin", "main", { discountPct: 12.5 })),
     );
     await assertFails(setDoc(doc(db, `${people}/x8`), person("otro")));
+    // Punto en el mapa (Ajustes 3): coordenadas válidas, etiqueta y nada más.
+    await assertFails(
+      setDoc(
+        doc(db, `${people}/x9`),
+        person("admin", { location: { lat: 120, lon: 0, label: "x" } }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, `${people}/x10`),
+        person("admin", { location: { lat: 19.4, lon: -99.1, label: "x", zoom: 3 } }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(db, `${people}/mapa`),
+        person("admin", { location: { lat: 19.4326, lon: -99.1332, label: "Centro, CDMX" } }),
+      ),
+    );
     await assertSucceeds(
       setDoc(
         doc(db, `${people}/ok`),
@@ -173,6 +192,9 @@ describe("Ajustes 3 · directorio (people)", () => {
       const db = asUser(env, "norte");
       const ref = doc(db, `${people}/c1`);
       await assertSucceeds(updateDoc(ref, { name: "Otro nombre", discountPct: 5, updatedAt: 2 }));
+      await assertSucceeds(
+        updateDoc(ref, { location: { lat: 20.1, lon: -98.7, label: "Pachuca" }, updatedAt: 2 }),
+      );
       await assertFails(updateDoc(ref, { customerLocationId: "main" }));
       await assertFails(updateDoc(ref, { supplier: true, supplierType: "vendor" }));
       await assertSucceeds(updateDoc(ref, { archivedAt: 3, updatedAt: 3 }));

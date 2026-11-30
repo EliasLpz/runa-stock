@@ -4,6 +4,7 @@ import {
   personBaseInputSchema,
   personRoles,
   type Person,
+  type PersonLocation,
 } from "@/entities/person";
 
 /**
@@ -16,6 +17,7 @@ export type Customer = {
   phone: string | null;
   email: string | null;
   address: string | null;
+  location: PersonLocation | null;
   /**
    * Descuento acordado (patrón de Runa Forge): un porcentaje mayor que cero ES la marca. Es
    * sugerencia: la venta y la cotización lo enseñan, nunca lo aplican solas.
@@ -42,6 +44,7 @@ export function toCustomer(person: Person): Customer | null {
     phone: person.phone,
     email: person.email,
     address: person.address,
+    location: person.location,
     discountPct: person.discountPct,
     discountReason: person.discountReason,
     notes: person.notes,

@@ -6,8 +6,11 @@
 // - Estáticos con hash de Next e íconos: Stale-While-Revalidate (cambian de nombre en cada build).
 // - Navegación: siempre a la red; si no hay red, una página mínima de "Sin conexión".
 // - `/api/*`, Firebase y cualquier otro origen: ni se tocan.
+// - En `localhost` no se guarda nada: el worker se registra al activar las notificaciones y, en
+//   desarrollo, una caché de estáticos serviría código viejo después de cada cambio.
+// - Notificaciones push (Ajustes 3, patrón de Runa Forge): ver los listeners del final.
 
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE_NAME = `runa-stock-${CACHE_VERSION}`;
 
 const OFFLINE_HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -70,6 +73,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1") return;
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
@@ -77,4 +81,47 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isStaticAsset(url)) event.respondWith(staleWhileRevalidate(request));
+});
+
+// Notificaciones push vía FCM. El servidor manda el aviso SIEMPRE en `data` (nunca en
+// `notification`), así el navegador no muestra nada por su cuenta y aquí se decide: si alguna
+// pestaña del panel tiene el foco, esa pestaña ya enseña el aviso como toast y una notificación
+// nativa lo duplicaría; sólo se muestra cuando la app está cerrada, minimizada o en segundo plano.
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch {
+    return;
+  }
+  const data = payload.data ?? payload;
+  const title = data.title || "Runa Stock";
+  const body = data.body || "";
+  const url = data.url || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      if (clientList.some((client) => client.focused)) return undefined;
+      return self.registration.showNotification(title, {
+        body,
+        icon: "/icons/icon-192.png",
+        // Android usa el badge como máscara de alfa: monocromo y con fondo transparente.
+        badge: "/icons/badge-96.png",
+        tag: data.tag || undefined,
+        data: { url },
+      });
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      const existing = clientList.find((client) => new URL(client.url).pathname === url);
+      if (existing) return existing.focus();
+      return self.clients.openWindow(url);
+    }),
+  );
 });

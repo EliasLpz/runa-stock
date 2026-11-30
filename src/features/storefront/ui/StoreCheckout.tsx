@@ -3,6 +3,7 @@
 import { Loader2, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { requestPushNotice } from "@/entities/push";
 import { createTicket, ticketInputSchema } from "@/entities/ticket";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -43,6 +44,7 @@ export function StoreCheckout({
     setBusy(true);
     try {
       const id = await createTicket(workspaceId, locationId, parsed.data, toTicketLines(lines));
+      requestPushNotice(workspaceId, "ticket", id);
       onPlaced(id);
     } catch {
       toast.error("No se pudo mandar tu pedido. Revisa tu conexión e inténtalo otra vez.");

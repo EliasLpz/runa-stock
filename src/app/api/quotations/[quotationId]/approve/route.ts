@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { notifyQuotationApproved } from "@/entities/push/server";
 import { approveQuotation } from "@/entities/quotation/server";
 import { QUOTE_DENIED, quotationAction } from "../../_lib/access";
 
@@ -10,14 +11,18 @@ const handler = quotationAction({
   }),
   roles: ["admin", "ventas"],
   deniedMessage: QUOTE_DENIED,
-  run: (context, quotationId, body) =>
-    approveQuotation(context.db, {
+  run: async (context, quotationId, body) => {
+    const result = await approveQuotation(context.db, {
       workspaceId: body.workspaceId,
       quotationId,
       units: body.units,
       actorUid: context.uid,
       actorName: context.actorName,
-    }),
+    });
+    // Aviso push (Ajustes 3): falla en silencio y no cambia la respuesta.
+    await notifyQuotationApproved(context.db, body.workspaceId, quotationId, context.uid);
+    return result;
+  },
 });
 
 /** Aprueba: se vuelve venta y descuenta inventario; si no alcanza, avisa y sigue (D-8.3). */

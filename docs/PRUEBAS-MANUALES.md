@@ -471,6 +471,23 @@ Directorio y contactos:
       original, el descuento, el precio a punto y cuánto ganas contra el costo (en rojo si pierdes).
       Si no hay último precio para ese punto, la sugerencia ya trae el descuento.
 
+### Ajustes 3 · mapa y avisos push
+
+- [ ] Directorio, Clientes o Proveedores → editar: "Ubicación en el mapa (opcional)". "Usar la
+      dirección" busca lo escrito; al elegir un resultado sale el mapa con el alfiler y "Cómo
+      llegar". Al guardar, la dirección de la lista lleva un alfiler y abre la ruta en Google Maps.
+- [ ] Poner `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (Firebase → Configuración del proyecto → Cloud
+      Messaging → Certificados push web → Generar par de claves) en `.env.local` y en
+      `apphosting.yaml`. Sin ella la campana no aparece.
+- [ ] Al entrar sale una vez "Entérate al momento"; "Ahora no" no vuelve a salir. La campana activa
+      o desactiva los avisos en ese dispositivo.
+- [ ] Con los avisos activos en dos cuentas: un pedido de la tienda avisa a admin y ventas de esa
+      ubicación; una solicitud de un punto avisa a la principal; responderla avisa a quien la hizo;
+      enviar una asignación avisa a admin y operaciones del punto; aprobar una cotización avisa al
+      admin. Quien hizo la acción no recibe su propio aviso. Con la app al frente sale como toast con
+      "Ver"; cerrada, como notificación del sistema y al tocarla abre la pantalla.
+- [ ] Desplegar `firestore.rules` (ubicación de las fichas y `pushLog`).
+
 ## Ajustes 5
 
 - [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y

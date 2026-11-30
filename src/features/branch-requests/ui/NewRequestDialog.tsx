@@ -11,6 +11,7 @@ import {
   type RequestType,
 } from "@/entities/branch-request";
 import { CONDITION_LABELS } from "@/entities/inventory";
+import { requestPushNotice } from "@/entities/push";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
@@ -81,7 +82,7 @@ export function NewRequestDialog({
     if (!ready) return;
     setBusy(true);
     try {
-      await createBranchRequest(workspaceId, {
+      const requestId = await createBranchRequest(workspaceId, {
         type,
         lines: type === "restock" ? lines : [],
         text: text.trim() || null,
@@ -90,6 +91,7 @@ export function NewRequestDialog({
         createdBy: uid,
         createdByName: byName,
       });
+      requestPushNotice(workspaceId, "request", requestId);
       toast.success(type === "restock" ? "Pedido enviado a la bodega" : "Pregunta enviada");
       onClose();
     } catch {

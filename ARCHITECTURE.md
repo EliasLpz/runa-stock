@@ -149,6 +149,10 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 16** (auditoría): `barcodeIndex`, `serialIndex`, `counters` y `publicListings` con `match`
   explícito `if false`. `tests/audit/rules-coverage.test.ts` exige que cada colección usada en
   `src/` tenga su `match` y su prueba.
+- **Ajustes 3** (`people.test.ts`, `inventory.test.ts`, `identity.test.ts`): `people.location`
+  (`{lat, lon, label}`, opcional, lo elige quien edita los datos comunes de la ficha);
+  `pushLog` cerrado (`if false`, lo escribe el servidor); `users.pushTokens` no lo escribe ningún
+  cliente (lo guarda `/api/push/tokens`, máximo 10 por persona).
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el
@@ -185,6 +189,21 @@ tiene `/admin`.
 `shared/lib/logger.ts`: en desarrollo, salida con sitio de llamada; en producción una línea por
 `console.error` (Cloud Logging de App Hosting en servidor). Sin proveedor externo. Nunca se
 registran payloads con datos de clientes de una bodega.
+
+## 7.1 Mapa y avisos push (Ajustes 3, como Runa Forge)
+
+- **Mapa**: `GET /api/geocode` (con sesión, 60 búsquedas por hora por persona) consulta Nominatim
+  con un `User-Agent` propio y caché de un día; `shared/ui/static-map.tsx` pinta teselas de
+  OpenStreetMap (`img-src https://tile.openstreetmap.org`) con la atribución. Sin librería de
+  mapas ni llave.
+- **Avisos push**: FCM con la llave pública `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (sin ella no hay
+  campana). Cada dispositivo registra `public/sw.js` y guarda su token por `/api/push/tokens`. Los
+  manda `entities/push/server.ts` con el Admin SDK: pedido de la tienda, solicitud y su respuesta
+  (por `POST /api/push/notify`, pública pero que lee el documento, exige que sea reciente y avisa una
+  vez por hecho en `pushLog`), asignación enviada (`/api/transfers`) y cotización aprobada
+  (`/api/quotations/{id}/approve`). Destinatarios por rol y ubicación (`pickRecipients`), nunca
+  quien hizo la acción. El payload va en `data`: con la app al frente sale como toast, si no, como
+  notificación del sistema. Un aviso que falla no tumba la operación.
 
 ## 8. Seguridad de transporte
 

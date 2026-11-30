@@ -7,6 +7,7 @@ import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { canWriteModule } from "@/entities/team";
 import { CustomerFormDialog } from "@/features/customers";
+import { AddressLink } from "@/shared/ui/address-link";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
 import { Badge } from "@/shared/ui/badge";
@@ -154,10 +155,12 @@ export function CustomersPanel() {
                 <TableCell className="text-foreground">
                   <span className="flex min-w-0 flex-col">
                     <span className="font-medium">{customer.name}</span>
-                    {customer.address && (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {customer.address}
-                      </span>
+                    {(customer.address || customer.location) && (
+                      <AddressLink
+                        address={customer.address}
+                        location={customer.location}
+                        className="truncate text-xs text-muted-foreground"
+                      />
                     )}
                   </span>
                 </TableCell>

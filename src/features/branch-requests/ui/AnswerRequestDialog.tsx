@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { answerBranchRequest, type BranchRequest } from "@/entities/branch-request";
+import { requestPushNotice } from "@/entities/push";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { Button } from "@/shared/ui/button";
 import {
@@ -42,6 +43,7 @@ export function AnswerRequestDialog({
     setBusy(true);
     try {
       await answerBranchRequest(workspaceId, request.id, { status: mode, answer: text, byName });
+      requestPushNotice(workspaceId, "request-answered", request.id);
       toast.success(declined ? "Solicitud cerrada" : "Respuesta enviada");
       onClose();
     } catch {

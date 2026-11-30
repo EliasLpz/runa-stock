@@ -622,6 +622,11 @@ service cloud.firestore {
       match /counters/{counterId} {
         allow read, write: if false;
       }
+      // Registro de avisos push ya mandados (Ajustes 3): lo escribe sólo el servidor, para que
+      // un mismo hecho se avise una vez.
+      match /pushLog/{eventId} {
+        allow read, write: if false;
+      }
 
       // El resto de subcolecciones, cerradas hasta su fase.
       match /{subcollection=**} {
@@ -666,7 +671,7 @@ service cloud.firestore {
     function isValidPerson() {
       let data = request.resource.data;
       return data.keys().hasOnly([
-          'name', 'phone', 'email', 'address', 'notes', 'customer', 'customerLocationId',
+          'name', 'phone', 'email', 'address', 'location', 'notes', 'customer', 'customerLocationId',
           'discountPct', 'discountReason', 'supplier', 'supplierType', 'contactPerson', 'manager',
           'partner', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
         && data.keys().hasAll(['name', 'customer', 'supplier', 'manager', 'partner', 'createdAt'])
@@ -676,6 +681,7 @@ service cloud.firestore {
         && isNullableString(data.get('phone', null), 30)
         && isNullableString(data.get('email', null), 120)
         && isNullableString(data.get('address', null), 200)
+        && isValidMapLocation(data.get('location', null))
         && isNullableString(data.get('notes', null), 1000)
         && data.customer is bool
         && data.supplier is bool
@@ -694,6 +700,17 @@ service cloud.firestore {
         && isNullableString(data.get('contactPerson', null), 120)
         && isNullableTimestamp(data.get('updatedAt', null))
         && isNullableTimestamp(data.get('archivedAt', null));
+    }
+
+    // Punto en el mapa de una ficha (Ajustes 3): coordenadas válidas y la etiqueta que se eligió.
+    function isValidMapLocation(location) {
+      return location == null
+        || (location is map
+          && location.keys().hasOnly(['lat', 'lon', 'label'])
+          && location.keys().hasAll(['lat', 'lon', 'label'])
+          && location.lat is number && location.lat >= -90 && location.lat <= 90
+          && location.lon is number && location.lon >= -180 && location.lon <= 180
+          && location.label is string && location.label.size() <= 300);
     }
 
     // La ficha tiene ese papel y ningún otro.
@@ -737,7 +754,8 @@ service cloud.firestore {
       let before = resource.data;
       let changed = request.resource.data.diff(before).affectedKeys();
       let mainRole = roleAt(wid, 'main');
-      let common = ['name', 'phone', 'email', 'address', 'notes', 'updatedAt', 'archivedAt'];
+      let common = ['name', 'phone', 'email', 'address', 'location', 'notes', 'updatedAt',
+        'archivedAt'];
       return canUseWorkspace(wid)
         && !changed.hasAny(['createdAt', 'createdBy'])
         && (mainRole == 'admin'

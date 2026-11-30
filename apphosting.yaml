@@ -57,6 +57,13 @@ env:
   #   availability:
   #     - BUILD
   #     - RUNTIME
+  # Notificaciones push (Ajustes 3): llave pública Web Push de Cloud Messaging. Sin ella la
+  # campana no aparece.
+  # - variable: NEXT_PUBLIC_FIREBASE_VAPID_KEY
+  #   value: <Configuración del proyecto -> Cloud Messaging -> Certificados push web>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
   # - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
   #   value: <clave de sitio de reCAPTCHA v3, al encender App Check>
   #   availability:

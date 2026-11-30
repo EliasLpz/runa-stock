@@ -1,6 +1,7 @@
 "use client";
 
 import { LogoutButton } from "@/features/auth";
+import { PushBell } from "@/features/push-notifications";
 import { LOCATION_ROLE_LABELS, useActiveLocation } from "@/entities/location";
 import {
   useCurrentUserId,
@@ -47,6 +48,7 @@ export function Topbar() {
       </div>
       <div className="flex min-w-0 items-center gap-1">
         <ModuleHelpButton slug={slug} />
+        <PushBell />
         <ThemeToggle />
         <LocationSwitcher />
         <div className="md:hidden">

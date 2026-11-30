@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createCustomer,
@@ -14,6 +14,7 @@ import {
 } from "@/entities/customer";
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
+import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -61,6 +62,7 @@ export function CustomerFormDialog({
   const open = controlledOpen ?? ownOpen;
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -68,6 +70,7 @@ export function CustomerFormDialog({
     resolver: zodResolver(customerInputSchema),
     defaultValues: initial(),
   });
+  const addressText = useWatch({ control, name: "address" });
 
   function initial(): CustomerInput {
     return {
@@ -75,6 +78,7 @@ export function CustomerFormDialog({
       phone: customer?.phone ?? "",
       email: customer?.email ?? "",
       address: customer?.address ?? "",
+      location: customer?.location ?? null,
       discountPct: customer?.discountPct ? String(customer.discountPct) : "",
       discountReason: customer?.discountReason ?? "",
       notes: customer?.notes ?? "",
@@ -109,7 +113,7 @@ export function CustomerFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{customer ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
           <DialogDescription>
@@ -164,6 +168,17 @@ export function CustomerFormDialog({
             />
             {errors.address && <p className="text-xs text-destructive">{errors.address.message}</p>}
           </div>
+          <Controller
+            control={control}
+            name="location"
+            render={({ field }) => (
+              <AddressMapField
+                value={field.value}
+                onChange={field.onChange}
+                addressHint={addressText}
+              />
+            )}
+          />
           <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-3">
             <legend className="px-1 text-sm font-medium text-foreground">Descuento acordado</legend>
             <p className="text-xs text-muted-foreground">

@@ -2,6 +2,7 @@ import "server-only";
 import { applicationDefault, cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { type Auth, getAuth } from "firebase-admin/auth";
 import { type Firestore, getFirestore } from "firebase-admin/firestore";
+import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { getStorage, type Storage } from "firebase-admin/storage";
 
 /**
@@ -38,6 +39,12 @@ function getAdminApp(): App | null {
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
   return app ? getFirestore(app) : null;
+}
+
+/** Firebase Cloud Messaging del lado servidor: manda las notificaciones push (Ajustes 3). */
+export function getAdminMessaging(): Messaging | null {
+  const app = getAdminApp();
+  return app ? getMessaging(app) : null;
 }
 
 export function getAdminAuth(): Auth | null {

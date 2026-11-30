@@ -17,6 +17,7 @@ export {
   PERSON_ROLES,
   personBaseInputSchema,
   personInputSchema,
+  personLocationSchema,
   personRoleLabel,
   personRoles,
   personSchema,
@@ -28,6 +29,7 @@ export type {
   Person,
   PersonBaseInput,
   PersonInput,
+  PersonLocation,
   PersonRole,
   SupplierType,
 } from "./model/schema";

@@ -7,6 +7,7 @@ import { setSupplierArchived, SUPPLIER_TYPE_LABELS, useSuppliers } from "@/entit
 import { useActiveLocation } from "@/entities/location";
 import { canWriteModule } from "@/entities/team";
 import { SupplierFormDialog } from "@/features/suppliers";
+import { AddressLink } from "@/shared/ui/address-link";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
 import { Badge } from "@/shared/ui/badge";
@@ -141,18 +142,7 @@ export function SuppliersPanel() {
                   </span>
                 </TableCell>
                 <TableCell label="Dirección" className="text-muted-foreground">
-                  {supplier.address ? (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.address)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:underline"
-                    >
-                      {supplier.address}
-                    </a>
-                  ) : (
-                    "—"
-                  )}
+                  <AddressLink address={supplier.address} location={supplier.location} />
                 </TableCell>
                 {canWrite && (
                   <TableActionsCell>

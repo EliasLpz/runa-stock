@@ -27,7 +27,7 @@ const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${IS_PRODUCTION ? "" : " 'unsafe-eval'"} https://apis.google.com https://www.gstatic.com https://www.google.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleusercontent.com",
+  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleusercontent.com https://tile.openstreetmap.org",
   "font-src 'self' data:",
   `connect-src 'self' data: https://*.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss://*.firebaseio.com${EMULATOR_ORIGINS}`,
   "frame-src 'self' blob: https://accounts.google.com https://www.google.com https://runa-stock.firebaseapp.com https://*.firebaseapp.com",

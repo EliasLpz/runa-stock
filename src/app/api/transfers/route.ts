@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { notifyTransferSent } from "@/entities/push/server";
 import { saveTransfer, transferInputSchema } from "@/entities/transfer/server";
 import { guardInventory, inventoryErrorResponse } from "../inventory/_lib/guard";
 import { ASSIGN_DENIED, ASSIGN_ROLES } from "./_lib/access";
@@ -27,6 +28,15 @@ export async function POST(request: Request) {
       actorUid: guard.context.uid,
       actorName: guard.context.actorName,
     });
+    // Aviso push al punto (Ajustes 3): falla en silencio y no cambia la respuesta.
+    if (body.data.send) {
+      await notifyTransferSent(
+        guard.context.db,
+        body.data.workspaceId,
+        result.transferId,
+        guard.context.uid,
+      );
+    }
     return NextResponse.json(result, { status: body.data.transferId ? 200 : 201 });
   } catch (error) {
     return inventoryErrorResponse("POST /api/transfers", error, {

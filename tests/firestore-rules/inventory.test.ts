@@ -87,6 +87,9 @@ describe("Fase 4 · compras e inventario", () => {
     // Folios consecutivos (Fase 16, auditoría): ni el dueño los lee ni los mueve.
     await assertFails(getDoc(doc(db, `${W}/counters/purchaseOrders`)));
     await assertFails(setDoc(doc(db, `${W}/counters/purchaseOrders`), { next: 1 }));
+    // Avisos push ya mandados (Ajustes 3): sólo el servidor.
+    await assertFails(getDoc(doc(db, `${W}/pushLog/ticket__t1`)));
+    await assertFails(setDoc(doc(db, `${W}/pushLog/ticket__t1`), { event: "ticket" }));
   });
 
   it("el stock se lee por ubicación", async () => {

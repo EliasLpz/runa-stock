@@ -42,6 +42,7 @@ export function basePersonDoc(input: PersonBaseInput) {
     phone: toNullableText(input.phone),
     email: toNullableText(input.email)?.toLowerCase() ?? null,
     address: toNullableText(input.address),
+    location: input.location ?? null,
     notes: toNullableText(input.notes),
   };
 }

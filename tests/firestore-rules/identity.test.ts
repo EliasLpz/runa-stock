@@ -138,6 +138,8 @@ describe("Fase 1 · users y usernames", () => {
         }),
       );
       await assertFails(updateDoc(doc(db, "users/charly"), { roles: ["admin"] }));
+      // Los dispositivos para avisos push los guarda /api/push/tokens (Ajustes 3).
+      await assertFails(updateDoc(doc(db, "users/charly"), { pushTokens: ["token"] }));
       await assertFails(updateDoc(doc(db, "users/charly"), { status: "active", username: "x" }));
       await assertFails(
         updateDoc(doc(db, "users/charly"), { memberships: [{ workspaceId: "w" }] }),

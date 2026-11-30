@@ -29,12 +29,22 @@ export const SUPPLIER_TYPE_LABELS: Record<SupplierType, string> = {
   repair: "Técnico / reparación",
 };
 
+/** Punto en el mapa (Ajustes 3): lo elige quien captura la ficha; la dirección escrita sigue
+ * mandando en los PDF. */
+export const personLocationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  label: z.string().max(300),
+});
+export type PersonLocation = z.infer<typeof personLocationSchema>;
+
 export const personSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(120),
   phone: z.string().max(30).nullable().default(null),
   email: z.string().max(120).nullable().default(null),
   address: z.string().max(200).nullable().default(null),
+  location: personLocationSchema.nullable().catch(null).default(null),
   notes: z.string().max(1000).nullable().default(null),
   // Cliente: es de la ubicación donde se dio de alta (lo ve quien vende ahí).
   customer: z.boolean().default(false),
@@ -82,6 +92,7 @@ export const personBaseInputSchema = z.object({
   phone: z.string().trim().max(30, "Máximo 30 caracteres"),
   email,
   address: z.string().trim().max(200, "Máximo 200 caracteres"),
+  location: personLocationSchema.nullable(),
   notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
 });
 
@@ -124,6 +135,7 @@ export function toPersonInput(
     phone: person?.phone ?? "",
     email: person?.email ?? "",
     address: person?.address ?? "",
+    location: person?.location ?? null,
     notes: person?.notes ?? "",
     customer: person?.customer ?? false,
     customerLocationId: person?.customerLocationId ?? "main",

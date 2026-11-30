@@ -4,6 +4,7 @@ import {
   personRoles,
   SUPPLIER_TYPES,
   type Person,
+  type PersonLocation,
   type SupplierType,
 } from "@/entities/person";
 
@@ -21,6 +22,7 @@ export type Supplier = {
   email: string | null;
   /** Dónde está: para ir a recoger o mandar a reparar. */
   address: string | null;
+  location: PersonLocation | null;
   notes: string | null;
   /** La ficha tiene además otro papel (cliente, encargado…): archivarla la quita de todo. */
   hasOtherRoles: boolean;
@@ -40,6 +42,7 @@ export function toSupplier(person: Person): Supplier | null {
     phone: person.phone,
     email: person.email,
     address: person.address,
+    location: person.location,
     notes: person.notes,
     hasOtherRoles: personRoles(person).length > 1,
     createdAt: person.createdAt,

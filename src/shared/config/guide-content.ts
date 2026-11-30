@@ -41,6 +41,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Carga el catálogo y lo que ya tienes",
         body: "Da de alta tus productos y, si ya tienes la mercancía, usa Entrada de inventario (en Inventario o en la ficha del producto): buscas el producto (o lo das de alta ahí mismo si no está en el catálogo), pones cantidades o series y lo que te costó cada pieza. Lo que compres de aquí en adelante entra con una orden de compra.",
       },
+      {
+        title: "Activa los avisos",
+        body: "Toca la campana de arriba y activa los avisos en cada dispositivo (teléfono y computadora). Te llegan aunque tengas la app cerrada: pedido nuevo de la tienda, solicitud de un punto y su respuesta, asignación en camino y cotización aprobada, sólo los que tu rol puede ver. En iPhone, primero agrega la app a tu pantalla de inicio.",
+      },
     ],
     tips: [
       "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
@@ -241,7 +245,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Búscala y edítala",
-        body: "Busca por nombre, teléfono (con o sin espacios), correo, dirección o notas, y filtra por papel. Un cambio en la ficha sale igual en Clientes, Proveedores y al elegir el encargado de un punto.",
+        body: "Busca por nombre, teléfono (con o sin espacios), correo, dirección o notas, y filtra por papel. Si fijas su ubicación en el mapa (opcional), su dirección abre la ruta en Google Maps. Un cambio en la ficha sale igual en Clientes, Proveedores y al elegir el encargado de un punto.",
       },
       {
         title: "Archiva, no borres",

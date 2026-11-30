@@ -1,6 +1,7 @@
 "use client";
 
 import { LegalAcceptanceGate } from "@/features/legal-acceptance";
+import { PushNotificationsSync } from "@/features/push-notifications";
 import { QuickSaleButton } from "@/features/sales";
 import { useCurrentUserId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { BottomNav } from "./BottomNav";
@@ -17,6 +18,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <LocationProvider>
       <div className="flex min-h-svh bg-background text-foreground">
         <LegalAcceptanceGate userId={userId} />
+        <PushNotificationsSync userId={userId} />
         <Sidebar slug={slug} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />

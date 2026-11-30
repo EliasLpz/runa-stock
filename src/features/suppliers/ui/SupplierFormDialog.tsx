@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
   createSupplier,
@@ -17,6 +17,7 @@ import {
 } from "@/entities/supplier";
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
+import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -70,6 +71,7 @@ export function SupplierFormDialog({
     resolver: zodResolver(supplierInputSchema),
     defaultValues: initial(),
   });
+  const addressText = useWatch({ control, name: "address" });
 
   function initial(): SupplierInput {
     return {
@@ -79,6 +81,7 @@ export function SupplierFormDialog({
       phone: supplier?.phone ?? "",
       email: supplier?.email ?? "",
       address: supplier?.address ?? "",
+      location: supplier?.location ?? null,
       notes: supplier?.notes ?? "",
     };
   }
@@ -111,7 +114,7 @@ export function SupplierFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{supplier ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
           <DialogDescription>
@@ -197,6 +200,17 @@ export function SupplierFormDialog({
             />
             {errors.address && <p className="text-xs text-destructive">{errors.address.message}</p>}
           </div>
+          <Controller
+            control={control}
+            name="location"
+            render={({ field }) => (
+              <AddressMapField
+                value={field.value}
+                onChange={field.onChange}
+                addressHint={addressText}
+              />
+            )}
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="supplier-notes">Notas</Label>
             <Textarea id="supplier-notes" rows={3} {...register("notes")} />

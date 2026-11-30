@@ -299,6 +299,12 @@ export class FakeDocRef {
     this.db.applyWrite({ kind: "set", path: this.path, data });
   }
 
+  /** Como `create` del Admin SDK: falla si el documento ya existe. */
+  async create(data: FakeDocData): Promise<void> {
+    if (this.db.raw(this.path) !== undefined) throw new Error("ALREADY_EXISTS");
+    this.db.applyWrite({ kind: "set", path: this.path, data });
+  }
+
   async delete(): Promise<void> {
     this.db.applyWrite({ kind: "delete", path: this.path });
   }

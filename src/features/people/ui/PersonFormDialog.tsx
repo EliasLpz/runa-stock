@@ -21,6 +21,7 @@ import {
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
 import { cn } from "@/shared/lib/utils";
+import { AddressMapField } from "@/shared/ui/address-map-field";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
@@ -95,7 +96,10 @@ export function PersonFormDialog({
     resolver: zodResolver(personInputSchema),
     defaultValues: initial(),
   });
-  const [isCustomer, isSupplier] = useWatch({ control, name: ["customer", "supplier"] });
+  const [isCustomer, isSupplier, addressText] = useWatch({
+    control,
+    name: ["customer", "supplier", "address"],
+  });
 
   function changeOpen(next: boolean) {
     if (next) reset(initial());
@@ -317,6 +321,17 @@ export function PersonFormDialog({
                 <p className="text-xs text-destructive">{errors.address.message}</p>
               )}
             </div>
+            <Controller
+              control={control}
+              name="location"
+              render={({ field }) => (
+                <AddressMapField
+                  value={field.value}
+                  onChange={field.onChange}
+                  addressHint={addressText}
+                />
+              )}
+            />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="person-notes">Notas</Label>
               <Textarea id="person-notes" rows={3} {...register("notes")} />
