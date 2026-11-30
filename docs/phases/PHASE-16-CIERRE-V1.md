@@ -1,6 +1,6 @@
 # Fase 16 · Cierre V1
 
-> Estado: lista de mi lado (29-nov-2026); faltan los pasos de Elias · Depende de: todas · Plan: §12
+> Estado: release `v1.0.0` el 30-nov-2026; faltan App Check y el deploy (Elias) · Depende de: todas · Plan: §12
 
 ## Tareas atómicas
 
@@ -11,7 +11,9 @@
 - [x] Textos legales completos con [CONFIRMAR]; `LEGAL_TERMS_VERSION` final.
 - [ ] App Check: monitor una semana → enforce (checklist en el runbook §4). **Elias.**
 - [x] Auditoría de reglas: cada colección con su `match` explícito y su prueba.
-- [ ] Release (**Elias**): PR `develop` → `main`, `npm version 1.0.0`, tag `v1.0.0`, deploy a App Hosting (Elias).
+- [x] Release: `npm version 1.0.0`, PR `develop` → `main` y tag `v1.0.0` (30-nov-2026, autorizado por
+      Elias para este release).
+- [ ] Deploy a App Hosting desde `main` y `firebase deploy --only firestore,storage`. **Elias.**
 
 ## Notas de ejecución (29-nov-2026)
 
