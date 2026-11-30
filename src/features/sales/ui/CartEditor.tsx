@@ -23,6 +23,8 @@ import {
   availableQty,
   availableUnits,
   belowReference,
+  cartLineProfit,
+  cartProfit,
   cartLinePrice,
   cartLineQty,
   lineAvailable,
@@ -52,6 +54,7 @@ export function CartEditor({
     typeof window === "undefined" ? "gun" : readScannerMode(),
   );
   const refLabel = atMain ? "precio directo" : "precio a punto";
+  const totalProfit = cartProfit(lines, context);
 
   function apply(result: AddResult) {
     if (result.error) toast.error(result.error);
@@ -163,6 +166,8 @@ export function CartEditor({
             const price = cartLinePrice(line);
             const units = availableUnits(context, line.productId, line.condition);
             const stockQty = availableQty(context, line.productId, line.condition);
+            const publicCents = context.productsById[line.productId]?.publicPriceCents;
+            const profit = cartLineProfit(line, qty);
             return (
               <li
                 key={line.key}
@@ -174,6 +179,12 @@ export function CartEditor({
                     <span className="text-xs text-muted-foreground">
                       {CONDITION_LABELS[line.condition]} · hay{" "}
                       <span className="font-mono">{available}</span>
+                      {publicCents != null && (
+                        <>
+                          {" "}
+                          · público <span className="font-mono">{formatCents(publicCents)}</span>
+                        </>
+                      )}
                     </span>
                   </div>
                   <Button
@@ -264,6 +275,28 @@ export function CartEditor({
                     {formatCents((qty ?? 0) * (price ?? 0))}
                   </span>
                 </div>
+                {profit !== null && line.costCents != null && (
+                  <p
+                    className={
+                      profit < 0 ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+                    }
+                  >
+                    {profit < 0 ? "Pierdes" : "Ganas"}{" "}
+                    <span className="font-mono">{formatCents(Math.abs(profit))}</span>
+                    {qty !== null && qty > 1 && (
+                      <>
+                        {" "}
+                        (
+                        <span className="font-mono">
+                          {formatCents(Math.abs((price ?? 0) - line.costCents))}
+                        </span>{" "}
+                        c/u)
+                      </>
+                    )}{" "}
+                    · {atMain ? "costo promedio" : "te costó"}{" "}
+                    <span className="font-mono">{formatCents(line.costCents)}</span>
+                  </p>
+                )}
                 {belowReference(line) && line.refPriceCents !== null && (
                   <p className="flex items-center gap-1 text-xs text-destructive">
                     <AlertTriangle className="size-3.5" aria-hidden />
@@ -274,6 +307,22 @@ export function CartEditor({
             );
           })}
         </ul>
+      )}
+      {totalProfit !== null && (
+        <p
+          className={
+            totalProfit.cents < 0
+              ? "flex justify-between gap-2 text-sm text-destructive"
+              : "flex justify-between gap-2 text-sm text-muted-foreground"
+          }
+          aria-live="polite"
+        >
+          <span>
+            {totalProfit.cents < 0 ? "Pierdes en esta venta" : "Ganancia de esta venta"}
+            {!totalProfit.complete && " (sin contar lo que no tiene costo)"}
+          </span>
+          <span className="font-mono text-foreground">{formatCents(totalProfit.cents)}</span>
+        </p>
       )}
     </div>
   );

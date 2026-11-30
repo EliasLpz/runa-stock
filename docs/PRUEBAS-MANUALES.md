@@ -461,3 +461,18 @@ Directorio y contactos:
       cuántas pides. Se escribe la cantidad a mano; pedir más de lo que hay avisa y deja enviar.
 - [ ] Asignaciones: la tabla dice el estatus con su aclaración (sin enviar / falta que el punto la
       reciba) y un borrador se envía desde la tabla, con confirmación, sin entrar al detalle.
+
+## Ajustes 5
+
+- [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y
+      "Tu precio". Al escribir sale en vivo cuánto ganas (o pierdes) por pieza y por todas;
+      "Aplicar" lo guarda. Vacío y "Aplicar" regresa al público.
+- [ ] Venta rápida en el punto: sugiere tu precio; cada línea dice "Ganas $X · te costó $Y" y abajo
+      la ganancia de la venta. En la principal, el admin la ve contra el costo promedio (ventas no).
+- [ ] Al cambiar de ubicación, la venta rápida empieza vacía.
+- [ ] Tienda en línea: ya no pide precios; enseña el de la ubicación (el del punto o el directo) y
+      eso mismo sale en la tienda pública. Se eligen las condiciones que ofrece (por ejemplo "Para
+      piezas") y el público ve "Hay 5 (3 para piezas)".
+- [ ] Tienda de un punto que nunca se guardó: al poner el nombre en el enlace y guardar, el enlace de
+      arriba se actualiza sin recargar.
+- [ ] Desplegar `firestore.rules` y `firestore.indexes.json` (precios del punto e índice nuevo).

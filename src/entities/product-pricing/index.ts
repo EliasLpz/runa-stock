@@ -1,4 +1,22 @@
-export { setDirectPrice, subscribePricingMap, subscribeProductCost } from "./api/pricing";
-export { usePricingMap, useProductCost } from "./lib/usePricing";
-export { productCostSchema, productPricingSchema } from "./model/schema";
-export type { ProductCost, ProductPricing } from "./model/schema";
+export {
+  setDirectPrice,
+  setLocationPrice,
+  subscribeLocationPrices,
+  subscribePricingMap,
+  subscribeProductCost,
+  subscribeProductCostMap,
+} from "./api/pricing";
+export {
+  useLocationPrices,
+  usePricingMap,
+  useProductCost,
+  useProductCostMap,
+} from "./lib/usePricing";
+export {
+  locationPriceId,
+  locationPriceSchema,
+  MAX_LOCATION_PRICE_CENTS,
+  productCostSchema,
+  productPricingSchema,
+} from "./model/schema";
+export type { LocationPrice, ProductCost, ProductPricing } from "./model/schema";

@@ -12,6 +12,7 @@ function listing(productId: string, qty: number, priceCents: number | null = 100
     image: null,
     qty,
     detailQty: 0,
+    conditionQty: {},
     priceCents,
     publicPriceCents: null,
     published: true,

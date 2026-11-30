@@ -56,6 +56,7 @@ export async function loadPublicStore(
       image: listing.image,
       qty: listing.qty,
       detailQty: listing.detailQty,
+      conditionQty: listing.conditionQty ?? {},
       priceCents: listing.priceCents,
       publicPriceCents: listing.publicPriceCents,
       published: listing.published,

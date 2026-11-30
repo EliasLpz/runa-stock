@@ -45,7 +45,9 @@ export function QuickSaleButton() {
         </span>
         <span className="hidden text-sm font-medium md:inline">Venta rápida</span>
       </motion.button>
-      <QuickSaleDialog open={open} onOpenChange={setOpen} />
+      {/* Por ubicación: al cambiar de ubicación el carrito empieza de cero (traía piezas, precios y
+          costos de la otra). */}
+      <QuickSaleDialog key={access.locationId} open={open} onOpenChange={setOpen} />
     </>
   );
 }

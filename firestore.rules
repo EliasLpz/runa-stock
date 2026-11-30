@@ -386,6 +386,34 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Precio de venta de un punto por producto (Ajustes 5): lo fija admin o ventas del punto en
+      // Existencias y es el que usan por defecto su venta y su tienda. Lo lee la gente del punto y
+      // la principal. `{locationId}__{productId}`; borrarlo regresa al público del catálogo.
+      match /locationPrices/{priceId} {
+        allow read: if isPlatformAdmin()
+          || canAccessLocation(wid, 'main')
+          || canAccessLocation(wid, resource.data.locationId);
+        allow create, update: if canUseWorkspace(wid)
+          && request.resource.data.keys().hasOnly(['locationId', 'productId', 'priceCents',
+            'updatedAt', 'updatedBy', 'updatedByName'])
+          && request.resource.data.locationId is string
+          && request.resource.data.locationId != 'main'
+          && request.resource.data.productId is string
+          && priceId == request.resource.data.locationId + '__' + request.resource.data.productId
+          && roleAt(wid, request.resource.data.locationId) in ['admin', 'ventas']
+          && request.resource.data.priceCents is int
+          && request.resource.data.priceCents >= 0
+          && request.resource.data.priceCents <= 100000000
+          && request.resource.data.updatedAt is int
+          && request.resource.data.updatedBy == request.auth.uid
+          && isNullableString(request.resource.data.get('updatedByName', null), 120)
+          && (resource == null
+            || (resource.data.locationId == request.resource.data.locationId
+              && resource.data.productId == request.resource.data.productId));
+        allow delete: if canUseWorkspace(wid)
+          && roleAt(wid, resource.data.locationId) in ['admin', 'ventas'];
+      }
+
       // Costo promedio (WAC): lo escribe el servidor al recibir (Fase 4) y lo lee sólo el admin
       // de la bodega principal ("ventas ve el inventario sin costos", §9.2).
       match /productCosts/{productId} {
@@ -764,8 +792,14 @@ service cloud.firestore {
     // Configuración de la tienda de cada ubicación: la ve su gente; la escribe `/api/storefront`
     // (que rehace la vitrina). Las páginas públicas la leen con el Admin SDK (D-12.5).
     match /storefronts/{storefrontId} {
+      // Antes de guardarse por primera vez el documento no existe: la llave `{wid}__{loc}` dice de
+      // quién es. Sin esto el listener de la pantalla moría con permission-denied y el enlace no se
+      // actualizaba al guardar hasta recargar (Ajustes 5).
       allow read: if isPlatformAdmin()
-        || canAccessLocation(resource.data.workspaceId, resource.data.locationId);
+        || (resource == null
+          ? storefrontId.split('__').size() == 2
+            && canAccessLocation(storefrontId.split('__')[0], storefrontId.split('__')[1])
+          : canAccessLocation(resource.data.workspaceId, resource.data.locationId));
       allow write: if false;
     }
 

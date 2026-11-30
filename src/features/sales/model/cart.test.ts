@@ -4,6 +4,8 @@ import {
   addProduct,
   addScanned,
   belowReference,
+  cartLineProfit,
+  cartProfit,
   cartToLines,
   cartTotalCents,
   type SellContext,
@@ -55,8 +57,8 @@ const context: SellContext = {
   units: [unit("u1", "5CD1"), unit("u2", "5CD2")],
   price: (productId) =>
     productId === "cable"
-      ? { suggestedCents: 35000, refCents: 28000 }
-      : { suggestedCents: 900000, refCents: 600000 },
+      ? { suggestedCents: 35000, refCents: 28000, costCents: 28000 }
+      : { suggestedCents: 900000, refCents: 600000, costCents: null },
 };
 
 describe("carrito", () => {
@@ -88,5 +90,17 @@ describe("carrito", () => {
     ]);
     expect(belowReference({ ...lines[0], price: "200" })).toBe(true);
     expect(cartToLines([{ ...lines[0], qty: "9" }], context)).toBeNull();
+  });
+
+  it("la ganancia sale en vivo contra lo que costó; avisa si falta algún costo", () => {
+    let lines = addScanned([], context, "750100").lines;
+    lines = addScanned(lines, context, "750100").lines;
+    expect(cartLineProfit(lines[0], 2)).toBe(14000);
+    expect(cartProfit(lines, context)).toEqual({ cents: 14000, complete: true });
+    lines = lines.map((line) => ({ ...line, price: "250" }));
+    expect(cartProfit(lines, context)).toEqual({ cents: -6000, complete: true });
+    lines = addScanned(lines, context, "5CD1").lines;
+    expect(cartProfit(lines, context)?.complete).toBe(false);
+    expect(cartProfit([], context)).toBeNull();
   });
 });

@@ -22,6 +22,11 @@ export type CartLine = {
   price: string;
   /** Referencia (D-7.2): precio directo en la principal, precio a punto en un punto. */
   refPriceCents: number | null;
+  /**
+   * Lo que le cuesta la pieza a quien vende (Ajustes 5): en un punto, lo que pagó a la bodega; en
+   * la principal, el costo promedio (sólo lo ve su admin). `null` si no se sabe o no se puede ver.
+   */
+  costCents?: number | null;
 };
 
 export type SellableProduct = {
@@ -37,7 +42,11 @@ export type SellContext = {
   productsById: Record<string, SellableProduct | undefined>;
   stock: StockEntry[];
   units: Unit[];
-  price: (productId: string) => { suggestedCents: number | null; refCents: number | null };
+  price: (productId: string) => {
+    suggestedCents: number | null;
+    refCents: number | null;
+    costCents?: number | null;
+  };
 };
 
 const SELLABLE = CONDITIONS.filter((condition) => condition !== "in_repair");
@@ -88,6 +97,32 @@ export function cartTotalCents(lines: CartLine[], context: SellContext): number 
   );
 }
 
+/** Ganancia de una línea: (precio − costo) × piezas. `null` si falta el costo o el precio. */
+export function cartLineProfit(line: CartLine, qty: number | null): number | null {
+  const price = cartLinePrice(line);
+  if (line.costCents == null || price === null || qty === null) return null;
+  return (price - line.costCents) * qty;
+}
+
+/**
+ * Ganancia de la venta en vivo (Ajustes 5), para ver si conviene dejar el precio. `cents` suma las
+ * líneas cuyo costo se sabe; `complete` dice si fueron todas. `null` si no se sabe de ninguna.
+ */
+export function cartProfit(
+  lines: CartLine[],
+  context: SellContext,
+): { cents: number; complete: boolean } | null {
+  let cents = 0;
+  let known = 0;
+  for (const line of lines) {
+    const profit = cartLineProfit(line, cartLineQty(line, lineAvailable(context, line)));
+    if (profit === null) continue;
+    cents += profit;
+    known += 1;
+  }
+  return known === 0 ? null : { cents, complete: known === lines.length };
+}
+
 /** Líneas listas para `/api/sales`, o `null` si alguna está incompleta. */
 export function cartToLines(lines: CartLine[], context: SellContext): SaleLineInput[] | null {
   const result: SaleLineInput[] = [];
@@ -107,7 +142,7 @@ export function cartToLines(lines: CartLine[], context: SellContext): SaleLineIn
 }
 
 function newLine(context: SellContext, product: SellableProduct, condition: Condition): CartLine {
-  const { suggestedCents, refCents } = context.price(product.id);
+  const { suggestedCents, refCents, costCents = null } = context.price(product.id);
   return {
     key: lineKey(product.id, condition),
     productId: product.id,
@@ -118,6 +153,7 @@ function newLine(context: SellContext, product: SellableProduct, condition: Cond
     qty: product.serialized ? "" : "1",
     price: centsToInput(suggestedCents),
     refPriceCents: refCents,
+    costCents,
   };
 }
 

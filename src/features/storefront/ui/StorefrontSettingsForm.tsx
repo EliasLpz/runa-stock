@@ -3,18 +3,21 @@
 import { ExternalLink, Loader2, Save, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useStock } from "@/entities/inventory";
+import { CONDITION_LABELS, useStock } from "@/entities/inventory";
 import { productDisplayName, useProducts } from "@/entities/product";
+import { useLocationPrices, usePricingMap } from "@/entities/product-pricing";
 import {
+  DEFAULT_STOREFRONT_CONDITIONS,
   PUBLISH_MODE_LABELS,
   PUBLISH_MODES,
+  STOREFRONT_CONDITIONS,
   type PublishMode,
   type Storefront,
+  type StorefrontCondition,
   type StorefrontItem,
 } from "@/entities/storefront";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
-import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { matchesSearch } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -25,12 +28,11 @@ import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveStorefront } from "../api/storefront";
 
-type ItemDraft = { published: boolean; price: string };
-
 /**
- * Tienda de la ubicación activa (D-12.4): abrir o cerrar, nombre en el enlace (puntos), WhatsApp, mensaje,
- * qué se publica y su precio de vitrina (vacío = el público del catálogo). Nunca se publica costo
- * ni precio a punto.
+ * Tienda de la ubicación activa (D-12.4): abrir o cerrar, nombre en el enlace (puntos), WhatsApp,
+ * mensaje, qué condiciones ofrece y qué se publica. El precio ya no se pone aquí (Ajustes 5): es el
+ * de la ubicación, el que el punto fija en Existencias (o el directo, en la principal), para que la
+ * tienda y la venta digan lo mismo. Nunca se publica costo ni precio a punto.
  */
 export function StorefrontSettingsForm({
   workspaceId,
@@ -56,20 +58,22 @@ export function StorefrontSettingsForm({
   const [whatsapp, setWhatsapp] = useState(storefront?.whatsapp ?? "");
   const [message, setMessage] = useState(storefront?.message ?? "");
   const [mode, setMode] = useState<PublishMode>(storefront?.publishMode ?? "all");
-  const [items, setItems] = useState<Record<string, ItemDraft>>(() =>
+  const [conditions, setConditions] = useState<StorefrontCondition[]>(
+    storefront?.conditions ?? DEFAULT_STOREFRONT_CONDITIONS,
+  );
+  const [items, setItems] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
-      Object.entries(storefront?.items ?? {}).map(([id, item]) => [
-        id,
-        { published: item.published, price: centsToInput(item.priceCents) },
-      ]),
+      Object.entries(storefront?.items ?? {}).map(([id, item]) => [id, item.published]),
     ),
   );
+  const { pricing } = usePricingMap(atMain ? workspaceId : null);
+  const { prices } = useLocationPrices(atMain ? null : workspaceId, atMain ? null : locationId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
 
   const here = new Map<string, number>();
   for (const row of stock) {
-    if (row.condition === "good" || row.condition === "detail") {
+    if ((conditions as string[]).includes(row.condition)) {
       here.set(row.productId, (here.get(row.productId) ?? 0) + row.qty);
     }
   }
@@ -90,24 +94,19 @@ export function StorefrontSettingsForm({
   const rows = matched.slice(0, 60);
   const markable = matched.filter((product) => product.onlineVisible);
 
-  const publishedOf = (productId: string) =>
-    items[productId]?.published ?? (mode === "all" ? true : false);
-  const priceError = Object.values(items).some(
-    (item) => item.price.trim() !== "" && Number.isNaN(parsePesosInput(item.price) ?? NaN),
-  );
+  const publishedOf = (productId: string) => items[productId] ?? mode === "all";
+  const priceOf = (productId: string, publicCents: number | null) =>
+    (atMain ? pricing[productId]?.directPriceCents : prices[productId]) ?? publicCents;
   const slugValid = atMain || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(branchSlug.trim());
-  const ready = title.trim().length > 0 && slugValid && !priceError;
+  const ready = title.trim().length > 0 && slugValid && conditions.length > 0;
   const address = atMain ? `/${workspaceSlug}` : `/${workspaceSlug}/p/${branchSlug.trim() || "…"}`;
 
-  function patch(productId: string, fields: Partial<ItemDraft>) {
-    setItems((current) => ({
-      ...current,
-      [productId]: {
-        published: current[productId]?.published ?? publishedOf(productId),
-        price: current[productId]?.price ?? "",
-        ...fields,
-      },
-    }));
+  function toggleCondition(condition: StorefrontCondition, on: boolean) {
+    setConditions((current) =>
+      STOREFRONT_CONDITIONS.filter((option) =>
+        option === condition ? on : current.includes(option),
+      ),
+    );
   }
 
   /** Marca o desmarca de un jalón todo lo que coincide con la búsqueda (no sólo los 60 visibles). */
@@ -115,7 +114,7 @@ export function StorefrontSettingsForm({
     setItems((current) => {
       const next = { ...current };
       for (const product of markable) {
-        next[product.id] = { published, price: current[product.id]?.price ?? "" };
+        next[product.id] = published;
       }
       return next;
     });
@@ -124,9 +123,8 @@ export function StorefrontSettingsForm({
   async function submit() {
     if (!ready) return;
     const payload: Record<string, StorefrontItem> = {};
-    for (const [productId, item] of Object.entries(items)) {
-      const cents = item.price.trim() ? parsePesosInput(item.price) : null;
-      payload[productId] = { published: item.published, priceCents: cents };
+    for (const [productId, published] of Object.entries(items)) {
+      payload[productId] = { published, priceCents: null };
     }
     setBusy(true);
     try {
@@ -138,6 +136,7 @@ export function StorefrontSettingsForm({
         whatsapp: whatsapp.trim() || null,
         message: message.trim() || null,
         publishMode: mode,
+        conditions,
         items: payload,
       });
       toast.success(isOpen ? "Tienda guardada y abierta" : "Tienda guardada (cerrada)");
@@ -223,6 +222,27 @@ export function StorefrontSettingsForm({
           </Select>
         </div>
       </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-sm font-medium text-foreground">
+          Qué condiciones ofrece
+        </legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {STOREFRONT_CONDITIONS.map((condition) => (
+            <label key={condition} className="flex items-center gap-2 text-sm text-foreground">
+              <Checkbox
+                checked={conditions.includes(condition)}
+                onCheckedChange={(checked) => toggleCondition(condition, checked === true)}
+              />
+              {CONDITION_LABELS[condition]}
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {conditions.length === 0
+            ? "Elige al menos una."
+            : 'El público ve cuántas hay de cada una (por ejemplo, "2 para piezas"). Lo que está en reparación nunca sale.'}
+        </p>
+      </fieldset>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="store-message">Mensaje (horario, entregas…)</Label>
         <Textarea
@@ -250,9 +270,11 @@ export function StorefrontSettingsForm({
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-foreground">Productos</h2>
         <p className="text-xs text-muted-foreground">
-          Sólo se muestra lo que hay aquí en buen estado o con detalle. Precio vacío = el público
-          del catálogo. Lo que se vende en línea o no se decide en el catálogo para todas las
-          tiendas; aquí eliges cuáles de esos muestra ésta.
+          El precio de cada producto es el{" "}
+          {atMain ? "directo, que se pone en Productos" : "del punto, que se pone en Existencias"}{" "}
+          (sin precio, el público del catálogo): así la tienda y la venta dicen lo mismo. Lo que se
+          vende en línea o no se decide en el catálogo para todas las tiendas; aquí eliges cuáles de
+          esos muestra ésta.
           {hiddenInCatalog > 0 && (
             <>
               {" "}
@@ -288,16 +310,18 @@ export function StorefrontSettingsForm({
         <ul className="flex flex-col gap-2">
           {rows.map((product) => {
             const qty = here.get(product.id) ?? 0;
-            const draft = items[product.id];
+            const price = priceOf(product.id, product.publicPriceCents);
             return (
               <li
                 key={product.id}
-                className="grid grid-cols-[auto_1fr_7rem] items-center gap-3 rounded-lg border border-border bg-card p-2"
+                className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-border bg-card p-2"
               >
                 <Checkbox
                   disabled={!product.onlineVisible}
                   checked={product.onlineVisible && publishedOf(product.id)}
-                  onCheckedChange={(checked) => patch(product.id, { published: checked === true })}
+                  onCheckedChange={(checked) =>
+                    setItems((current) => ({ ...current, [product.id]: checked === true }))
+                  }
                   aria-label={`Publicar ${productDisplayName(product)}`}
                 />
                 <div className="flex min-w-0 flex-col">
@@ -307,23 +331,11 @@ export function StorefrontSettingsForm({
                   <span className="text-xs text-muted-foreground">
                     {!product.onlineVisible && <>Oculto en el catálogo · </>}
                     Hay <span className="font-mono">{qty}</span>
-                    {product.publicPriceCents !== null && (
-                      <>
-                        {" "}
-                        · público{" "}
-                        <span className="font-mono">{formatCents(product.publicPriceCents)}</span>
-                      </>
-                    )}
                   </span>
                 </div>
-                <Input
-                  inputMode="decimal"
-                  className="font-mono"
-                  placeholder={centsToInput(product.publicPriceCents) || "0.00"}
-                  aria-label={`Precio de vitrina de ${productDisplayName(product)}`}
-                  value={draft?.price ?? ""}
-                  onChange={(event) => patch(product.id, { price: event.target.value })}
-                />
+                <span className="text-right font-mono text-sm text-foreground">
+                  {price !== null ? formatCents(price) : "Sin precio"}
+                </span>
               </li>
             );
           })}

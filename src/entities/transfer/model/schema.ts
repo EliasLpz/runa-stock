@@ -148,3 +148,20 @@ export function suggestBranchPrice(input: {
 export function branchPriceDocId(branchId: string, productId: string): string {
   return `${branchId}__${productId}`;
 }
+
+/**
+ * Lo que el punto pagó por producto (D-7.2): el precio a punto de su asignación recibida más
+ * reciente. Es el costo contra el que el punto ve su ganancia (Ajustes 5).
+ */
+export function lastReceivedPrices(
+  transfers: Array<Pick<Transfer, "status" | "sentAt" | "createdAt" | "lines">>,
+): Record<string, number> {
+  const prices: Record<string, number> = {};
+  for (const transfer of [...transfers].sort(
+    (a, b) => (a.sentAt ?? a.createdAt) - (b.sentAt ?? b.createdAt),
+  )) {
+    if (transfer.status !== "received" && transfer.status !== "returned") continue;
+    for (const line of transfer.lines) prices[line.productId] = line.branchPriceCents;
+  }
+  return prices;
+}

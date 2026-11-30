@@ -6,8 +6,16 @@ import { useMemo, useState } from "react";
 import { CONDITION_LABELS, CONDITIONS, useStock, useUnitsAt } from "@/entities/inventory";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
-import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
-import { useTransfers } from "@/entities/transfer";
+import { useLocationPrices } from "@/entities/product-pricing";
+import {
+  useCurrentUserId,
+  useCurrentWorkspaceId,
+  useCurrentWorkspaceSlug,
+  useSessionStore,
+} from "@/entities/session";
+import { lastReceivedPrices, useTransfers } from "@/entities/transfer";
+import { LocationPriceEditor } from "@/features/inventory";
+import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -19,12 +27,18 @@ import { TransferTable } from "./TransferTable";
 
 /**
  * Existencias del punto activo (§9.2 `locationInventory`): lo que tiene, lo que viene en camino
- * por recibir y su historial de asignaciones.
+ * por recibir y su historial de asignaciones. Una fila por producto con sus condiciones, lo que
+ * pagó, el público y su precio de venta (Ajustes 5), que es el que usan su venta y su tienda.
  */
 export function LocationInventoryPanel() {
   const workspaceId = useCurrentWorkspaceId();
   const slug = useCurrentWorkspaceSlug();
-  const { locationId, name } = useActiveLocation();
+  const { locationId, name, role } = useActiveLocation();
+  const uid = useCurrentUserId();
+  const actorName = useSessionStore(
+    (state) => state.user?.displayName ?? state.user?.email ?? null,
+  );
+  const canPrice = role === "admin" || role === "ventas";
   const atBranch = locationId !== null && locationId !== MAIN_LOCATION_ID;
   const wid = atBranch ? workspaceId : null;
   const loc = locationId ?? MAIN_LOCATION_ID;
@@ -32,6 +46,7 @@ export function LocationInventoryPanel() {
   const { stock, isLoading, error } = useStock(wid, loc);
   const { units } = useUnitsAt(wid, loc);
   const { transfers } = useTransfers(wid, loc);
+  const { prices } = useLocationPrices(wid, loc);
   const [search, setSearch] = useState("");
 
   const productsById = useMemo(
@@ -81,6 +96,15 @@ export function LocationInventoryPanel() {
         ) || CONDITIONS.indexOf(a.condition) - CONDITIONS.indexOf(b.condition),
     );
   const totalPieces = rows.reduce((sum, entry) => sum + entry.qty, 0);
+  const paid = lastReceivedPrices(transfers);
+  const groups: Array<{ productId: string; entries: typeof rows; qty: number }> = [];
+  for (const entry of rows) {
+    const group = groups.find((candidate) => candidate.productId === entry.productId);
+    if (group) {
+      group.entries.push(entry);
+      group.qty += entry.qty;
+    } else groups.push({ productId: entry.productId, entries: [entry], qty: entry.qty });
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -158,50 +182,88 @@ export function LocationInventoryPanel() {
             </div>
           )}
           {rows.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Producto</TableHead>
-                  <TableHead>Condición</TableHead>
-                  <TableHead className="text-right">Piezas</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((entry) => {
-                  const product = productsById[entry.productId];
-                  const serials = units
-                    .filter(
-                      (unit) =>
-                        unit.productId === entry.productId && unit.condition === entry.condition,
-                    )
-                    .map((unit) => unit.serial);
-                  return (
-                    <TableRow key={entry.id}>
-                      <TableCell>
-                        <div className="flex min-w-0 flex-col">
-                          <span className="font-medium text-foreground">
-                            {product ? productDisplayName(product) : "Producto"}
-                          </span>
-                          {serials.length > 0 && (
-                            <span className="truncate font-mono text-xs text-muted-foreground">
-                              {serials.join(", ")}
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Producto</TableHead>
+                    <TableHead className="text-right">Piezas</TableHead>
+                    <TableHead className="text-right">Te costó</TableHead>
+                    <TableHead className="text-right">Público</TableHead>
+                    <TableHead className="text-right">Tu precio</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {groups.map((group) => {
+                    const product = productsById[group.productId];
+                    const productName = product ? productDisplayName(product) : "Producto";
+                    const serials = units
+                      .filter((unit) => unit.productId === group.productId)
+                      .map((unit) => unit.serial);
+                    const own = prices[group.productId] ?? null;
+                    return (
+                      <TableRow key={group.productId}>
+                        <TableCell>
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="font-medium text-foreground">{productName}</span>
+                            <span className="flex flex-wrap gap-1">
+                              {group.entries.map((entry) => (
+                                <Badge
+                                  key={entry.id}
+                                  variant={entry.condition === "good" ? "secondary" : "outline"}
+                                >
+                                  <span className="font-mono">{entry.qty}</span>{" "}
+                                  {CONDITION_LABELS[entry.condition]}
+                                </Badge>
+                              ))}
                             </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell label="Condición">
-                        <Badge variant={entry.condition === "good" ? "secondary" : "outline"}>
-                          {CONDITION_LABELS[entry.condition]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell label="Piezas" className="text-right font-mono">
-                        {entry.qty}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                            {serials.length > 0 && (
+                              <span className="truncate font-mono text-xs text-muted-foreground">
+                                {serials.join(", ")}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell label="Piezas" className="text-right font-mono">
+                          {group.qty}
+                        </TableCell>
+                        <TableCell label="Te costó" className="text-right font-mono">
+                          {paid[group.productId] !== undefined
+                            ? formatCents(paid[group.productId] ?? 0)
+                            : "—"}
+                        </TableCell>
+                        <TableCell label="Público" className="text-right font-mono">
+                          {product?.publicPriceCents != null
+                            ? formatCents(product.publicPriceCents)
+                            : "—"}
+                        </TableCell>
+                        <TableCell label="Tu precio" className="text-right">
+                          <LocationPriceEditor
+                            key={`${group.productId}-${own ?? "public"}`}
+                            workspaceId={workspaceId}
+                            locationId={loc}
+                            productId={group.productId}
+                            productName={productName}
+                            priceCents={own}
+                            publicPriceCents={product?.publicPriceCents ?? null}
+                            paidCents={paid[group.productId] ?? null}
+                            qty={group.qty}
+                            canEdit={canPrice}
+                            actorUid={uid}
+                            actorName={actorName}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <p className="text-xs text-muted-foreground">
+                Tu precio es el que sale por defecto al vender y en tu tienda en línea. Sin precio,
+                se usa el público. La ganancia se calcula contra lo que pagaste en tu última
+                asignación.
+              </p>
+            </>
           )}
         </TabsContent>
 

@@ -5,6 +5,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -127,6 +128,56 @@ describe("Fase 12 · tiendas y tickets", () => {
         locationId: "main",
       }),
     );
+  });
+
+  it("la tienda que aún no se guarda se puede escuchar por su llave (Ajustes 5)", async () => {
+    await seedDoc(env, `${W}/members/nuevo`, member("nuevo", { nuevo: "ventas" }));
+    await seedDoc(env, "users/nuevo", userDoc("nuevo"));
+    await assertSucceeds(getDoc(doc(asUser(env, "nuevo"), `storefronts/${WID}__nuevo`)));
+    await assertFails(getDoc(doc(asUser(env, "papas"), `storefronts/${WID}__nuevo`)));
+    await assertFails(getDoc(doc(asAnon(env), `storefronts/${WID}__nuevo`)));
+    await assertFails(getDoc(doc(asUser(env, "nuevo"), `storefronts/otra__nuevo`)));
+  });
+
+  it("el precio del punto lo fijan admin y ventas del punto; lo leen el punto y la principal", async () => {
+    const price = (uid: string, extra: Record<string, unknown> = {}) => ({
+      locationId: "tia",
+      productId: "cable",
+      priceCents: 15000,
+      updatedAt: 1,
+      updatedBy: uid,
+      updatedByName: null,
+      ...extra,
+    });
+    const path = `${W}/locationPrices/tia__cable`;
+    await assertSucceeds(setDoc(doc(asUser(env, "tia"), path), price("tia")));
+    await assertFails(setDoc(doc(asUser(env, "tiaops"), path), price("tiaops")));
+    await assertFails(setDoc(doc(asUser(env, "papas"), path), price("papas")));
+    await assertFails(setDoc(doc(asUser(env, "tia"), path), price("tia", { priceCents: -1 })));
+    await assertFails(setDoc(doc(asUser(env, "tia"), path), price("tia", { priceCents: 1.5 })));
+    await assertFails(setDoc(doc(asUser(env, "tia"), path), price("papas")));
+    await assertFails(
+      setDoc(doc(asUser(env, "tia"), `${W}/locationPrices/tia__otro`), price("tia")),
+    );
+    await assertFails(
+      setDoc(
+        doc(asUser(env, "vendedor"), `${W}/locationPrices/main__cable`),
+        price("vendedor", { locationId: "main" }),
+      ),
+    );
+    await assertSucceeds(getDoc(doc(asUser(env, "tiaops"), path)));
+    await assertSucceeds(getDoc(doc(asUser(env, "ops"), path)));
+    await assertFails(getDoc(doc(asUser(env, "papas"), path)));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(asUser(env, "tia"), `${W}/locationPrices`),
+          where("locationId", "==", "tia"),
+        ),
+      ),
+    );
+    await assertFails(deleteDoc(doc(asUser(env, "tiaops"), path)));
+    await assertSucceeds(deleteDoc(doc(asUser(env, "tia"), path)));
   });
 
   it("quien vende mueve el ticket; lo terminal y los campos del servidor no se tocan", async () => {

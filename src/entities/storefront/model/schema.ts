@@ -14,8 +14,13 @@ export const PUBLISH_MODE_LABELS: Record<PublishMode, string> = {
   selected: "Sólo lo que yo elija",
 };
 
-/** Condiciones que se muestran en la tienda (lo demás no se ofrece al público). */
-export const STOREFRONT_CONDITIONS = ["good", "detail"] as const;
+/**
+ * Condiciones que una tienda puede ofrecer (lo que está en reparación nunca). Cada tienda elige las
+ * suyas (Ajustes 5): hay puntos que venden piezas o merma; por defecto, buenas y con detalle.
+ */
+export const STOREFRONT_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
+export type StorefrontCondition = (typeof STOREFRONT_CONDITIONS)[number];
+export const DEFAULT_STOREFRONT_CONDITIONS: StorefrontCondition[] = ["good", "detail"];
 
 export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -29,8 +34,11 @@ export function listingId(workspaceId: string, locationId: string, productId: st
 
 export const storefrontItemSchema = z.object({
   published: z.boolean(),
-  /** Precio de vitrina; `null` = el público del catálogo. */
-  priceCents: z.number().int().min(0).nullable(),
+  /**
+   * Ya no se usa (Ajustes 5): el precio de vitrina es el de la ubicación (el del punto en
+   * Existencias, el directo en la principal). Se conserva para leer lo guardado antes.
+   */
+  priceCents: z.number().int().min(0).nullable().default(null),
 });
 export type StorefrontItem = z.infer<typeof storefrontItemSchema>;
 
@@ -46,6 +54,7 @@ export const storefrontSchema = z.object({
   whatsapp: z.string().nullable(),
   message: z.string().nullable(),
   publishMode: z.enum(PUBLISH_MODES),
+  conditions: z.array(z.enum(STOREFRONT_CONDITIONS)).default(DEFAULT_STOREFRONT_CONDITIONS),
   items: z.record(z.string(), storefrontItemSchema).default({}),
   listingsBuiltAt: z.number().nullable(),
   updatedAt: z.number().nullable().optional(),
@@ -59,9 +68,11 @@ export const listingSchema = z.object({
   name: z.string(),
   category: z.string().nullable(),
   image: z.string().nullable(),
-  /** Piezas en buen estado y con detalle disponibles en la ubicación. */
+  /** Piezas disponibles en la ubicación, de las condiciones que ofrece la tienda. */
   qty: z.number().int(),
   detailQty: z.number().int(),
+  /** Desglose por condición (Ajustes 5): el público ve cuántas son con detalle, para piezas… */
+  conditionQty: z.record(z.string(), z.number().int()).default({}),
   priceCents: z.number().int().nullable(),
   /** Público del catálogo: se muestra tachado si es mayor que el de vitrina. */
   publicPriceCents: z.number().int().nullable(),
@@ -94,6 +105,11 @@ export const storefrontInputSchema = z.object({
   whatsapp: optionalText(20),
   message: optionalText(500),
   publishMode: z.enum(PUBLISH_MODES),
+  conditions: z
+    .array(z.enum(STOREFRONT_CONDITIONS))
+    .min(1, "Elige al menos una condición")
+    .max(STOREFRONT_CONDITIONS.length)
+    .default(DEFAULT_STOREFRONT_CONDITIONS),
   items: z.record(z.string().min(1).max(128), storefrontItemSchema).default({}),
 });
 export type StorefrontInput = z.infer<typeof storefrontInputSchema>;
@@ -110,4 +126,27 @@ export function struckPrice(listing: Pick<Listing, "priceCents" | "publicPriceCe
     listing.publicPriceCents > listing.priceCents
     ? listing.publicPriceCents
     : null;
+}
+
+/** Cómo se le dice al público cada condición que no es "bueno" (Ajustes 5). */
+const PUBLIC_CONDITION_TEXT: Record<Exclude<StorefrontCondition, "good">, string> = {
+  detail: "con detalle",
+  repairable: "para reparar",
+  scrap: "como merma",
+  parts: "para piezas",
+};
+
+/** Desglose para el público: "2 con detalle", "1 para piezas"… (lo bueno no se aclara). */
+export function conditionBreakdown(
+  listing: Pick<Listing, "conditionQty" | "detailQty">,
+): Array<{ qty: number; text: string }> {
+  const byCondition =
+    Object.keys(listing.conditionQty).length > 0
+      ? listing.conditionQty
+      : { detail: listing.detailQty };
+  return STOREFRONT_CONDITIONS.flatMap((condition) => {
+    if (condition === "good") return [];
+    const qty = byCondition[condition] ?? 0;
+    return qty > 0 ? [{ qty, text: PUBLIC_CONDITION_TEXT[condition] }] : [];
+  });
 }

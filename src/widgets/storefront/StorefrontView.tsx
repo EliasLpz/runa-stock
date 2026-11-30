@@ -13,7 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { struckPrice, type Listing } from "@/entities/storefront";
+import { conditionBreakdown, struckPrice, type Listing } from "@/entities/storefront";
 import { whatsAppNumber } from "@/entities/sale";
 import { BrandFrame, type WorkspaceTheme } from "@/entities/workspace";
 import {
@@ -159,10 +159,17 @@ export function StorefrontView({
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Hay <span className="font-mono">{listing.qty}</span>
-                          {listing.detailQty > 0 && (
+                          {conditionBreakdown(listing).length > 0 && (
                             <>
                               {" "}
-                              (<span className="font-mono">{listing.detailQty}</span> con detalle)
+                              (
+                              {conditionBreakdown(listing).map((part, index) => (
+                                <span key={part.text}>
+                                  {index > 0 && ", "}
+                                  <span className="font-mono">{part.qty}</span> {part.text}
+                                </span>
+                              ))}
+                              )
                             </>
                           )}
                         </span>

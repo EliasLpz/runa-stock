@@ -23,3 +23,23 @@ export const productCostSchema = z.object({
   updatedAt: z.number().nullable().optional(),
 });
 export type ProductCost = z.infer<typeof productCostSchema>;
+
+/**
+ * Precio de venta de un punto (Ajustes 5): cada punto fija una vez su precio por producto en
+ * Existencias y su venta y su tienda lo usan por defecto. Sin precio, el público del catálogo.
+ * `locationPrices/{locationId}__{productId}`; lo escriben admin y ventas de ese punto.
+ */
+export const locationPriceSchema = z.object({
+  locationId: z.string().min(1),
+  productId: z.string().min(1),
+  priceCents: z.number().int().nonnegative(),
+  updatedAt: z.number(),
+  updatedByName: z.string().nullable().optional(),
+});
+export type LocationPrice = z.infer<typeof locationPriceSchema>;
+
+export const MAX_LOCATION_PRICE_CENTS = 100_000_000;
+
+export function locationPriceId(locationId: string, productId: string): string {
+  return `${locationId}__${productId}`;
+}

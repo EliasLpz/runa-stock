@@ -175,8 +175,10 @@ beforeEach(() => {
 });
 
 describe("configurar y armar la vitrina", () => {
-  it("admin o ventas abren su tienda; sale lo que hay con su precio de vitrina", async () => {
+  it("admin o ventas abren su tienda; sale lo que hay con el precio de la ubicación", async () => {
     await seedStock();
+    // En la principal, el precio de la tienda es el directo (Ajustes 5).
+    firestore.seed(`${W}/productPricing/cable`, { directPriceCents: 12000, updatedAt: 1 });
     expect((await store("ops")).status).toBe(403);
     expect((await store("vendedor")).status).toBe(200);
     expect((await store("primo")).status).toBe(200);
@@ -236,9 +238,18 @@ describe("configurar y armar la vitrina", () => {
     // Marca en la vitrina: si el guardado la reescribe, desaparece.
     firestore.seed(`publicListings/${WID}__main__laptop`, { ...listing("laptop"), marca: 1 });
 
-    await store("primo", { items: { cable: { published: true, priceCents: 13000 } } });
-    expect(listing("cable").priceCents).toBe(13000);
+    await store("primo", { items: { cable: { published: false } } });
+    expect(listing("cable").published).toBe(false);
     expect(listing("laptop").marca).toBe(1);
+
+    // El precio ya no viaja en la tienda: cambiar el directo lo recoge la vitrina al abrirse.
+    firestore.seed(`${W}/productPricing/cable`, {
+      directPriceCents: 13000,
+      updatedAt: Date.now() + 1,
+    });
+    const found = await resolvePublicStore(firestore as never, "cdr", null);
+    await refreshListings(firestore as never, found!.storefront);
+    expect(listing("cable").priceCents).toBe(13000);
 
     await store("primo", { publishMode: "selected" });
     expect(listing("laptop").marca).toBeUndefined();
@@ -269,6 +280,53 @@ describe("configurar y armar la vitrina", () => {
       "Tía",
     );
     expect(await resolvePublicStore(firestore as never, "cdr", "nada")).toBeNull();
+  });
+});
+
+describe("tienda de un punto (Ajustes 5)", () => {
+  it("usa el precio del punto y ofrece las condiciones que elige", async () => {
+    const stock = (condition: string, qty: number) =>
+      firestore.seed(`${W}/stock/cable__${condition}__tia`, {
+        productId: "cable",
+        condition,
+        locationId: "tia",
+        qty,
+        updatedAt: 1,
+      });
+    stock("good", 2);
+    stock("parts", 3);
+    firestore.seed(`${W}/locationPrices/tia__cable`, {
+      locationId: "tia",
+      productId: "cable",
+      priceCents: 18000,
+      updatedAt: 1,
+    });
+    const save = (conditions?: string[]) =>
+      saveStorefront(
+        post("/api/storefront", "tiaadmin", {
+          storefront: {
+            locationId: "tia",
+            branchSlug: "tia-charly",
+            title: "Tienda",
+            isOpen: true,
+            whatsapp: null,
+            message: null,
+            publishMode: "all",
+            items: {},
+            ...(conditions ? { conditions } : {}),
+          },
+        }),
+      );
+    expect((await save()).status).toBe(200);
+    expect(listing("cable", "tia")).toMatchObject({ qty: 2, priceCents: 18000 });
+    expect((await save(["good", "parts"])).status).toBe(200);
+    expect(listing("cable", "tia")).toMatchObject({
+      qty: 5,
+      conditionQty: { good: 2, parts: 3 },
+      priceCents: 18000,
+      publicPriceCents: 20000,
+    });
+    expect((await save([])).status).toBe(400);
   });
 });
 

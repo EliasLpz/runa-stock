@@ -93,6 +93,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     fichas de un solo papel y no archiva fichas con otros papeles. Las consultas filtran por
     igualdad sobre las banderas para que la regla sea probable.
   - `productPricing/{productId}`: `directPriceCents`, lectura y escritura `canPriceCatalog`.
+  - `locationPrices/{locationId}__{productId}` (Ajustes 5): precio de venta del punto. Lo leen la
+    gente del punto y la principal; lo escriben admin y ventas de ese punto (nunca `main`), entero
+    entre 0 y 100,000,000 y con la llave que coincide con sus campos. La vitrina lo usa como precio.
   - `productCosts/{productId}`: `avgCostCents`, lectura sólo admin de la principal, escritura
     sólo servidor (Fase 4).
   - `barcodeIndex/{code}`: cerrado; lo mantiene `POST /api/catalog/barcodes` en transacción.

@@ -158,6 +158,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "En Existencias, el punto revisa y recibe. Si algo no venía, lo rechaza y regresa a la bodega. Sólo el punto puede recibir o rechazar: la bodega no da por recibido lo que manda.",
       },
       {
+        title: "El punto pone su precio",
+        body: 'En Existencias, cada producto dice cuánto le costó, el público y "Tu precio". Al escribirlo ve en vivo cuánto gana por pieza y por todas; con "Aplicar" queda como precio de su venta y de su tienda.',
+      },
+      {
         title: "Devoluciones",
         body: "El punto devuelve lo que no vendió, con motivo: regresa a la principal y revierte su cargo.",
       },
@@ -190,6 +194,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "Vender por debajo del costo avisa y no bloquea.",
+      "Cada pieza dice en vivo cuánto ganas: en un punto contra lo que te costó; en la principal, su admin la ve contra el costo promedio.",
       "En un punto, lo que vendes de consignación se le carga al punto en ese momento.",
     ],
     screenshot: { name: "venta-rapida", alt: "Venta rápida desde el teléfono" },
@@ -325,7 +330,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Abre tu tienda",
-        body: "En Tienda en línea pones tu WhatsApp, un mensaje y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas y a qué precio. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
+        body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y, de lo que se vende en línea, si publicas todo lo que hay o sólo lo que elijas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
       },
       {
         title: "Atiende los tickets",
@@ -338,6 +343,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
+      "El precio de la tienda es el mismo que el de la venta: el del punto en Existencias, o el directo en la principal.",
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
     screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },

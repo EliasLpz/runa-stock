@@ -16,5 +16,7 @@ export function useSaleAccess() {
     atMain,
     canSell,
     canCancel: canSell && role === "admin",
+    /** El costo promedio sólo lo lee el admin de la principal (§9.2). */
+    canSeeCost: atMain && role === "admin",
   };
 }
