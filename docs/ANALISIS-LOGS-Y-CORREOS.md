@@ -22,7 +22,7 @@
   gratuita de Cloud Logging cubren la beta con holgura. El primer gasto real sería Resend Pro
   (20 USD/mes) cuando se pasen 100 correos en un día o se necesiten más de 3 dominios.
 
-Decisiones que necesita Elias (§6): **D-F2.1** usar Resend como proveedor, **D-F2.2** dominio de
+Decisiones (§6): **D-F2.1** Resend como proveedor (cerrada: sí), **D-F2.2** dominio de
 envío, **D-F2.3** qué correos entran primero, **D-F2.4** Sentry sí o no.
 
 ---
@@ -305,8 +305,9 @@ declarar a Resend (y a Sentry) como encargados, y quitar "no se comparten con na
 
 ## 6. Decisiones abiertas
 
-- **D-F2.1 · Proveedor de correo.** Recomendado: Resend por API REST, sin SDK. Por qué: Google no
-  tiene servicio de envío y Trigger Email obliga a Cloud Functions más un SMTP de terceros.
+- **D-F2.1 · Proveedor de correo. CERRADA (Elias, 30-nov-2026): Resend por API REST, sin SDK.**
+  Por qué: Google no tiene servicio de envío y Trigger Email obliga a Cloud Functions más un SMTP de
+  terceros. Incluye actualizar el aviso de privacidad para declarar a Resend como encargado.
 - **D-F2.2 · Dominio de envío.** Recomendado: `correo.runastock.app` para Resend y `runastock.app`
   en Firebase Auth. Dominios de clientes, después y a pedido.
 - **D-F2.3 · Primeros correos.** Recomendado: invitación y bodega aprobada (F2-5), luego cotización
