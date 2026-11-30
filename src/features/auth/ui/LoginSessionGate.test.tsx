@@ -26,13 +26,15 @@ describe("login de la tienda con una sesión ya abierta", () => {
 
   it("quien no es de esa bodega (super admin incluido) se queda en su login, sin redirigir (1.0.2)", () => {
     signIn(["elias"]);
-    const { getByText, queryByText } = render(
+    const { getAllByText, getByRole, getByText, queryByText } = render(
       <LoginSessionGate target={store}>formulario</LoginSessionGate>,
     );
     expect(replace).not.toHaveBeenCalled();
     expect(queryByText("formulario")).toBeNull();
-    expect(getByText("elias@example.com")).toBeInTheDocument();
-    expect(getByText("Entrar con otra cuenta")).toBeInTheDocument();
+    expect(getAllByText("elias@example.com").length).toBeGreaterThan(0);
+    expect(getByText("Cerrar sesión y entrar con otra cuenta")).toBeInTheDocument();
+    // El aviso de que se cierra la sesión actual siempre está a la vista.
+    expect(getByRole("alert")).toHaveTextContent("se cierra la sesión de elias@example.com");
     expect(getByText("Ir a mi bodega").closest("a")).toHaveAttribute("href", "/elias/inicio");
   });
 
