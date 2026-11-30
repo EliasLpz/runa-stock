@@ -8,13 +8,19 @@ export const metadata: Metadata = { title: "Venta normal" };
 async function WithTicket({
   searchParams,
 }: {
-  searchParams: Promise<{ ticket?: string | string[] }>;
+  searchParams: Promise<{ ticket?: string | string[]; entregar?: string | string[] }>;
 }) {
-  const { ticket } = await searchParams;
-  return <NewSaleScreen ticketId={typeof ticket === "string" && ticket ? ticket : null} />;
+  const { ticket, entregar } = await searchParams;
+  const ticketId = typeof ticket === "string" && ticket ? ticket : null;
+  return (
+    <NewSaleScreen ticketId={ticketId} deliverTicket={ticketId !== null && entregar === "1"} />
+  );
 }
 
-/** `?ticket={id}`: venta al entregar un ticket de la tienda (D-12.3). */
+/**
+ * `?ticket={id}`: venta de un ticket de la tienda (D-12.3); con `&entregar=1`, además lo entrega
+ * (entregar un ticket exige su venta).
+ */
 export default function NuevaVentaPage(props: PageProps<"/[slug]/ventas/nueva">) {
   return (
     <Suspense fallback={<FullScreenLoader />}>

@@ -247,4 +247,22 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertFails(move("tia", "t1", { lines: [] }));
     await assertFails(move("tia", "t2", { status: "new" }));
   });
+
+  it("se entrega sólo con su venta y no se cancela si la tiene o va con cotización", async () => {
+    await seedDoc(env, `${W}/tickets/t3`, { ...ticket(), saleId: "s1", createdAt: 3 });
+    await seedDoc(env, `${W}/tickets/t4`, { ...ticket(), quotationId: "q1", createdAt: 4 });
+    const move = (id: string, status: string) =>
+      updateDoc(doc(asUser(env, "tia"), `${W}/tickets/${id}`), {
+        status,
+        updatedAt: serverTimestamp(),
+        updatedByName: "tia",
+      });
+    await assertFails(move("t1", "delivered"));
+    await assertFails(move("t4", "delivered"));
+    await assertFails(move("t3", "cancelled"));
+    await assertFails(move("t4", "cancelled"));
+    await assertSucceeds(move("t4", "ready"));
+    await assertSucceeds(move("t3", "delivered"));
+    await assertSucceeds(move("t1", "cancelled"));
+  });
 });

@@ -22,6 +22,10 @@ const { POST: createOrder } = await import("@/app/api/inventory/purchase-orders/
 const { POST: receive } = await import("@/app/api/inventory/receive/route");
 const { POST: createSale } = await import("@/app/api/sales/route");
 const { POST: createQuotation } = await import("@/app/api/quotations/route");
+const { POST: issueQuotation } = await import("@/app/api/quotations/[quotationId]/issue/route");
+const { POST: approveQuotation } = await import("@/app/api/quotations/[quotationId]/approve/route");
+const { POST: cancelSale } = await import("@/app/api/sales/[saleId]/cancel/route");
+const { POST: cancelTicket } = await import("@/app/api/tickets/[ticketId]/cancel/route");
 const { POST: saveStorefront } = await import("@/app/api/storefront/route");
 const { POST: saveItems } = await import("@/app/api/storefront/items/route");
 const { loadListings, refreshListings, resolvePublicStore } =
@@ -445,5 +449,171 @@ describe("ticket → venta o cotización", () => {
     const { quotationId } = await response.json();
     expect(firestore.raw(`${W}/tickets/t1`)?.quotationId).toBe(quotationId);
     expect(firestore.raw(`${W}/quotations/${quotationId}`)?.ticketId).toBe("t1");
+  });
+});
+
+describe("un solo camino por ticket (no descuenta dos veces)", () => {
+  const params = <T>(value: T) => ({ params: Promise.resolve(value) }) as never;
+  const ticket = (id = "t2") => firestore.raw(`${W}/tickets/${id}`) ?? {};
+  const quotation = (id: string) => firestore.raw(`${W}/quotations/${id}`) ?? {};
+  const cableStock = () => firestore.raw(`${W}/stock/cable__good__main`)?.qty;
+
+  beforeEach(() => {
+    firestore.seed(`${W}/tickets/t2`, {
+      storefrontId: `${WID}__main`,
+      locationId: "main",
+      status: "ready",
+      customerName: "Lupita",
+      customerPhone: "5512345678",
+      note: null,
+      lines: [{ productId: "cable", name: "Cable", qty: 2, priceCents: 12000 }],
+      totalCents: 24000,
+      createdAt: 2,
+    });
+  });
+
+  /** Cotización emitida de `qty` cables, ligada al ticket t2. */
+  async function quoteTicket(qty: number) {
+    const response = await createQuotation(
+      post("/api/quotations", "vendedor", {
+        quotation: {
+          locationId: "main",
+          customerId: "oficina",
+          lines: [
+            { kind: "product", productId: "cable", condition: "good", qty, unitPriceCents: 15000 },
+          ],
+          discountPct: 0,
+          discountReason: null,
+          validDays: 15,
+          terms: null,
+          notes: null,
+          ticketId: "t2",
+        },
+      }),
+    );
+    expect(response.status).toBe(201);
+    const { quotationId } = (await response.json()) as { quotationId: string };
+    const issued = await issueQuotation(
+      post(`/api/quotations/${quotationId}/issue`, "vendedor", {}),
+      params({ quotationId }),
+    );
+    expect(issued.status).toBe(200);
+    return quotationId;
+  }
+
+  function approve(quotationId: string, extra: Record<string, unknown> = {}) {
+    return approveQuotation(
+      post(`/api/quotations/${quotationId}/approve`, "vendedor", extra),
+      params({ quotationId }),
+    );
+  }
+
+  function cancel(uid: string, ticketId = "t2") {
+    return cancelTicket(post(`/api/tickets/${ticketId}/cancel`, uid, {}), params({ ticketId }));
+  }
+
+  it("con cotización no se vende directo; al aprobarla el ticket queda ligado a la venta", async () => {
+    await seedStock();
+    const quotationId = await quoteTicket(2);
+    expect((await sell(2, { ticketId: "t2" })).status).toBe(409);
+    expect(cableStock()).toBe(5);
+
+    const approved = await approve(quotationId);
+    expect(approved.status).toBe(200);
+    const { saleId } = (await approved.json()) as { saleId: string };
+    expect(ticket().saleId).toBe(saleId);
+    expect(ticket().status).toBe("ready");
+    expect(cableStock()).toBe(3);
+    // Ya ligado: ni otra venta ni otra cotización.
+    expect((await sell(1, { ticketId: "t2" })).status).toBe(409);
+    expect(cableStock()).toBe(3);
+  });
+
+  it("con venta directa ya no se cotiza", async () => {
+    await seedStock();
+    expect((await sell(2, { ticketId: "t2" })).status).toBe(201);
+    const response = await createQuotation(
+      post("/api/quotations", "vendedor", {
+        quotation: {
+          locationId: "main",
+          customerId: "oficina",
+          lines: [
+            { kind: "product", productId: "cable", condition: "good", qty: 1, unitPriceCents: 1 },
+          ],
+          discountPct: 0,
+          discountReason: null,
+          validDays: 15,
+          terms: null,
+          notes: null,
+          ticketId: "t2",
+        },
+      }),
+    );
+    expect(response.status).toBe(409);
+  });
+
+  it("vender para entregar deja el ticket entregado con su venta", async () => {
+    await seedStock();
+    const response = await sell(2, { ticketId: "t2", deliverTicket: true });
+    expect(response.status).toBe(201);
+    const { saleId } = (await response.json()) as { saleId: string };
+    expect(ticket()).toMatchObject({ status: "delivered", saleId, updatedByName: "vendedor" });
+  });
+
+  it("aprobar para entregar exige que alcance y que siga vigente", async () => {
+    await seedStock();
+    const short = await quoteTicket(6);
+    expect((await approve(short, { deliverTicket: true })).status).toBe(409);
+    expect(quotation(short).status).toBe("sent");
+    expect(ticket().saleId).toBeUndefined();
+    expect(cableStock()).toBe(5);
+
+    firestore.seed(`${W}/tickets/t2`, { ...ticket(), quotationId: null });
+    const expired = await quoteTicket(2);
+    firestore.seed(`${W}/quotations/${expired}`, { ...quotation(expired), validUntil: 1 });
+    expect((await approve(expired, { deliverTicket: true })).status).toBe(409);
+    expect(cableStock()).toBe(5);
+  });
+
+  it("aprobar y entregar descuenta una vez y cierra el ticket", async () => {
+    await seedStock();
+    const quotationId = await quoteTicket(2);
+    const response = await approve(quotationId, { deliverTicket: true });
+    expect(response.status).toBe(200);
+    const { saleId } = (await response.json()) as { saleId: string };
+    expect(ticket()).toMatchObject({ status: "delivered", saleId, quotationId });
+    expect(quotation(quotationId).status).toBe("approved");
+    expect(cableStock()).toBe(3);
+  });
+
+  it("cancelar el ticket rechaza su cotización pendiente; con venta no se cancela", async () => {
+    await seedStock();
+    const quotationId = await quoteTicket(2);
+    expect((await cancel("ops")).status).toBe(403);
+    expect((await cancel("vendedor")).status).toBe(200);
+    expect(ticket().status).toBe("cancelled");
+    expect(quotation(quotationId)).toMatchObject({ status: "rejected" });
+    expect(String(quotation(quotationId).rejectReason)).toContain("Se canceló el ticket");
+    expect((await approve(quotationId)).status).toBe(409);
+
+    firestore.seed(`${W}/tickets/t3`, { ...ticket(), status: "ready", quotationId: null });
+    expect((await sell(1, { ticketId: "t3" })).status).toBe(201);
+    expect((await cancel("vendedor", "t3")).status).toBe(409);
+    expect(ticket("t3").status).toBe("ready");
+  });
+
+  it("cancelar la venta suelta el ticket; si ya estaba entregado vuelve a «listo»", async () => {
+    await seedStock();
+    const response = await sell(2, { ticketId: "t2", deliverTicket: true });
+    const { saleId } = (await response.json()) as { saleId: string };
+    const cancelled = await cancelSale(
+      post(`/api/sales/${saleId}/cancel`, "primo", { reason: "No pasó por él" }),
+      params({ saleId }),
+    );
+    expect(cancelled.status).toBe(200);
+    expect(ticket()).toMatchObject({ status: "ready", saleId: null });
+    expect(cableStock()).toBe(5);
+    // Suelto, ya se puede cancelar desde el tablero o venderse otra vez.
+    expect((await sell(2, { ticketId: "t2" })).status).toBe(201);
   });
 });

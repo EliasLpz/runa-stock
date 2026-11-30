@@ -11,7 +11,13 @@ import { useVisitKey } from "@/shared/hooks/useVisitKey";
 import { Button } from "@/shared/ui/button";
 
 /** Venta normal en la ubicación activa. */
-export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) {
+export function NewSalePanel({
+  ticketId = null,
+  deliverTicket = false,
+}: {
+  ticketId?: string | null;
+  deliverTicket?: boolean;
+}) {
   const slug = useCurrentWorkspaceSlug();
   const router = useRouter();
   const access = useSaleAccess();
@@ -32,6 +38,7 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
       <SaleForm
         key={`${ticketId ?? "nueva"}-${visit}`}
         ticketId={ticketId}
+        deliverTicket={deliverTicket}
         onSaved={(saleId) => router.push(`/${slug}/ventas/${saleId}`)}
       />
     </div>

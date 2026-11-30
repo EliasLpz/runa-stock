@@ -645,3 +645,21 @@ Directorio y contactos:
       sesión con "Esta cuenta no pertenece a …".
 - [ ] Un miembro (por ejemplo la encargada del punto) entra por el login de su tienda y aterriza
       en su bodega.
+
+## Cotización y tickets · un solo camino (30-nov-2026)
+
+- [ ] Nueva cotización con más piezas de las que hay (o en una calidad sin existencias): arriba del
+      resumen sale "Con lo que hay en … no alcanza", con lo que falta; deja emitirla. Al aprobar
+      vuelve a salir el aviso de siempre.
+- [ ] Ticket sin nada ligado → arrastrar a Entregado: pide "Vender y entregar"; al registrar la venta
+      el ticket queda entregado con "Ver venta".
+- [ ] Ticket con cotización emitida → Entregado: abre "¿Aprobar … y entregar T-…?". Si no alcanza o
+      ya venció, no deja; si alcanza, aprueba, descuenta una sola vez y el ticket queda entregado.
+- [ ] Ticket con cotización en borrador o rechazada → Entregado: explica qué falta y lleva a la
+      cotización.
+- [ ] Ticket con cotización: "Vender" ya no aparece y la venta normal con `?ticket=` no lo liga.
+- [ ] Aprobar la cotización desde su detalle: el ticket muestra "Ver venta" y ya no ofrece venderlo.
+- [ ] Cancelar un ticket con venta: no deja (primero la venta). Con cotización pendiente: se cancela
+      y la cotización queda rechazada.
+- [ ] Cancelar la venta de un ticket entregado: el ticket vuelve a "Listo para entregar", sin venta.
+- [ ] Desplegar `firestore.rules` (entregar exige venta, cancelar no la admite).

@@ -155,6 +155,8 @@ export const saleInputSchema = z.object({
   notes: optionalText(500),
   /** Venta al entregar un ticket de la tienda (D-12.3): queda `origin: ticket` y se liga. */
   ticketId: z.string().min(1).max(128).optional(),
+  /** Con `ticketId`: además lo entrega (entregar un ticket exige su venta). */
+  deliverTicket: z.boolean().optional(),
 });
 export type SaleInput = z.infer<typeof saleInputSchema>;
 

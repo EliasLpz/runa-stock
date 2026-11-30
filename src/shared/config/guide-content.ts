@@ -499,7 +499,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Vende o cotiza",
-        body: 'Con el precio de la tienda, "Vender" abre la venta con lo pedido ya cargado. Si hay que acordar precio, descuento, anticipo o condiciones, "Generar cotización". Al entregarlo, "Entregar y registrar venta" hace lo mismo.',
+        body: 'Con el precio de la tienda, "Vender" abre la venta con lo pedido ya cargado. Si hay que acordar precio, descuento, anticipo o condiciones, "Generar cotización". Cada ticket va por un solo camino: el que tiene cotización se vende al aprobarla. Ningún ticket se entrega sin su venta: al pasarlo a Entregado se vende ahí mismo o se aprueba su cotización (y ahí tiene que alcanzar el inventario). El que ya tiene venta no se cancela: primero se cancela la venta.',
       },
     ],
     tips: [

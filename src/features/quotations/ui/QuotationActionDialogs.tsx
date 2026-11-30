@@ -34,6 +34,10 @@ type DialogProps = {
 /**
  * Aprobar (D-8.3): se vuelve venta y descuenta el inventario de la ubicación. Los serializados
  * piden sus series; si lo que va por cantidad no alcanza, avisa y deja seguir (queda en negativo).
+ *
+ * Con `deliverTicket` (el folio del ticket de la tienda) aprueba y entrega ese ticket en un paso, y
+ * ahí ya no deja seguir: no se entrega lo que no hay ni con la vigencia vencida (también lo valida
+ * el servidor).
  */
 export function ApproveQuotationDialog({
   workspaceId,
@@ -41,7 +45,8 @@ export function ApproveQuotationDialog({
   open,
   onClose,
   onApproved,
-}: DialogProps & { onApproved: (saleId: string) => void }) {
+  deliverTicket = null,
+}: DialogProps & { onApproved: (saleId: string) => void; deliverTicket?: string | null }) {
   const { isOffline } = useNetworkStatus();
   const now = useNow();
   const { context } = useSellData(open);
@@ -58,12 +63,18 @@ export function ApproveQuotationDialog({
   const taken = new Set(Object.values(units).flat());
   const serialsReady = serialLines.every((line) => (units[line.lineId] ?? []).length === line.qty);
   const expired = quotationExpired(quotation, now);
+  const delivering = deliverTicket !== null;
+  const blocked = delivering && (expired || shortages.length > 0);
 
   async function submit() {
     setBusy(true);
     try {
-      const result = await approveQuotation(workspaceId, quotation.id, units);
-      toast.success(`${quotation.folio} aprobada: venta ${result.folio}`);
+      const result = await approveQuotation(workspaceId, quotation.id, units, delivering);
+      toast.success(
+        delivering
+          ? `${quotation.folio} aprobada: venta ${result.folio} y ${deliverTicket} entregado`
+          : `${quotation.folio} aprobada: venta ${result.folio}`,
+      );
       for (const warning of result.warnings) toast.warning(warning);
       onApproved(result.saleId);
     } catch (error) {
@@ -77,11 +88,14 @@ export function ApproveQuotationDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>¿Aprobar {quotation.folio}?</DialogTitle>
+          <DialogTitle>
+            ¿Aprobar {quotation.folio}
+            {delivering ? ` y entregar ${deliverTicket}` : ""}?
+          </DialogTitle>
           <DialogDescription>
             Se registra la venta en {quotation.locationName} por{" "}
             <span className="font-mono">{formatCents(quotation.totalCents)}</span> y se descuenta el
-            inventario.
+            inventario{delivering ? "; el ticket queda entregado con esa venta" : ""}.
             {quotation.paidCents > 0 && (
               <>
                 {" "}
@@ -95,7 +109,9 @@ export function ApproveQuotationDialog({
         {expired && (
           <p className="flex items-center gap-1 text-sm text-destructive">
             <AlertTriangle className="size-4" aria-hidden />
-            La vigencia ya venció. Puedes aprobarla igual.
+            {delivering
+              ? "La vigencia ya venció: descongélala para ajustarla y vuelve a emitirla antes de entregar."
+              : "La vigencia ya venció. Puedes aprobarla igual."}
           </p>
         )}
 
@@ -162,7 +178,9 @@ export function ApproveQuotationDialog({
               </p>
             ))}
             <p className="text-xs text-muted-foreground">
-              Puedes aprobar igual: el inventario queda en negativo hasta que llegue lo que falta.
+              {delivering
+                ? "Para entregar tiene que alcanzar: recibe o asigna lo que falta, o ajusta la cotización."
+                : "Puedes aprobar igual: el inventario queda en negativo hasta que llegue lo que falta."}
             </p>
           </div>
         )}
@@ -171,9 +189,16 @@ export function ApproveQuotationDialog({
           <Button variant="outline" onClick={onClose}>
             No
           </Button>
-          <Button onClick={() => void submit()} disabled={busy || isOffline || !serialsReady}>
+          <Button
+            onClick={() => void submit()}
+            disabled={busy || isOffline || !serialsReady || blocked}
+          >
             {busy && <Loader2 className="animate-spin" />}
-            {shortages.length > 0 ? "Aprobar de todos modos" : "Sí, aprobar"}
+            {delivering
+              ? "Aprobar y entregar"
+              : shortages.length > 0
+                ? "Aprobar de todos modos"
+                : "Sí, aprobar"}
           </Button>
         </DialogFooter>
       </DialogContent>

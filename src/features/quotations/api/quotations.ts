@@ -50,9 +50,11 @@ export function approveQuotation(
   workspaceId: string,
   quotationId: string,
   units: Record<string, string[]>,
+  deliverTicket = false,
 ) {
   return post<{ saleId: string; folio: string; warnings: string[] }>(path(quotationId, "approve"), {
     workspaceId,
     units,
+    ...(deliverTicket ? { deliverTicket: true } : {}),
   });
 }

@@ -243,7 +243,9 @@ export function QuotationEditor({
       validDays: days,
       terms: terms.trim() || null,
       notes: notes.trim() || null,
-      ...(!quotation && ticket && !ticket.quotationId ? { ticketId: ticket.id } : {}),
+      ...(!quotation && ticket && !ticket.quotationId && !ticket.saleId
+        ? { ticketId: ticket.id }
+        : {}),
     };
   }
 
