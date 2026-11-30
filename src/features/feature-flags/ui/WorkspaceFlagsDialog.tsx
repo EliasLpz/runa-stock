@@ -30,8 +30,8 @@ import { saveWorkspaceOverrides } from "../api/workspace-overrides";
 const onOff = (value: boolean) => (value ? "encendido" : "apagado");
 
 /**
- * Banderas de una bodega (Fase 15, D-15.1): cada módulo hereda la global o queda fijo para esta
- * bodega. Se guarda al instante y el servidor lo respeta (`assertFeatureEnabled` con overrides).
+ * Banderas de una bodega (Fase 15, D-15.4): cada módulo hereda la global o se apaga sólo para esta
+ * bodega; el apagado global gana siempre. Se guarda al instante y el servidor lo respeta (`assertFeatureEnabled` con overrides).
  */
 export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
   const { flags: global } = useFeatureFlags();
@@ -44,10 +44,10 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
     setSaving(key);
     try {
       await saveWorkspaceOverrides(workspace.workspaceId, {
-        [key]: next === "inherited" ? null : next === "on",
+        [key]: next === "inherited" ? null : false,
       });
       toast.success(
-        `${FEATURE_FLAG_META[key].label}: ${next === "inherited" ? "como la global" : onOff(next === "on")}`,
+        `${FEATURE_FLAG_META[key].label}: ${next === "inherited" ? "como la global" : "apagado en esta bodega"}`,
       );
     } catch (error) {
       logger.actionError("WorkspaceFlagsDialog.change", error, { key });
@@ -70,8 +70,8 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
         <DialogHeader>
           <DialogTitle>Módulos de {workspace.name}</DialogTitle>
           <DialogDescription>
-            Cada módulo sigue la bandera global o queda fijo para esta bodega. Lo fijo gana sobre la
-            global, también en el servidor.
+            Cada módulo sigue la bandera global o se apaga sólo para esta bodega. Un módulo apagado
+            en la global queda apagado en todas, también en el servidor.
           </DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-2">
@@ -104,7 +104,6 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="inherited">Como la global</SelectItem>
-                    <SelectItem value="on">Encendido</SelectItem>
                     <SelectItem value="off">Apagado</SelectItem>
                   </SelectContent>
                 </Select>

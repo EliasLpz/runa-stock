@@ -1,6 +1,6 @@
 /**
  * Capturas de la guía contra los emuladores (mismo arreglo que `scripts/e2e-emulators.mjs`):
- * levanta Auth, Firestore y Storage, siembra el perfil `demo`, arranca `next dev` en el 3100 con
+ * levanta Auth, Firestore y Storage, siembra el perfil `presentacion`, arranca `next dev` en el 3100 con
  * esas variables y corre `scripts/capture-guide-screenshots.ts`. No toca el proyecto real ni
  * necesita `.env.local`. Requiere JDK 21+.
  *
@@ -31,7 +31,11 @@ const isWindows = process.platform === "win32";
 
 // Modo interno: ya dentro de `emulators:exec`. Siembra, levanta next dev, captura y lo apaga.
 if (process.argv[2] === "--inside") {
-  const seed = spawnSync("npm", ["run", "seed:demo"], { stdio: "inherit", env, shell: isWindows });
+  const seed = spawnSync("npm", ["run", "seed:presentacion"], {
+    stdio: "inherit",
+    env,
+    shell: isWindows,
+  });
   if (seed.status !== 0) process.exit(seed.status ?? 1);
 
   const dev = spawn("npx", ["next", "dev", "-p", String(PORT)], {

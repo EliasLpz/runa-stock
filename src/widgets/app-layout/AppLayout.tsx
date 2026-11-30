@@ -22,7 +22,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <Sidebar slug={slug} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+          {/* Margen abajo para que el botón flotante de venta rápida no tape lo último (Ajustes 9). */}
+          <main className="flex-1 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+9rem)] md:p-6 md:pb-24">
+            {children}
+          </main>
           <BottomNav slug={slug} />
           <QuickSaleButton />
         </div>

@@ -88,10 +88,10 @@ describe("las rutas respetan la bandera de la bodega", () => {
     expect((await getAvailability()).status).toBe(404);
   });
 
-  it("encendida en la bodega gana sobre la global apagada", async () => {
+  it("apagada en la global sigue apagada aunque la bodega diga encendida (D-15.4)", async () => {
     firestore.seed("appConfig/featureFlags", { enableBranchRequests: false });
     expect((await getAvailability()).status).toBe(404);
     await save(ADMIN, { enableBranchRequests: true });
-    expect((await getAvailability()).status).toBe(200);
+    expect((await getAvailability()).status).toBe(404);
   });
 });

@@ -18,12 +18,8 @@ tag → deploy desde `main`.
 `firebase deploy --only firestore:rules,firestore:indexes,storage` cuando un release cambie
 `firestore.rules`, `firestore.indexes.json` o `storage.rules`.
 
-Migraciones de datos (simulacro sin `--write`; idempotentes):
-
-- `npm run migrate:people`: de `customers`/`suppliers`/`contacts` a `people` (Ajustes 3).
-- `npm run migrate:customer-links`: un vínculo `customerLinks/{loc}__{id}` por cada ubicación donde
-  compra un cliente, y `phoneKey` en las fichas (séptima tanda). Va junto con el despliegue de las
-  reglas de esa tanda: sin él, los clientes de antes no salen en su punto.
+Sin scripts de migración: se quitaron antes de la v1 (30-nov-2026) porque la base se arranca de
+cero. Si algún día hace falta mover datos viejos, se escribe uno nuevo para ese cambio.
 
 ## 4. App Check
 

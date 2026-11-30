@@ -23,9 +23,13 @@ import {
 } from "lucide-react";
 import type { AppModule } from "@/entities/team";
 
-/** Secciones del menú lateral (patrón de Runa Forge): el orden aquí es el orden en pantalla. */
+/**
+ * Secciones del menú lateral (patrón de Runa Forge): el orden aquí es el orden en pantalla. Inicio
+ * va solo y sin encabezado; Mercancía sigue el ciclo de un producto (Ajustes 9): catálogo → compra
+ * → inventario → asignación → existencias del lugar → lo que el punto pide.
+ */
 export const NAV_GROUPS = [
-  { key: "operacion", title: "Operación" },
+  { key: "inicio", title: null },
   // Ventas (Ajustes 9): las tres formas de vender juntas. Siguen siendo documentos distintos: la
   // cotización congela precio y condiciones y recibe anticipo; la venta mueve inventario al momento.
   { key: "ventas", title: "Ventas" },
@@ -71,7 +75,7 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   {
     key: "inicio",
-    group: "operacion",
+    group: "inicio",
     label: "Inicio",
     icon: House,
     path: "/inicio",
@@ -105,23 +109,6 @@ export const NAV_ITEMS: NavItem[] = [
     flag: "enableStorefronts",
   },
   {
-    key: "existencias",
-    group: "mercancia",
-    label: "Existencias",
-    icon: PackageOpen,
-    path: "/existencias",
-    module: "locationInventory",
-  },
-  {
-    key: "solicitudes",
-    group: "operacion",
-    label: "Solicitudes",
-    icon: Inbox,
-    path: "/solicitudes",
-    module: "requests",
-    flag: "enableBranchRequests",
-  },
-  {
     key: "catalogo",
     group: "mercancia",
     label: "Catálogo",
@@ -130,6 +117,15 @@ export const NAV_ITEMS: NavItem[] = [
     module: "catalog",
     // El catálogo es el diccionario de la bodega (Ajustes 9): un punto trabaja con sus Existencias.
     mainOnly: true,
+  },
+  {
+    key: "compras",
+    group: "mercancia",
+    label: "Órdenes de compra",
+    icon: ClipboardList,
+    path: "/compras",
+    module: "purchaseOrders",
+    flag: "enablePurchaseOrders",
   },
   {
     key: "inventario",
@@ -149,13 +145,21 @@ export const NAV_ITEMS: NavItem[] = [
     flag: "enableAssignments",
   },
   {
-    key: "compras",
+    key: "existencias",
     group: "mercancia",
-    label: "Órdenes de compra",
-    icon: ClipboardList,
-    path: "/compras",
-    module: "purchaseOrders",
-    flag: "enablePurchaseOrders",
+    label: "Existencias",
+    icon: PackageOpen,
+    path: "/existencias",
+    module: "locationInventory",
+  },
+  {
+    key: "solicitudes",
+    group: "mercancia",
+    label: "Solicitudes",
+    icon: Inbox,
+    path: "/solicitudes",
+    module: "requests",
+    flag: "enableBranchRequests",
   },
   {
     key: "cuentas",

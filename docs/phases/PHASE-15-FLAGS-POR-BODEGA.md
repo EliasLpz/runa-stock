@@ -20,10 +20,11 @@
 - **D-15.3 · La aprobación de bodegas nuevas no se ajusta por bodega.** `requireWorkspaceApproval`
   decide cómo nace una bodega que todavía no existe, así que sólo es global. Las demás
   (`WORKSPACE_FLAG_KEYS`) se pueden fijar por bodega.
-- **D-15.4 · Lo de la bodega gana en los dos sentidos** (D-15.1 al pie de la letra): apagar un
-  módulo a una bodega lo apaga aunque la global siga encendida, y encenderlo a una bodega lo deja
-  usar aunque la global esté apagada (sirve para probar un módulo con una sola bodega). Para un
-  apagón de plataforma, la bodega tiene que estar en "Como la global".
+- **D-15.4 · El apagado global gana siempre** (decidido por Elias el 30-nov-2026; antes la
+  bodega ganaba en los dos sentidos). Una bodega sólo puede quedar con un módulo **apagado**
+  aunque la global siga encendida; si la global lo apaga, queda apagado en todas, diga lo que diga
+  la bodega. Es el interruptor de incidentes de la plataforma. El panel ofrece "Como la global /
+  Apagado"; un `true` guardado de antes se lee como "hereda" y no enciende nada.
 - **Reglas sin cambio:** `featureOverrides` ya quedaba fuera de lo que el dueño puede tocar
   (`affectedKeys().hasOnly(['name', 'settings', 'updatedAt'])`) y del alta; el super admin no
   escribe bodegas desde el cliente. Lo escribe `POST /api/admin/workspaces/{wid}/features`

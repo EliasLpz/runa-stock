@@ -18,8 +18,8 @@ import {
  *
  * Vive en `entities/feature-flags/server.ts` y no en `shared/api` (donde estaba en Runa Forge)
  * porque depende del contrato de banderas de esta entidad, y `shared` no importa hacia arriba.
- * Con `overrides` (los de la bodega que llama, Fase 15) resuelve D-15.1: lo que diga la bodega
- * gana sobre la global.
+ * Con `overrides` (los de la bodega que llama, Fase 15) resuelve D-15.4: la bodega sólo puede
+ * apagar; el apagado global gana siempre.
  */
 export async function assertFeatureEnabled(
   flag: FeatureFlagKey,

@@ -1,19 +1,21 @@
 /**
  * Capturas de pantalla para la landing y la guía (`/guia`), patrón de Runa Forge (Fase 17 de allá).
  *
- * Navega la bodega demo (`npm run seed:demo`, perfil `demo`) y guarda cada pantalla en
+ * Navega la bodega de presentación (`npm run seed:presentacion`: ~140 productos, dos meses de
+ * historia y cotizaciones en todos sus estados, Ajustes 9) y guarda cada pantalla en
  * `public/assets/guide/{nombre}.png`. Las pantallas que no existen todavía se ven en la landing y en
  * la guía como "captura pendiente" (`AppScreenshot`), nunca como imagen rota.
  *
  * Dos formas de correrlo:
  *
- *   npm run capture:guide:emulators   (recomendado: levanta emuladores, siembra el demo, levanta
+ *   npm run capture:guide:emulators   (recomendado: levanta emuladores, siembra la presentación, levanta
  *                                       `next dev` en el 3100 y captura; no toca el proyecto real)
- *   npm run capture:guide             (contra un `npm run dev` ya abierto y una bodega demo ya
+ *   npm run capture:guide             (contra un `npm run dev` ya abierto y la presentación ya
  *                                       sembrada en el proyecto de `.env.local`)
  *
  * Variables: `SEED_PASSWORD` (la de las cuentas sembradas), `GUIDE_DEMO_EMAIL` (por omisión
- * `seed-demo@example.com`), `GUIDE_DEMO_SLUG` (por omisión `seed-demo`) y `NEXT_PUBLIC_APP_URL`.
+ * `seed-presentacion@example.com`), `GUIDE_DEMO_SLUG` (por omisión `seed-presentacion`) y
+ * `NEXT_PUBLIC_APP_URL`.
  *
  * Se puede regenerar un subconjunto pasando los nombres: `npm run capture:guide -- inicio tienda`.
  * Un nombre que no existe aborta la corrida: un dedazo no debe terminar en "listo" sin capturar.
@@ -26,8 +28,8 @@ import { join } from "node:path";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 const OUTPUT_DIR = join(process.cwd(), "public", "assets", "guide");
-const DEMO_EMAIL = process.env.GUIDE_DEMO_EMAIL || "seed-demo@example.com";
-const DEMO_SLUG = process.env.GUIDE_DEMO_SLUG || "seed-demo";
+const DEMO_EMAIL = process.env.GUIDE_DEMO_EMAIL || "seed-presentacion@example.com";
+const DEMO_SLUG = process.env.GUIDE_DEMO_SLUG || "seed-presentacion";
 const PASSWORD = process.env.SEED_PASSWORD ?? "";
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -45,7 +47,10 @@ type Shot = {
 };
 
 /** Todas las rutas privadas comparten el encabezado con el nombre de la bodega. */
-const PANEL = "text=Bodega Demo";
+const PANEL = "text=Bodega Muestra";
+/** Una tabla ya cargada: el esqueleto no trae importes. Con ~140 productos paginados, esperar a un
+ * producto por nombre depende del orden de la tabla. */
+const LOADED_ROWS = "tbody >> text=/\\$\\d/";
 
 const PUBLIC_SHOTS: Shot[] = [
   { name: "landing-hero", path: "/", waitForSelector: "h1" },
@@ -54,7 +59,7 @@ const PUBLIC_SHOTS: Shot[] = [
 
 const PRIVATE_SHOTS: Shot[] = [
   { name: "inicio", path: `/${DEMO_SLUG}/inicio`, waitForSelector: PANEL },
-  { name: "catalogo", path: `/${DEMO_SLUG}/catalogo`, waitForSelector: "text=Cable USB-C" },
+  { name: "catalogo", path: `/${DEMO_SLUG}/catalogo`, waitForSelector: LOADED_ROWS },
   {
     name: "compra-lote",
     path: `/${DEMO_SLUG}/compras`,
@@ -62,8 +67,9 @@ const PRIVATE_SHOTS: Shot[] = [
     clickSelector: 'tr:has-text("Saldos y Lotes") a',
     afterClickSelector: "text=Lote surtido de accesorios",
   },
-  { name: "inventario", path: `/${DEMO_SLUG}/inventario`, waitForSelector: "text=Cable USB-C" },
-  { name: "asignaciones", path: `/${DEMO_SLUG}/asignaciones`, waitForSelector: "text=Punto Norte" },
+  { name: "inventario", path: `/${DEMO_SLUG}/inventario`, waitForSelector: "tbody >> text=Bueno" },
+  { name: "asignaciones", path: `/${DEMO_SLUG}/asignaciones`, waitForSelector: "text=Punto Plaza" },
+  { name: "existencias", path: `/${DEMO_SLUG}/existencias`, waitForSelector: LOADED_ROWS },
   {
     name: "venta-rapida",
     path: `/${DEMO_SLUG}/inicio`,
@@ -71,8 +77,13 @@ const PRIVATE_SHOTS: Shot[] = [
     clickSelector: 'button[aria-label="Venta rápida"]',
     afterClickSelector: 'input[placeholder="Escanea código o serie"]',
   },
-  { name: "directorio", path: `/${DEMO_SLUG}/directorio`, waitForSelector: "text=Luis Herrera" },
-  { name: "cuentas", path: `/${DEMO_SLUG}/cuentas`, waitForSelector: "text=Punto Centro" },
+  { name: "cotizaciones", path: `/${DEMO_SLUG}/cotizaciones`, waitForSelector: "text=C-0001" },
+  {
+    name: "directorio",
+    path: `/${DEMO_SLUG}/directorio`,
+    waitForSelector: "text=Mayorista Centro",
+  },
+  { name: "cuentas", path: `/${DEMO_SLUG}/cuentas`, waitForSelector: "text=Punto Plaza" },
   {
     name: "rentabilidad",
     path: `/${DEMO_SLUG}/reportes`,
@@ -109,7 +120,7 @@ async function capture(page: Page, shot: Shot): Promise<void> {
       .isVisible()
       .catch(() => false)
   ) {
-    fail(`${shot.name}: el portón legal tapa la pantalla. Vuelve a sembrar con seed:demo.`);
+    fail(`${shot.name}: el portón legal tapa la pantalla. Vuelve a sembrar con seed:presentacion.`);
   }
 
   if (shot.clickSelector) {
@@ -146,8 +157,8 @@ async function login(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await page
     .waitForURL(new RegExp(`/${DEMO_SLUG}/`), { timeout: 60_000 })
-    .catch(() => fail(`No se pudo entrar como ${DEMO_EMAIL}. ¿Sembraste con seed:demo?`));
-  console.log(`  ✓ sesión demo como ${DEMO_EMAIL}`);
+    .catch(() => fail(`No se pudo entrar como ${DEMO_EMAIL}. ¿Sembraste con seed:presentacion?`));
+  console.log(`  ✓ sesión de presentación como ${DEMO_EMAIL}`);
 }
 
 async function main() {
@@ -175,7 +186,7 @@ async function main() {
   for (const shot of publics) await capture(page, shot);
   if (privates.length > 0) {
     await login(page);
-    console.log("Capturando el panel de la bodega demo...");
+    console.log("Capturando el panel de la bodega de presentación...");
     for (const shot of privates) await capture(page, shot);
   }
 

@@ -15,6 +15,14 @@ export type GuideModule = {
   tips: string[];
   /** Captura real de `public/assets/guide/{name}.png` (`npm run capture:guide`). */
   screenshot?: { name: string; alt: string };
+  /**
+   * Módulos de permisos (`APP_MODULES` de `entities/team`) que explica esta página. La guía pinta
+   * con ellos la tabla de quién entra y quién edita, leída de la misma matriz que decide el menú:
+   * si un permiso cambia, la guía cambia sola. Va como texto porque `shared` no importa entidades.
+   */
+  access?: string[];
+  /** Página que, además de sus pasos, enseña la tabla completa de roles y accesos. */
+  rolesTable?: boolean;
 };
 
 export const GUIDE_MODULES: GuideModule[] = [
@@ -35,7 +43,11 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Da de alta tus puntos y tu gente",
-        body: "En Puntos registras cada lugar que revende, con su forma de pago por defecto. En Equipo invitas a cada persona por correo y le das un rol por ubicación: admin, ventas u operaciones.",
+        body: "En Puntos registras cada lugar que revende, con su forma de pago por defecto. En Equipo invitas a cada persona por correo y le das un rol por ubicación: admin, ventas u operaciones. En «Roles y accesos» está la tabla de lo que ve y hace cada uno.",
+      },
+      {
+        title: "Recorre el menú en orden",
+        body: "Inicio va solo arriba. Ventas junta Ventas, Cotizaciones y Tickets. Mercancía sigue el camino de un producto: Catálogo (lo das de alta), Órdenes de compra (lo compras), Inventario (lo cuentas y lo cuidas), Asignaciones (lo mandas a un punto), Existencias (lo que hay en cada lugar, con su precio y si sale en línea) y Solicitudes (lo que piden los puntos).",
       },
       {
         title: "Carga el catálogo y lo que ya tienes",
@@ -48,17 +60,45 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "Runa Stock necesita internet: sin conexión se pausa la venta y la recepción para no perder nada.",
+      "El botón de ayuda (?) de cada pantalla abre aquí la página que la explica.",
       "Una persona puede estar en varios puntos, con un rol distinto en cada uno.",
       "En Directorio tienes a toda la gente con quien tratas, una ficha por persona: ahí das de alta a los encargados de tus puntos.",
     ],
     screenshot: { name: "inicio", alt: "Inicio de la bodega con sus indicadores" },
+    access: ["dashboard", "branches", "team"],
+  },
+  {
+    slug: "roles",
+    title: "Roles y accesos",
+    who: "El dueño y quien arma el equipo",
+    summary:
+      "Qué ve y qué puede hacer cada rol, en la bodega principal y en los puntos. La tabla sale de los mismos permisos que deciden el menú, así que siempre está al día.",
+    steps: [
+      {
+        title: "Un rol por ubicación",
+        body: "En Equipo le das a cada persona un rol en cada lugar donde trabaja: puede ser admin de un punto y ventas en otro. El dueño es admin en todas sus ubicaciones sin que nadie lo invite.",
+      },
+      {
+        title: "Edita, ve o no entra",
+        body: "«Edita» es que puede dar de alta, cambiar y registrar. «Ve» es que entra a consultar. Una raya es que esa pantalla ni siquiera sale en su menú. Lo que la tabla dice también lo cuida el servidor: esconder un botón no es lo único que lo impide.",
+      },
+      {
+        title: "Los costos son del admin de la principal",
+        body: "Lo que te costó cada pieza (el costo promedio) sólo lo ve el admin de la bodega principal. Ventas de la principal ve el precio directo pero no el costo. En un punto, su gente ve lo que el punto pagó a la bodega, nunca tu costo.",
+      },
+    ],
+    tips: [
+      "Si una persona dice que no le sale una pantalla, revisa en Equipo qué rol tiene en la ubicación que tiene elegida arriba.",
+      "Cada página de esta guía trae su propia tablita con quién entra a esa pantalla.",
+    ],
+    rolesTable: true,
   },
   {
     slug: "catalogo",
     title: "Catálogo y proveedores",
     who: "Admin y operaciones de la principal",
     summary:
-      "Cada producto una sola vez, con su precio público, su precio directo y sus códigos de barras.",
+      "El diccionario de tus productos: cada uno una sola vez, con su precio público, su precio directo y sus códigos de barras. Es lo primero: sin producto no hay compra, ni inventario, ni venta.",
     steps: [
       {
         title: "Da de alta el producto",
@@ -66,7 +106,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Ponle su precio directo",
-        body: "Es lo que cobras en la bodega principal. El precio a cada punto se decide al asignar.",
+        body: "Es lo que cobras en la bodega principal cuando no pusiste un precio propio en su Existencias. El precio a cada punto se decide al asignar.",
       },
       {
         title: "Liga sus códigos",
@@ -80,8 +120,10 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "Archivar oculta un producto sin borrar su historia; se puede reactivar.",
       "Una vez que un producto tiene existencias ya no cambia entre por unidad y por cantidad.",
+      "Lo que se vende en línea y el precio por calidad no se deciden aquí sino en Existencias de cada lugar.",
     ],
     screenshot: { name: "catalogo", alt: "Catálogo de productos con precios y códigos" },
+    access: ["catalog", "suppliers"],
   },
   {
     slug: "compras",
@@ -114,6 +156,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
     screenshot: { name: "compra-lote", alt: "Orden de compra con un lote surtido recibido" },
+    access: ["purchaseOrders"],
   },
   {
     slug: "inventario",
@@ -139,8 +182,12 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "Lo perdido o lo que ya no sirve sale con motivo. Nada se borra: queda en los movimientos.",
       },
     ],
-    tips: ["Desde aquí seleccionas filas para asignarlas a un punto."],
+    tips: [
+      "Desde aquí seleccionas filas para asignarlas a un punto.",
+      "Al regresar de reparación, lo que cobró el técnico se suma al costo de esa pieza.",
+    ],
     screenshot: { name: "inventario", alt: "Inventario por producto, ubicación y condición" },
+    access: ["inventoryGlobal", "repairs"],
   },
   {
     slug: "asignaciones",
@@ -163,7 +210,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "El punto pone su precio",
-        body: 'En Existencias hay una fila por producto y condición, con su etiqueta de color: lo bueno, lo que trae detalle y lo que es para piezas no se venden igual. Cada fila dice cuánto le costó, el público y "Tu precio"; al escribirlo ve en vivo cuánto gana por pieza y por todas, y con "Aplicar" queda como precio de su venta. Sin precio propio, lo bueno sale al público y lo demás al de lo bueno. En su tienda cada calidad sale con su precio. La bodega principal tiene su propia Existencias igual.',
+        body: "En su Existencias, por calidad. Lo explica la página siguiente.",
       },
       {
         title: "Devoluciones",
@@ -175,14 +222,54 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Cada asignación tiene su remisión en PDF para imprimir o mandar.",
     ],
     screenshot: { name: "asignaciones", alt: "Asignaciones a puntos con su forma de pago" },
+    access: ["assignments"],
+  },
+  {
+    slug: "existencias",
+    title: "Existencias, precios y en línea",
+    who: "Cada ubicación: la bodega principal y cada punto",
+    summary:
+      "Lo que hay en el lugar que tienes elegido, una fila por producto y calidad, con lo que costó, el precio al que se vende y si sale en la tienda en línea.",
+    steps: [
+      {
+        title: "Una fila por calidad",
+        body: "Lo bueno, lo que trae detalle, lo reparable y lo que es para piezas no se venden igual, así que cada uno es su propia fila con su etiqueta de color.",
+      },
+      {
+        title: "Lo que costó",
+        body: "En un punto es lo que le pagó a la bodega por esas piezas (el precio de la asignación). En la principal es el costo promedio de lo que compraste, y sólo lo ve su admin. En «Cómo se calcula» está el detalle.",
+      },
+      {
+        title: "Pon tu precio",
+        body: 'Escribe "Tu precio" y ves en vivo cuánto ganas por pieza y por todas; con "Aplicar" queda como el precio de la venta y de la tienda. Sin precio propio, lo bueno sale al público (en la principal, al directo del catálogo) y lo demás al de lo bueno.',
+      },
+      {
+        title: "Decide qué sale en línea",
+        body: 'El interruptor "En línea" de cada fila (o varias con la selección) la publica en la tienda de ese lugar. Cada calidad sale como un artículo aparte, con su precio.',
+      },
+      {
+        title: "Recibe lo que te mandan",
+        body: "En un punto, la pestaña Asignaciones muestra lo que viene en camino: revísalo y recíbelo, o recházalo si no llegó.",
+      },
+    ],
+    tips: [
+      "Apagar algo en la tienda de la bodega no lo quita de la tienda de sus puntos: cada lugar decide la suya.",
+      "Ponerle precio a una calidad que tu tienda no ofrece por defecto y prenderla la publica igual.",
+    ],
+    screenshot: { name: "existencias", alt: "Existencias por producto y calidad con su precio" },
+    access: ["locationInventory"],
   },
   {
     slug: "ventas",
     title: "Ventas",
     who: "Admin y ventas de cada ubicación",
     summary:
-      "Venta rápida con la pistola o el teléfono, o venta normal con cliente, cobro parcial y nota.",
+      "Venta directa: el cliente ya sabe qué quiere y cuánto cuesta, se cobra y se entrega en ese momento. Rápida con la pistola o el teléfono, o normal con cliente, cobro parcial y nota.",
     steps: [
+      {
+        title: "¿Venta o cotización?",
+        body: "Venta si se cobra y se entrega ya, al precio de lista. Cotización si primero hay que acordar algo: un precio especial, un descuento, un anticipo, condiciones o una fecha. La cotización aprobada se vuelve venta con un toque, así que no se captura dos veces.",
+      },
       {
         title: "Venta rápida",
         body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio.',
@@ -200,16 +287,22 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Vender por debajo del costo avisa y no bloquea.",
       "Cada pieza dice en vivo cuánto ganas: en un punto contra lo que te costó; en la principal, su admin la ve contra el costo promedio.",
       "En un punto, lo que vendes de consignación se le carga al punto en ese momento.",
+      "Un pedido de la tienda en línea se vuelve venta desde su ticket con «Vender».",
     ],
     screenshot: { name: "venta-rapida", alt: "Venta rápida desde el teléfono" },
+    access: ["sales", "customers"],
   },
   {
     slug: "cotizaciones",
     title: "Cotizaciones",
     who: "Admin y ventas de cada ubicación",
     summary:
-      "Presupuestos con productos y conceptos libres, en PDF o por WhatsApp, que se vuelven venta cuando el cliente acepta.",
+      "Para cuando primero hay que ponerse de acuerdo: precio, descuento, anticipo, condiciones o vigencia. Productos y conceptos libres, en PDF o por WhatsApp, que se vuelven venta cuando el cliente acepta.",
     steps: [
+      {
+        title: "¿Cotización o venta?",
+        body: "Si el cliente paga y se lleva la mercancía ahora al precio de lista, es una venta directa. Si va a pensarlo, pide descuento, deja anticipo o hay que fijar condiciones, cotiza: no mueve inventario hasta que se aprueba y se convierte en venta.",
+      },
       {
         title: "Arma la cotización",
         body: "Productos del catálogo, conceptos libres (mano de obra, envío), descuento y vigencia.",
@@ -226,7 +319,13 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "En Documentos PDF pones tus datos de contacto, el pie de página, la vigencia por defecto y tus condiciones guardadas; el logo y el color salen de Marca. Aplica a cotizaciones, notas de venta y remisiones.",
       'Las condiciones marcadas como "siempre" ya vienen escritas en cada cotización nueva; las demás las agregas con "Agregar guardada".',
+      "Los precios ya traen IVA incluido; el PDF lo desglosa. El cálculo está en «Cómo se calcula».",
     ],
+    screenshot: {
+      name: "cotizaciones",
+      alt: "Cotizaciones con su estado y lo que falta por cobrar",
+    },
+    access: ["quotations"],
   },
   {
     slug: "directorio",
@@ -258,6 +357,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal. Si un punto da de alta un teléfono que ya compra en otro lugar, se le suma esa misma ficha (con su nombre) y no se duplica.",
     ],
     screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },
+    access: ["customers", "suppliers"],
   },
   {
     slug: "cuentas",
@@ -280,6 +380,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: ["Exporta el estado de cuenta a CSV para mandarlo al punto."],
     screenshot: { name: "cuentas", alt: "Cuenta corriente de cada punto" },
+    access: ["ledger", "payments"],
   },
   {
     slug: "reportes",
@@ -303,6 +404,60 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [],
     screenshot: { name: "rentabilidad", alt: "Rentabilidad por compra" },
+    access: ["reports"],
+  },
+  {
+    slug: "calculos",
+    title: "Cómo se calcula: costo, ganancia e IVA",
+    who: "Cualquiera que quiera entender un número",
+    summary:
+      "De dónde sale cada número que ves: lo que te costó una pieza, lo que ganas al venderla, el descuento, el IVA y lo que te debe un punto. Todo se guarda en centavos exactos, sin redondeos en el camino.",
+    steps: [
+      {
+        title: "Costo de una compra por pieza",
+        body: "Es lo que pusiste en la orden de compra por cada pieza. Ejemplo: 10 cables a $40 cuestan $40 cada uno.",
+      },
+      {
+        title: "Costo de un lote surtido",
+        body: "El total del lote se reparte entre las piezas en proporción a su precio público: la que se vende más cara carga más costo. La merma vale $0 y su costo lo absorben las que sí se venden. Ejemplo: un lote de $1,000 con una pieza de $300 al público y otra de $100 queda en $750 y $250. Si una pieza no tiene precio público, toma el promedio de las demás (y te avisa).",
+      },
+      {
+        title: "Costo promedio de la bodega principal",
+        body: "Cada compra que entra se promedia con lo que ya tenías, según cuántas piezas trae cada una. Ejemplo: tenías 10 a $40 ($400) y entran 10 a $60 ($600): el promedio queda en $1,000 / 20 = $50. Es el costo que ves en Existencias de la principal y en la venta rápida, y sólo lo ve su admin.",
+      },
+      {
+        title: "El costo que se lleva cada venta",
+        body: "Al vender, la pieza sale de la compra más vieja primero (o, si va por unidad, con el costo de esa serie), así que el costo de la venta es el real de esas piezas, no el promedio. Lo que cobró un técnico al reparar se suma al costo de esa pieza.",
+      },
+      {
+        title: "Costo en un punto",
+        body: "Para un punto, lo que le costó una pieza es lo que la bodega le cobró en la asignación (precio a punto, con su descuento si se lo diste). El punto nunca ve el costo de la bodega.",
+      },
+      {
+        title: "Ganancia",
+        body: "Precio de venta menos costo, por pieza y por todas. En un punto, su ganancia es precio de venta menos precio a punto. Para la bodega, lo que deja una venta en un punto es el precio a punto menos tu costo. En Reportes, la utilidad de la bodega es lo que le entró (en la principal, el precio de venta; en un punto, el precio a punto) menos el costo de lo vendido y menos las reparaciones del periodo.",
+      },
+      {
+        title: "Descuento",
+        body: "En la cotización se escribe en porcentaje y se calcula sobre el subtotal, redondeado una sola vez. Ejemplo: 10% sobre $1,250 son $125 y el total queda en $1,125. Cuando una venta lleva descuento, para medir la ganancia se reparte entre sus piezas en proporción a su precio.",
+      },
+      {
+        title: "IVA incluido",
+        body: "Los precios ya incluyen IVA; el PDF sólo lo desglosa. Base = total / 1.16 y el IVA es lo que falta para llegar al total, así base + IVA cuadra siempre. Ejemplo: de $1,160, la base es $1,000 y el IVA $160. La tasa se pone en Documentos PDF y cada cotización guarda la que tenía al hacerse.",
+      },
+      {
+        title: "Lo que te debe un punto",
+        body: "A crédito o por adelantado, el cargo nace al enviar la asignación. En consignación, nace cuando el punto vende la pieza. Una devolución quita su cargo y cada pago lo baja. El saldo es cargos menos pagos.",
+      },
+      {
+        title: "Rentabilidad de una compra",
+        body: "Lo recuperado (lo que han dejado sus piezas vendidas) menos lo que pagaste y menos sus reparaciones. Si es negativo, es lo que falta por recuperar. La proyección suma lo que queda a precio directo.",
+      },
+    ],
+    tips: [
+      "Vender por debajo del costo o asignar por debajo de lo que te costó avisa y no bloquea.",
+      "Una pieza recibida sin costo conocido no mueve el promedio: entra, pero no lo baja a cero.",
+    ],
   },
   {
     slug: "solicitudes",
@@ -321,6 +476,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: ["Al enviar la asignación, la solicitud queda Surtida sola."],
+    access: ["requests"],
   },
   {
     slug: "tienda",
@@ -352,6 +508,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
     screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },
+    access: ["storefront", "tickets"],
   },
   {
     slug: "marca",
@@ -379,6 +536,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [],
     screenshot: { name: "marca", alt: "Colores y logo de la bodega con vista previa" },
+    access: ["settings"],
   },
 ];
 
@@ -393,12 +551,12 @@ export function guideModule(slug: string): GuideModule | null {
 const GUIDE_BY_SCREEN: Record<string, string> = {
   inicio: "primeros-pasos",
   puntos: "primeros-pasos",
-  equipo: "primeros-pasos",
+  equipo: "roles",
   catalogo: "catalogo",
   proveedores: "directorio",
   compras: "compras",
   inventario: "inventario",
-  existencias: "inventario",
+  existencias: "existencias",
   reparaciones: "inventario",
   asignaciones: "asignaciones",
   ventas: "ventas",

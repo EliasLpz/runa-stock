@@ -420,9 +420,7 @@ Directorio y contactos:
       llena el del punto si estaba vacío. Un punto viejo con encargado escrito a mano lo avisa.
 - [ ] Con 8 o más ubicaciones, el selector de ubicación del encabezado y los filtros de punto,
       proveedor, categoría y vendedor se vuelven buscables.
-- [ ] **Antes de probar con tus datos**: `npm run migrate:people` (simulacro) y luego
-      `npm run migrate:people -- --write`. Copia clientes, proveedores y contactos a `people` con el
-      mismo id; no borra nada y correrlo dos veces no duplica.
+- [x] ~~`npm run migrate:people`~~: se quitó antes de la v1 (la base arranca de cero).
 - [ ] **Requiere desplegar `firestore.rules`** (campos nuevos de `pdfSettings` y `pdfConditions`, y
       la colección `people` del Directorio).
 - [ ] Puntos con muchos (20 o más): buscador por nombre, encargado o teléfono, paginación de 12 en
@@ -513,9 +511,7 @@ Directorio y contactos:
 
 ### Ajustes 3 · séptima tanda
 
-- [ ] Correr `npm run migrate:customer-links` (simulacro) y luego con `-- --write` en el proyecto
-      real, **antes** de abrir Clientes: los clientes de antes tenían una sola ubicación y sin el
-      vínculo no aparecen en su punto. Correrlo dos veces no duplica nada.
+- [x] ~~`npm run migrate:customer-links`~~: se quitó antes de la v1 (la base arranca de cero).
 - [ ] Desplegar `firestore.rules` (vínculos de cliente; un punto ya no lee el Directorio).
 - [ ] Super admin → Bodegas y Cuentas: el buscador encuentra por nombre, usuario o correo (en
       Bodegas también por el correo del dueño) y respeta el filtro de estado.
@@ -584,6 +580,21 @@ Directorio y contactos:
 - [ ] Al abrir por primera vez una tienda que ya existía, la vitrina se rehace sola por calidad.
 - [ ] El menú lateral ya no tiene "Guía"; el ícono de ayuda (?) de arriba lleva a la guía de la
       pantalla, con "Ver toda la guía", y en una pantalla sin página propia abre el índice.
+
+### Tanda final antes de la v1 (30-nov-2026)
+
+- [ ] En el teléfono y en la computadora, baja hasta el final de Ventas, Catálogo y Existencias: el
+      botón flotante de venta rápida ya no tapa la última fila ni los botones de paginación.
+- [ ] Menú: Inicio va solo arriba, sin título. Mercancía en orden Catálogo → Órdenes de compra →
+      Inventario → Asignaciones → Existencias → Solicitudes.
+- [ ] Ventas, Cotizaciones, Nueva venta y Nueva cotización traen la nota de qué es cada una.
+- [ ] `/guia/roles`: la tabla de roles de la principal y de los puntos. Cada página de la guía (y el
+      botón de ayuda de cada pantalla) trae su tablita "Quién entra".
+- [ ] `/guia/calculos`: costo de compra y de lote, costo promedio, ganancia, descuento, IVA
+      incluido y cuenta de los puntos, con ejemplos. `/guia/existencias` nueva.
+- [ ] Super admin → Bodegas → Módulos: sólo "Como la global" y "Apagado". Apaga Ventas en la global
+      con una bodega que antes la tenía "Encendido": la bodega queda sin Ventas (D-15.4).
+- [ ] `npm run capture:guide:emulators` ahora siembra y captura la bodega de presentación.
 
 ## Ajustes 5
 

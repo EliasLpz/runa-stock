@@ -7,7 +7,8 @@ type Shot = { name: string; label: string };
 
 /**
  * Capturas reales del panel, no maquetas: cada imagen sale de `npm run capture:guide` navegando la
- * bodega demo (`npm run seed:demo`). Si falta una, `AppScreenshot` muestra "captura pendiente".
+ * bodega de presentación (`npm run seed:presentacion`). Si falta una, `AppScreenshot` muestra
+ * "captura pendiente".
  * Los nombres son los de `scripts/capture-guide-screenshots.ts`.
  */
 const SHOTS: Shot[] = [

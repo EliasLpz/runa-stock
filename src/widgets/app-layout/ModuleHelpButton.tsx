@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { guideForScreen } from "@/shared/config/guide-content";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
+import { ModuleAccessTable } from "@/widgets/guide";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -71,6 +72,7 @@ export function ModuleHelpButton({ slug }: { slug: string }) {
               alt={guide.screenshot.alt}
             />
           )}
+          {guide.access && <ModuleAccessTable modules={guide.access} />}
           <ol className="flex flex-col gap-3">
             {guide.steps.map((step, index) => (
               <li key={step.title} className="flex gap-3">

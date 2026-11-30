@@ -32,14 +32,17 @@ export function NavList({
     <nav aria-label="Principal" className="flex flex-col gap-0.5 px-2">
       {groups.map((group, index) => (
         <div key={group.key} className="flex flex-col gap-0.5">
-          <span
-            className={cn(
-              "px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground/70 uppercase",
-              index > 0 && "mt-4",
-            )}
-          >
-            {group.title}
-          </span>
+          {/* Inicio va solo, sin encabezado (Ajustes 9). */}
+          {group.title ? (
+            <span
+              className={cn(
+                "px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground/70 uppercase",
+                index > 0 && "mt-4",
+              )}
+            >
+              {group.title}
+            </span>
+          ) : null}
           {group.items.map((item) => {
             const href = navHref(item, slug);
             const active = isNavItemActive(item, slug, pathname);

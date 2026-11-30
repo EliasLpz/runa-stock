@@ -25,10 +25,10 @@ describe("parseFeatureFlags", () => {
 describe("banderas por bodega (D-15.1)", () => {
   const global = { ...DEFAULT_FEATURE_FLAGS, enableQuotations: false };
 
-  it("lo que diga la bodega gana; lo que no, hereda la global", () => {
+  it("la bodega sólo apaga; el apagado global gana siempre (D-15.4)", () => {
     const flags = resolveFeatureFlags(global, { enableSales: false, enableQuotations: true });
     expect(flags.enableSales).toBe(false);
-    expect(flags.enableQuotations).toBe(true);
+    expect(flags.enableQuotations).toBe(false);
     expect(flags.enableAssignments).toBe(true);
     expect(resolveFeatureFlags(global, null)).toEqual(global);
   });
@@ -49,7 +49,7 @@ describe("banderas por bodega (D-15.1)", () => {
     expect(overrides).toEqual({ enableSales: false });
     expect(parseFeatureOverrides(null)).toEqual({});
     expect(overrideState(overrides, "enableSales")).toBe("off");
-    expect(overrideState({ enableSales: true }, "enableSales")).toBe("on");
+    expect(overrideState({ enableSales: true }, "enableSales")).toBe("inherited");
     expect(overrideState(overrides, "enableQuotations")).toBe("inherited");
   });
 });

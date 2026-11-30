@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SellModeHint } from "@/entities/sale";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { SaleForm } from "@/features/sales";
@@ -27,6 +28,7 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Venta normal</h1>
         <p className="text-sm text-muted-foreground">{access.locationName}</p>
       </div>
+      <SellModeHint mode="sale" />
       <SaleForm
         key={`${ticketId ?? "nueva"}-${visit}`}
         ticketId={ticketId}

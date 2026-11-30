@@ -73,7 +73,8 @@ const FEATURES = [
   {
     icon: ShoppingBag,
     title: "Tu tienda en línea",
-    description: "Una por ubicación, con tus colores; el cliente pide sin crear cuenta.",
+    description:
+      "Una por ubicación, con tus colores y cada calidad con su precio; el cliente pide sin crear cuenta.",
     span: "",
   },
   {

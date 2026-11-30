@@ -24,7 +24,7 @@ export async function loadPublicStore(
   if (!db) return null;
   const found: PublicStore | null = await resolvePublicStore(db, slug, branchSlug);
   if (!found) return null;
-  // D-15.1: la bandera de la bodega gana sobre la global.
+  // D-15.4: la bodega sólo puede apagar; el apagado global gana siempre.
   const flags = await getFeatureFlagsOnServer(found.featureOverrides);
   if (flags && !flags.enableStorefronts) return null;
   const { storefront } = found;

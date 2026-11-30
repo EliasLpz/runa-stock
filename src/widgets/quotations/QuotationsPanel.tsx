@@ -13,6 +13,7 @@ import {
   type Quotation,
   type QuotationStatus,
 } from "@/entities/quotation";
+import { SellModeHint } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
@@ -101,6 +102,7 @@ export function QuotationsPanel() {
           </Link>
         </Button>
       </div>
+      <SellModeHint mode="quotation" />
 
       <div className="grid grid-cols-3 gap-3">
         {[

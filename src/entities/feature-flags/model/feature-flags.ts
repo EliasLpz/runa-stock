@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * Banderas globales de `appConfig/featureFlags` (las edita el super admin desde `/admin`). Cada
- * bodega puede tener las suyas en `workspaces/{wid}.featureOverrides` (Fase 15, D-15.1): lo que la
- * bodega diga gana; lo que no diga, hereda la global.
+ * bodega puede tener las suyas en `workspaces/{wid}.featureOverrides` (Fase 15): una bodega sólo
+ * puede quedar con un módulo APAGADO aunque la global esté encendida. El apagado global gana
+ * siempre (D-15.4, decidido por Elias el 30-nov-2026): es el interruptor de incidentes.
  *
  * - `requireWorkspaceApproval` (D-9): una bodega nueva nace `pending` hasta que el super admin la
  *   aprueba. `firestore.rules` lee este mismo campo al validar el alta.
@@ -99,7 +100,8 @@ export const WORKSPACE_FLAG_KEYS = FEATURE_FLAG_KEYS.filter(
 );
 export type WorkspaceFlagKey = (typeof WORKSPACE_FLAG_KEYS)[number];
 
-/** `true`/`false` fija la bandera para esa bodega; sin la llave, hereda la global. */
+/** `false` apaga el módulo en esa bodega; sin la llave (o `true`, de antes de D-15.4), hereda la
+ * global. */
 export type FeatureOverrides = Partial<Record<WorkspaceFlagKey, boolean>>;
 
 export const featureOverridesSchema = z
@@ -125,23 +127,23 @@ export function parseFeatureOverrides(data: unknown): FeatureOverrides {
   return overrides;
 }
 
-/** D-15.1: `featureOverrides[key] ?? appConfig.featureFlags[key]`. */
+/** D-15.4: encendido sólo si la global lo enciende y la bodega no lo apagó. Un `true` guardado
+ * en la bodega ya no enciende nada que la global tenga apagado. */
 export function resolveFeatureFlags(
   global: FeatureFlags,
   overrides: FeatureOverrides | null | undefined,
 ): FeatureFlags {
   const flags = { ...global };
   for (const key of WORKSPACE_FLAG_KEYS) {
-    const value = overrides?.[key];
-    if (typeof value === "boolean") flags[key] = value;
+    if (overrides?.[key] === false) flags[key] = false;
   }
   return flags;
 }
 
-export type FlagSource = "inherited" | "on" | "off";
+export type FlagSource = "inherited" | "off";
 
-/** Cómo está una bandera en una bodega, para el panel del super admin. */
+/** Cómo está una bandera en una bodega, para el panel del super admin. Un `true` de antes de
+ * D-15.4 cuenta como "hereda": ya no cambia nada. */
 export function overrideState(overrides: FeatureOverrides, key: WorkspaceFlagKey): FlagSource {
-  const value = overrides[key];
-  return value === undefined ? "inherited" : value ? "on" : "off";
+  return overrides[key] === false ? "off" : "inherited";
 }

@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SellModeHint } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { ticketCode, useTicket } from "@/entities/ticket";
 import { useSaleAccess } from "@/entities/team";
@@ -41,6 +42,7 @@ export function NewQuotationPanel({ ticketId = null }: { ticketId?: string | nul
           )}
         </p>
       </div>
+      <SellModeHint mode="quotation" />
       {ticketId && isLoading ? (
         <Skeleton className="h-60 w-full" />
       ) : (

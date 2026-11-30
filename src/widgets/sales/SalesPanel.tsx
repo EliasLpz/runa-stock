@@ -10,6 +10,7 @@ import {
   SALE_STATUS_LABELS,
   SALES_PAGE_SIZE,
   useSales,
+  SellModeHint,
 } from "@/entities/sale";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
@@ -103,6 +104,7 @@ export function SalesPanel() {
           </Link>
         </Button>
       </div>
+      <SellModeHint mode="sale" />
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Select value={range} onValueChange={setRange}>

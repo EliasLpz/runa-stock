@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
 import { GUIDE_MODULES, guideModule } from "@/shared/config/guide-content";
+import { ModuleAccessTable, RolesAccessTable } from "@/widgets/guide";
 
 export function generateStaticParams() {
   return GUIDE_MODULES.map((guide) => ({ modulo: guide.slug }));
@@ -53,6 +54,9 @@ async function GuideStepContent({ params }: { params: PageProps<"/guia/[modulo]"
         />
       )}
 
+      {/* Junto a la captura, quién entra a esa pantalla: sale de la matriz de permisos. */}
+      {guide.access && <ModuleAccessTable modules={guide.access} />}
+
       <ol className="flex flex-col gap-4">
         {guide.steps.map((step, stepIndex) => (
           <li key={step.title} className="flex gap-3">
@@ -66,6 +70,8 @@ async function GuideStepContent({ params }: { params: PageProps<"/guia/[modulo]"
           </li>
         ))}
       </ol>
+
+      {guide.rolesTable && <RolesAccessTable />}
 
       {guide.tips.length > 0 && (
         <ul className="flex flex-col gap-2 rounded-xl border border-border bg-muted p-4">
