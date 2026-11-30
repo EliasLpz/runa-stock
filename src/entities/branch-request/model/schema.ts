@@ -21,8 +21,8 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
 
 export const MAX_REQUEST_LINES = 30;
 
-/** Lo que el punto pide: lo vendible de la principal (bueno o con detalle). */
-export const REQUEST_CONDITIONS = ["good", "detail"] as const;
+/** Lo que el punto pide (Ajustes 4): cualquier condición que se asigna, no sólo lo vendible. */
+export const REQUEST_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
 
 export const requestLineSchema = z.object({
   productId: z.string().min(1).max(128),

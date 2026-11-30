@@ -11,15 +11,25 @@ function shortDate(ms: number | null) {
   return ms ? new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "—";
 }
 
-/** Lista de asignaciones: folio, punto, estado, piezas y total. `hrefOf` decide a dónde lleva. */
+const STATUS_HINT: Partial<Record<Transfer["status"], string>> = {
+  draft: "Sin enviar: no ha salido nada",
+  sent: "Falta que el punto la reciba",
+};
+
+/**
+ * Lista de asignaciones: folio, punto, estado, piezas y total. `hrefOf` decide a dónde lleva y
+ * `renderActions` pone los botones de cada fila (Ajustes 4: sin entrar al detalle).
+ */
 export function TransferTable({
   transfers,
   hrefOf,
   showBranch = true,
+  renderActions,
 }: {
   transfers: Transfer[];
   hrefOf: (transfer: Transfer) => string;
   showBranch?: boolean;
+  renderActions?: (transfer: Transfer) => React.ReactNode;
 }) {
   return (
     <Table>
@@ -31,6 +41,7 @@ export function TransferTable({
           <TableHead>Fecha</TableHead>
           <TableHead className="text-right">Piezas</TableHead>
           <TableHead className="text-right">Total</TableHead>
+          {renderActions && <TableHead className="text-right">Acciones</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -51,9 +62,24 @@ export function TransferTable({
               </TableCell>
             )}
             <TableCell label="Estado">
-              <Badge variant={transfer.status === "sent" ? "default" : "outline"}>
-                {TRANSFER_STATUS_LABELS[transfer.status]}
-              </Badge>
+              <div className="flex flex-col items-start gap-0.5">
+                <Badge
+                  variant={
+                    transfer.status === "sent"
+                      ? "default"
+                      : transfer.status === "draft"
+                        ? "secondary"
+                        : "outline"
+                  }
+                >
+                  {TRANSFER_STATUS_LABELS[transfer.status]}
+                </Badge>
+                {STATUS_HINT[transfer.status] && (
+                  <span className="text-xs text-muted-foreground">
+                    {STATUS_HINT[transfer.status]}
+                  </span>
+                )}
+              </div>
             </TableCell>
             <TableCell label="Fecha" className="font-mono text-muted-foreground">
               {shortDate(transfer.sentAt ?? transfer.createdAt)}
@@ -64,6 +90,13 @@ export function TransferTable({
             <TableCell label="Total" className="text-right font-mono">
               {formatCents(transfer.totalCents)}
             </TableCell>
+            {renderActions && (
+              <TableCell label="Acciones" className="text-right">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  {renderActions(transfer)}
+                </div>
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

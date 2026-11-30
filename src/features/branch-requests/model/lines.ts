@@ -6,7 +6,7 @@ type Pick = { productId: string; name: string; condition: Condition };
 const same = (a: Pick | RequestLine, b: Pick | RequestLine) =>
   a.productId === b.productId && a.condition === b.condition;
 
-/** Agrega una pieza de lo elegido (o una más si ya estaba). Sólo lo vendible se pide. */
+/** Agrega una pieza de lo elegido (o una más si ya estaba). Lo que está en reparación no se pide. */
 export function addRequestLine(lines: RequestLine[], item: Pick): RequestLine[] {
   if (!(REQUEST_CONDITIONS as readonly string[]).includes(item.condition)) return lines;
   const existing = lines.find((line) => same(line, item));

@@ -1,12 +1,13 @@
 "use client";
 
-import { Send, Warehouse } from "lucide-react";
+import { Pencil, Send, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useBranches } from "@/entities/branch";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useTransferAccess } from "@/entities/team";
 import { TRANSFER_STATUS_LABELS, TRANSFER_STATUSES, useTransfers } from "@/entities/transfer";
+import { RemisionButton, SendDraftButton } from "@/features/transfers";
 import { Button } from "@/shared/ui/button";
 import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
@@ -106,6 +107,21 @@ export function TransfersPanel() {
         <TransferTable
           transfers={rows}
           hrefOf={(transfer) => `/${slug}/asignaciones/${transfer.id}`}
+          renderActions={(transfer) =>
+            transfer.status === "draft" && access.canAssign ? (
+              <>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/${slug}/asignaciones/${transfer.id}`}>
+                    <Pencil />
+                    Revisar
+                  </Link>
+                </Button>
+                <SendDraftButton workspaceId={workspaceId} transfer={transfer} />
+              </>
+            ) : transfer.status !== "draft" && transfer.status !== "cancelled" ? (
+              <RemisionButton transfer={transfer} from="Bodega principal" />
+            ) : null
+          }
         />
       )}
     </div>

@@ -15,7 +15,8 @@ describe("líneas de una solicitud", () => {
     expect(lines.map((line) => line.condition)).toEqual(["detail"]);
   });
 
-  it("no deja pedir lo que no se vende", () => {
-    expect(addRequestLine([], { productId: "x", name: "X", condition: "scrap" })).toEqual([]);
+  it("pide cualquier condición que se asigna, pero no lo que está en reparación", () => {
+    expect(addRequestLine([], { productId: "x", name: "X", condition: "parts" })).toHaveLength(1);
+    expect(addRequestLine([], { productId: "x", name: "X", condition: "in_repair" })).toEqual([]);
   });
 });

@@ -1,12 +1,15 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { MAIN_LOCATION_ID } from "@/entities/location";
-import type { Condition } from "../model/schema";
+import { CONDITIONS, RECEIVE_CONDITIONS, type Condition } from "../model/schema";
 import { productLabel } from "./operations";
 import { num, text } from "./refs";
 
-/** Lo que un punto puede pedir: lo vendible de la principal. */
-export const AVAILABLE_CONDITIONS: readonly Condition[] = ["good", "detail"];
+/**
+ * Lo que un punto puede pedir (Ajustes 4): todo lo que se asigna, no sólo lo vendible; hay
+ * puntos que mueven piezas, reparables o merma. Lo que está en reparación no.
+ */
+export const AVAILABLE_CONDITIONS: readonly Condition[] = RECEIVE_CONDITIONS;
 
 export type AvailabilityRow = {
   productId: string;
@@ -18,7 +21,8 @@ export type AvailabilityRow = {
 
 /**
  * Disponibilidad de la bodega principal para los puntos (D-11.2): **sólo cantidades**, sin costo
- * ni precio de ningún tipo. Lo vendible (bueno o con detalle) con existencia, de productos activos.
+ * ni precio de ningún tipo. Lo que tiene existencia en cualquier condición asignable, de productos
+ * activos.
  */
 export async function loadMainAvailability(
   db: Firestore,
@@ -53,5 +57,9 @@ export async function loadMainAvailability(
         },
       ];
     })
-    .sort((a, b) => a.name.localeCompare(b.name, "es") || a.condition.localeCompare(b.condition));
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, "es") ||
+        CONDITIONS.indexOf(a.condition) - CONDITIONS.indexOf(b.condition),
+    );
 }

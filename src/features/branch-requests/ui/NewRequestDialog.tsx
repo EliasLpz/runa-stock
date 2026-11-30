@@ -32,7 +32,9 @@ import { addRequestLine, setRequestQty } from "../model/lines";
 
 /**
  * El punto pide mercancía (con lo que hay en la principal, sólo cantidades) o pregunta algo
- * (D-11.1, D-11.2). La bodega contesta o lo surte con una asignación.
+ * (D-11.1, D-11.2). La bodega contesta o lo surte con una asignación. Ajustes 4: cualquier
+ * condición asignable; la lista sale al buscar (no se recorre entera) y cada renglón dice cuántas
+ * hay y cuántas pides. Pedir más de lo que hay avisa y no bloquea.
  */
 export function NewRequestDialog({
   workspaceId,
@@ -65,10 +67,11 @@ export function NewRequestDialog({
   });
   const items = availability.data ?? [];
   const visible = (
-    search.trim()
-      ? items.filter((item) => matchesSearch(search, [item.name, item.category]))
-      : items
+    search.trim() ? items.filter((item) => matchesSearch(search, [item.name, item.category])) : []
   ).slice(0, 40);
+  const availableQty = (line: RequestLine) =>
+    items.find((item) => item.productId === line.productId && item.condition === line.condition)
+      ?.qty ?? 0;
   const ready =
     type === "restock"
       ? lines.length > 0 && lines.length <= MAX_REQUEST_LINES
@@ -115,42 +118,6 @@ export function NewRequestDialog({
             </TabsTrigger>
           </TabsList>
           <TabsContent value="restock" className="flex flex-col gap-3">
-            {lines.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {lines.map((line) => (
-                  <li
-                    key={`${line.productId}|${line.condition}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm"
-                  >
-                    <span className="min-w-0 truncate text-foreground">
-                      {line.productName}{" "}
-                      <span className="text-muted-foreground">
-                        · {CONDITION_LABELS[line.condition]}
-                      </span>
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label="Una menos"
-                        onClick={() => setLines(setRequestQty(lines, line, line.qty - 1))}
-                      >
-                        {line.qty > 1 ? <Minus /> : <X />}
-                      </Button>
-                      <span className="w-8 text-center font-mono">{line.qty}</span>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label="Una más"
-                        onClick={() => setLines(setRequestQty(lines, line, line.qty + 1))}
-                      >
-                        <Plus />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
             <div className="relative">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -159,41 +126,117 @@ export function NewRequestDialog({
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar en la bodega"
+                placeholder="Busca qué pedir: nombre o categoría"
                 className="pl-9"
                 aria-label="Buscar en la bodega"
+                autoFocus
               />
             </div>
             {availability.isLoading ? (
-              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-16 w-full" />
             ) : availability.error ? (
               <p className="text-sm text-destructive">No se pudo ver qué hay en la bodega.</p>
-            ) : visible.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {search.trim() ? "No hay nada con ese nombre." : "La bodega no tiene existencias."}
+            ) : !search.trim() ? (
+              <p className="text-xs text-muted-foreground">
+                {items.length === 0
+                  ? "La bodega no tiene existencias."
+                  : "Escribe para ver lo que hay en la bodega, en cualquier condición, y cuánto."}
               </p>
+            ) : visible.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No hay nada con ese nombre.</p>
             ) : (
-              <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
-                {visible.map((item) => (
-                  <li key={`${item.productId}|${item.condition}`}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                      onClick={() => setLines(addRequestLine(lines, item))}
-                    >
-                      <span className="min-w-0 truncate text-foreground">
-                        {item.name}{" "}
-                        <span className="text-muted-foreground">
-                          · {CONDITION_LABELS[item.condition]}
+              <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-1">
+                {visible.map((item) => {
+                  const inList = lines.find(
+                    (line) =>
+                      line.productId === item.productId && line.condition === item.condition,
+                  );
+                  return (
+                    <li key={`${item.productId}|${item.condition}`}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                        onClick={() => setLines(addRequestLine(lines, item))}
+                      >
+                        <span className="min-w-0 truncate text-foreground">
+                          {item.name}{" "}
+                          <span className="text-muted-foreground">
+                            · {CONDITION_LABELS[item.condition]}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        hay <span className="font-mono">{item.qty}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                          hay <span className="font-mono">{item.qty}</span>
+                          {inList ? (
+                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
+                              pides {inList.qty}
+                            </span>
+                          ) : (
+                            <Plus className="size-4" aria-label="Agregar" />
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
+            )}
+            {lines.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-sm font-medium text-foreground">Tu pedido ({lines.length})</p>
+                <ul className="flex flex-col gap-2">
+                  {lines.map((line) => {
+                    const available = availableQty(line);
+                    return (
+                      <li
+                        key={`${line.productId}|${line.condition}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm"
+                      >
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate text-foreground">{line.productName}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {CONDITION_LABELS[line.condition]} · hay{" "}
+                            <span className="font-mono">{available}</span>
+                            {line.qty > available && " (pides más de lo que hay)"}
+                          </span>
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-8"
+                            aria-label={line.qty > 1 ? "Una menos" : "Quitar"}
+                            onClick={() => setLines(setRequestQty(lines, line, line.qty - 1))}
+                          >
+                            {line.qty > 1 ? <Minus /> : <X />}
+                          </Button>
+                          <Input
+                            inputMode="numeric"
+                            aria-label={`Cuántas pides de ${line.productName}`}
+                            className="h-8 w-14 text-center font-mono"
+                            value={String(line.qty)}
+                            onChange={(event) => {
+                              const next = Number.parseInt(
+                                event.target.value.replace(/\D/g, ""),
+                                10,
+                              );
+                              setLines(setRequestQty(lines, line, Number.isNaN(next) ? 1 : next));
+                            }}
+                          />
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-8"
+                            aria-label="Una más"
+                            onClick={() => setLines(setRequestQty(lines, line, line.qty + 1))}
+                          >
+                            <Plus />
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
           </TabsContent>
           <TabsContent value="ask" className="flex flex-col gap-1.5">

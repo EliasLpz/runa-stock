@@ -456,3 +456,8 @@ Directorio y contactos:
       muestra arriba cuántas hay por revisar y en qué orden.
 - [ ] La tabla de órdenes trae "Contar y revisar", editar y cerrar sin entrar al detalle, y una
       columna "Por revisar".
+- [ ] Solicitud del punto ("Pedir a la bodega"): la lista sale al escribir en el buscador, con
+      cualquier condición asignable (no lo que está en reparación); cada renglón dice cuántas hay y
+      cuántas pides. Se escribe la cantidad a mano; pedir más de lo que hay avisa y deja enviar.
+- [ ] Asignaciones: la tabla dice el estatus con su aclaración (sin enviar / falta que el punto la
+      reciba) y un borrador se envía desde la tabla, con confirmación, sin entrar al detalle.
