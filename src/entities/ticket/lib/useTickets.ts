@@ -1,7 +1,7 @@
 "use client";
 
 import { useSubscription } from "@/shared/hooks/useSubscription";
-import { subscribeTicket, subscribeTickets } from "../api/tickets";
+import { subscribeNewTicketCount, subscribeTicket, subscribeTickets } from "../api/tickets";
 import type { Ticket } from "../model/schema";
 
 const NONE: Ticket[] = [];
@@ -25,4 +25,16 @@ export function useTicket(workspaceId: string | null, ticketId: string | null) {
     "useTicket",
   );
   return { ticket: data, isLoading };
+}
+
+/** Tickets en "Nuevo" (el aviso del menú). `workspaceId` null = no leer. */
+export function useNewTicketCount(workspaceId: string | null, locationId: string | null): number {
+  const { data } = useSubscription(
+    workspaceId ? `workspaces/${workspaceId}/tickets?new&loc=${locationId ?? "*"}` : null,
+    (onChange, onError) =>
+      subscribeNewTicketCount(workspaceId ?? "", locationId, onChange, onError),
+    0,
+    "useNewTicketCount",
+  );
+  return data;
 }

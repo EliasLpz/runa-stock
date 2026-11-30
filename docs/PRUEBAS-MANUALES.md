@@ -559,6 +559,21 @@ Directorio y contactos:
 - [ ] Inventario: Reclasificar, Reparar y Baja como botones en la fila (ya no en los tres puntos).
 - [ ] Desplegar `firestore.rules` (tasa de IVA en Documentos PDF).
 
+### Ajustes 3 · novena tanda
+
+- [ ] Guardar y emitir una cotización, volver a Cotizaciones → Nueva cotización: sale en blanco (ya
+      no con la anterior). Lo mismo con Ventas → Venta normal después de cobrar una.
+- [ ] Pedir algo en la tienda: la pantalla del pedido dice "¡Recibimos tu pedido!" y trae "PDF del
+      pedido", "Mandar el enlace" (WhatsApp, a quien elijas) y "Copiar enlace". El PDF lista lo
+      pedido, el total estimado, el aviso de que es antes de cualquier cambio de precio y que la
+      tienda se comunica, y el enlace de seguimiento (se puede tocar).
+- [ ] "Escribir a la tienda por WhatsApp" y el WhatsApp desde la tarjeta del ticket llevan el
+      enlace del pedido en el mensaje.
+- [ ] Tickets: un ticket abierto sin venta ni cotización trae "Vender" y "Generar cotización" con
+      la explicación de cuándo cotizar. Con cotización o venta, sólo "Ver cotización"/"Ver venta".
+- [ ] El menú lateral ya no tiene "Guía"; el ícono de ayuda (?) de arriba lleva a la guía de la
+      pantalla, con "Ver toda la guía", y en una pantalla sin página propia abre el índice.
+
 ## Ajustes 5
 
 - [ ] Existencias del punto: una fila por producto con sus condiciones, "Te costó", "Público" y

@@ -97,6 +97,31 @@ export function subscribeTickets(
   );
 }
 
+/**
+ * Cuántos tickets esperan (estado "Nuevo") para el aviso del menú (Ajustes 9). Sólo igualdades, así
+ * que no pide índice compuesto; un punto filtra por su ubicación (las reglas lo exigen).
+ */
+export function subscribeNewTicketCount(
+  workspaceId: string,
+  locationId: string | null,
+  onChange: (count: number) => void,
+  onError: (error: Error) => void,
+): () => void {
+  const base = ticketsRef(workspaceId);
+  return onSnapshot(
+    locationId
+      ? query(
+          base,
+          where("locationId", "==", locationId),
+          where("status", "==", "new"),
+          limit(TICKETS_PAGE_SIZE),
+        )
+      : query(base, where("status", "==", "new"), limit(TICKETS_PAGE_SIZE)),
+    (snapshot) => onChange(snapshot.size),
+    onError,
+  );
+}
+
 export function subscribeTicket(
   workspaceId: string,
   ticketId: string,

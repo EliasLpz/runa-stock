@@ -7,6 +7,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { ticketCode, useTicket } from "@/entities/ticket";
 import { useSaleAccess } from "@/entities/team";
 import { QuotationEditor } from "@/features/quotations";
+import { useVisitKey } from "@/shared/hooks/useVisitKey";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -17,6 +18,8 @@ export function NewQuotationPanel({ ticketId = null }: { ticketId?: string | nul
   const { ticket, isLoading } = useTicket(ticketId ? workspaceId : null, ticketId);
   const router = useRouter();
   const access = useSaleAccess();
+  // Al volver de la cotización recién guardada, el editor empieza en blanco (no la anterior).
+  const visit = useVisitKey();
   return (
     <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
@@ -42,7 +45,7 @@ export function NewQuotationPanel({ ticketId = null }: { ticketId?: string | nul
         <Skeleton className="h-60 w-full" />
       ) : (
         <QuotationEditor
-          key={ticket?.id ?? "nueva"}
+          key={`${ticket?.id ?? "nueva"}-${visit}`}
           ticket={ticket}
           onSaved={(quotationId) => router.push(`/${slug}/cotizaciones/${quotationId}`)}
         />

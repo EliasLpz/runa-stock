@@ -11,3 +11,5 @@ export {
 export { StoreCheckout } from "./ui/StoreCheckout";
 export { StoreItemSwitch } from "./ui/StoreItemSwitch";
 export { StorefrontSettingsForm } from "./ui/StorefrontSettingsForm";
+export { OrderShareActions } from "./ui/OrderShareActions";
+export type { OrderPdfInput } from "./lib/order-pdf";

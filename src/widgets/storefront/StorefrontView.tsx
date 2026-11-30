@@ -269,7 +269,7 @@ export function StorefrontView({
                 lines={lines}
                 onPlaced={(ticketId) => {
                   clear();
-                  router.push(`/${store.slug}/pedido/${ticketId}`);
+                  router.push(`/${store.slug}/pedido/${ticketId}?nuevo=1`);
                 }}
               />
             )}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { SaleForm } from "@/features/sales";
+import { useVisitKey } from "@/shared/hooks/useVisitKey";
 import { Button } from "@/shared/ui/button";
 
 /** Venta normal en la ubicación activa. */
@@ -13,6 +14,7 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
   const slug = useCurrentWorkspaceSlug();
   const router = useRouter();
   const access = useSaleAccess();
+  const visit = useVisitKey();
   return (
     <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
@@ -26,6 +28,7 @@ export function NewSalePanel({ ticketId = null }: { ticketId?: string | null }) 
         <p className="text-sm text-muted-foreground">{access.locationName}</p>
       </div>
       <SaleForm
+        key={`${ticketId ?? "nueva"}-${visit}`}
         ticketId={ticketId}
         onSaved={(saleId) => router.push(`/${slug}/ventas/${saleId}`)}
       />

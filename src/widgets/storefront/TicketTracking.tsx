@@ -1,17 +1,21 @@
-import { CheckCircle2, MessageCircle } from "lucide-react";
+import { CheckCircle2, PartyPopper } from "lucide-react";
+import type { PdfBrand } from "@/entities/pdf-settings";
 import {
   TICKET_PUBLIC_LABELS,
   ticketCode,
   type TicketLine,
   type TicketStatus,
 } from "@/entities/ticket/model/schema";
-import { whatsAppNumber } from "@/entities/sale/model/schema";
+import { OrderShareActions } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
-import { Button } from "@/shared/ui/button";
 
 const STEPS: TicketStatus[] = ["new", "in_progress", "ready", "delivered"];
 
-/** Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). */
+/**
+ * Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). Desde Ajustes 9
+ * trae el PDF del pedido y el enlace para mandárselo por WhatsApp: quien cerraba esta pantalla ya
+ * no tenía cómo saber en qué iba su pedido. Recién pedido (`justPlaced`) lo dice arriba.
+ */
 export function TicketTracking({
   ticketId,
   status,
@@ -19,6 +23,10 @@ export function TicketTracking({
   whatsapp,
   lines,
   totalCents,
+  customerName,
+  createdAt,
+  brand,
+  justPlaced = false,
 }: {
   ticketId: string;
   status: TicketStatus;
@@ -26,12 +34,27 @@ export function TicketTracking({
   whatsapp: string | null;
   lines: TicketLine[];
   totalCents: number;
+  customerName: string | null;
+  createdAt: number | null;
+  brand: PdfBrand;
+  justPlaced?: boolean;
 }) {
-  const number = whatsAppNumber(whatsapp);
   const reached = STEPS.indexOf(status);
   const code = ticketCode(ticketId);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10">
+      {justPlaced && (
+        <div className="flex gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+          <PartyPopper className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-foreground">¡Recibimos tu pedido!</p>
+            <p className="text-muted-foreground">
+              Guarda el PDF o mándate el enlace por WhatsApp: con él ves en qué va tu pedido aunque
+              cierres esta página.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">{storeTitle}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -75,20 +98,21 @@ export function TicketTracking({
         <span className="font-mono text-lg text-foreground">{formatCents(totalCents)}</span>
       </p>
       <p className="text-xs text-muted-foreground">
-        Guarda esta página para ver cómo va tu pedido. El precio final se confirma al entregar.
+        Es el total con los precios de la tienda al pedir, antes de cualquier cambio. {storeTitle}{" "}
+        se pondrá en contacto contigo para confirmar el precio final y la entrega.
       </p>
-      {number && (
-        <Button asChild>
-          <a
-            href={`https://wa.me/${number}?text=${encodeURIComponent(`Hola, sobre mi pedido ${code}`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MessageCircle />
-            Escribir por WhatsApp
-          </a>
-        </Button>
-      )}
+      <OrderShareActions
+        order={{
+          code,
+          storeTitle,
+          customerName,
+          createdAt,
+          lines,
+          totalCents,
+          whatsapp,
+          brand,
+        }}
+      />
     </div>
   );
 }

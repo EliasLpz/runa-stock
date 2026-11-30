@@ -37,6 +37,7 @@ import {
 } from "@/entities/ticket";
 import { ConfirmTicketMoveDialog } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
+import { useOrigin } from "@/shared/hooks/useOrigin";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -97,12 +98,16 @@ function Card({
   canLink: boolean;
   onMove: (to: TicketStatus) => void;
 }) {
+  const origin = useOrigin();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: ticket.id,
     disabled: !movable,
   });
   const number = whatsAppNumber(ticket.customerPhone);
   const open = ticket.status !== "delivered" && ticket.status !== "cancelled";
+  // El mensaje lleva el enlace de seguimiento (Ajustes 9): el cliente lo conserva en su chat.
+  const tracking = origin ? ` ${origin}/${slug}/pedido/${ticket.id}` : "";
+  const undecided = canLink && open && !ticket.saleId && !ticket.quotationId;
   return (
     <article
       ref={setNodeRef}
@@ -128,7 +133,7 @@ function Card({
         <span className="text-foreground">{ticket.customerName}</span>
         {number ? (
           <a
-            href={`https://wa.me/${number}?text=${encodeURIComponent(`Hola ${ticket.customerName}, sobre tu pedido ${ticketCode(ticket.id)}`)}`}
+            href={`https://wa.me/${number}?text=${encodeURIComponent(`Hola ${ticket.customerName}, sobre tu pedido ${ticketCode(ticket.id)}. Aquí ves en qué va:${tracking}`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex w-fit items-center gap-1 font-mono text-xs text-primary-text underline-offset-4 hover:underline"
@@ -165,42 +170,58 @@ function Card({
             </SelectContent>
           </Select>
         )}
-        {ticket.saleId ? (
+        {ticket.saleId && (
           <Button asChild size="sm" variant="ghost">
             <Link href={`/${slug}/ventas/${ticket.saleId}`}>
               <Receipt />
               Ver venta
             </Link>
           </Button>
-        ) : (
-          canLink &&
-          ticket.status === "delivered" && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
-                <Receipt />
-                Registrar venta
-              </Link>
-            </Button>
-          )
         )}
-        {ticket.quotationId ? (
+        {ticket.quotationId && (
           <Button asChild size="sm" variant="ghost">
             <Link href={`/${slug}/cotizaciones/${ticket.quotationId}`}>
               <FileText />
               Ver cotización
             </Link>
           </Button>
-        ) : (
-          canLink &&
-          open && (
-            <Button asChild size="sm" variant="ghost">
-              <Link href={`/${slug}/cotizaciones/nueva?ticket=${ticket.id}`}>
-                <FileText />A cotización
-              </Link>
-            </Button>
-          )
+        )}
+        {!ticket.saleId && canLink && ticket.status === "delivered" && (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
+              <Receipt />
+              Registrar venta
+            </Link>
+          </Button>
         )}
       </div>
+      {undecided && (
+        // ¿Cotizar o vender? (Ajustes 9). Con el precio de la tienda basta la venta; la cotización
+        // es para cuando hay que acordar algo antes: precio, descuento, anticipo o condiciones.
+        <div
+          className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className="flex flex-col gap-1">
+            <Button asChild size="sm">
+              <Link href={`/${slug}/ventas/nueva?ticket=${ticket.id}`}>
+                <Receipt />
+                Vender
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/${slug}/cotizaciones/nueva?ticket=${ticket.id}`}>
+                <FileText />
+                Generar cotización
+              </Link>
+            </Button>
+          </div>
+          <p className="text-xs leading-snug text-muted-foreground">
+            Con el precio de la tienda, véndelo directo. Cotiza sólo si vas a acordar precio,
+            descuento, anticipo o condiciones.
+          </p>
+        </div>
+      )}
     </article>
   );
 }

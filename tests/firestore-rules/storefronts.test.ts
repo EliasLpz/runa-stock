@@ -120,6 +120,20 @@ describe("Fase 12 · tiendas y tickets", () => {
         query(collection(asUser(env, "tia"), `${W}/tickets`), where("locationId", "==", "tia")),
       ),
     );
+    // El aviso del menú (Ajustes 9): los nuevos de su ubicación; sin ubicación, sólo la principal.
+    const fresh = (uid: string, loc: string | null) =>
+      getDocs(
+        loc
+          ? query(
+              collection(asUser(env, uid), `${W}/tickets`),
+              where("locationId", "==", loc),
+              where("status", "==", "new"),
+            )
+          : query(collection(asUser(env, uid), `${W}/tickets`), where("status", "==", "new")),
+      );
+    await assertSucceeds(fresh("tia", "tia"));
+    await assertFails(fresh("tia", null));
+    await assertSucceeds(fresh("vendedor", null));
     await assertSucceeds(getDoc(doc(asUser(env, "tia"), `storefronts/${WID}__tia`)));
     await assertFails(getDoc(doc(asUser(env, "papas"), `storefronts/${WID}__tia`)));
     await assertFails(

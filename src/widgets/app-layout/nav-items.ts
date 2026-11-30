@@ -1,6 +1,5 @@
 import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
-  BookOpen,
   BookUser,
   ChartColumn,
   ClipboardList,
@@ -27,12 +26,14 @@ import type { AppModule } from "@/entities/team";
 /** Secciones del menú lateral (patrón de Runa Forge): el orden aquí es el orden en pantalla. */
 export const NAV_GROUPS = [
   { key: "operacion", title: "Operación" },
+  // Ventas (Ajustes 9): las tres formas de vender juntas. Siguen siendo documentos distintos: la
+  // cotización congela precio y condiciones y recibe anticipo; la venta mueve inventario al momento.
+  { key: "ventas", title: "Ventas" },
   { key: "mercancia", title: "Mercancía" },
   { key: "dinero", title: "Dinero" },
   { key: "contactos", title: "Contactos" },
   { key: "organizacion", title: "Organización" },
   { key: "ajustes", title: "Ajustes" },
-  { key: "ayuda", title: "Ayuda" },
   { key: "plataforma", title: "Plataforma" },
 ] as const;
 
@@ -63,8 +64,9 @@ export type NavItem = {
 
 /**
  * Navegación del panel. Cada fase agrega sus módulos aquí (catálogo en la 3, compras en la 4…),
- * con su bandera y su permiso por ubicación desde la Fase 2. Van en el orden de `NAV_GROUPS`: el
- * menú inferior del teléfono toma los primeros como pestañas.
+ * con su bandera y su permiso por ubicación desde la Fase 2. El menú lateral los agrupa según
+ * `NAV_GROUPS`; el inferior del teléfono toma los primeros de ESTA lista como pestañas, por eso
+ * Ventas, Cotizaciones y Tickets siguen justo después de Inicio aunque su grupo vaya segundo.
  */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -77,7 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "ventas",
-    group: "operacion",
+    group: "ventas",
     label: "Ventas",
     icon: Receipt,
     path: "/ventas",
@@ -86,7 +88,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "cotizaciones",
-    group: "operacion",
+    group: "ventas",
     label: "Cotizaciones",
     icon: FileText,
     path: "/cotizaciones",
@@ -95,7 +97,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "tickets",
-    group: "operacion",
+    group: "ventas",
     label: "Tickets",
     icon: Ticket,
     path: "/tickets",
@@ -104,7 +106,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "existencias",
-    group: "operacion",
+    group: "mercancia",
     label: "Existencias",
     icon: PackageOpen,
     path: "/existencias",
@@ -127,6 +129,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Package,
     path: "/catalogo",
     module: "catalog",
+    // El catálogo es el diccionario de la bodega (Ajustes 9): un punto trabaja con sus Existencias.
+    mainOnly: true,
   },
   {
     key: "inventario",
@@ -222,7 +226,6 @@ export const NAV_ITEMS: NavItem[] = [
     module: "settings",
     matchPaths: ["/tienda", "/marca", "/documentos"],
   },
-  { key: "guia", group: "ayuda", label: "Guía", icon: BookOpen, path: "/guia", absolute: true },
   {
     key: "admin",
     group: "plataforma",

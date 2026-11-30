@@ -2,11 +2,12 @@ export {
   createTicket,
   moveTicket,
   parseTicket,
+  subscribeNewTicketCount,
   subscribeTicket,
   subscribeTickets,
   TICKETS_PAGE_SIZE,
 } from "./api/tickets";
-export { useTicket, useTickets } from "./lib/useTickets";
+export { useNewTicketCount, useTicket, useTickets } from "./lib/useTickets";
 export {
   canMoveTicket,
   MAX_TICKET_LINES,

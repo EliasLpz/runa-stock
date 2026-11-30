@@ -27,7 +27,23 @@ export function ModuleHelpButton({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
   const screen = pathname.startsWith(`/${slug}/`) ? pathname.split("/")[2] : undefined;
   const guide = guideForScreen(screen);
-  if (!guide) return null;
+  // La guía ya no está en el menú lateral (Ajustes 9): este ícono es la puerta, así que en una
+  // pantalla sin página propia lleva al índice en vez de desaparecer.
+  if (!guide) {
+    return (
+      <Button
+        asChild
+        variant="ghost"
+        size="icon-sm"
+        title="Guía de uso"
+        className="text-muted-foreground hover:text-primary-text"
+      >
+        <Link href="/guia" aria-label="Guía de uso">
+          <CircleHelp />
+        </Link>
+      </Button>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -78,12 +94,19 @@ export function ModuleHelpButton({ slug }: { slug: string }) {
               ))}
             </ul>
           )}
-          <Button asChild variant="outline" className="w-fit">
-            <Link href={`/guia/${guide.slug}`} onClick={() => setOpen(false)}>
-              <BookOpen />
-              Abrir en la guía
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" className="w-fit">
+              <Link href={`/guia/${guide.slug}`} onClick={() => setOpen(false)}>
+                <BookOpen />
+                Abrir en la guía
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" className="w-fit">
+              <Link href="/guia" onClick={() => setOpen(false)}>
+                Ver toda la guía
+              </Link>
+            </Button>
+          </div>
         </DialogBody>
       </DialogContent>
     </Dialog>
