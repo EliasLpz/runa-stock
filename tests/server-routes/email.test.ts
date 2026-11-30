@@ -23,8 +23,7 @@ vi.mock("@/shared/api/firebase-admin", () => ({
 const members = await import("@/app/api/workspace/members/route");
 const { POST: workspaceStatus } = await import("@/app/api/admin/workspaces/[wid]/status/route");
 const { POST: diagnostics } = await import("@/app/api/admin/diagnostics/route");
-const { EMAIL_DAILY_LIMIT_PER_WORKSPACE, mexicoDay, sendWorkspaceEmail } =
-  await import("@/shared/api/email/server");
+const { mexicoDay, sendWorkspaceEmail } = await import("@/shared/api/email/server");
 
 const WID = "charly";
 const ADMIN = "elias";
@@ -129,13 +128,10 @@ describe("invitación por correo (POST /api/workspace/members)", () => {
   });
 });
 
-describe("tope diario por bodega", () => {
-  it("pasado el tope no manda y lo anota como omitido", async () => {
-    const now = Date.UTC(2026, 10, 30, 18);
-    firestore.seed(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`, {
-      count: EMAIL_DAILY_LIMIT_PER_WORKSPACE,
-    });
-    const result = await sendWorkspaceEmail(firestore as never, {
+describe("tope diario por bodega (EMAIL_DAILY_LIMIT_PER_WORKSPACE)", () => {
+  const now = Date.UTC(2026, 10, 30, 18);
+  const send = () =>
+    sendWorkspaceEmail(firestore as never, {
       workspaceId: WID,
       template: "prueba",
       actorUid: null,
@@ -145,6 +141,29 @@ describe("tope diario por bodega", () => {
       text: "t",
       now,
     });
+
+  afterEach(() => {
+    delete process.env.EMAIL_DAILY_LIMIT_PER_WORKSPACE;
+  });
+
+  it("sin la variable no hay tope, pero se lleva la cuenta del día", async () => {
+    firestore.seed(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`, { count: 500 });
+    expect(await send()).toEqual({ status: "sent", id: "re_123" });
+    expect(firestore.raw(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`)).toMatchObject({
+      count: 501,
+    });
+  });
+
+  it("un valor inválido o cero cuenta como sin tope", async () => {
+    process.env.EMAIL_DAILY_LIMIT_PER_WORKSPACE = "0";
+    firestore.seed(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`, { count: 5 });
+    expect((await send()).status).toBe("sent");
+  });
+
+  it("con tope, pasado el tope no manda y lo anota como omitido", async () => {
+    process.env.EMAIL_DAILY_LIMIT_PER_WORKSPACE = "30";
+    firestore.seed(`workspaces/${WID}/emailUsage/${mexicoDay(now)}`, { count: 30 });
+    const result = await send();
     expect(result).toEqual({ status: "skipped", reason: "tope-diario" });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(firestore.list(`workspaces/${WID}/emailLog`)[0]?.data).toMatchObject({
@@ -219,6 +238,15 @@ describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
       authedRequest(url, { uid: ADMIN, body: { check: "email" } }),
     );
     expect(response.status).toBe(503);
+  });
+
+  it("la prueba de Firestore lee con el Admin SDK y mide el tiempo", async () => {
+    const response = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "firestore" } }),
+    );
+    expect(response.status).toBe(200);
+    expect(typeof (await response.json()).ms).toBe("number");
+    expect(firestore.writtenPaths).toEqual([]);
   });
 
   it("la prueba de registro responde con la marca para buscarla", async () => {

@@ -2,19 +2,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { renderEmail } from "@/shared/api/email/layout";
 import { sendEmail } from "@/shared/api/email/server";
+import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
 
 /**
- * Pruebas de la plataforma desde Super admin (fase 2): comprobar que los errores llegan a Error
- * Reporting y que Resend manda correos, sin esperar a que algo falle de verdad. Sólo super admin.
+ * Pruebas de salud desde `/admin` → Pruebas (fase 2): comprobar que algo funciona sin pasar por un
+ * flujo ni esperar a que falle de verdad. Sólo super admin. Cada prueba es un `check`; agregar una
+ * es sumar un valor al enum, su rama aquí y su entrada en `features/diagnostics/model/checks.ts`.
  *
  * - `log`: registra un error de servidor marcado como prueba. El de navegador lo manda el panel.
  * - `email`: manda un correo de prueba al correo de quien lo pide (nunca a otra dirección).
+ * - `firestore`: lee un documento con el Admin SDK y mide cuánto tarda.
  *
  * No escribe en Firestore ni cuenta contra el tope de ninguna bodega.
  */
-const bodySchema = z.object({ check: z.enum(["log", "email"]) });
+const bodySchema = z.object({ check: z.enum(["log", "email", "firestore"]) });
 
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request, { requirePlatformAdmin: true });
@@ -34,6 +37,25 @@ export async function POST(request: Request) {
       { prueba: true, marker },
     );
     return NextResponse.json({ ok: true, marker });
+  }
+
+  if (parsed.data.check === "firestore") {
+    const db = getAdminFirestore();
+    if (!db)
+      return NextResponse.json({ error: "Servidor sin credenciales de Firebase" }, { status: 503 });
+    const started = Date.now();
+    try {
+      await db.collection("appConfig").doc("featureFlags").get();
+      return NextResponse.json({ ok: true, marker, ms: Date.now() - started });
+    } catch (error) {
+      logger.serverError("Prueba de Firestore (servidor)", error);
+      return NextResponse.json(
+        {
+          error: `Firestore no respondió: ${error instanceof Error ? error.message : String(error)}`,
+        },
+        { status: 502 },
+      );
+    }
   }
 
   const to = auth.user.email;

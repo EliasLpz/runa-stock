@@ -116,11 +116,11 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
 - **Errores:** Google Cloud → Error Reporting. Servicios `runa-stock-server` (rutas, render) y
   `runa-stock-web` (navegador). Cada grupo dice `[RunaStock:Ámbito] contexto: mensaje` y la versión.
   Para filtrar por bodega: Logging → Explorador de registros →
-  `labels.workspaceId="<wid>" severity>=ERROR`. Prueba: `/admin` → Sistema → "Probar registro de
+  `labels.workspaceId="<wid>" severity>=ERROR`. Prueba: `/admin` → Pruebas → "Probar registro de
   errores" y buscar la marca `prueba-…`.
 - **Logs:** Google Cloud → Logging, recurso del backend de App Hosting `runa-stock`. Los errores
   de rutas salen con su contexto (`POST /api/...`) desde `logger.serverError`.
-- **Correos que no llegan:** `/admin` → Sistema → "Mandarme un correo de prueba". Si falla, el
+- **Correos que no llegan:** `/admin` → Pruebas → "Mandarme un correo de prueba". Si falla, el
   mensaje dice si falta la llave o qué respondió Resend. Detalle de cada envío en el panel de Resend
   (30 días) y en `workspaces/{wid}/emailLog` (consola de Firestore).
 - **Una bodega abusa o no pagó:** `/admin` → Bodegas → Suspender (con motivo). Corta reglas y
@@ -141,10 +141,12 @@ concretos. Confirmarlo en la consola antes de prometer subdominios por punto.
    sin el secreto creado el rollout falla.
 3. Local (opcional, para probar envíos reales): `RESEND_API_KEY` en `.env.local`. Vacía no manda
    nada.
-4. Desplegar y probar con `/admin` → Sistema → "Mandarme un correo de prueba".
+4. Desplegar y probar con `/admin` → Pruebas → "Mandarme un correo de prueba".
 
 El plan Free de Resend (100 al día, 3,000 al mes) es de toda la cuenta y se comparte con Runa
-Forge. Runa Stock limita a 30 correos por bodega al día.
+Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_PER_WORKSPACE`
+(está comentada en `apphosting.yaml`). La cuenta diaria de cada bodega está en
+`workspaces/{wid}/emailUsage/{día}`.
 
 ## 8. Datos de prueba y e2e
 

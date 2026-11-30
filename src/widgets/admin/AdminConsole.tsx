@@ -1,6 +1,6 @@
 "use client";
 
-import { DiagnosticsPanel } from "@/features/diagnostics";
+import { HealthChecksPanel } from "@/features/diagnostics";
 import { FeatureFlagsPanel } from "@/features/feature-flags";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { AdminDomainsPanel } from "./AdminDomainsPanel";
@@ -22,7 +22,7 @@ export function AdminConsole() {
           <TabsTrigger value="users">Cuentas</TabsTrigger>
           <TabsTrigger value="domains">Dominios</TabsTrigger>
           <TabsTrigger value="flags">Módulos</TabsTrigger>
-          <TabsTrigger value="system">Sistema</TabsTrigger>
+          <TabsTrigger value="tests">Pruebas</TabsTrigger>
         </TabsList>
         <TabsContent value="workspaces">
           <AdminWorkspacesTable />
@@ -36,8 +36,8 @@ export function AdminConsole() {
         <TabsContent value="flags">
           <FeatureFlagsPanel />
         </TabsContent>
-        <TabsContent value="system">
-          <DiagnosticsPanel />
+        <TabsContent value="tests">
+          <HealthChecksPanel />
         </TabsContent>
       </Tabs>
     </div>

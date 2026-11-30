@@ -219,7 +219,8 @@ proveedor externo, `docs/ANALISIS-LOGS-Y-CORREOS.md`):
   `global-error.tsx` y de `window` (`app/providers/error-listener.tsx`) y los manda a
   `POST /api/client-errors` (pública, con topes de tamaño y por IP), que los escribe igual con el
   servicio `runa-stock-web`. Los stacks llegan minificados; el contexto del logger dice qué falló.
-- Super admin → Sistema: botón que manda un error de prueba de cada lado.
+- `/admin` → Pruebas: comprobaciones de salud sin pasar por un flujo (registro de errores, correo,
+  Firestore desde el servidor). Una prueba nueva es una entrada en `features/diagnostics`.
 
 Nunca se registran payloads con datos de clientes de una bodega.
 
@@ -228,8 +229,7 @@ Nunca se registran payloads con datos de clientes de una bodega.
 Resend por su API REST con `fetch` (`shared/api/email/server.ts`, sin SDK). `RESEND_API_KEY` es un
 secreto de App Hosting; sin ella no se envía nada y la operación sigue. Remitente
 `stock@runaforge.app` con nombre "{Bodega} vía Runa Stock" y `Reply-To` de quien actúa.
-`sendWorkspaceEmail` aplica un tope diario por bodega (30, porque el plan Free de Resend se comparte
-con Runa Forge) y deja bitácora en `workspaces/{wid}/emailLog`. Correos hoy: invitación al equipo y
+`sendWorkspaceEmail` lleva la cuenta diaria por bodega (`emailUsage`), aplica el tope opcional `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (sin definir = sin tope; el Free de Resend se comparte con Runa Forge) y deja bitácora en `workspaces/{wid}/emailLog`. Correos hoy: invitación al equipo y
 bodega aprobada. Plantillas en `shared/api/email/layout.ts` (HTML de tablas, sin `react-email`).
 
 ## 7.1 Mapa y avisos push (Ajustes 3, como Runa Forge)

@@ -80,6 +80,12 @@ env:
     value: stock@runaforge.app
     availability:
       - RUNTIME
+  # Tope opcional de correos por bodega al día. Sin definir = sin tope. Descomentar sólo si una
+  # bodega manda demasiados (el Free de Resend, 100/día, se comparte con Runa Forge).
+  # - variable: EMAIL_DAILY_LIMIT_PER_WORKSPACE
+  #   value: "30"
+  #   availability:
+  #     - RUNTIME
   # - variable: NEXT_PUBLIC_APP_URL
   #   value: <https://...>
   #   availability:

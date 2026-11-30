@@ -19,9 +19,19 @@ const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const DEFAULT_FROM_ADDRESS = "stock@runaforge.app";
 const TIMEOUT_MS = 10_000;
 
-/** Tope de correos por bodega y por día (hora de México). El plan Free de Resend permite 100 al
- * día **para toda la cuenta**, que se comparte con Runa Forge: una sola bodega no puede gastarlos. */
-export const EMAIL_DAILY_LIMIT_PER_WORKSPACE = 30;
+/**
+ * Tope opcional de correos por bodega y por día (hora de México), de `EMAIL_DAILY_LIMIT_PER_WORKSPACE`.
+ * Vacía, cero o inválida = **sin tope** (decisión de Elias, 30-nov-2026: no hay planes). Existe para
+ * frenar a una bodega que dispare demasiados: el plan Free de Resend (100 al día) es de toda la
+ * cuenta y se comparte con Runa Forge. Con o sin tope, el conteo diario se guarda en `emailUsage`
+ * para ver cuántos manda cada bodega.
+ */
+export function emailDailyLimitPerWorkspace(): number | null {
+  const raw = process.env.EMAIL_DAILY_LIMIT_PER_WORKSPACE?.trim();
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
 
 export type EmailAttachment = { filename: string; /** base64 */ content: string };
 
@@ -137,7 +147,7 @@ export type WorkspaceEmailInput = SendEmailInput & {
 };
 
 /**
- * Correo a nombre de una bodega: cuenta contra su tope diario y deja bitácora en
+ * Correo a nombre de una bodega: lleva la cuenta diaria (y respeta el tope, si hay) y deja bitácora en
  * `workspaces/{wid}/emailLog` (Admin SDK; las reglas no la abren y se borra con la bodega).
  * Nunca lanza.
  */
@@ -154,10 +164,11 @@ export async function sendWorkspaceEmail(
   let result: SendEmailResult;
   try {
     const usageRef = workspaceRef.collection("emailUsage").doc(mexicoDay(now));
+    const limit = emailDailyLimitPerWorkspace();
     const allowed = await db.runTransaction(async (transaction) => {
       const usage = await transaction.get(usageRef);
       const count = Number(usage.data()?.count ?? 0);
-      if (count >= EMAIL_DAILY_LIMIT_PER_WORKSPACE) return false;
+      if (limit !== null && count >= limit) return false;
       transaction.set(usageRef, { count: count + 1, updatedAt: now }, { merge: true });
       return true;
     });

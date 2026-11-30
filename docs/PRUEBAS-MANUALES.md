@@ -725,7 +725,7 @@ Directorio y contactos:
 
 ## Fase 2 · errores a Error Reporting y correos (30-nov-2026)
 
-- [ ] Ya desplegado: `/admin` → Sistema → "Probar registro de errores". En 1 o 2 minutos, Google
+- [ ] Ya desplegado: `/admin` → Pruebas → "Probar registro de errores". En 1 o 2 minutos, Google
       Cloud → Error Reporting muestra dos grupos con la misma marca `prueba-…`: uno en
       `runa-stock-server` y otro en `runa-stock-web`, con la versión del release.
 - [ ] En Error Reporting, activar notificaciones (campana → correo) y ver que llegue el aviso de un
@@ -738,3 +738,9 @@ Directorio y contactos:
       desde "{bodega} vía Runa Stock", y si contesta, la respuesta te llega a ti.
 - [ ] Aprobar una bodega nueva desde `/admin`: al dueño le llega "{bodega} ya está activa" con el
       enlace a su bodega.
+- [ ] `/admin` → Pruebas → "Probar Firestore": dice "Respondió en N ms".
+- [ ] Términos versión `2026-12-01.3`: al entrar, cualquier cuenta vuelve a ver la pantalla de
+      aceptar; los términos (§4 y §5) y el aviso (§2, §3, §4 y §7) mencionan el registro de errores
+      en Google Cloud y a Resend.
+- [ ] Sin `EMAIL_DAILY_LIMIT_PER_WORKSPACE` no hay tope; con `"2"`, la tercera invitación del día
+      dice que no se pudo mandar el correo.

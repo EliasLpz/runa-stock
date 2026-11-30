@@ -316,8 +316,9 @@ declarar a Resend (y a Sentry) como encargados, y quitar "no se comparten con na
 - **D-F2.2 · Dominio de envío. CERRADA (Elias, 30-nov-2026):** `stock@runaforge.app`, en la misma
   cuenta de Resend de Runa Forge (dominio ya verificado) con una API key propia. Nombre visible
   "{Bodega} vía Runa Stock" y `Reply-To` de la bodega. La app queda en `stock.runaforge.app`.
-- **D-F2.3 · Primeros correos. CERRADA:** invitación y bodega aprobada (F2-5). Tope de 30 correos
-  por bodega al día porque el plan Free se comparte con Runa Forge.
+- **D-F2.3 · Primeros correos. CERRADA:** invitación y bodega aprobada (F2-5). Sin tope por bodega
+  (no hay planes); queda el tope opcional `EMAIL_DAILY_LIMIT_PER_WORKSPACE` por si una bodega manda
+  demasiados, porque el plan Free se comparte con Runa Forge.
 - **D-F2.4 · Sentry.** Recomendado: no por ahora; reevaluar a las 4–6 semanas con lo que muestre
   Error Reporting.
 
