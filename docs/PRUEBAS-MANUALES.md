@@ -663,3 +663,36 @@ Directorio y contactos:
       y la cotización queda rechazada.
 - [ ] Cancelar la venta de un ticket entregado: el ticket vuelve a "Listo para entregar", sin venta.
 - [ ] Desplegar `firestore.rules` (entregar exige venta, cancelar no la admite).
+
+## Ajustes 10 · seed, cuentas y órdenes de compra (30-nov-2026)
+
+- [ ] `npm run seed:presentacion -- --yes` deja siete puntos (Plaza, Mercado, Centro, Norte, Sur,
+      Tianguis del Domingo y Universidad) y una cuarta cuenta,
+      `seed-presentacion-varios@example.com` (Lalo): admin en Punto Centro, ventas en Punto Mercado y
+      operaciones en Punto Norte. En Equipo sale con sus tres ubicaciones y su rol en cada una; al
+      entrar con ella, el selector de ubicación muestra los tres puntos y el menú cambia según el
+      rol de cada uno.
+- [ ] Equipo → Invitar: con los siete puntos salen el buscador de ubicaciones, "Sólo con acceso" y
+      "A todos los puntos"; la lista tiene su propio scroll y el botón Invitar sigue a la vista.
+- [ ] Compras: hay dos órdenes de "Steren Mayoreo" con "Caja surtida Steren", productos todos
+      distintos. La #1 está cerrada y prorrateada (con una pieza de merma y una para piezas). La #2
+      está recibiéndose: tiene piezas por revisar (no están en el inventario), unas ya clasificadas
+      (sí están y se venden) y sin prorratear.
+- [ ] Reportes → Merma: salen filas por proveedor (también Steren Mayoreo) con lo que llegó como
+      merma y las bajas: tazas rotas, vasos estrellados, lámparas mojadas por la gotera, un cable
+      perdido en Punto Plaza y una bocina desarmada. En Inventario, "Lámpara LED de escritorio
+      blanco" y "Foco LED 9 W luz cálida" tienen piezas en Merma.
+- [ ] Quién me debe: por omisión sólo salen los puntos que deben (Plaza, Mercado, Norte y Centro).
+      El filtro cambia a "Los que no deben" (Sur, Tianguis y Universidad) o "Todos". El buscador
+      encuentra por nombre del punto o del encargado. "Ordenar" por mayor saldo, más días sin pagar
+      (Norte arriba, con saldo en 31–60 días) o nombre. Las columnas dicen "0–30 días", etc., y
+      "¿Cómo leo los días?" explica que es antigüedad del cargo, no mes del calendario. El CSV baja
+      lo que se ve.
+- [ ] Tienda en línea (admin de la principal): arriba sale "Claro u oscuro"; al cambiarlo se guarda
+      solo y la tienda pública (de la bodega y de un punto) cambia. En Marca ya no está ese campo y
+      guardar la marca no lo regresa a como estaba. Ventas de la principal o la gente de un punto no
+      ven ese selector.
+- [ ] Orden de compra abierta: arriba de las líneas sale "¿Cuándo entra al inventario?" (contar no
+      mete, clasificar sí, prorratear reparte el costo, cerrar sólo pone candado) y lo que falta
+      para cerrarla. Cuando no falta nada dice que ya se puede cerrar. En una cerrada no sale. El
+      diálogo de "Cerrar orden" dice que cerrar no mete nada al inventario.

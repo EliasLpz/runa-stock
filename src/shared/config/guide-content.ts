@@ -146,12 +146,14 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Prorratea y cierra",
-        body: "Con todo el lote clasificado, al prorratear su costo se reparte entre las piezas por su precio público; la merma queda en $0. La orden se cierra cuando no queda nada por revisar.",
+        body: "Con todo el lote clasificado, al prorratear su costo se reparte entre las piezas por su precio público; la merma queda en $0. La orden se cierra cuando no queda nada por revisar. Cerrar no mete nada al inventario (ya entró al clasificar): sólo le pone candado para que ya no se cuente ni se edite.",
       },
     ],
     tips: [
       "¿Clasificaste algo mal? Mientras la orden siga abierta, regrésalo a por revisar con la flecha de su etiqueta.",
       "Lo que está por revisar se ve arriba del Inventario para no olvidarlo.",
+      "Arriba de cada orden abierta, «¿Cuándo entra al inventario?» te dice qué falta para cerrarla.",
+      "Varias personas pueden contar la misma orden a la vez desde su teléfono: cada escaneo suma al mismo conteo y todos lo ven al momento.",
       "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Entrada de inventario.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
@@ -367,7 +369,11 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Revisa quién te debe",
-        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar. Cada fila trae sus acciones: Estado de cuenta y Registrar pago.",
+        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar. Por omisión sólo salen los que deben; cambia el filtro para ver los que no, busca por punto o encargado y ordena por saldo, por días sin pagar o por nombre. Cada fila trae sus acciones: Estado de cuenta y Registrar pago.",
+      },
+      {
+        title: "Lee la antigüedad",
+        body: "Las columnas 0–30, 31–60, 61–90 y +90 días agrupan lo que sigue sin pagar según cuántos días tiene cada cargo (la asignación a crédito o lo vendido a consignación), no según el mes del calendario. Los pagos saldan primero lo más viejo.",
       },
       {
         title: "Registra un pago",
@@ -491,7 +497,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Abre tu tienda",
-        body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y si publicas todo lo que hay (menos lo que apagues) o sólo lo que prendas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro).",
+        body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y si publicas todo lo que hay (menos lo que apagues) o sólo lo que prendas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro). El admin de la principal elige ahí también si todas las tiendas se ven claras, oscuras o como las tenga el cliente.",
       },
       {
         title: "Atiende los tickets",
@@ -525,7 +531,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Pon tus colores y logo",
-        body: "En Marca eliges color principal, secundario y de acento, con vista previa en claro y oscuro. Avisa si un color se lee mal.",
+        body: "En Marca eliges color principal, secundario y de acento, con vista previa en claro y oscuro. Avisa si un color se lee mal. Si la tienda en línea se ve clara u oscura se elige en Tienda en línea.",
       },
       {
         title: "Nombra a tus puntos",

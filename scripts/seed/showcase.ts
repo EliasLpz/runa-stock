@@ -1,8 +1,19 @@
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
-import { returnFromRepair, sendToRepair, setRepairCost } from "@/entities/inventory/server";
+import {
+  reclassifyPieces,
+  returnFromRepair,
+  sendToRepair,
+  setRepairCost,
+  writeOffPieces,
+} from "@/entities/inventory/server";
 import { changeBarcode } from "@/entities/product/server";
-import { closeBundle, closePurchaseOrder } from "@/entities/purchase-order/server";
+import {
+  classifyPending,
+  closeBundle,
+  closePurchaseOrder,
+  setPendingCount,
+} from "@/entities/purchase-order/server";
 import {
   addQuotationPayment,
   approveQuotation,
@@ -32,11 +43,14 @@ import {
 
 /**
  * Perfil `presentacion` (sexta tanda de ajustes): la bodega con la que se enseña el sistema.
- * Tres cuentas con papeles distintos para entrar con cada una, **muchos** productos (para ver
+ * Cuatro cuentas con papeles distintos para entrar con cada una (una de ellas con rol distinto en
+ * varios puntos), siete puntos (para ver la búsqueda al invitar), **muchos** productos (para ver
  * cómo se portan las tablas largas) y una historia de dos meses: compras por pieza y por lote,
- * recepción con merma y piezas con detalle, asignaciones a crédito y a consignación, ventas
- * repartidas en el mes, abonos, cotizaciones en todos sus estados, una reparación, solicitudes de
- * los puntos, pedidos de la tienda y la marca puesta. Sin imágenes.
+ * dos lotes surtidos de Steren con productos todos distintos (uno cerrado y otro recibiéndose),
+ * recepción con merma y piezas con detalle, bajas y reclasificaciones a merma, asignaciones a
+ * crédito y a consignación, ventas repartidas en el mes, abonos, cotizaciones en todos sus
+ * estados, una reparación, solicitudes de los puntos, pedidos de la tienda y la marca puesta. Sin
+ * imágenes.
  *
  * Todo es ficticio: correos `@example.com`, bodega `seed-presentacion`. Es determinista (mismo
  * resultado cada vez) y se vuelve a sembrar igual que los otros perfiles.
@@ -72,6 +86,42 @@ export const SHOWCASE: SeedWorkspace = {
       defaultPaymentMode: "consignment",
       defaultMarkupPct: 15,
     },
+    // Ajustes 10: más puntos para enseñar que al invitar se busca y no hay que hacer scroll largo.
+    {
+      id: "centro",
+      name: "Punto Centro",
+      contactName: "Lalo Fuentes",
+      defaultPaymentMode: "credit",
+      defaultMarkupPct: 20,
+    },
+    {
+      id: "norte",
+      name: "Punto Norte",
+      contactName: "Gaby Treviño",
+      defaultPaymentMode: "credit",
+      defaultMarkupPct: 18,
+    },
+    {
+      id: "sur",
+      name: "Punto Sur",
+      contactName: "Beto Cruz",
+      defaultPaymentMode: "consignment",
+      defaultMarkupPct: 15,
+    },
+    {
+      id: "tianguis",
+      name: "Punto Tianguis del Domingo",
+      contactName: "Doña Chela",
+      defaultPaymentMode: "prepaid",
+      defaultMarkupPct: 25,
+    },
+    {
+      id: "universidad",
+      name: "Punto Universidad",
+      contactName: "Karla Soto",
+      defaultPaymentMode: "credit",
+      defaultMarkupPct: 20,
+    },
   ],
   members: [
     {
@@ -81,6 +131,11 @@ export const SHOWCASE: SeedWorkspace = {
     {
       ...account("seed-presentacion-ayudante", "Toño (ayudante de bodega)"),
       access: { main: "operaciones" },
+    },
+    // Ajustes 10: una persona en varios puntos con un rol distinto en cada uno.
+    {
+      ...account("seed-presentacion-varios", "Lalo (varios puntos)"),
+      access: { centro: "admin", mercado: "ventas", norte: "operaciones" },
     },
   ],
 };
@@ -301,6 +356,39 @@ const LONG_NAME: SeedProduct = {
   directPriceCents: peso(590),
 };
 
+/**
+ * Lo que trae una caja surtida de Steren (Ajustes 10): como le llegan a Charly, productos **todos
+ * distintos**, nunca varias piezas de un solo tipo. Sirven para los dos lotes surtidos de Steren.
+ */
+const STEREN_BOX: SeedProduct[] = (
+  [
+    ["multicontacto-6-usb", "Multicontacto 6 entradas con 2 USB", "Energía", 289],
+    ["control-universal-4en1", "Control remoto universal 4 en 1", "Hogar", 249],
+    ["hub-usb-4-puertos", "Hub USB 3.0 de 4 puertos", "Cómputo", 349],
+    ["adaptador-hdmi-vga", "Adaptador HDMI a VGA", "Cómputo", 279],
+    ["mouse-inalambrico-recargable", "Mouse inalámbrico recargable", "Cómputo", 319],
+    ["teclado-inalambrico-compacto", "Teclado inalámbrico compacto", "Cómputo", 459],
+    ["memoria-usb-64", "Memoria USB 64 GB", "Cómputo", 199],
+    ["bocina-regadera", "Bocina para regadera", "Audio", 269],
+    ["camara-wifi-interior", "Cámara Wi-Fi para interiores", "Seguridad", 699],
+    ["lampara-mano-recargable", "Lámpara de mano recargable", "Iluminación", 229],
+    ["reloj-despertador-digital", "Reloj despertador digital", "Hogar", 259],
+    ["antena-tv-interior", "Antena de TV digital para interiores", "Hogar", 389],
+    ["soporte-celular-auto", "Soporte de celular para auto", "Celulares", 179],
+    ["pilas-aa-recargables-4", "Pilas AA recargables (4)", "Energía", 239],
+    ["timbre-inalambrico", "Timbre inalámbrico", "Hogar", 299],
+    ["audifonos-pc-microfono", "Audífonos con micrófono para PC", "Audio", 339],
+  ] as const
+).map(([id, name, category, pesos]) => ({
+  id: `steren-${id}`,
+  name,
+  brand: "Steren",
+  category,
+  serialized: false,
+  publicPriceCents: peso(pesos),
+  directPriceCents: peso(Math.round((pesos * 0.85) / 5) * 5),
+}));
+
 function slug(text: string) {
   return text
     .normalize("NFD")
@@ -330,7 +418,7 @@ function buildCatalog(): SeedProduct[] {
       });
     }
   }
-  return [...products, LONG_NAME, ...SERIALIZED];
+  return [...products, LONG_NAME, ...STEREN_BOX, ...SERIALIZED];
 }
 
 // ------------------------------------------------------------------------------ reloj
@@ -396,7 +484,12 @@ export async function seedShowcase(options: SeedOptions) {
   const rand = random(77);
   const pick = <T>(items: T[]) => items[Math.floor(rand() * items.length)] as T;
   const catalog = buildCatalog();
-  const quantityProducts = catalog.filter((product) => !product.serialized);
+  // Lo que se compra por pieza (y de donde salen asignaciones y ventas): lo de Steren llega sólo
+  // en sus lotes surtidos.
+  const steren = new Set(STEREN_BOX.map((product) => product.id));
+  const quantityProducts = catalog.filter(
+    (product) => !product.serialized && !steren.has(product.id),
+  );
   const byId = new Map(catalog.map((product) => [product.id, product]));
   const stock = new Ledger();
 
@@ -470,6 +563,13 @@ export async function seedShowcase(options: SeedOptions) {
     { id: "importadora-norte", name: "Importadora del Norte", phone: "5500000011" },
     { id: "saldos-lotes", name: "Saldos y Lotes", phone: "5500000012" },
     { id: "distribuidora-hogar", name: "Distribuidora Hogar y Más", phone: "5500000013" },
+    {
+      id: "steren-mayoreo",
+      name: "Steren Mayoreo",
+      contact: "Ejecutivo de cuenta",
+      phone: "5500000015",
+      address: "Distribuidor de electrónica, Centro",
+    },
     {
       id: "tecnico-paco",
       name: "Paco Servicio Técnico",
@@ -587,6 +687,21 @@ export async function seedShowcase(options: SeedOptions) {
   for (let index = 0; index < quantityProducts.length; index += 30) {
     chunks.push(quantityProducts.slice(index, index + 30));
   }
+  // Cada producto queda con su proveedor (el reporte de merma agrupa por proveedor).
+  const supplierBatch = db.batch();
+  for (const [orderIndex, chunk] of chunks.entries()) {
+    for (const product of chunk) {
+      supplierBatch.update(root.collection("products").doc(product.id), {
+        supplierId: suppliers[orderIndex % suppliers.length] ?? null,
+      });
+    }
+  }
+  for (const product of STEREN_BOX) {
+    supplierBatch.update(root.collection("products").doc(product.id), {
+      supplierId: "steren-mayoreo",
+    });
+  }
+  await supplierBatch.commit();
   for (const [orderIndex, chunk] of chunks.entries()) {
     const daysAgo = 60 - orderIndex * 4;
     const lines = chunk.map((product) => {
@@ -702,6 +817,115 @@ export async function seedShowcase(options: SeedOptions) {
     });
     await closePurchaseOrder(db, { workspaceId: SHOWCASE.id, orderId: box.orderId });
   });
+  // --- lotes surtidos de Steren (Ajustes 10): una caja con productos todos distintos, como le
+  // llegan a Charly. Una ya cerrada (contada, clasificada, prorrateada) y otra recibiéndose.
+  console.log("· lotes surtidos de Steren");
+  await on(25, 10, async () => {
+    const box = await purchase(ctx, {
+      supplierId: "steren-mayoreo",
+      daysAgo: 25,
+      totalPaidCents: peso(3_200),
+      notes: "Caja surtida de Steren: un poco de todo, ninguna pieza repetida de tipo.",
+      lines: [{ kind: "bundle", label: "Caja surtida Steren #1", bundleTotalCents: peso(3_200) }],
+    });
+    const lineId = box.lineIds[0]!;
+    const pieces: Array<[number, SeedCondition, number]> = [
+      [0, "good", 2],
+      [1, "good", 1],
+      [1, "detail", 1],
+      [2, "good", 2],
+      [3, "good", 1],
+      [4, "good", 2],
+      [4, "scrap", 1],
+      [5, "good", 1],
+      [6, "good", 3],
+      [7, "parts", 1],
+      [8, "good", 1],
+      [9, "good", 2],
+    ];
+    for (const [index, condition, qty] of pieces) {
+      const productId = STEREN_BOX[index]!.id;
+      await receive(ctx, { orderId: box.orderId, lineId, productId, qty, condition });
+      stock.add("main", productId, condition, qty);
+    }
+    await closeBundle(db, {
+      workspaceId: SHOWCASE.id,
+      orderId: box.orderId,
+      lineId,
+      actorUid: ctx.actorUid,
+      actorName: ctx.actorName,
+    });
+    await closePurchaseOrder(db, { workspaceId: SHOWCASE.id, orderId: box.orderId });
+  });
+  // La segunda caja llegó antier: Toño contó todo y va clasificando; sin prorratear ni cerrar.
+  const helperCtx: SeedContext = {
+    ...ctx,
+    actorUid: "seed-presentacion-ayudante",
+    actorName: "Toño (ayudante de bodega)",
+  };
+  await on(2, 11, async () => {
+    const box = await purchase(ctx, {
+      supplierId: "steren-mayoreo",
+      daysAgo: 2,
+      totalPaidCents: peso(2_900),
+      notes: "Caja surtida de Steren: se está contando y probando.",
+      lines: [{ kind: "bundle", label: "Caja surtida Steren #2", bundleTotalCents: peso(2_900) }],
+    });
+    const lineId = box.lineIds[0]!;
+    // Contado: queda "por revisar" (todavía no está en el inventario).
+    const counted: Array<[number, number]> = [
+      [10, 2],
+      [11, 1],
+      [12, 3],
+      [13, 2],
+      [14, 1],
+      [15, 2],
+      [0, 1],
+    ];
+    for (const [index, qty] of counted) {
+      await setPendingCount(db, {
+        workspaceId: SHOWCASE.id,
+        orderId: box.orderId,
+        lineId,
+        productId: STEREN_BOX[index]!.id,
+        qty,
+      });
+    }
+    // Ya probado y clasificado: entra al inventario aunque la orden siga abierta.
+    setServerClock(dayAt(1, 16));
+    const classified: Array<[number, Array<{ condition: SeedCondition; qty: number }>]> = [
+      [
+        12,
+        [
+          { condition: "good", qty: 2 },
+          { condition: "detail", qty: 1 },
+        ],
+      ],
+      [13, [{ condition: "good", qty: 2 }]],
+      [
+        15,
+        [
+          { condition: "good", qty: 1 },
+          { condition: "scrap", qty: 1 },
+        ],
+      ],
+    ];
+    for (const [index, groups] of classified) {
+      const productId = STEREN_BOX[index]!.id;
+      await classifyPending(db, {
+        workspaceId: SHOWCASE.id,
+        orderId: box.orderId,
+        lineId,
+        productId,
+        groups,
+        units: [],
+        actorUid: helperCtx.actorUid,
+        actorName: helperCtx.actorName,
+      });
+      for (const group of groups) stock.add("main", productId, group.condition, group.qty);
+    }
+  });
+
   // Una orden sin recibir nada todavía.
   await on(1, 9, () =>
     purchase(ctx, {
@@ -812,6 +1036,27 @@ export async function seedShowcase(options: SeedOptions) {
       receiveAtBranch: true,
       // Resurtido de lo que más se vende.
       lines: assignLines("plaza", plazaProducts.slice(0, 20), 0.85),
+    }),
+  );
+  // Puntos nuevos (Ajustes 10): Norte debe desde hace casi dos meses (sale en 31–60 días de
+  // "Quién me debe") y Centro, el de Lalo, tiene su primera asignación; los demás no deben nada.
+  const otherProducts = quantityProducts
+    .filter((_, index) => index < 90 && index % 3 !== 0 && index % 4 !== 1)
+    .map((p) => p.id);
+  await on(50, 10, () =>
+    assign(ctx, {
+      branchId: "norte",
+      paymentMode: "credit",
+      receiveAtBranch: true,
+      lines: assignLines("norte", otherProducts.slice(0, 12), 0.85),
+    }),
+  );
+  await on(3, 10, () =>
+    assign(ctx, {
+      branchId: "centro",
+      paymentMode: "credit",
+      receiveAtBranch: true,
+      lines: assignLines("centro", otherProducts.slice(12, 22), 0.85),
     }),
   );
   // Una en camino: Plaza la tiene "por recibir".
@@ -973,6 +1218,83 @@ export async function seedShowcase(options: SeedOptions) {
   await on(20, 18, () => pay(ctx, "plaza", peso(3_000)));
   await on(10, 18, () => pay(ctx, "plaza", peso(2_500)));
   await on(5, 18, () => pay(ctx, "mercado", peso(1_200)));
+  await on(15, 18, () => pay(ctx, "norte", peso(800)));
+
+  // --- merma (Ajustes 10): bajas con su motivo y piezas que se echaron a perder en la bodega.
+  // Junto con lo que llegó como merma en los lotes, alimenta el reporte de Merma por proveedor.
+  console.log("· merma");
+  const writeOff = async (
+    daysAgo: number,
+    locationId: string,
+    productId: string,
+    condition: SeedCondition,
+    wanted: number,
+    reason: string,
+  ) => {
+    const qty = stock.take(locationId, productId, condition, wanted);
+    if (qty === 0) return;
+    await on(daysAgo, 17, () =>
+      writeOffPieces(db, {
+        workspaceId: SHOWCASE.id,
+        target: { kind: "quantity", productId, condition, locationId, qty },
+        reason,
+        actorUid: locationId === "plaza" ? branchCtx.actorUid : ctx.actorUid,
+        actorName: locationId === "plaza" ? branchCtx.actorName : ctx.actorName,
+      }),
+    );
+  };
+  const spoil = async (
+    daysAgo: number,
+    productId: string,
+    wanted: number,
+    reason: string,
+  ): Promise<number> => {
+    const qty = stock.take("main", productId, "good", wanted);
+    if (qty === 0) return 0;
+    await on(daysAgo, 12, () =>
+      reclassifyPieces(db, {
+        workspaceId: SHOWCASE.id,
+        target: { kind: "quantity", productId, condition: "good", locationId: "main", qty },
+        toCondition: "scrap",
+        reason,
+        actorUid: ctx.actorUid,
+        actorName: ctx.actorName,
+      }),
+    );
+    stock.add("main", productId, "scrap", qty);
+    return qty;
+  };
+  await writeOff(
+    18,
+    "main",
+    "taza-de-ceramica-350-ml-blanco",
+    "good",
+    2,
+    "Se rompieron al acomodar el anaquel",
+  );
+  await writeOff(
+    12,
+    "main",
+    "juego-de-vasos-6-piezas-gris",
+    "good",
+    1,
+    "Llegó estrellado y el proveedor no lo cambió",
+  );
+  // Una gotera: unas lámparas pasan a merma y, días después, las que no sirven ni para piezas se dan de baja.
+  const wet = await spoil(9, "lampara-led-de-escritorio-blanco", 3, "Se mojaron con la gotera");
+  if (wet > 1) {
+    await writeOff(
+      7,
+      "main",
+      "lampara-led-de-escritorio-blanco",
+      "scrap",
+      wet - 1,
+      "No sirven ni para piezas",
+    );
+  }
+  await spoil(4, "foco-led-9-w-luz-calida", 4, "Se fundieron al probarlos");
+  await writeOff(6, "plaza", "cable-usb-c-1-m", "parts", 1, "Se perdió en el punto");
+  await writeOff(3, "main", "steren-bocina-regadera", "parts", 1, "Se desarmó para sacar piezas");
 
   // --- cotizaciones: borrador, emitida con anticipo, aprobada y rechazada
   console.log("· cotizaciones");

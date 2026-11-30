@@ -57,8 +57,9 @@ export function ClosePurchaseOrderButton({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Cerrar {folio}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Ya no se podrán recibir piezas ni editar sus líneas. Los lotes surtidos deben estar
-            prorrateados.
+            Cerrar no mete nada al inventario: lo clasificado ya está dentro. Sólo le pone candado:
+            ya no se podrán contar piezas ni editar sus líneas. No debe quedar nada por revisar y
+            los lotes surtidos deben estar prorrateados.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
