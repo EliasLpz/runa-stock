@@ -26,6 +26,7 @@ export {
   COLOR_SCHEMES,
   DEFAULT_THEME,
   parseTheme,
+  scopedThemeCss,
   themeCss,
   themeVars,
   themeWarnings,

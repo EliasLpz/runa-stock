@@ -24,9 +24,17 @@ export function rewriteForDomain(pathname: string, slug: string): string | null 
   return path === "/" ? `/${slug}` : `/${slug}${path}`;
 }
 
-/** Hosts de la plataforma: no se consultan en `domains`. */
+/**
+ * Dominio de producción de Runa Stock. Va fijo además de `NEXT_PUBLIC_APP_URL` (hotfix 1.0.1): si
+ * esa variable no llega al build, el host de la plataforma se buscaba en `domains` y, dado de alta
+ * por error para una bodega, convertía `/login` en el login de esa bodega para todo el mundo.
+ */
+export const PLATFORM_HOSTNAMES: readonly string[] = ["stock.runaforge.app"];
+
+/** Hosts de la plataforma: no se consultan en `domains` ni se pueden dar de alta como dominio. */
 export function isPlatformHost(hostname: string, appUrl: string | undefined): boolean {
   if (["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(hostname)) return true;
+  if (PLATFORM_HOSTNAMES.includes(hostname)) return true;
   if (/\.(hosted\.app|web\.app|firebaseapp\.com|run\.app)$/.test(hostname)) return true;
   if (!appUrl) return false;
   try {

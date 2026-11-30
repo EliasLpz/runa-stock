@@ -219,16 +219,26 @@ export function LoginForm({ scope = null }: { scope?: LoginScope | null }) {
     // Se resuelve aquí (y no esperando a la sesión) para redirigir con el slug correcto desde el
     // primer login. `SessionProvider` corre lo mismo y la llamada se deduplica.
     const account = await ensureAccount(user);
+    const homeSlug = resolveHomeSlug(account, readLastWorkspaceSlug(user.uid));
     if (scope) {
-      if (!belongsToWorkspace(account, user.uid, scope.workspaceId)) {
-        await signOutUser();
-        toast.error(`Esta cuenta no pertenece a ${scope.name}`);
+      if (belongsToWorkspace(account, user.uid, scope.workspaceId)) {
+        router.push(`/${scope.slug}/inicio`);
         return;
       }
-      router.push(`/${scope.slug}/inicio`);
+      // El super admin no entra a una bodega ajena por su tienda (hotfix 1.0.1): va a la suya y,
+      // si quiere revisarla, la abre desde Administración.
+      if (account.isPlatformAdmin) {
+        toast.info(`No eres del equipo de ${scope.name}`, {
+          description: "Te llevamos a tu bodega. Para revisarla, ábrela desde Administración.",
+        });
+        router.push(`/${homeSlug}/inicio`);
+        return;
+      }
+      await signOutUser();
+      toast.error(`Esta cuenta no pertenece a ${scope.name}`);
       return;
     }
-    router.push(`/${resolveHomeSlug(account, readLastWorkspaceSlug(user.uid))}/inicio`);
+    router.push(`/${homeSlug}/inicio`);
   }
 
   async function onGoogleClick() {

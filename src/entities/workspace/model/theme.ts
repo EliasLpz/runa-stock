@@ -213,3 +213,29 @@ export function themeWarnings(theme: WorkspaceTheme): ThemeWarning[] {
   }
   return warnings;
 }
+
+/**
+ * CSS de la marca acotado a un contenedor (`selector`, p. ej. `[data-brand="x"]`), para pintarlo
+ * desde el servidor sin tocar `<html>` (hotfix 1.0.1). Next conserva las rutas anteriores ocultas
+ * (`<Activity>`) con su DOM, y un `<style>` global que quedara ahí seguía pintando con la marca de
+ * otra bodega el login general y el resto de las pantallas.
+ */
+export function scopedThemeCss(theme: WorkspaceTheme, selector: string): string | null {
+  const { light, dark } = themeVars(theme);
+  if (Object.keys(light).length === 0) return null;
+  return [
+    block(`html:not(.dark) ${selector}:not(.dark)`, light),
+    block(`html.dark ${selector}:not(.light)`, dark),
+    block(`${selector}.light`, light),
+    block(`${selector}.dark`, dark),
+  ].join("");
+}
+
+/** Huella corta y estable de un texto (para nombrar el contenedor de una marca). */
+export function brandKey(css: string): string {
+  let hash = 5381;
+  for (let index = 0; index < css.length; index += 1) {
+    hash = ((hash << 5) + hash + css.charCodeAt(index)) | 0;
+  }
+  return (hash >>> 0).toString(36);
+}

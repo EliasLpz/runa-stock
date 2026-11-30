@@ -1,4 +1,5 @@
 export { createDomain, subscribeDomains, updateDomain } from "./api/domains";
+export { isPlatformHost } from "./lib/rewrite";
 export { useDomains, useWorkspaceDomains } from "./lib/useDomains";
 export {
   checklistComplete,

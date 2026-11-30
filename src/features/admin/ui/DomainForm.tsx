@@ -3,7 +3,7 @@
 import { Loader2, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { createDomain, normalizeHostname, type Domain } from "@/entities/domain";
+import { createDomain, isPlatformHost, normalizeHostname, type Domain } from "@/entities/domain";
 import type { Workspace } from "@/entities/workspace";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -24,7 +24,13 @@ export function DomainForm({
   const [busy, setBusy] = useState(false);
   const hostname = normalizeHostname(host);
   const taken = hostname !== null && domains.some((domain) => domain.hostname === hostname);
-  const ready = hostname !== null && !taken && workspaceId !== "";
+  // El dominio de Runa Stock no puede ser de una bodega: su `/login` sería el de esa bodega para
+  // todo el mundo (hotfix 1.0.1).
+  const platform =
+    hostname !== null &&
+    (isPlatformHost(hostname, process.env.NEXT_PUBLIC_APP_URL) ||
+      (typeof window !== "undefined" && hostname === window.location.hostname));
+  const ready = hostname !== null && !taken && !platform && workspaceId !== "";
 
   async function submit() {
     if (!ready || !hostname) return;
@@ -50,10 +56,15 @@ export function DomainForm({
           className="font-mono"
           placeholder="midominio.com"
           value={host}
-          aria-invalid={host.trim() !== "" && (hostname === null || taken)}
+          aria-invalid={host.trim() !== "" && (hostname === null || taken || platform)}
           onChange={(event) => setHost(event.target.value)}
         />
         {taken && <p className="text-xs text-destructive">Ese dominio ya está dado de alta.</p>}
+        {platform && (
+          <p className="text-xs text-destructive">
+            Ése es el dominio de Runa Stock, no de una bodega.
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="domain-workspace">Bodega</Label>

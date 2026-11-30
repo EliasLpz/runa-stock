@@ -10,6 +10,7 @@ import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
 import { StatusScreen } from "@/shared/ui/status-screen";
 import { ensureAccount, resolveHomeSlug } from "../api/ensure-account";
+import { ownWorkspaceIds } from "../model/scope";
 import { LogoutButton } from "./LogoutButton";
 
 /**
@@ -42,6 +43,7 @@ export function VerifyInviteScreen() {
         username: account.username,
         homeSlug,
         inviteNeedsVerification: account.inviteNeedsVerification,
+        workspaceIds: ownWorkspaceIds(account, user.uid),
       });
       router.replace(`/${homeSlug}/inicio`);
     } catch (error) {

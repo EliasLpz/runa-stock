@@ -2,7 +2,7 @@
 
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect } from "react";
-import { ensureAccount, resolveHomeSlug } from "@/features/auth";
+import { ensureAccount, ownWorkspaceIds, resolveHomeSlug } from "@/features/auth";
 import { readLastWorkspaceSlug, useSessionStore } from "@/entities/session";
 import { auth } from "@/shared/api/firebase";
 import { logger } from "@/shared/lib/logger";
@@ -31,6 +31,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             username: account.username,
             homeSlug: resolveHomeSlug(account, readLastWorkspaceSlug(user.uid)),
             inviteNeedsVerification: account.inviteNeedsVerification,
+            workspaceIds: ownWorkspaceIds(account, user.uid),
           });
         })
         .catch((error: unknown) => {

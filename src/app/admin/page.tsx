@@ -2,25 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { readLastWorkspaceSlug, useCurrentUserId, useSessionStore } from "@/entities/session";
+import { useSessionStore } from "@/entities/session";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
 import { AdminConsole } from "@/widgets/admin";
 
 /**
  * `/admin` de siempre: la consola vive ahora dentro del panel (`/{slug}/admin`), con el menú
- * lateral. Se manda a la última bodega abierta o a la propia; sólo si la cuenta no tiene ninguna se
- * queda aquí, en el armazón suelto.
+ * lateral. Se manda a la bodega de inicio de la sesión (`resolveHomeSlug`: la última de las suyas o
+ * la propia, nunca una ajena que haya revisado, hotfix 1.0.1); sin ninguna se queda aquí.
  */
 export default function AdminPage() {
   const router = useRouter();
-  const uid = useCurrentUserId();
-  const homeSlug = useSessionStore((state) => state.homeSlug);
-  const target = (uid ? readLastWorkspaceSlug(uid) : null) ?? homeSlug;
+  const account = useSessionStore((state) => state.account);
+  const target = useSessionStore((state) => state.homeSlug);
 
   useEffect(() => {
     if (target) router.replace(`/${target}/admin`);
   }, [router, target]);
 
-  if (target) return <FullScreenLoader label="Abriendo la consola…" />;
+  if (target || account === "preparing") {
+    return <FullScreenLoader label="Abriendo la consola…" />;
+  }
   return <AdminConsole />;
 }

@@ -20,10 +20,20 @@ type SessionState = {
   homeSlug: string | null;
   /** Lo invitaron a una bodega pero falta verificar su correo para que la invitación aplique. */
   inviteNeedsVerification: boolean;
+  /**
+   * Bodegas donde trabaja por derecho propio: la suya y las que lo invitaron. El super admin puede
+   * abrir otras, pero sólo éstas cuentan como "su" bodega (login de una tienda, último inicio).
+   */
+  workspaceIds: string[];
   setUser: (user: User | null) => void;
   setAccount: (
     account: AccountStatus,
-    identity?: { username: string; homeSlug: string; inviteNeedsVerification?: boolean } | null,
+    identity?: {
+      username: string;
+      homeSlug: string;
+      inviteNeedsVerification?: boolean;
+      workspaceIds?: string[];
+    } | null,
   ) => void;
 };
 
@@ -34,6 +44,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   username: null,
   homeSlug: null,
   inviteNeedsVerification: false,
+  workspaceIds: [],
   setUser: (user) =>
     set(
       user
@@ -44,6 +55,7 @@ export const useSessionStore = create<SessionState>((set) => ({
             username: null,
             homeSlug: null,
             inviteNeedsVerification: false,
+            workspaceIds: [],
           }
         : {
             user: null,
@@ -52,6 +64,7 @@ export const useSessionStore = create<SessionState>((set) => ({
             username: null,
             homeSlug: null,
             inviteNeedsVerification: false,
+            workspaceIds: [],
           },
     ),
   setAccount: (account, identity) =>
@@ -63,6 +76,7 @@ export const useSessionStore = create<SessionState>((set) => ({
             username: identity?.username ?? null,
             homeSlug: identity?.homeSlug ?? null,
             inviteNeedsVerification: identity?.inviteNeedsVerification ?? false,
+            workspaceIds: identity?.workspaceIds ?? [],
           },
     ),
 }));
