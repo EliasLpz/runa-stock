@@ -1,3 +1,4 @@
+import type { CollectAt } from "@/entities/payment";
 import { authedFetch } from "@/shared/api/authed-fetch";
 
 /**
@@ -47,6 +48,19 @@ export function createOnlineCheckout(input: {
     expiresAt: number;
     reused: boolean;
   }>("/api/payments/checkout", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/** "¿Cuándo se cobra?" y OXXO (Fase 18.5): sólo el admin de esa ubicación. */
+export function savePaymentSettings(input: {
+  workspaceId: string;
+  locationId: string;
+  collectAt: CollectAt;
+  acceptDelayed: boolean;
+}) {
+  return authedFetch<{ collectAt: CollectAt; acceptDelayed: boolean }>("/api/payments/settings", {
     method: "POST",
     body: JSON.stringify(input),
   });

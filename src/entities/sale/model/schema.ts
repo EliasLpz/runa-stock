@@ -93,14 +93,27 @@ export const saleLineSchema = z.object({
 });
 export type SaleLine = z.infer<typeof saleLineSchema>;
 
-/** Concepto libre (de una cotización): no mueve inventario ni tiene costo. */
+/**
+ * Concepto libre (de una cotización): no mueve inventario ni tiene costo. `kind: "shipping"` es el
+ * envío (Fase 18.4, D-P11): en reportes va como ingreso por envíos, fuera de la utilidad.
+ */
 export const saleExtraLineSchema = z.object({
   lineId: z.string(),
   description: z.string(),
   qty: z.number().int(),
   unitPriceCents: z.number().int(),
+  kind: z.enum(["shipping"]).nullable().default(null).catch(null),
 });
 export type SaleExtraLine = z.infer<typeof saleExtraLineSchema>;
+
+export const SHIPPING_LINE_LABEL = "Envío";
+
+/** Lo que una venta cobró de envío (sus líneas "Envío"). */
+export function saleShippingCents(sale: { extraLines?: SaleExtraLine[] | null }): number {
+  return (sale.extraLines ?? [])
+    .filter((line) => line.kind === "shipping")
+    .reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+}
 
 export const salePaymentSchema = z.object({
   at: z.number(),
@@ -228,6 +241,11 @@ export const saleInputSchema = z.object({
   ticketId: z.string().min(1).max(128).optional(),
   /** Con `ticketId`: además lo entrega (entregar un ticket exige su venta). */
   deliverTicket: z.boolean().optional(),
+  /**
+   * Con `ticketId` de un pedido con envío (Fase 18.4): el costo del envío, que entra como línea
+   * "Envío" aparte (D-P11). Lo propone el ticket y quien vende lo ajusta.
+   */
+  shippingCents: z.number().int().min(0).max(10_000_000).optional(),
 });
 export type SaleInput = z.infer<typeof saleInputSchema>;
 

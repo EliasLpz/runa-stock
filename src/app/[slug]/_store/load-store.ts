@@ -8,6 +8,7 @@ import {
   type PublicStore,
 } from "@/entities/storefront/server";
 import type { Listing } from "@/entities/storefront/model/schema";
+import { collectsOnOrder, getPaymentProvider } from "@/entities/payment/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import type { PublicStoreProps } from "@/widgets/storefront";
 
@@ -28,6 +29,13 @@ export async function loadPublicStore(
   const flags = await getFeatureFlagsOnServer(found);
   if (flags && !flags.enableStorefronts) return null;
   const { storefront } = found;
+  // Fase 18 (D-18.9): envío y cobro al pedir van con la bandera de cobro en línea de la bodega.
+  const online = Boolean(flags?.enableOnlinePayments);
+  const offersDelivery = online && storefront.fulfillment.delivery.enabled;
+  const collect =
+    online && storefront.isOpen
+      ? await collectsOnOrder(db, storefront.workspaceId, storefront.locationId, getPaymentProvider)
+      : null;
   let listings: Listing[] = [];
   if (storefront.isOpen) {
     await refreshListings(db, storefront);
@@ -48,6 +56,10 @@ export async function loadPublicStore(
       theme: found.theme,
       // Con ruta propia en el dominio, el personal entra por la raíz: el botón sobra (y confunde).
       showLogin: !found.domainPath,
+      fulfillment: offersDelivery
+        ? { pickup: storefront.fulfillment.pickup, delivery: storefront.fulfillment.delivery }
+        : null,
+      payOnOrder: collect ? { acceptDelayed: collect.acceptDelayed } : null,
     },
     listings: listings.map((listing) => ({
       id: listing.id,

@@ -48,6 +48,9 @@ export function SaleForm({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const { ticket } = useTicket(ticketId ? workspaceId : null, ticketId);
+  // Envío del pedido (Fase 18.4): lo propone el ticket y quien vende lo ajusta (con "se cobra
+  // aparte", aquí se pone lo que se acordó). Va como línea "Envío", fuera de la utilidad.
+  const [shipping, setShipping] = useState<string | null>(null);
   const linkable =
     ticket !== null &&
     !ticket.saleId &&
@@ -85,11 +88,16 @@ export function SaleForm({
   }
 
   const payload = cartToLines(lines, context);
-  const total = cartTotalCents(lines, context);
+  const delivery = linkable && ticket?.fulfillment?.method === "delivery";
+  const shippingText = shipping ?? centsToInput(ticket?.fulfillment?.feeCents ?? null);
+  const shippingInput = delivery ? parsePesosInput(shippingText) : null;
+  const shippingCents = shippingInput === null || Number.isNaN(shippingInput) ? 0 : shippingInput;
+  const shippingValid = shippingInput === null || !Number.isNaN(shippingInput);
+  const total = cartTotalCents(lines, context) + shippingCents;
   const paidInput = parsePesosInput(paid);
   const paidCents = paidInput === null ? total : paidInput;
   const paidValid = !Number.isNaN(paidCents) && paidCents >= 0 && paidCents <= total;
-  const ready = payload !== null && customerId !== null && paidValid;
+  const ready = payload !== null && customerId !== null && paidValid && shippingValid;
 
   if (!access.canSell) {
     return (
@@ -111,7 +119,11 @@ export function SaleForm({
         reference: paidCents > 0 && methodTakesReference(method) ? reference : null,
         notes: notes.trim() || null,
         ...(linkable && ticket
-          ? { ticketId: ticket.id, ...(deliverTicket ? { deliverTicket: true } : {}) }
+          ? {
+              ticketId: ticket.id,
+              ...(deliverTicket ? { deliverTicket: true } : {}),
+              ...(shippingCents > 0 ? { shippingCents } : {}),
+            }
           : {}),
       });
       toast.success(
@@ -175,6 +187,26 @@ export function SaleForm({
         />
       </div>
       <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
+      {delivery && (
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <Label htmlFor="sale-shipping">Envío</Label>
+          <Input
+            id="sale-shipping"
+            inputMode="decimal"
+            className="font-mono"
+            placeholder="0.00"
+            aria-invalid={!shippingValid}
+            value={shippingText}
+            onChange={(event) => setShipping(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {ticket?.fulfillment?.costMode === "separate"
+              ? "La tienda dijo que el envío se arregla aparte: pon lo que acordaron."
+              : "El que vio el cliente al pedir."}{" "}
+            Va en la venta como línea aparte y no cuenta en la utilidad.
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="sale-notes">Nota (opcional)</Label>
         <Textarea

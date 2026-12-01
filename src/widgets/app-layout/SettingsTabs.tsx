@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCog, HandCoins, Palette, ShoppingBag, type LucideIcon } from "lucide-react";
+import { FileCog, HandCoins, Palette, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
@@ -41,6 +41,16 @@ export function useSettingsTabs(): SettingsTab[] {
     // Fase 17: sus datos de pago (la Fase 18 suma Mercado Pago aquí). Misma gente que la tienda.
     if (flags.enablePaymentDetails) {
       tabs.push({ key: "cobro", label: "Cobro", short: "Cobro", icon: HandCoins, path: "/cobro" });
+    }
+    // Fase 18.4: entrega (recoger y envío). Va con el cobro en línea mientras dura el piloto.
+    if (flags.enableOnlinePayments) {
+      tabs.push({
+        key: "entrega",
+        label: "Entrega",
+        short: "Entrega",
+        icon: Truck,
+        path: "/entrega",
+      });
     }
   }
   if (atMain && settings) {

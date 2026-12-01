@@ -12,12 +12,16 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
+  Clock,
   FileText,
   Info,
   Mail,
   MessageCircle,
   Receipt,
+  Store,
   Ticket as TicketIcon,
+  TriangleAlert,
+  Truck,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -42,10 +46,11 @@ import {
   useCurrentWorkspaceSlug,
   useSessionStore,
 } from "@/entities/session";
-import { useStorefront } from "@/entities/storefront";
+import { formatAddress, useStorefront } from "@/entities/storefront";
 import { useSaleAccess } from "@/entities/team";
 import {
   canMoveTicket,
+  isAwaitingOrderPayment,
   moveTicket,
   TICKET_STATUS_LABELS,
   TICKET_STATUSES,
@@ -60,7 +65,7 @@ import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { CustomerFormDialog } from "@/features/customers";
 import { OnlineChargeButton, useOnlineChargeAvailable } from "@/features/online-payments";
 import { SharePaymentDetailsButton } from "@/features/payment-details";
-import { ConfirmTicketMoveDialog } from "@/features/tickets";
+import { ConfirmTicketMoveDialog, ShippingTrackingField } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
 import { useOrigin } from "@/shared/hooks/useOrigin";
 import { formatCents } from "@/shared/lib/format";
@@ -302,9 +307,11 @@ function Card({
   canSeeCharge,
   payment,
   onlineBusiness,
+  byName,
   onMove,
 }: {
   workspaceId: string;
+  byName: string | null;
   ticket: Ticket;
   movable: boolean;
   slug: string;
@@ -327,7 +334,10 @@ function Card({
   const open = ticket.status !== "delivered" && ticket.status !== "cancelled";
   // El mensaje lleva el enlace de seguimiento (Ajustes 9): el cliente lo conserva en su chat.
   const tracking = origin ? ` ${origin}/${slug}/pedido/${ticket.id}` : "";
-  const undecided = canLink && open && !ticket.saleId && !ticket.quotationId;
+  // Cobrado al pedir con OXXO (18.5): espera su pago; la venta la hace el servidor al aprobarse.
+  const awaiting = isAwaitingOrderPayment(ticket);
+  const undecided = canLink && open && !ticket.saleId && !ticket.quotationId && !awaiting;
+  const delivery = ticket.fulfillment?.method === "delivery" ? ticket.fulfillment : null;
   return (
     <article
       ref={setNodeRef}
@@ -379,6 +389,63 @@ function Card({
         ))}
       </ul>
       {ticket.note && <p className="text-xs text-foreground">“{ticket.note}”</p>}
+      {delivery ? (
+        <div className="flex flex-col gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs">
+          <span className="flex items-center gap-1 font-medium text-foreground">
+            <Truck className="size-3.5" aria-hidden />
+            Envío ·{" "}
+            <span className="font-mono">
+              {delivery.feeCents === null
+                ? "aparte"
+                : delivery.feeCents === 0
+                  ? "gratis"
+                  : formatCents(delivery.feeCents)}
+            </span>
+          </span>
+          {delivery.address && (
+            <span className="text-muted-foreground">
+              {delivery.address.recipient} · {delivery.address.phone} ·{" "}
+              {formatAddress(delivery.address)}
+              {delivery.address.references ? ` · ${delivery.address.references}` : ""}
+            </span>
+          )}
+          {canLink && open ? (
+            <div onPointerDown={(event) => event.stopPropagation()}>
+              <ShippingTrackingField
+                workspaceId={workspaceId}
+                ticketId={ticket.id}
+                value={ticket.shippingTracking}
+                byName={byName}
+              />
+            </div>
+          ) : (
+            ticket.shippingTracking && (
+              <span className="text-foreground">
+                Guía: <span className="font-mono">{ticket.shippingTracking}</span>
+              </span>
+            )
+          )}
+        </div>
+      ) : (
+        ticket.orderIntentId && (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Store className="size-3.5" aria-hidden />
+            Recoger
+          </span>
+        )
+      )}
+      {awaiting && (
+        <Badge variant="outline" className="w-fit">
+          <Clock />
+          Esperando pago (OXXO)
+        </Badge>
+      )}
+      {ticket.staffNote && (
+        <p className="flex gap-1 text-xs text-destructive">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {ticket.staffNote}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
         {canSeeCharge && (ticket.saleId || ticket.quotationId) && (
@@ -618,6 +685,7 @@ export function TicketsBoard() {
                       canSeeCharge={canLink(ticket)}
                       payment={payment}
                       onlineBusiness={onlineBusiness}
+                      byName={byName}
                       onMove={(to) => void move(ticket, to)}
                     />
                   ))}

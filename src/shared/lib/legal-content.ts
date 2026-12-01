@@ -18,7 +18,8 @@ export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
  * `.3` (fase 2): registro de errores en Google Cloud, correos con Resend y el correo opcional de
  * quien pide en la tienda. `.4` (Fase 17): datos de pago que publica cada ubicación; Runa Stock no
  * recibe, no retiene ni verifica pagos. `.5` (Fase 18): cobro en línea con la cuenta de Mercado
- * Pago de cada ubicación; Runa Stock no es parte de la compraventa ni cobra comisión. */
+ * Pago de cada ubicación; Runa Stock no es parte de la compraventa ni cobra comisión; envíos con
+ * dirección de entrega y cobro al pedir (todo en la .5, que aún no salía a producción). */
 export const LEGAL_TERMS_VERSION = "2026-12-01.5";
 
 export const TERMS_SECTIONS: LegalSection[] = [
@@ -64,7 +65,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
       "Si abres una tienda en línea, tú decides qué publicas y a qué precio, y respondes ante tus clientes por lo que vendes y entregas. Un pedido de la tienda es un ticket para que tú lo atiendas.",
       "Si conectas un dominio propio, debe ser tuyo o tener permiso de su titular. El responsable puede desconectarlo si se usa para engañar o para algo ilícito.",
       "Cada ubicación (la bodega principal o un punto) puede publicar sus propios datos de pago (CLABE, tarjeta o un link de pago suyo) para que sus clientes le paguen directo. Los publica su administrador bajo su responsabilidad y deben ser de una cuenta a nombre del negocio o con permiso de su titular. Runa Stock no recibe, no retiene y no verifica esos pagos ni cobra comisión por ellos: el dinero va directo de tu cliente a la cuenta que publicaste. Confirmar que el pago llegó, las aclaraciones, los reembolsos y las facturas son entre la ubicación y su cliente.",
-      "Donde esté disponible, cada ubicación puede conectar su propia cuenta de Mercado Pago para mandar enlaces de pago a sus clientes. Mercado Pago es un tercero con sus propios términos y comisiones, que se cobran a la cuenta de la ubicación. Runa Stock no es parte de la compraventa, no recibe ni retiene el dinero, no cobra comisión por estos pagos y no puede reembolsarlos: el pago va directo de tu cliente a tu cuenta de Mercado Pago. Runa Stock sólo registra en la venta lo que Mercado Pago le confirma. Los reembolsos, los contracargos, las aclaraciones y las facturas (CFDI) son responsabilidad de la ubicación que cobró. Puedes desconectar tu cuenta cuando quieras; también se desconecta si dejas de ser admin de esa ubicación o se archiva.",
+      "Donde esté disponible, cada ubicación puede conectar su propia cuenta de Mercado Pago para mandar enlaces de pago a sus clientes. Mercado Pago es un tercero con sus propios términos y comisiones, que se cobran a la cuenta de la ubicación. Runa Stock no es parte de la compraventa, no recibe ni retiene el dinero, no cobra comisión por estos pagos y no puede reembolsarlos: el pago va directo de tu cliente a tu cuenta de Mercado Pago. Runa Stock sólo registra en la venta lo que Mercado Pago le confirma. Si la ubicación cobra al pedir, la venta se hace sola cuando Mercado Pago aprueba el pago, aunque ya no alcance la existencia: la ubicación decide si consigue la mercancía o reembolsa. Los envíos, su costo y la entrega son responsabilidad de la ubicación que vende. Los reembolsos, los contracargos, las aclaraciones y las facturas (CFDI) son responsabilidad de la ubicación que cobró. Puedes desconectar tu cuenta cuando quieras; también se desconecta si dejas de ser admin de esa ubicación o se archiva.",
     ],
   },
   {
@@ -122,14 +123,14 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       "Con Google (Firebase y Google Cloud) como proveedor de infraestructura, que almacena la información en sus servidores y guarda los registros técnicos de errores (Cloud Logging y Error Reporting).",
       "Con Resend como proveedor de envío de correo: recibe la dirección de quien recibe el correo y el contenido del mensaje (por ejemplo, una invitación al equipo o el aviso de que tu bodega fue aprobada), sólo para entregarlo.",
       "Los dos actúan por cuenta del responsable y sólo para prestar el servicio.",
-      "Con Mercado Pago, sólo si una ubicación conecta su cuenta: se le pide crear cada enlace de pago (monto, concepto y, si el cliente lo dejó, su correo) y se le consulta el estado de los pagos. Mercado Pago trata esos datos como responsable por su cuenta, conforme a su propio aviso de privacidad.",
+      "Con Mercado Pago, sólo si una ubicación conecta su cuenta: se le pide crear cada enlace de pago (monto, concepto y, si el cliente lo dejó, su correo) y se le consulta el estado de los pagos. Si la ubicación cobra al pedir, el pedido (productos, entrega y datos del cliente) se guarda mientras el cliente paga y sólo se vuelve ticket cuando Mercado Pago confirma o deja pendiente el pago. Mercado Pago trata esos datos como responsable por su cuenta, conforme a su propio aviso de privacidad.",
       "No se comparten con nadie más salvo obligación legal.",
     ],
   },
   {
     title: "5. Clientes de tu tienda",
     body: [
-      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, su correo y una nota. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
+      "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, su correo y una nota. Si la tienda hace envíos y lo pide a domicilio, también la dirección de entrega (quién recibe, su teléfono, calle, colonia, código postal, ciudad, estado y referencias), que sólo ve la ubicación que atiende el pedido. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
       "Si deja su correo, Runa Stock le manda por cuenta de la bodega el registro de su pedido y los avisos de que está listo o de que se canceló (a través de Resend). Nada más.",
     ],
   },

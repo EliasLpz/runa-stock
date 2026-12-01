@@ -632,8 +632,10 @@ service cloud.firestore {
         allow update: if canSellAt(wid, resource.data.locationId)
           && !(resource.data.status in ['delivered', 'cancelled'])
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'updatedAt', 'updatedByName'])
+            .hasOnly(['status', 'updatedAt', 'updatedByName', 'shippingTracking'])
           && request.resource.data.status in ['new', 'in_progress', 'ready', 'delivered', 'cancelled']
+          // Paquetería y guía de un envío (Fase 18.4): texto corto o nada.
+          && isNullableString(request.resource.data.get('shippingTracking', null), 120)
           // Un solo camino por ticket: se entrega sólo con su venta ligada (la venta descuenta) y
           // no se cancela si la tiene. El que va con cotización se cancela por el servidor, que
           // la rechaza junto con él (/api/tickets/{id}/cancel).

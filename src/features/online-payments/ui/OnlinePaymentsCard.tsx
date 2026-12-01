@@ -27,6 +27,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { connectPaymentAccount, disconnectPaymentAccount } from "../api/online-payments";
+import { CollectSettings } from "./CollectSettings";
 
 const ERROR_REASONS: Record<string, string> = {
   cancelado: "Cancelaste la autorización en Mercado Pago.",
@@ -165,6 +166,14 @@ export function OnlinePaymentsCard({
               </p>
             )}
           </dl>
+          {account.status === "active" && (
+            <CollectSettings
+              key={`${account.collectAt}-${account.acceptDelayed}`}
+              workspaceId={workspaceId}
+              locationId={locationId}
+              account={account}
+            />
+          )}
           {account.status === "needs_reconnect" && (
             <p className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">
               Mercado Pago ya no acepta esta conexión (la cuenta cambió su contraseña o retiró el

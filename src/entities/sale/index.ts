@@ -26,6 +26,8 @@ export {
   SALE_STATUS_LABELS,
   SALE_STATUSES,
   saleBalanceCents,
+  saleShippingCents,
+  SHIPPING_LINE_LABEL,
   saleCostSchema,
   saleInputSchema,
   saleMatchesSearch,

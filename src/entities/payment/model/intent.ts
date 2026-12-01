@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orderDraftSchema } from "./order";
 import { PAYMENT_PROVIDER_IDS, type NormalizedPayment } from "./provider";
 
 /**
@@ -47,6 +48,12 @@ export const paymentIntentSchema = z.object({
   createdAt: z.number(),
   createdByName: z.string().nullable().default(null),
   updatedAt: z.number().nullable().default(null),
+  /** Cobro al pedir (18.5): el carrito, el cliente y la entrega; `null` en los demás. */
+  orderDraft: orderDraftSchema.nullable().default(null).catch(null),
+  /** El ticket del pedido (existe desde que se paga o queda pendiente). */
+  orderTicketId: z.string().nullable().default(null),
+  /** La venta que creó el pago aprobado; desde ahí, reembolsos y demás van a ella. */
+  orderSaleId: z.string().nullable().default(null),
 });
 export type PaymentIntent = z.infer<typeof paymentIntentSchema>;
 

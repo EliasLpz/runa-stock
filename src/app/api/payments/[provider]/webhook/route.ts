@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadFreshTokens, locateCheckout } from "@/entities/payment/server";
-import { PaymentProviderError } from "@/entities/payment";
+import { PaymentProviderError } from "@/entities/payment/model/provider";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { applyAndNotify } from "../../_lib/apply";

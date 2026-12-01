@@ -31,6 +31,7 @@ import {
   cartTotal,
   setQty,
   StoreCheckout,
+  type StoreFulfillment,
   useStoreCart,
 } from "@/features/storefront";
 import { TABLE_PAGE_SIZE, usePagination } from "@/shared/hooks/usePagination";
@@ -60,6 +61,13 @@ export type PublicStoreProps = {
   theme: WorkspaceTheme;
   /** "Iniciar sesión" arriba: no sale si la tienda tiene ruta propia en el dominio. */
   showLogin: boolean;
+  /**
+   * Entrega de la tienda (Fase 18.4) cuando ofrece envío; `null` = recoger como siempre (o la
+   * bodega sin la bandera de cobro en línea).
+   */
+  fulfillment: StoreFulfillment | null;
+  /** Cobro al pedir (Fase 18.5): se paga en línea al mandar el pedido. */
+  payOnOrder: { acceptDelayed: boolean } | null;
 };
 
 /** Cómo se llama cada calidad en la tienda; lo bueno también, para poder filtrarlo. */
@@ -91,7 +99,8 @@ function sortListings(listings: Listing[], sort: Sort): Listing[] {
 
 /**
  * Tienda pública de una ubicación (§7): vitrina con existencias y precio de vitrina (tachado el
- * público si es mayor), carrito y ticket. Sin cuenta y sin cobro en línea.
+ * público si es mayor), carrito y ticket. Sin cuenta. Con la Fase 18, envío y, si la ubicación
+ * cobra al pedir, el pago en línea antes de levantar el ticket.
  */
 export function StorefrontView({
   store,
@@ -397,7 +406,14 @@ export function StorefrontView({
               <StoreCheckout
                 workspaceId={store.workspaceId}
                 locationId={store.locationId}
+                storeTitle={store.title}
                 lines={lines}
+                fulfillment={store.fulfillment}
+                payOnOrder={store.payOnOrder}
+                onCheckout={(url) => {
+                  clear();
+                  window.location.assign(url);
+                }}
                 onPlaced={(ticketId) => {
                   clear();
                   router.push(`/${store.slug}/pedido/${ticketId}?nuevo=1`);

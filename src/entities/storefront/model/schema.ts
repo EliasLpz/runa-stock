@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_FULFILLMENT, fulfillmentSchema } from "./fulfillment";
 
 /**
  * Tienda por ubicación (§7, D-12.1 a D-12.6). `storefronts/{wid}__{locationId}` guarda la
@@ -113,6 +114,8 @@ export const storefrontSchema = z.object({
   listingsBuiltAt: z.number().nullable(),
   /** Forma de la vitrina armada (`LISTINGS_VERSION`); una de antes se rehace entera al abrir. */
   listingsVersion: z.number().int().default(1),
+  /** Entrega (Fase 18.4): la escribe `/api/storefront/fulfillment`; sin ella, sólo recoger. */
+  fulfillment: fulfillmentSchema.default(DEFAULT_FULFILLMENT).catch(DEFAULT_FULFILLMENT),
   updatedAt: z.number().nullable().optional(),
 });
 export type Storefront = z.infer<typeof storefrontSchema>;

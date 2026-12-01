@@ -7,7 +7,7 @@ import {
   consumeConnectState,
   saveConnection,
 } from "@/entities/payment/server";
-import { PaymentProviderError } from "@/entities/payment";
+import { PaymentProviderError } from "@/entities/payment/model/provider";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { providerOr404 } from "../../_lib/guard";

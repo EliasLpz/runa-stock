@@ -2,12 +2,19 @@ export { subscribePaymentAccount } from "./api/accounts";
 export { usePaymentAccount } from "./lib/usePaymentAccount";
 export {
   canManagePaymentAccount,
+  COLLECT_AT,
+  COLLECT_AT_LABELS,
   DISCONNECT_REASON_LABELS,
   isAccountUsable,
   PAYMENT_ACCOUNT_STATUS_LABELS,
   parsePaymentAccount,
 } from "./model/account";
-export type { DisconnectReason, PaymentAccount, PaymentAccountStatus } from "./model/account";
+export type {
+  CollectAt,
+  DisconnectReason,
+  PaymentAccount,
+  PaymentAccountStatus,
+} from "./model/account";
 export {
   nextIntentStatus,
   PAYMENT_ALERT_LABELS,
@@ -50,3 +57,12 @@ export type {
   PaymentProviderId,
   ProviderTokens,
 } from "./model/provider";
+export {
+  ONLINE_STORE_SELLER,
+  ORDER_DELAYED_TTL_MS,
+  ORDER_TTL_MS,
+  orderChargeCents,
+  orderDraftSchema,
+  parseOrderDraft,
+} from "./model/order";
+export type { OrderDraft, OrderLine } from "./model/order";

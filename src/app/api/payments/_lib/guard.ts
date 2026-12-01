@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { getPaymentProvider } from "@/entities/payment/server";
-import { PaymentProviderError, type PaymentProvider } from "@/entities/payment";
+import { PaymentProviderError, type PaymentProvider } from "@/entities/payment/model/provider";
 import { logger } from "@/shared/lib/logger";
 import { inventoryErrorResponse } from "../../inventory/_lib/guard";
 

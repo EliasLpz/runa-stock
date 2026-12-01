@@ -22,6 +22,8 @@ import {
   type NormalizedPayment,
   type PaymentProviderId,
 } from "../model/provider";
+import { parseOrderDraft } from "../model/order";
+import { applyOrderPayment } from "./order.server";
 
 export type ApplyPaymentResult =
   | {
@@ -33,8 +35,10 @@ export type ApplyPaymentResult =
       locationId: string;
       target: { kind: "sale" | "quotation"; id: string; folio: string };
       eventId: string;
+      /** Pedido cobrado al pedir (18.5): el ticket que se acaba de levantar, para avisar. */
+      newTicketId?: string;
     }
-  | { outcome: "recorded" }
+  | { outcome: "recorded"; newTicketId?: string; cancelledTicketId?: string }
   | { outcome: "duplicate" }
   | { outcome: "ignored"; reason: IgnoreReason };
 
@@ -83,6 +87,35 @@ export async function applyPayment(
     .doc(intentDocId(workspaceId, reference.intentId));
   const eventRef = root.collection("paymentEvents").doc(paymentEventId(provider, payment));
 
+  // Cobro al pedir (18.5) sin venta todavía: el pago crea la venta y el ticket del pedido.
+  const peek = (await intentRef.get()).data();
+  if (peek && (peek.target as Data | undefined)?.kind === "order" && !text(peek.orderSaleId)) {
+    if (peek.workspaceId !== workspaceId) return { outcome: "ignored", reason: "workspace" };
+    if (peek.provider !== provider) return { outcome: "ignored", reason: "provider" };
+    const account = (
+      await root.collection("paymentAccounts").doc(String(peek.locationId)).get()
+    ).data();
+    if (!account || String(account.externalUserId ?? "") !== payment.collectorId) {
+      return { outcome: "ignored", reason: "collector" };
+    }
+    if (payment.amountCents !== num(peek.amountCents)) {
+      return { outcome: "ignored", reason: "amount" };
+    }
+    const draft = parseOrderDraft(peek.orderDraft);
+    if (!draft) return { outcome: "ignored", reason: "target_missing" };
+    const result = await applyOrderPayment(db, {
+      workspaceId,
+      provider,
+      payment,
+      intentId: reference.intentId,
+      intentRef,
+      intent: peek,
+      draft,
+    });
+    // "retry": otro aviso ya hizo la venta mientras tanto; éste sigue el camino de la venta.
+    if (result !== "retry") return result;
+  }
+
   return db.runTransaction<ApplyPaymentResult>(async (transaction) => {
     // ---------------------------------------------------------------- lecturas
     const [eventSnapshot, intentSnapshot] = await Promise.all([
@@ -105,10 +138,14 @@ export async function applyPayment(
       return { outcome: "ignored", reason: "amount" };
     }
 
-    const kind = text((intent.target as Data | undefined)?.kind);
-    const targetId = text((intent.target as Data | undefined)?.id);
+    let kind = text((intent.target as Data | undefined)?.kind);
+    let targetId = text((intent.target as Data | undefined)?.id);
+    if (kind === "order") {
+      // Pedido cobrado al pedir que ya tiene su venta: lo que siga (reembolsos, otro pago) va ahí.
+      targetId = text(intent.orderSaleId);
+      kind = targetId ? "sale" : null;
+    }
     if (kind !== "sale" && kind !== "quotation") {
-      // El cobro al pedir (crea la venta del pedido) llega en el bloque 18.5.
       return { outcome: "ignored", reason: "unsupported_target" };
     }
     if (!targetId) return { outcome: "ignored", reason: "target_missing" };

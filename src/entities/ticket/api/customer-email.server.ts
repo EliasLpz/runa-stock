@@ -98,6 +98,23 @@ export async function sendTicketCustomerEmail(
       trackingUrl: `${emailBaseUrl()}/${slug}/pedido/${ticketId}`,
       whatsapp,
       brand: emailBrandFromWorkspace(workspace.data(), storeTitle),
+      delivery:
+        ticket.fulfillment?.method === "delivery"
+          ? {
+              feeCents:
+                typeof ticket.fulfillment.feeCents === "number"
+                  ? ticket.fulfillment.feeCents
+                  : null,
+            }
+          : null,
+      online:
+        typeof ticket.orderIntentId === "string"
+          ? ticket.payment?.status === "pending"
+            ? "awaiting"
+            : ticket.payment
+              ? "paid"
+              : null
+          : null,
     });
     return await sendWorkspaceEmail(db, {
       workspaceId,

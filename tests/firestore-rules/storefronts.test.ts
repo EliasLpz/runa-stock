@@ -106,6 +106,39 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertFails(setDoc(doc(anon, `${W}/tickets/n7`), ticket({ customerName: "x" })));
   });
 
+  it("el visitante no se pone entrega, cobro ni pedido en línea (los escribe el servidor, Fase 18)", async () => {
+    const anon = asAnon(env);
+    await assertFails(
+      setDoc(
+        doc(anon, `${W}/tickets/f1`),
+        ticket({ fulfillment: { method: "delivery", address: null, feeCents: 0, costMode: null } }),
+      ),
+    );
+    await assertFails(setDoc(doc(anon, `${W}/tickets/f2`), ticket({ orderIntentId: "i1" })));
+    await assertFails(
+      setDoc(doc(anon, `${W}/tickets/f3`), ticket({ payment: { status: "paid" } })),
+    );
+    await assertFails(setDoc(doc(anon, `${W}/tickets/f4`), ticket({ shippingTracking: "DHL" })));
+  });
+
+  it("quien vende anota la paquetería y guía; nada más del envío (Fase 18.4)", async () => {
+    const tracking = (uid: string, value: unknown, extra: Record<string, unknown> = {}) =>
+      updateDoc(doc(asUser(env, uid), `${W}/tickets/t1`), {
+        shippingTracking: value,
+        updatedAt: serverTimestamp(),
+        updatedByName: "Tía",
+        ...extra,
+      });
+    await assertSucceeds(tracking("tia", "Estafeta 123456"));
+    await assertSucceeds(tracking("tia", null));
+    await assertFails(tracking("tia", "x".repeat(121)));
+    await assertFails(tracking("tia", 5));
+    await assertFails(tracking("papas", "DHL"));
+    await assertFails(tracking("tiaops", "DHL"));
+    await assertFails(tracking("tia", "DHL", { fulfillment: null }));
+    await assertFails(tracking("tia", "DHL", { orderIntentId: null }));
+  });
+
   it("el correo del cliente es opcional y, si viene, tiene forma de correo (fase 2)", async () => {
     const anon = asAnon(env);
     await assertSucceeds(

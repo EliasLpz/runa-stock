@@ -9,6 +9,7 @@ import {
   parsePaymentAccount,
   type DisconnectReason,
   type PaymentAccount,
+  type CollectAt,
 } from "../model/account";
 import {
   PaymentProviderError,
@@ -169,20 +170,25 @@ export async function saveConnection(
     keyVersion: key.version,
     updatedAt: now,
   });
-  batch.set(refs.account, {
-    provider: input.provider,
-    externalUserId: input.tokens.externalUserId,
-    externalLabel: input.tokens.externalLabel?.slice(0, 120) ?? null,
-    status: "active",
-    liveMode: input.tokens.liveMode,
-    tokenExpiresAt: input.tokens.expiresAt,
-    connectedBy: input.connectedBy,
-    connectedByName: input.connectedByName?.slice(0, 80) ?? null,
-    connectedAt: now,
-    updatedAt: now,
-    disconnectedAt: null,
-    disconnectReason: null,
-  });
+  batch.set(
+    refs.account,
+    {
+      provider: input.provider,
+      externalUserId: input.tokens.externalUserId,
+      externalLabel: input.tokens.externalLabel?.slice(0, 120) ?? null,
+      status: "active",
+      liveMode: input.tokens.liveMode,
+      tokenExpiresAt: input.tokens.expiresAt,
+      connectedBy: input.connectedBy,
+      connectedByName: input.connectedByName?.slice(0, 80) ?? null,
+      connectedAt: now,
+      updatedAt: now,
+      disconnectedAt: null,
+      disconnectReason: null,
+      // Cuándo se cobra y OXXO (Fase 18.5) son de la ubicación: reconectar los conserva.
+    },
+    { merge: true },
+  );
   batch.set(refs.status, { onlineEnabled: true, updatedAt: now }, { merge: true });
   await batch.commit();
 }
@@ -329,4 +335,33 @@ export async function loadFreshTokens(
     }
     throw error;
   }
+}
+
+/**
+ * "¿Cuándo se cobra?" y "Aceptar OXXO y efectivo" (Fase 18.5, D-P9): sólo con la cuenta
+ * conectada. Los pedidos ya hechos siguen su camino; esto vale para los siguientes.
+ */
+export async function savePaymentSettings(
+  db: Firestore,
+  input: {
+    workspaceId: string;
+    locationId: string;
+    collectAt: CollectAt;
+    acceptDelayed: boolean;
+    actorName: string | null;
+  },
+): Promise<{ collectAt: CollectAt; acceptDelayed: boolean }> {
+  const refs = paymentRefs(db, input.workspaceId, input.locationId);
+  const account = parsePaymentAccount(input.locationId, (await refs.account.get()).data());
+  if (!account || account.status === "disconnected") {
+    throw new InventoryError(409, "Conecta primero la cuenta de cobro de esta ubicación");
+  }
+  const now = serverNow();
+  await refs.account.update({
+    collectAt: input.collectAt,
+    acceptDelayed: input.acceptDelayed,
+    settingsUpdatedByName: input.actorName?.slice(0, 80) ?? null,
+    updatedAt: now,
+  });
+  return { collectAt: input.collectAt, acceptDelayed: input.acceptDelayed };
 }

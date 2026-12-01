@@ -25,6 +25,18 @@ export const DISCONNECT_REASON_LABELS: Record<DisconnectReason, string> = {
   branch_archived: "El punto se archivó",
 };
 
+/**
+ * ¿Cuándo se cobra? (Fase 18.5, §5): al confirmar (por omisión, el punto genera el enlace al
+ * vender o cotizar) o al pedir (la tienda cobra antes de levantar el ticket).
+ */
+export const COLLECT_AT = ["on_confirm", "on_order"] as const;
+export type CollectAt = (typeof COLLECT_AT)[number];
+
+export const COLLECT_AT_LABELS: Record<CollectAt, string> = {
+  on_confirm: "Al confirmar el pedido",
+  on_order: "Al pedir en la tienda",
+};
+
 export const paymentAccountSchema = z.object({
   locationId: z.string(),
   provider: z.enum(PAYMENT_PROVIDER_IDS),
@@ -39,6 +51,9 @@ export const paymentAccountSchema = z.object({
   updatedAt: z.number().nullable().default(null),
   disconnectedAt: z.number().nullable().default(null),
   disconnectReason: z.enum(DISCONNECT_REASONS).nullable().default(null),
+  collectAt: z.enum(COLLECT_AT).default("on_confirm").catch("on_confirm"),
+  /** OXXO y efectivo al pedir (D-P9): tardan hasta 3 días y no apartan existencia. */
+  acceptDelayed: z.boolean().default(false).catch(false),
 });
 export type PaymentAccount = z.infer<typeof paymentAccountSchema>;
 

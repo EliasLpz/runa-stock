@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONDITION_LABELS } from "@/entities/inventory/model/schema";
+import { ticketFulfillmentSchema } from "@/entities/storefront/model/fulfillment";
 
 /**
  * Tickets de la tienda (§7, D-12.2, D-12.3): el cliente lo levanta sin cuenta (reglas validan el
@@ -86,8 +87,38 @@ export const ticketSchema = z.object({
     .nullable()
     .optional()
     .catch(null),
+  /**
+   * Entrega que eligió el cliente (Fase 18.4): recoger o envío con dirección y costo. La escribe
+   * sólo el servidor (`/api/storefront/order`); sin ella, recoger como siempre.
+   */
+  fulfillment: ticketFulfillmentSchema.nullable().default(null).catch(null),
+  /** "Paquetería y guía" de un envío: la anota el equipo (opcional). */
+  shippingTracking: z.string().nullable().default(null).catch(null),
+  /**
+   * Pedido cobrado al pedir (Fase 18.5): el intento de pago que lo levantó. Mientras su pago esté
+   * pendiente (OXXO) el equipo no lo vende ni lo cotiza: lo hace el servidor al aprobarse.
+   */
+  orderIntentId: z.string().nullable().default(null).catch(null),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
+
+/** Lo que ve el cliente: con envío, "listo" es "en camino" (§7, sin estado nuevo). */
+export function ticketPublicLabel(ticket: Pick<Ticket, "status" | "fulfillment">): string {
+  if (ticket.status === "ready" && ticket.fulfillment?.method === "delivery") return "En camino";
+  return TICKET_PUBLIC_LABELS[ticket.status];
+}
+
+/** Pedido cobrado al pedir que aún espera su pago (OXXO): nadie lo toca hasta que se apruebe. */
+export function isAwaitingOrderPayment(
+  ticket: Pick<Ticket, "orderIntentId" | "saleId" | "payment" | "status">,
+): boolean {
+  return (
+    ticket.orderIntentId !== null &&
+    !ticket.saleId &&
+    ticket.status !== "cancelled" &&
+    ticket.payment?.status === "pending"
+  );
+}
 
 /** Lo que captura el cliente en la tienda. */
 export const ticketInputSchema = z.object({

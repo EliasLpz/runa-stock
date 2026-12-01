@@ -14,6 +14,7 @@ export {
   OAUTH_STATE_TTL_MS,
   paymentRefs,
   saveConnection,
+  savePaymentSettings,
   startConnect,
   writeDisconnect,
 } from "./api/accounts.server";
@@ -29,6 +30,14 @@ export {
 } from "./api/checkout.server";
 export type { ChargeTarget, CheckoutTarget, CreatedCheckout } from "./api/checkout.server";
 export type { ApplyPaymentResult } from "./api/apply-payment.server";
+export {
+  collectsOnOrder,
+  createOrderCheckout,
+  createOrderTicket,
+  findPendingOrder,
+  prepareOrder,
+} from "./api/order.server";
+export type { OrderRequest, PreparedOrder } from "./api/order.server";
 export {
   decodeFakePayment,
   encodeFakePayment,

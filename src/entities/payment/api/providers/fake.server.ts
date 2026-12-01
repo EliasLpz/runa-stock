@@ -108,6 +108,8 @@ export const fakeProvider: PaymentProvider = {
     url.searchParams.set("ref", input.externalReference);
     url.searchParams.set("amount", String(input.amountCents));
     url.searchParams.set("back", input.backUrl);
+    // Con OXXO y efectivo (D-P9) la caja simulada ofrece "pagar en OXXO" (queda pendiente).
+    if (!input.excludeDelayedMethods) url.searchParams.set("delayed", "1");
     return {
       checkoutId: `fake-checkout-${input.externalReference}`,
       url: url.toString(),
