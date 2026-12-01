@@ -39,6 +39,40 @@ export function rewriteForDomain(pathname: string, route: DomainRoute): string |
   return `/${slug}${path}`;
 }
 
+/** ¿Es una página (no un archivo ni una ruta global)? Para la vista previa de enlaces (1.2.1). */
+export function isPagePath(pathname: string): boolean {
+  const path = pathname || "/";
+  if (FILE.test(path)) return false;
+  return !GLOBAL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/** Rutas de la plataforma que no son el enlace de una bodega. */
+const PLATFORM_PAGES = new Set([
+  "login",
+  "guia",
+  "legal",
+  "admin",
+  "reset-password",
+  "api",
+  "_next",
+]);
+
+/**
+ * El enlace de bodega al que apunta una ruta de la plataforma (`/cdr`, `/cdr/p/norte` → `cdr`), o
+ * `null` (la landing, `/login`, la guía, archivos). Sólo un candidato: quien llama confirma que
+ * existe.
+ */
+export function platformSlugFromPath(pathname: string): string | null {
+  if (!isPagePath(pathname)) return null;
+  const first = pathname.split("/")[1] ?? "";
+  if (!first || PLATFORM_PAGES.has(first)) return null;
+  try {
+    return decodeURIComponent(first);
+  } catch {
+    return null;
+  }
+}
+
 /** Qué personalizó la bodega de su app instalable (1.2.0). */
 export type DomainBrandApp = {
   workspaceId: string;

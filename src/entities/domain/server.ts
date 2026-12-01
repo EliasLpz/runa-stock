@@ -13,7 +13,9 @@ import type { DomainBrandApp, DomainRoute } from "./lib/rewrite";
 /** Punto de entrada **sólo de servidor** de los dominios (FIX-2018): Admin SDK, nunca el cliente. */
 export {
   brandAssetPath,
+  isPagePath,
   isPlatformHost,
+  platformSlugFromPath,
   rewriteForDomain,
   type DomainBrandApp,
   type DomainRoute,
