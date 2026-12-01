@@ -793,6 +793,9 @@ en `.env.local`, `npm run dev` y abrir `http://demo.localhost:3000` (sólo en de
 - [ ] El inicio de sesión de la bodega dice "Acceso del personal · Sólo para el equipo de {bodega}.
       Si vienes a comprar, no necesitas cuenta."
 - [ ] `login`, `p` o `pedido` como ruta: no deja guardar ("Esa ruta ya la usa el sistema").
+- [ ] Con la ruta ya guardada, cambiarla o borrarla y guardar pide confirmación ("Los enlaces que
+      ya compartiste con /tienda dejarán de llevar a la tienda"). Cancelar no guarda nada; guardar
+      sin tocar la ruta no pregunta.
 - [ ] Borrar la ruta y guardar: todo vuelve a como estaba (tienda en la raíz si está abierta).
 - [ ] En la plataforma (`stock.runaforge.app/{enlace}`) nada cambia: la tienda cerrada muestra su
       aviso.

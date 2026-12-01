@@ -18,6 +18,16 @@ import {
   type StorefrontCondition,
 } from "@/entities/storefront";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/shared/ui/alert-dialog";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
@@ -65,6 +75,7 @@ export function StorefrontSettingsForm({
     storefront?.conditions ?? DEFAULT_STOREFRONT_CONDITIONS,
   );
   const [busy, setBusy] = useState(false);
+  const [confirmPath, setConfirmPath] = useState(false);
   const slugValid = atMain || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(branchSlug.trim());
   const domainPath = atMain ? normalizeDomainPath(domainPathText) : null;
   const domainPathError =
@@ -78,6 +89,10 @@ export function StorefrontSettingsForm({
   const ready =
     title.trim().length > 0 && slugValid && conditions.length > 0 && domainPathError === null;
   const showDomain = atMain && hasDomain;
+  // Cambiar o quitar la ruta guardada deja sin tienda los enlaces que ya se compartieron con ella
+  // (`dominio/{ruta}` vuelve a ser la pantalla del panel): se avisa antes de guardar.
+  const savedPath = atMain ? (storefront?.domainPath ?? null) : null;
+  const pathChanged = savedPath !== null && domainPath !== savedPath;
   const address = atMain ? `/${workspaceSlug}` : `/${workspaceSlug}/p/${branchSlug.trim() || "…"}`;
 
   function toggleCondition(condition: StorefrontCondition, on: boolean) {
@@ -88,8 +103,15 @@ export function StorefrontSettingsForm({
     );
   }
 
+  function requestSubmit() {
+    if (!ready) return;
+    if (pathChanged) setConfirmPath(true);
+    else void submit();
+  }
+
   async function submit() {
     if (!ready) return;
+    setConfirmPath(false);
     setBusy(true);
     try {
       await saveStorefront(workspaceId, {
@@ -288,11 +310,34 @@ export function StorefrontSettingsForm({
       </section>
 
       <div className="flex justify-end border-t border-border pt-4">
-        <Button onClick={() => void submit()} disabled={busy || isOffline || !ready}>
+        <Button onClick={requestSubmit} disabled={busy || isOffline || !ready}>
           {busy ? <Loader2 className="animate-spin" /> : <Save />}
           Guardar tienda
         </Button>
       </div>
+
+      <AlertDialog open={confirmPath} onOpenChange={setConfirmPath}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {domainPath ? `¿Cambiar la ruta a /${domainPath}?` : "¿Quitar la ruta de la tienda?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Los enlaces que ya compartiste con /{savedPath} dejarán de llevar a la tienda.{" "}
+              {domainPath
+                ? `Desde ahora la tienda estará en /${domainPath}.`
+                : "La tienda volverá a la página de inicio de tu dominio mientras esté abierta."}{" "}
+              Los pedidos que ya se hicieron y su seguimiento no cambian.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void submit()}>
+              {domainPath ? "Cambiar ruta" : "Quitar ruta"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
