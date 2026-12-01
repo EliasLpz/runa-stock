@@ -1,8 +1,8 @@
 # Pasarela de pagos en la tienda: análisis y recomendación
 
-> **Estado (1-dic-2026, segunda versión):** sólo análisis, guardado para implementarlo cuando un
-> cliente lo pida. Sin código de producto. Las decisiones D-P1 a D-P6 ya las tomó Elias (§12). Quedan
-> abiertas las de cobro en tienda y envíos (D-P7 a D-P11). Análisis sobre `develop` (1.2.6).
+> **Estado (1-dic-2026, tercera versión):** sólo análisis, guardado para implementarlo cuando un
+> cliente lo pida. Sin código de producto. Decisiones D-P1 a D-P11 tomadas por Elias; quedan dos
+> abiertas (D-P12 y D-P13, §13). Análisis sobre `develop` (1.2.6).
 
 **Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. La bodega tiene
 su cuenta y cada punto, si quiere cobrar con tarjeta, liga la suya: Charly con 5 puntos serían hasta
@@ -48,7 +48,10 @@ reembolsos, impuestos, CFDI y contracargos son de cada quien.
 9. Sin dependencias nuevas: la API de Mercado Pago es REST (`fetch`) y el cifrado de tokens sale de
    `node:crypto`. Sin Cloud Functions: el webhook es una ruta `/api`.
 10. **Aparte y chico:** las ventas en terminal (presencial) hoy no guardan referencia. Se propone un
-    campo opcional "Referencia" en cada pago (§9).
+    campo opcional "Referencia" en cada pago (§10).
+11. **Nace apagado y con piloto por bodega** (§9): Mercado Pago queda en "Sólo piloto" para la
+    bodega de Elias y la de Charly; menús, botones, guía y landing obedecen la misma bandera, y al
+    pasarla a "Encendido" aparece para todos. Datos de pago sale global desde el inicio.
 
 ---
 
@@ -255,15 +258,17 @@ workspaces/{wid}/paymentEvents/{provider}_{externalPaymentId}_{status}   ← bit
 En las colecciones que ya existen:
 
 - `sales/{id}.payments[]` y los pagos de cotización: `method` suma **`online`** ("En línea") y
-  todos los pagos suman **`reference: string | null`** (§9). El abono en línea lleva
+  todos los pagos suman **`reference: string | null`** (§10). El abono en línea lleva
   `reference = externalPaymentId` y `byName = "Mercado Pago"`.
 - `sales/{id}.extraLines`: hoy sólo las usan las ventas que vienen de cotización; se abren para la
   venta de la tienda con el concepto "Envío" (no mueve inventario ni tiene costo).
 - `tickets/{id}` suma `payment: { status, intentId, method }` y `fulfillment` (§7), ambos escritos
   sólo por el servidor. La regla de update ya limita las llaves que el equipo toca y el alta anónima
   no los admite.
-- **Feature flag** `enableOnlinePayments` (global y por bodega, Fase 15), apagado por omisión. El
-  apagado global gana (D-15.4).
+- **Feature flags:** `enableOnlinePayments` (nivel 2) nace en "Sólo piloto" por bodega y
+  `enablePaymentDetails` (nivel 1) nace encendida. Detalle en §9.
+- **D-P7:** el admin de la bodega ve en Puntos y en Tiendas una marca "Cobra en línea" por ubicación
+  (sale de `storefronts.payments.onlineEnabled`), sin correo, cuenta ni montos.
 
 **Quién hace qué (regla gemela en servidor, como `pdfSettings`):**
 
@@ -312,6 +317,10 @@ Cliente                   Servidor                                  Punto       
   │                                                               ◀── "Pagado"; entrega y cierra
 ```
 
+**D-P8:** el cobro en línea no se genera solo al vender: es un botón "Cobrar en línea" en la venta,
+en el ticket y en la cotización (también "Copiar enlace" para WhatsApp). Si el cliente paga en
+mostrador, la venta se cobra como hoy y nunca se crea enlace.
+
 Con cotización es igual: el abono cae en la cotización (que ya admite pagos) y al aprobarla pasa a
 la venta como hoy. Si el punto cancela la venta antes del pago, el intento se marca `expired` y el
 enlace deja de servir; si ya estaba pagada, primero reembolsa en su cuenta (el webhook lo refleja).
@@ -339,9 +348,14 @@ Puntos finos:
 
 - **Nada se crea antes de que el pago se apruebe.** Un carrito abandonado no deja tickets basura. El
   intento vence (`expiration_date_to`) a los 30 min.
-- **Pagos que tardan** (OXXO, efectivo): en este modo se excluyen (`excluded_payment_types`) para
-  que la aprobación sea inmediata. Si se quieren, el pedido queda "Esperando pago" hasta 3 días y la
-  existencia no se aparta; por eso no van por omisión (D-P9).
+- **Pagos que tardan** (OXXO, efectivo; D-P9): por omisión se excluyen
+  (`excluded_payment_types`) para que la aprobación sea inmediata. Cada ubicación tiene la casilla
+  "Aceptar OXXO y efectivo (tardan hasta 3 días)". Con ella encendida, el webhook `pending` crea el
+  ticket en "Esperando pago" (se ve en el tablero, todavía sin venta ni descuento) y el cobro vence
+  a los 3 días; al aprobarse se crea la venta como en el caso normal, y si vence, Mercado Pago avisa
+  `cancelled` y el ticket se cancela solo. Costo de implementarlo: un estado más del ticket y el
+  manejo del vencimiento, todo dentro del mismo `applyPayment`. Es chico; la parte delicada es que
+  durante esos días la existencia no se aparta, y eso se dice junto a la casilla.
 - **"Avisa y no bloquea":** si cuando llega el pago ya no alcanza, la venta se hace igual con su
   aviso. El punto decide: lo consigue o reembolsa desde su cuenta de Mercado Pago y cancela la
   venta en Runa Stock (el webhook de `refunded` marca el pago).
@@ -392,8 +406,8 @@ Hoy la tienda sólo contempla "pasa por él". Con cobro al pedir hace falta sabe
 cómo se entrega y cuánto cuesta. Con cobro al confirmar también sirve: el punto ve la dirección y
 suma el envío a la venta.
 
-**Configuración por ubicación** (`storefronts.fulfillment`, en la pestaña Cobro o en una pestaña
-"Entrega"):
+**Configuración por ubicación** (`storefronts.fulfillment`, en su propia pestaña **Entrega** de Ajustes →
+Tienda, D-P10: aplica también a trato directo y datos de pago):
 
 ```
 pickup:   { enabled: boolean, note: string | null }          ← "Recoger en tienda" (dirección del punto)
@@ -410,6 +424,10 @@ delivery: { enabled: boolean,
 | `fixed`     | Se suma al cobro como línea "Envío"                                                                                            | El punto la ve y la suma a la venta     |
 | `free_over` | Fijo hasta el monto; gratis después                                                                                            | Igual                                   |
 | `separate`  | Se cobran sólo los productos; el envío se arregla aparte (datos de pago o contra entrega) y la pantalla lo dice antes de pagar | El punto lo cotiza y lo suma a la venta |
+
+**El envío no es producto (D-P11):** se registra en la venta como línea "Envío" y en reportes como
+**ingreso por envíos**, aparte; no entra en la utilidad por producto ni en el margen, porque no tiene
+costo en Runa Stock y lo deformaría.
 
 **Lo que captura el cliente** (si elige envío): nombre de quien recibe, teléfono, calle y número,
 colonia, código postal, ciudad, estado y referencias. Se guarda en el ticket (`fulfillment.address`)
@@ -489,7 +507,114 @@ interface NormalizedPayment {
 
 ---
 
-## 9. Referencia del pago en venta presencial (independiente)
+## 9. Feature flag con piloto por bodega
+
+### 9.1 Qué pidió Elias
+
+- Nivel 0 (trato directo) ya existe y nivel 1 (datos de pago) sale **global** sin piloto: es sólo
+  información. Lleva su bandera normal (`enablePaymentDetails`, nace encendida) para poder apagarlo
+  en un incidente, como cualquier módulo.
+- Nivel 2 (Mercado Pago) **nace apagado globalmente** y encendido sólo para una lista blanca: la
+  bodega de Elias y la de Charly. Charly prueba con la cuenta de Mercado Pago que ya tiene; si no hay
+  problema, se libera global.
+
+### 9.2 Por qué por bodega y no por correo
+
+Elias dejó elegir (correos, usuarios o bodegas, "lo que sea más fácil"). **Por bodega**, elegida de
+la lista de bodegas que `/admin` ya muestra:
+
+- **La tienda pública no tiene usuario.** Con una lista de correos habría que inventar una regla
+  ("cobra si la cuenta la conectó alguien del piloto"). Con bodegas, la tienda pertenece a una
+  bodega y la regla es la misma para el panel y para el público.
+- **Ya existe casi todo:** el diálogo de banderas por bodega (`WorkspaceFlagsDialog`, Fase 15) y su
+  ruta `/api/admin/workspaces/{wid}/features`. Sólo se suma una opción "Piloto" al selector.
+- **Sin datos personales nuevos:** no hay que guardar ni mostrar correos en ningún lado.
+- Lo que se pierde: no se puede dar el piloto a una persona suelta dentro de una bodega. Para una
+  prueba con Charly no hace falta: es su bodega con sus puntos.
+
+### 9.3 Cómo encaja con las banderas de hoy
+
+Hoy hay dos capas: `appConfig/featureFlags` (booleanos globales, lectura pública, la regla sólo
+admite `true/false` de llaves conocidas) y `workspaces/{wid}.featureOverrides` (una bodega sólo puede
+apagar; el apagado global gana, D-15.4). Se agrega el piloto, **genérico** para cualquier módulo
+futuro:
+
+```
+appConfig/featureFlags
+  enableOnlinePayments: boolean                        ← encendido para todos
+  pilotEnableOnlinePayments: boolean                   ← piloto activo (sigue siendo booleano: la regla no cambia de forma)
+
+workspaces/{wid}.featurePilots: string[]               ← ["enableOnlinePayments"]; lo escribe sólo /api/admin
+```
+
+| Estado en `/admin` | `enableOnlinePayments` | `pilotEnableOnlinePayments` | Quién lo tiene                                           |
+| ------------------ | ---------------------- | --------------------------- | -------------------------------------------------------- |
+| Apagado            | `false`                | `false`                     | Nadie, ni las bodegas piloto (interruptor de incidentes) |
+| Sólo piloto        | `false`                | `true`                      | Las bodegas con la bandera en `featurePilots`            |
+| Encendido          | `true`                 | da igual                    | Todas, salvo las que lo tengan apagado                   |
+
+- **Resolución** (función pura en `entities/feature-flags`, la misma en el hook del cliente, en el
+  guard de servidor y en la tienda pública):
+  `on(flag, wid) = overrides[flag] !== false && (global[flag] || (global.pilot[flag] && featurePilots.includes(flag)))`.
+  Apagar una bodega sigue ganando, también sobre su piloto (D-15.4).
+- **Panel de `/admin`:** en la pestaña de banderas, las que admiten piloto muestran el selector de
+  tres estados y, debajo, "Bodegas en piloto" con los nombres y un botón para agregar desde la lista
+  de bodegas. En el diálogo de cada bodega, el selector de esa bandera suma "Piloto" a "Hereda" y
+  "Apagado".
+- **Reglas:** `featurePilots` lo escribe sólo el servidor (el dueño no se agrega solo); la regla de
+  `appConfig/featureFlags` suma la llave nueva a su `hasOnly`. Pruebas en `tests/firestore-rules`.
+
+### 9.4 Qué cubre la bandera
+
+| Lugar                                                 | Con la bandera apagada para esa bodega                                                        |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Ajustes → Cobro                                       | No aparece la opción Mercado Pago ni "¿Cuándo se cobra?" (sólo trato directo y datos de pago) |
+| Conectar / callback de OAuth                          | 404 (guard de servidor)                                                                       |
+| Botón "Cobrar en línea" en venta, ticket y cotización | No aparece; la ruta responde 404                                                              |
+| Tienda: cobro al pedir                                | El carrito levanta ticket como hoy                                                            |
+| Seguimiento: botón "Pagar"                            | No aparece                                                                                    |
+| Indicador "cobra en línea" del dueño (D-P7)           | No aparece                                                                                    |
+| Menú y pestañas                                       | Sin entradas de pagos en línea                                                                |
+| **Webhook**                                           | **Nunca se apaga.** Un pago ya hecho se registra aunque la bandera se haya apagado después    |
+| **Datos ya registrados**                              | Se siguen viendo: los abonos "En línea" en ventas y reportes no desaparecen                   |
+
+Si una bodega sale del piloto, sus tiendas regresan solas a datos de pago o trato directo; las
+cuentas no se desconectan y nada se pierde.
+
+### 9.5 Landing y guía
+
+- **Guía:** un módulo nuevo "Cobro en línea con Mercado Pago" con lo que el punto necesita saber:
+  requisitos (cuenta de Mercado Pago verificada y ser admin de esa ubicación), cómo conectar, qué ve
+  el cliente, al confirmar vs al pedir, envíos, comisiones (las de Mercado Pago; Runa Stock 0),
+  **responsabilidades** (el dinero cae en su cuenta; reembolsos, contracargos, garantías y facturas
+  son suyos; Runa Stock no toca el dinero), qué pasa si la conexión vence y cómo desconectar. Más un
+  módulo corto de "Datos de pago" (nivel 1, global).
+- **Cómo se gobierna:** la guía y la landing son públicas y estáticas (`generateStaticParams`,
+  `cacheComponents`) y no saben de qué bodega es quien las lee. Entonces:
+  - **Público (`/guia/cobro-en-linea` y la sección de la landing):** sólo con la bandera
+    **encendida** global. Se leen las banderas con Admin SDK en un `"use cache"` con `cacheTag` que
+    se invalida al guardar las banderas en `/admin`; apagada, el módulo no se lista y su URL da 404.
+  - **Piloto:** el mismo contenido (un solo componente) se monta **dentro del panel**, en la pestaña
+    Cobro ("Cómo funciona"), que sí sabe de qué bodega es. Charly lo lee ahí durante la prueba sin
+    que se vea en público.
+- **Landing:** una sección "Cobra en línea con Mercado Pago" (el dinero cae directo en la cuenta de
+  cada tienda, sin comisión de Runa Stock) y un renglón en la lista de funciones. Mismo criterio:
+  sólo con la bandera encendida global.
+
+### 9.6 Plan de piloto
+
+1. Desplegar con `enableOnlinePayments` en "Sólo piloto" y las bodegas de Elias y de Charly en la
+   lista.
+2. Elias conecta su Mercado Pago en su bodega y prueba con usuarios de prueba o un cobro real chico.
+3. Charly conecta la cuenta de su bodega y cobra un pedido real al confirmar.
+4. Revisar en su cuenta de Mercado Pago que el dinero cayó ahí, sin pasar por Runa Stock, y que la
+   venta quedó con su abono "En línea" y la referencia del pago.
+5. Probar un reembolso desde su cuenta y ver que se refleja.
+6. Sin problemas: pasar a "Encendido". La guía y la landing aparecen solas.
+
+---
+
+## 10. Referencia del pago en venta presencial (independiente)
 
 Hoy **no** se guarda: `salePaymentSchema` tiene `at`, `amountCents`, `method` y `byName`; no hay
 campo para el folio de la terminal.
@@ -504,18 +629,18 @@ Es chico, no depende de nada de lo demás y se puede hacer cuando Elias diga (si
 
 ---
 
-## 10. Fases sugeridas (cuando se pida)
+## 11. Fases sugeridas (cuando se pida)
 
-| Fase | Qué                                                                                                                           | Tamaño  |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
-| P-0  | Referencia en los pagos (§9). Independiente.                                                                                  | Chica   |
-| P-1  | Base: `entities/payment` con la interfaz y el núcleo `applyPayment`, `online` en métodos, flag, reglas cerradas               | Chica   |
-| P-2  | Conectar Mercado Pago: aplicación, OAuth con PKCE, cifrado, `paymentAccounts/{loc}`, pestaña Cobro con permisos por ubicación | Mediana |
-| P-3  | Cobro al confirmar: enlace por saldo de venta o cotización, webhook, abono, chip de pago en tablero y seguimiento             | Mediana |
-| P-4  | Datos de pago (nivel manual) y "marcar pagado"                                                                                | Chica   |
-| P-5  | Envíos: configuración, captura de dirección, línea "Envío" en la venta, "En camino" y guía                                    | Mediana |
-| P-6  | Cobro al pedir: `storefront/order`, venta desde el webhook, correos al admin y a ventas, avisos de existencia                 | Mediana |
-| P-7  | Reembolsos y contracargos reflejados, legales (términos, privacidad, `LEGAL_TERMS_VERSION`), guía, runbook, pruebas manuales  | Chica   |
+| Fase | Qué                                                                                                                                                                                                                              | Tamaño  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| P-0  | Referencia en los pagos (§10). Independiente.                                                                                                                                                                                    | Chica   |
+| P-1  | Base: piloto por bodega en banderas (§9: tres estados, `featurePilots`, `/admin`, resolución única cliente/servidor/tienda), `entities/payment` con la interfaz y el núcleo `applyPayment`, `online` en métodos, reglas cerradas | Mediana |
+| P-2  | Conectar Mercado Pago: aplicación, OAuth con PKCE, cifrado, `paymentAccounts/{loc}`, pestaña Cobro con permisos por ubicación, marca "Cobra en línea" para el dueño, "Cómo funciona" dentro del panel                            | Mediana |
+| P-3  | Cobro al confirmar: botón "Cobrar en línea" en venta, ticket y cotización, webhook, abono, chip de pago en tablero y seguimiento                                                                                                 | Mediana |
+| P-4  | Datos de pago (nivel 1, `enablePaymentDetails` global) y "marcar pagado"                                                                                                                                                         | Chica   |
+| P-5  | Envíos: pestaña Entrega, captura de dirección, línea "Envío" como ingreso aparte, "En camino" y guía de paquetería                                                                                                               | Mediana |
+| P-6  | Cobro al pedir: `storefront/order`, venta desde el webhook, correos al admin y a ventas, avisos de existencia, casilla de OXXO y efectivo                                                                                        | Mediana |
+| P-7  | Reembolsos y contracargos reflejados, legales (términos, privacidad, `LEGAL_TERMS_VERSION`), guía y landing gobernadas por la bandera, runbook, pruebas manuales del piloto                                                      | Chica   |
 
 ¿Lo complica? Al confirmar es casi gratis: reusa el flujo de hoy y los abonos que ya existen. Lo
 pesado es "al pedir" junto con envíos (P-5 y P-6), porque la venta la crea el servidor sin nadie
@@ -523,7 +648,7 @@ enfrente. Por eso van al final y se pueden posponer sin afectar lo demás.
 
 ---
 
-## 11. Lo que queda fuera
+## 12. Lo que queda fuera
 
 - Comisión por venta, dispersiones o cualquier saldo en cuentas de Elias (D-P5).
 - Stripe para las tiendas (D-P6). Stripe para la suscripción de Runa Stock, como en Runa Forge, es
@@ -531,30 +656,33 @@ enfrente. Por eso van al final y se pueden posponer sin afectar lo demás.
 - Pagos con tarjeta dentro de la página (Bricks / Checkout API): obliga a cambiar la CSP y carga
   JavaScript de Mercado Pago. Checkout Pro redirige y no toca la CSP.
 - Integrar la terminal Point por API: la venta presencial ya entra como `card` con su referencia
-  (§9).
+  (§10).
 - Cotizar guías con paqueterías (§7).
 
 ---
 
-## 12. Decisiones
+## 13. Decisiones
 
 ### Tomadas por Elias (1-dic-2026)
 
-| Id   | Decisión                                                                                                                                                              |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-P1 | Mercado Pago, conectado por OAuth.                                                                                                                                    |
-| D-P2 | El momento del cobro se configura por ubicación: al confirmar (venta o cotización) o al pedir en la tienda (§5).                                                      |
-| D-P3 | Una cuenta por ubicación. El admin de la bodega sólo conecta la de la bodega; cada admin de punto conecta la suya. El dueño no se mete con las cuentas de los puntos. |
-| D-P4 | "Datos de pago" es la alternativa para quien no liga Mercado Pago; va en el plan, pero no se arranca hasta tener la base.                                             |
-| D-P5 | Comisión de plataforma 0. Runa Stock sólo da la infraestructura; el dinero no pasa por ella. Términos y aviso lo dicen.                                               |
-| D-P6 | Stripe fuera por ahora; se contempla si un cliente lo pide (la capa de proveedores lo permite).                                                                       |
+| Id       | Decisión                                                                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-P1     | Mercado Pago, conectado por OAuth.                                                                                                                                                                                           |
+| D-P2     | El momento del cobro se configura por ubicación: al confirmar (venta o cotización) o al pedir en la tienda (§5).                                                                                                             |
+| D-P3     | Una cuenta por ubicación. El admin de la bodega sólo conecta la de la bodega; cada admin de punto conecta la suya. El dueño no se mete con las cuentas de los puntos.                                                        |
+| D-P4     | "Datos de pago" es la alternativa para quien no liga Mercado Pago; va en el plan, pero no se arranca hasta tener la base. Cuando salga, sale global.                                                                         |
+| D-P5     | Comisión de plataforma 0. Runa Stock sólo da la infraestructura; el dinero no pasa por ella. Términos y aviso lo dicen.                                                                                                      |
+| D-P6     | Stripe fuera por ahora; se contempla si un cliente lo pide (la capa de proveedores lo permite).                                                                                                                              |
+| D-P7     | El admin de la bodega sólo ve qué ubicaciones cobran en línea ("sí/no"), sin datos de la cuenta.                                                                                                                             |
+| D-P8     | El enlace no se genera solo: botón "Cobrar en línea" en venta, ticket y cotización. Se puede pagar en mostrador.                                                                                                             |
+| D-P9     | Al pedir, OXXO y efectivo apagados por omisión, con casilla por ubicación para activarlos (§6.4).                                                                                                                            |
+| D-P10    | Envíos en su propia pestaña "Entrega".                                                                                                                                                                                       |
+| D-P11    | El envío se registra como ingreso aparte, fuera de la utilidad por producto.                                                                                                                                                 |
+| D-P-flag | Mercado Pago nace apagado globalmente con piloto por bodega (la de Elias y la de Charly); menús, botones, guía y landing obedecen la bandera. Por bodega en vez de correos porque la tienda pública no tiene usuario (§9.2). |
 
 ### Abiertas
 
-| Id    | Pregunta                                                                    | Recomendación                                                          | Por qué                                                                  |
-| ----- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| D-P7  | ¿El admin de la bodega ve si un punto cobra en línea?                       | Sólo "sí/no", sin datos de la cuenta                                   | Sabe qué tiendas cobran sin meterse en el dinero del punto.              |
-| D-P8  | Con cobro al confirmar, ¿se genera el enlace solo al vender o con un botón? | Botón "Cobrar en línea" en la venta y en el ticket                     | No toda venta de un ticket se cobra en línea (puede pagar en mostrador). |
-| D-P9  | Al pedir: ¿se aceptan OXXO y efectivo?                                      | No por omisión; casilla para activarlos                                | Tardan hasta 3 días y la existencia no se aparta mientras.               |
-| D-P10 | Envíos: ¿pestaña propia "Entrega" o dentro de "Cobro"?                      | Propia                                                                 | Aplica también a trato directo y datos de pago.                          |
-| D-P11 | ¿El envío cuenta en la utilidad?                                            | No: se registra como ingreso aparte, fuera de la utilidad por producto | No tiene costo en Runa Stock y deformaría el margen de los productos.    |
+| Id    | Pregunta                                                                         | Recomendación                                                                                                    | Por qué                                                                                                                                                 |
+| ----- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-P12 | Cuando el punto reembolsa desde Mercado Pago, ¿qué hace Runa Stock con la venta? | Registrar un abono negativo "Reembolso en línea" (baja `paidCents`) y avisar en la venta; **no** cancelarla sola | El reembolso puede ser parcial o porque el cliente se quedó con otra cosa; cancelar regresa existencia y eso lo decide el punto ("avisa y no bloquea"). |
+| D-P13 | Con "Cobrar en línea", ¿se puede cobrar menos que el saldo (anticipo)?           | Sí: el monto sale con el saldo y quien vende lo puede bajar, nunca subir                                         | Sirve para apartar con anticipo en cotizaciones; subirlo dejaría la venta con más pagado que su total.                                                  |
