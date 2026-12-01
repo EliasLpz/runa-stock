@@ -284,6 +284,34 @@ async function notifyQuotationApprovedUnsafe(
   });
 }
 
+/**
+ * Pago en línea (Fase 18): lo confirmó el proveedor y ya quedó en la venta o cotización. Avisa a
+ * admin y ventas de esa ubicación (quienes entregan). `eventId` es el de la bitácora del webhook:
+ * el mismo aviso repetido no vuelve a sonar.
+ */
+async function notifyOnlinePaymentUnsafe(
+  db: Firestore,
+  workspaceId: string,
+  eventId: string,
+  input: { locationId: string; amountCents: number; refund: boolean; folio: string; path: string },
+) {
+  const where = await locationName(db, workspaceId, input.locationId);
+  return sendToWorkspace(db, {
+    workspaceId,
+    event: "online-payment",
+    eventId,
+    targets: [{ locationId: input.locationId, roles: ["admin", "ventas"] }],
+    actorUid: null,
+    build: (slug) => ({
+      title: input.refund
+        ? `Reembolso en línea · ${input.folio}`
+        : `Pago en línea recibido · ${input.folio}`,
+      body: `${formatCents(input.amountCents)} · ${where}`,
+      path: `/${slug}${input.path}`,
+    }),
+  });
+}
+
 /** Ninguna lectura ni envío de un aviso puede tumbar la ruta que lo dispara. */
 function guarded<Args extends unknown[]>(
   label: string,
@@ -304,3 +332,4 @@ export const notifyRequestCreated = guarded("request", notifyRequestCreatedUnsaf
 export const notifyRequestAnswered = guarded("request-answered", notifyRequestAnsweredUnsafe);
 export const notifyTransferSent = guarded("transfer-sent", notifyTransferSentUnsafe);
 export const notifyQuotationApproved = guarded("quotation-approved", notifyQuotationApprovedUnsafe);
+export const notifyOnlinePayment = guarded("online-payment", notifyOnlinePaymentUnsafe);

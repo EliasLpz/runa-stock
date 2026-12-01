@@ -35,6 +35,7 @@ function sale(
     paidCents: 0,
     payments: [],
     paymentAlert: null,
+    onlineCheckout: null,
     notes: null,
     soldBy: "u1",
     soldByName: "Mamá",

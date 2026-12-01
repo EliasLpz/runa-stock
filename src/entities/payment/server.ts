@@ -19,6 +19,14 @@ export {
 } from "./api/accounts.server";
 export type { ConnectState } from "./api/accounts.server";
 export { applyPayment } from "./api/apply-payment.server";
+export {
+  CHECKOUT_TTL_MS,
+  createCheckout,
+  expireCheckout,
+  loadChargeTarget,
+  MIN_ONLINE_CENTS,
+} from "./api/checkout.server";
+export type { ChargeTarget, CheckoutTarget, CreatedCheckout } from "./api/checkout.server";
 export type { ApplyPaymentResult } from "./api/apply-payment.server";
 export {
   decodeFakePayment,

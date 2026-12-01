@@ -131,6 +131,21 @@ export const paymentAlertSchema = z.object({
 });
 export type PaymentAlert = z.infer<typeof paymentAlertSchema>;
 
+/**
+ * Enlace de cobro en línea vigente (Fase 18, D-P8): lo deja `/api/payments/checkout` y lo quita
+ * el pago o la cancelación. El intento completo vive cerrado en `paymentIntents`; esto es lo que el
+ * equipo necesita para copiar el enlace otra vez.
+ */
+export const onlineCheckoutSchema = z.object({
+  intentId: z.string(),
+  provider: z.string(),
+  url: z.string(),
+  amountCents: z.number().int(),
+  expiresAt: z.number(),
+  createdAt: z.number(),
+});
+export type OnlineCheckout = z.infer<typeof onlineCheckoutSchema>;
+
 export const saleSchema = z.object({
   id: z.string(),
   folio: z.string(),
@@ -151,6 +166,7 @@ export const saleSchema = z.object({
   paidCents: z.number().int(),
   payments: z.array(salePaymentSchema),
   paymentAlert: paymentAlertSchema.nullable().default(null),
+  onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),

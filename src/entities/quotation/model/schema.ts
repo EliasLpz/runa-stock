@@ -4,6 +4,7 @@ import {
   MAX_SALE_LINES,
   MAX_SALE_PRICE_CENTS,
   MANUAL_PAYMENT_METHODS,
+  onlineCheckoutSchema,
   paymentAlertSchema,
   paymentReferenceInputSchema,
   salePaymentSchema,
@@ -79,6 +80,7 @@ export const quotationSchema = z.object({
   payments: z.array(salePaymentSchema),
   /** Fase 18: aviso de un pago en línea (ver la venta). */
   paymentAlert: paymentAlertSchema.nullable().default(null),
+  onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
   saleId: z.string().nullable(),
   saleFolio: z.string().nullable(),
   /** Ticket de la tienda del que salió (D-12.3). */

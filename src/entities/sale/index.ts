@@ -43,6 +43,8 @@ export type {
   SaleLine,
   SaleLineInput,
   SaleOrigin,
+  OnlineCheckout,
+  PaymentAlert,
   SalePayment,
   SaleStatus,
 } from "./model/schema";

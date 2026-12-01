@@ -24,7 +24,16 @@ import {
 } from "../model/provider";
 
 export type ApplyPaymentResult =
-  | { outcome: "applied"; creditCents: number; debitCents: number; alert: PaymentAlertKind | null }
+  | {
+      outcome: "applied";
+      creditCents: number;
+      debitCents: number;
+      alert: PaymentAlertKind | null;
+      /** Para el aviso push: dónde cayó y la bitácora (idempotencia del aviso). */
+      locationId: string;
+      target: { kind: "sale" | "quotation"; id: string; folio: string };
+      eventId: string;
+    }
   | { outcome: "recorded" }
   | { outcome: "duplicate" }
   | { outcome: "ignored"; reason: IgnoreReason };
@@ -209,6 +218,11 @@ export async function applyPayment(
         paidCents: num(data.paidCents) + delta,
         payments: [...asPayments(data.payments), ...entries],
         ...alertField,
+        // Pagado este enlace, ya no se ofrece otra vez (el siguiente cobro hace uno nuevo).
+        ...(effect.creditCents > 0 &&
+        (data.onlineCheckout as Data | null | undefined)?.intentId === reference.intentId
+          ? { onlineCheckout: null }
+          : {}),
         updatedAt: now,
       });
     if (saleRef && sale) write(saleRef, sale);
@@ -224,11 +238,17 @@ export async function applyPayment(
         updatedAt: now,
       });
     }
+    const shown = saleRef && sale ? { kind: "sale" as const, ref: saleRef, data: sale } : null;
     return {
       outcome: "applied",
       creditCents: effect.creditCents,
       debitCents: effect.debitCents,
       alert,
+      locationId,
+      target: shown
+        ? { kind: "sale", id: shown.ref.id, folio: String(shown.data.folio ?? "") }
+        : { kind: "quotation", id: quotationRef!.id, folio: String(quotation?.folio ?? "") },
+      eventId: eventRef.id,
     };
   });
 }

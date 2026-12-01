@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { expireCheckout } from "@/entities/payment/server";
 import { cancelSale } from "@/entities/sale/server";
+import { logger } from "@/shared/lib/logger";
 import { guardInventory, inventoryErrorResponse } from "../../../inventory/_lib/guard";
 import { canHandleSale } from "../../_lib/access";
 
@@ -28,6 +30,13 @@ export async function POST(request: Request, context: RouteContext<"/api/sales/[
       actorUid: guard.context.uid,
       actorName: guard.context.actorName,
     });
+    // Fase 18: un enlace de cobro abierto se vence (si pagan igual, queda con aviso).
+    await expireCheckout(guard.context.db, body.data.workspaceId, {
+      kind: "sale",
+      id: saleId,
+    }).catch((error: unknown) =>
+      logger.ignored("sales.cancel.expireCheckout", error, "la venta ya quedó cancelada"),
+    );
     return NextResponse.json(result);
   } catch (error) {
     return inventoryErrorResponse("POST /api/sales/[id]/cancel", error, {

@@ -20,6 +20,7 @@ export const PUSH_EVENTS = [
   "request-answered",
   "transfer-sent",
   "quotation-approved",
+  "online-payment",
 ] as const;
 export type PushEvent = (typeof PUSH_EVENTS)[number];
 
@@ -30,6 +31,7 @@ export const PUSH_EVENT_LABELS: Record<PushEvent, string> = {
   "request-answered": "Respuesta a una solicitud (a quien la hizo y al admin del punto)",
   "transfer-sent": "Asignación en camino a un punto (a admin y operaciones del punto)",
   "quotation-approved": "Cotización aprobada (al admin de la principal y al de esa ubicación)",
+  "online-payment": "Pago en línea recibido o reembolsado (a admin y ventas de esa ubicación)",
 };
 
 export function pickRecipients(input: {
