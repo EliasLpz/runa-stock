@@ -119,6 +119,26 @@ function devWarn(message: string): void {
   console.warn(`[NEXT_PUBLIC_DEV_DOMAINS] ${message} Se muestra la landing.`);
 }
 
+/**
+ * ¿La bodega tiene dominio propio activo? (1.2.6) Lo que sólo aplica con dominio (app instalable,
+ * descripción al compartir, ruta de la tienda) se ignora al guardar si no lo tiene, aunque alguien
+ * habilite el campo desde el navegador. En desarrollo cuentan los de `NEXT_PUBLIC_DEV_DOMAINS`.
+ */
+export async function workspaceHasDomain(
+  db: Firestore,
+  workspaceId: string,
+  slug: string | null,
+): Promise<boolean> {
+  if (slug && [...devDomains().values()].includes(slug)) return true;
+  const found = await db
+    .collection("domains")
+    .where("workspaceId", "==", workspaceId)
+    .where("status", "==", "active")
+    .limit(1)
+    .get();
+  return !found.empty;
+}
+
 /** Para pruebas. */
 export function clearDomainCache(): void {
   cache.clear();

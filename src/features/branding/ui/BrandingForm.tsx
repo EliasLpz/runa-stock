@@ -30,6 +30,7 @@ import {
   uploadFlatLogo,
 } from "../api/branding";
 import { AppIconSection, useGeneratedPreviews, type AppIconDraft } from "./AppIconSection";
+import { DomainExtrasSection } from "./DomainExtrasSection";
 import { SharePreviewSection } from "./SharePreviewSection";
 
 type ColorKey = "primary" | "secondary" | "accent";
@@ -381,26 +382,28 @@ export function BrandingForm({
         </div>
       </section>
 
-      <AppIconSection
-        businessName={businessName}
-        draft={appIcon}
-        generated={generated}
-        onDraftChange={setAppIcon}
-        appName={appName}
-        onAppNameChange={setAppName}
-        hasDomain={hasDomain}
-        disabled={busy}
-      />
+      <DomainExtrasSection hasDomain={hasDomain}>
+        <AppIconSection
+          businessName={businessName}
+          draft={appIcon}
+          generated={generated}
+          onDraftChange={setAppIcon}
+          appName={appName}
+          onAppNameChange={setAppName}
+          hasDomain={hasDomain}
+          disabled={busy}
+        />
 
-      <SharePreviewSection
-        businessName={businessName}
-        description={shareDescription}
-        onDescriptionChange={setShareDescription}
-        image={shareImage}
-        link={shareLink}
-        hasDomain={hasDomain}
-        disabled={busy}
-      />
+        <SharePreviewSection
+          businessName={businessName}
+          description={shareDescription}
+          onDescriptionChange={setShareDescription}
+          image={shareImage}
+          link={shareLink}
+          hasDomain={hasDomain}
+          disabled={busy}
+        />
+      </DomainExtrasSection>
 
       <div className="flex justify-end border-t border-border pt-4">
         <Button onClick={() => void submit()} disabled={busy || isOffline || invalid}>

@@ -280,6 +280,7 @@ export async function openStore(
   });
   return saveStorefront(ctx.db, {
     workspaceId: ctx.workspaceId,
+    customDomain: false,
     storefront,
     actorUid: ctx.actorUid,
     actorName: ctx.actorName,

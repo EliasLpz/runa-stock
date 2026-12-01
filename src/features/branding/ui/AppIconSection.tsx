@@ -10,7 +10,6 @@ import {
   type GeneratedAppIcons,
 } from "@/shared/lib/app-icons";
 import { Button } from "@/shared/ui/button";
-import { CustomDomainNote } from "@/shared/ui/custom-domain-note";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
@@ -52,7 +51,7 @@ export function useGeneratedPreviews(draft: AppIconDraft): GeneratedPreviews | n
  * App instalable en el dominio propio (1.2.0): ícono cuadrado y nombre corto. Se generan los PNG
  * aquí mismo (`generateAppIcons`) y se enseñan como quedan: recorte cuadrado (iPhone y escritorio)
  * y circular (Android). Sin ícono ni nombre, la app instalada se ve como Runa Stock. Sólo aplica en
- * el dominio propio: sin él, la sección queda deshabilitada con el aviso del extra (1.2.5), salvo
+ * el dominio propio: sin él, va deshabilitada dentro de `DomainExtrasSection` (1.2.6), salvo
  * "Quitar" si quedó un ícono de antes.
  */
 export function AppIconSection({
@@ -97,21 +96,14 @@ export function AppIconSection({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-semibold text-foreground">App en tu dominio</h2>
+        <h3 className="text-sm font-semibold text-foreground">App instalable</h3>
         <p className="text-sm text-muted-foreground">
-          Ícono y nombre de la app cuando alguien la instala desde tu dominio propio, también el
-          ícono de la pestaña. Aplica a la bodega y a todos sus puntos. Si no subes ícono, se ve
-          como Runa Stock.
+          Ícono y nombre de la app cuando alguien la instala desde tu dominio, también el ícono de
+          la pestaña. Si no subes ícono, se ve como Runa Stock.
         </p>
       </div>
-      {!hasDomain && (
-        <CustomDomainNote>
-          Disponible con dominio propio: tu app instalable con tu ícono y tu nombre, y tu tienda en
-          tu propia dirección.
-        </CustomDomainNote>
-      )}
 
       <div className="flex flex-wrap items-end gap-6">
         <div className="flex items-end gap-4">
@@ -198,6 +190,6 @@ export function AppIconSection({
             : "Corto, como se ve bajo el ícono. Vacío y con ícono, se usa el nombre de la bodega."}
         </p>
       </div>
-    </section>
+    </div>
   );
 }

@@ -148,23 +148,50 @@ export function StorefrontSettingsForm({
           </div>
           <Switch checked={isOpen} onCheckedChange={setIsOpen} aria-label="Abrir la tienda" />
         </div>
-        {atMain && !hasDomain && (
-          <CustomDomainNote className="rounded-none border-0 border-t bg-transparent px-0 pt-3 pb-0 text-xs">
-            Con dominio propio, tu tienda vive en tu dirección (por ejemplo tunegocio.mx) con tu
-            marca, y tu equipo entra desde ahí.
-          </CustomDomainNote>
-        )}
-        {showDomain && (
-          <p className="flex items-start gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <Globe className="mt-0.5 size-3.5 shrink-0 text-primary-text" aria-hidden />
-            <span>
-              {domainPath
-                ? `Tu dominio abre en el inicio de sesión de tu equipo y la tienda vive en /${domainPath}${isOpen ? "." : " (con el aviso de cerrada mientras esté apagada)."}`
-                : isOpen
-                  ? "Encendida, tu dominio abre en la tienda y es pública: tu equipo entra con «Iniciar sesión», arriba a la derecha, o en /login."
-                  : "Apagada, tu dominio abre directo en el inicio de sesión de tu equipo. Al encenderla, el dominio muestra la tienda y tu equipo entra con «Iniciar sesión»."}
-            </span>
-          </p>
+        {atMain && (
+          <div className="flex flex-col gap-3 border-t border-border pt-3">
+            {!hasDomain && (
+              <CustomDomainNote className="text-xs">
+                Con dominio propio, tu tienda vive en tu dirección (por ejemplo tunegocio.mx) con tu
+                marca y, si quieres, en una ruta propia.
+              </CustomDomainNote>
+            )}
+            <div className="flex max-w-sm flex-col gap-1.5">
+              <Label htmlFor="store-domain-path">Ruta en tu dominio (opcional)</Label>
+              <div className="flex items-center rounded-md border border-input bg-transparent focus-within:ring-[3px] focus-within:ring-ring/50 has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive">
+                <span className="shrink-0 pl-3 font-mono text-sm text-muted-foreground">/</span>
+                <Input
+                  id="store-domain-path"
+                  value={domainPathText}
+                  maxLength={40}
+                  placeholder="tienda"
+                  disabled={!hasDomain}
+                  className="border-0 pl-0.5 font-mono shadow-none focus-visible:ring-0"
+                  aria-invalid={domainPathError !== null}
+                  aria-describedby="store-domain-path-help"
+                  onChange={(event) =>
+                    setDomainPathText(event.target.value.toLowerCase().replace(/\s+/g, "-"))
+                  }
+                />
+              </div>
+              <p id="store-domain-path-help" className="text-xs text-muted-foreground">
+                {domainPathError ??
+                  "Vacío, la tienda es la página de inicio de tu dominio. Con una ruta (por ejemplo «tienda»), la tienda vive ahí y tu dominio sin ruta abre siempre el inicio de sesión."}
+              </p>
+            </div>
+            {showDomain && (
+              <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                <Globe className="mt-0.5 size-3.5 shrink-0 text-primary-text" aria-hidden />
+                <span>
+                  {domainPath
+                    ? `Tu dominio abre en el inicio de sesión de tu equipo y la tienda vive en /${domainPath}${isOpen ? "." : " (con el aviso de cerrada mientras esté apagada)."}`
+                    : isOpen
+                      ? "Encendida, tu dominio abre en la tienda y es pública: tu equipo entra con «Iniciar sesión», arriba a la derecha, o en /login."
+                      : "Apagada, tu dominio abre directo en el inicio de sesión de tu equipo. Al encenderla, el dominio muestra la tienda y tu equipo entra con «Iniciar sesión»."}
+                </span>
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -199,30 +226,6 @@ export function StorefrontSettingsForm({
             <p id="store-slug-help" className="text-xs text-muted-foreground">
               Es parte del enlace web de la tienda, no la dirección física del punto. Minúsculas,
               números y guiones.
-            </p>
-          </div>
-        )}
-        {showDomain && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="store-domain-path">Ruta en tu dominio (opcional)</Label>
-            <div className="flex items-center rounded-md border border-input bg-transparent focus-within:ring-[3px] focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive">
-              <span className="shrink-0 pl-3 font-mono text-sm text-muted-foreground">/</span>
-              <Input
-                id="store-domain-path"
-                value={domainPathText}
-                maxLength={40}
-                placeholder="tienda"
-                className="border-0 pl-0.5 font-mono shadow-none focus-visible:ring-0"
-                aria-invalid={domainPathError !== null}
-                aria-describedby="store-domain-path-help"
-                onChange={(event) =>
-                  setDomainPathText(event.target.value.toLowerCase().replace(/\s+/g, "-"))
-                }
-              />
-            </div>
-            <p id="store-domain-path-help" className="text-xs text-muted-foreground">
-              {domainPathError ??
-                "Vacío, la tienda es la página de inicio de tu dominio. Con una ruta (por ejemplo «tienda»), la tienda vive ahí y tu dominio sin ruta abre siempre el inicio de sesión."}
             </p>
           </div>
         )}

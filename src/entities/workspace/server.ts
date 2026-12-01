@@ -7,7 +7,12 @@ import {
   type WorkspaceStatus,
   type WorkspaceStatusAction,
 } from "./model/schema";
-import { APP_ICON_KEYS, workspaceLabelsSchema, workspaceThemeSchema } from "./model/theme";
+import {
+  APP_ICON_KEYS,
+  parseTheme,
+  workspaceLabelsSchema,
+  workspaceThemeSchema,
+} from "./model/theme";
 import {
   parseFeatureOverrides,
   WORKSPACE_FLAG_KEYS,
@@ -66,9 +71,17 @@ export function isOwnBrandingUrl(workspaceId: string, url: string): boolean {
  */
 export async function saveWorkspaceBrand(
   db: Firestore,
-  input: { workspaceId: string; brand: BrandInput; actorName: string | null; now?: number },
+  input: {
+    workspaceId: string;
+    brand: BrandInput;
+    actorName: string | null;
+    /** Con dominio propio activo (`workspaceHasDomain`); sin él, los extras no cambian (1.2.6). */
+    customDomain: boolean;
+    now?: number;
+  },
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  const { theme, labels } = input.brand;
+  const { labels } = input.brand;
+  let { theme } = input.brand;
   if (theme.logoUrl && !isOwnBrandingUrl(input.workspaceId, theme.logoUrl)) {
     return { ok: false, status: 400, error: "El logo tiene que subirse desde esta pantalla" };
   }
@@ -83,6 +96,17 @@ export async function saveWorkspaceBrand(
   const snapshot = await ref.get();
   if (!snapshot.exists) return { ok: false, status: 404, error: "La bodega no existe" };
   const settings = (snapshot.data()?.settings ?? {}) as Record<string, unknown>;
+  if (!input.customDomain) {
+    // Sin dominio, la app instalable y la descripción al compartir se quedan como estaban: sólo se
+    // puede quitar un ícono que haya quedado de antes.
+    const stored = parseTheme(snapshot.data()?.theme);
+    theme = {
+      ...theme,
+      appName: stored.appName,
+      shareDescription: stored.shareDescription,
+      appIcon: theme.appIcon === null ? null : stored.appIcon,
+    };
+  }
   await ref.update({
     // La versión plana no vive sin su logo.
     theme: theme.logoUrl ? theme : { ...theme, logoFlatUrl: null },

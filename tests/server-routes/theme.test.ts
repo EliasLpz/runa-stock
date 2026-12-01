@@ -59,6 +59,8 @@ beforeEach(() => {
     settings: { otra: 1 },
   });
   firestore.seed("usernames/cdr", { ownerId: WID });
+  // Con dominio propio activo: los extras de la app y al compartir se guardan (1.2.6).
+  firestore.seed("domains/cdr.com", { workspaceId: WID, status: "active" });
   firestore.seed(`${W}/members/primo`, member({ main: "admin" }));
   firestore.seed(`${W}/members/vendedor`, member({ main: "ventas" }));
   firestore.seed(`${W}/members/tiaadmin`, member({ tia: "admin" }));
@@ -125,6 +127,35 @@ describe("marca de la bodega", () => {
     });
     const evil = { ...appIcon, favicon48: "https://evil.example/pixel.png" };
     expect((await save(WID, { appIcon: evil })).status).toBe(400);
+  });
+
+  it("sin dominio propio, app y descripción al compartir no cambian; quitar el ícono sí (1.2.6)", async () => {
+    firestore.seed("domains/cdr.com", { workspaceId: WID, status: "disabled" });
+    const own = (file: string) => LOGO.replace("logo.png", `${file}.png`);
+    const appIcon = {
+      icon192: own("a"),
+      icon512: own("b"),
+      maskable512: own("c"),
+      apple180: own("d"),
+      favicon48: own("e"),
+      background: "#ffffff",
+    };
+    const extras = { appIcon, appName: "CDR", shareDescription: "Celulares en CDMX" };
+    expect((await save(WID, extras)).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({
+      primary: "#2563eb",
+      appIcon: null,
+      appName: null,
+      shareDescription: null,
+    });
+    // Un ícono de cuando sí tenía dominio se queda aunque manden otro, y se puede quitar.
+    const theme = firestore.raw(W)?.theme as Record<string, unknown>;
+    firestore.seed(W, { ...firestore.raw(W), theme: { ...theme, appIcon } });
+    const other = { ...appIcon, icon512: own("z") };
+    expect((await save(WID, { appIcon: other })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ appIcon });
+    expect((await save(WID, { appIcon: null })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ appIcon: null });
   });
 
   it("la descripción al compartir (1.2.3): se recorta, vacía queda en null y tiene tope", async () => {

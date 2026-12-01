@@ -402,7 +402,12 @@ export function changedItems(before: Storefront, after: Storefront): string[] | 
  */
 export async function saveStorefront(
   db: Firestore,
-  input: Actor & { workspaceId: string; storefront: StorefrontInput },
+  input: Actor & {
+    workspaceId: string;
+    storefront: StorefrontInput;
+    /** Con dominio propio activo (`workspaceHasDomain`); sin él, `domainPath` no cambia (1.2.6). */
+    customDomain: boolean;
+  },
 ): Promise<{ storefrontId: string }> {
   const r = refs(db);
   const { storefront } = input;
@@ -437,7 +442,14 @@ export async function saveStorefront(
     title: storefront.title,
     isOpen: storefront.isOpen,
     // Sólo la principal: los puntos no son la raíz del dominio.
-    domainPath: atMain ? storefront.domainPath : null,
+    // Sin dominio propio la ruta se queda como estaba (el campo va deshabilitado en la UI).
+    domainPath: atMain
+      ? input.customDomain
+        ? storefront.domainPath
+        : typeof previous?.domainPath === "string"
+          ? previous.domainPath
+          : null
+      : null,
     whatsapp: storefront.whatsapp,
     message: storefront.message,
     publishMode: storefront.publishMode,
