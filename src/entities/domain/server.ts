@@ -5,6 +5,7 @@ import {
   parseFeatureFlags,
   resolveFeatureFlags,
 } from "@/entities/feature-flags/model/feature-flags";
+import { devDomains } from "./lib/dev-domains";
 import type { DomainRoute } from "./lib/rewrite";
 
 /** Punto de entrada **sólo de servidor** de los dominios (FIX-2018): Admin SDK, nunca el cliente. */
@@ -19,16 +20,33 @@ export type DomainTarget = DomainRoute & { workspaceId: string };
 const TTL_MS = 60_000;
 const cache = new Map<string, { value: DomainTarget | null; expires: number }>();
 
-async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | null> {
+/** El dueño de un dominio: el alta en `domains` o, sólo en desarrollo, `NEXT_PUBLIC_DEV_DOMAINS`. */
+async function domainOwner(db: Firestore, hostname: string): Promise<string | null> {
+  const devSlug = devDomains().get(hostname);
+  if (devSlug) {
+    const owner = (await db.collection("usernames").doc(devSlug).get()).data()?.ownerId;
+    if (typeof owner === "string") return owner;
+    devWarn(`${hostname} → "${devSlug}": no hay bodega con ese enlace en este proyecto.`);
+    return null;
+  }
   const domain = (await db.collection("domains").doc(hostname).get()).data();
   if (!domain || domain.status !== "active" || typeof domain.workspaceId !== "string") return null;
-  const workspace = (await db.collection("workspaces").doc(domain.workspaceId).get()).data();
+  return domain.workspaceId;
+}
+
+async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | null> {
+  const workspaceId = await domainOwner(db, hostname);
+  if (!workspaceId) return null;
+  const workspace = (await db.collection("workspaces").doc(workspaceId).get()).data();
   if (!workspace || workspace.status !== "active" || typeof workspace.username !== "string") {
+    if (devDomains().has(hostname)) {
+      devWarn(`${hostname}: la bodega ${workspaceId} no existe o no está activa.`);
+    }
     return null;
   }
   // La tienda principal decide la raíz: abierta, es la tienda; cerrada o con ruta propia, el login.
   const [storefront, flags] = await Promise.all([
-    db.collection("storefronts").doc(`${domain.workspaceId}__main`).get(),
+    db.collection("storefronts").doc(`${workspaceId}__main`).get(),
     db.collection("appConfig").doc("featureFlags").get(),
   ]);
   const store = storefront.data();
@@ -40,7 +58,7 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   const storePath =
     typeof store?.domainPath === "string" && store.domainPath ? store.domainPath : null;
   return {
-    workspaceId: domain.workspaceId,
+    workspaceId,
     slug: workspace.username,
     storeOpen: enabled && store?.isOpen === true,
     storePath,
@@ -64,9 +82,15 @@ export async function resolveDomainTarget(
     if (!value && hostname.startsWith("www.")) value = await lookup(db, hostname.slice(4));
     cache.set(hostname, { value, expires: now + TTL_MS });
     return value;
-  } catch {
+  } catch (error) {
+    if (devDomains().has(hostname)) devWarn(`${hostname}: no se pudo leer Firestore (${error}).`);
     return null;
   }
+}
+
+/** Sólo con `NEXT_PUBLIC_DEV_DOMAINS`: por qué el dominio de prueba cae a la landing. */
+function devWarn(message: string): void {
+  console.warn(`[NEXT_PUBLIC_DEV_DOMAINS] ${message} Se muestra la landing.`);
 }
 
 /** Para pruebas. */
