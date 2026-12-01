@@ -3,14 +3,14 @@
 import { Link2 } from "lucide-react";
 import { defaultShareDescription, SHARE_DESCRIPTION_MAX } from "@/entities/workspace";
 import { Label } from "@/shared/ui/label";
-import { CustomDomainNote } from "@/shared/ui/custom-domain-note";
 import { Textarea } from "@/shared/ui/textarea";
 
 /**
  * Lo que se ve al compartir el enlace de la bodega por WhatsApp, Facebook o Telegram (1.2.3):
  * nombre, descripción, imagen y dominio. La descripción es opcional; vacía, va una general que
  * sirve igual a la tienda que al acceso del equipo (`defaultShareDescription`). La vista previa
- * imita la tarjeta de WhatsApp con los tokens del panel.
+ * imita la tarjeta de WhatsApp con los tokens del panel. Es un extra del dominio propio: va dentro
+ * de `DomainExtrasSection`.
  */
 export function SharePreviewSection({
   businessName,
@@ -28,7 +28,7 @@ export function SharePreviewSection({
   image: string | null;
   /** Enlace sin protocolo: el dominio propio o `plataforma/{enlace}`. */
   link: string;
-  /** Sin dominio propio la vista previa funciona igual; sólo se avisa del extra (1.2.5). */
+  /** Sin dominio propio la descripción va deshabilitada (1.2.6); el servidor tampoco la guarda. */
   hasDomain: boolean;
   disabled: boolean;
 }) {
@@ -38,9 +38,9 @@ export function SharePreviewSection({
   const host = link.split("/")[0] ?? link;
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-semibold text-foreground">Al compartir tu enlace</h2>
+        <h3 className="text-sm font-semibold text-foreground">Al compartir tu enlace</h3>
         <p className="text-sm text-muted-foreground">
           Cómo se ve tu enlace en WhatsApp, Facebook o Telegram. El mismo enlace lleva a tu tienda o
           al acceso de tu equipo, así que conviene un texto que sirva para los dos.
@@ -56,7 +56,7 @@ export function SharePreviewSection({
             placeholder={fallback}
             maxLength={SHARE_DESCRIPTION_MAX}
             value={description}
-            disabled={disabled}
+            disabled={disabled || !hasDomain}
             onChange={(event) => onDescriptionChange(event.target.value)}
           />
           <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
@@ -96,12 +96,6 @@ export function SharePreviewSection({
               </p>
             </div>
           </div>
-          {!hasDomain && (
-            <CustomDomainNote className="text-xs">
-              Con dominio propio, tu enlace se comparte con tu dirección (por ejemplo tunegocio.mx)
-              en lugar de {host}.
-            </CustomDomainNote>
-          )}
           {!image && (
             <p className="text-xs text-muted-foreground">
               Sin ícono de la app ni logo, WhatsApp enseña la tarjeta sin imagen.
@@ -109,6 +103,6 @@ export function SharePreviewSection({
           )}
         </figure>
       </div>
-    </section>
+    </div>
   );
 }

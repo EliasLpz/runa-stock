@@ -342,7 +342,19 @@ describe("configurar y armar la vitrina", () => {
     expect(await resolvePublicStore(firestore as never, "cdr", "nada")).toBeNull();
   });
 
+  it("sin dominio propio activo, la ruta en el dominio no cambia (1.2.6)", async () => {
+    expect((await store("primo", { domainPath: "tienda" })).status).toBe(200);
+    expect(firestore.raw(`storefronts/${WID}__main`)?.domainPath).toBeNull();
+    firestore.seed(`storefronts/${WID}__main`, {
+      ...firestore.raw(`storefronts/${WID}__main`),
+      domainPath: "vieja",
+    });
+    expect((await store("primo", { domainPath: null })).status).toBe(200);
+    expect(firestore.raw(`storefronts/${WID}__main`)?.domainPath).toBe("vieja");
+  });
+
   it("la ruta en el dominio es de la principal y no puede tapar rutas del sistema", async () => {
+    firestore.seed("domains/cdr.com", { workspaceId: WID, status: "active" });
     expect((await store("primo", { domainPath: "login" })).status).toBe(400);
     expect((await store("primo", { domainPath: "Mi Tienda" })).status).toBe(400);
     expect((await store("primo", { domainPath: "tienda" })).status).toBe(200);

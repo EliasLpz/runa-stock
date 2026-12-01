@@ -914,3 +914,18 @@ habilitada (funciona también con `stock.runaforge.app/{enlace}`) y avisa del ex
 - [ ] Tienda en línea en la principal sin dominio: la nota del extra bajo "Tienda abierta/cerrada".
 - [ ] Landing: la tarjeta "Tu marca, en tu dominio". Guía → Marca: "Dominio propio" y "Al
       compartir tu enlace".
+
+## 1.2.6 · Extras del dominio bloqueados sin dominio y recuadros (1-dic-2026)
+
+En Marca, "Tu dominio propio" junta la app instalable y "Al compartir tu enlace". En Tienda en
+línea, la ruta en el dominio pasa al recuadro de tienda abierta/cerrada. Sin dominio propio activo
+todo se ve deshabilitado con el aviso del extra, y el servidor tampoco lo guarda
+(`workspaceHasDomain`).
+
+- [ ] Bodega sin dominio: en Marca, ícono, nombre de la app y descripción deshabilitados, un solo
+      aviso arriba. Guardar colores sigue funcionando.
+- [ ] Sin dominio, habilitar a mano la descripción en el navegador (DevTools) y guardar: no cambia
+      (`theme.shareDescription` en Firestore se queda igual). Lo mismo con la ruta de la tienda.
+- [ ] Sin dominio, en Tienda en línea (principal): la ruta se ve deshabilitada bajo el interruptor.
+- [ ] CDR (con dominio): todo editable como antes; la ruta junto al interruptor con su explicación.
+- [ ] En local, con `NEXT_PUBLIC_DEV_DOMAINS` la bodega de prueba cuenta como con dominio.

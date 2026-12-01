@@ -497,6 +497,7 @@ export async function seedShowcase(options: SeedOptions) {
   console.log("· marca, documentos y catálogo");
   await saveWorkspaceBrand(db, {
     workspaceId: SHOWCASE.id,
+    customDomain: false,
     brand: {
       theme: {
         primary: "#b45309",

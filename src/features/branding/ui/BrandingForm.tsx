@@ -30,6 +30,7 @@ import {
   uploadFlatLogo,
 } from "../api/branding";
 import { AppIconSection, useGeneratedPreviews, type AppIconDraft } from "./AppIconSection";
+import { DomainExtrasSection } from "./DomainExtrasSection";
 import { SharePreviewSection } from "./SharePreviewSection";
 
 type ColorKey = "primary" | "secondary" | "accent";
@@ -299,108 +300,118 @@ export function BrandingForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-4 sm:grid-cols-3">
-        {COLOR_FIELDS.map((field) => (
-          <ColorField
-            key={field.key}
-            id={`brand-${field.key}`}
-            label={field.label}
-            hint={field.hint}
-            fallback={field.fallback}
-            value={colors[field.key]}
-            onChange={(value) => setColors((current) => ({ ...current, [field.key]: value }))}
-          />
-        ))}
-      </section>
-
-      {warnings.length > 0 && (
-        <ul className="flex flex-col gap-1 rounded-lg border border-border bg-muted p-3 text-sm">
-          {warnings.map((warning) => (
-            <li key={warning.text} className="flex items-start gap-2 text-foreground">
-              {warning.tone === "warning" ? (
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-              ) : (
-                <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-              )}
-              {warning.text}
-            </li>
+      <section className="flex flex-col gap-6 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-semibold text-foreground">Tu marca</h2>
+          <p className="text-sm text-muted-foreground">
+            Colores, logo y cómo llamas a tus puntos, en el panel y en la tienda en línea.
+          </p>
+        </div>
+        <section className="grid gap-4 sm:grid-cols-3">
+          {COLOR_FIELDS.map((field) => (
+            <ColorField
+              key={field.key}
+              id={`brand-${field.key}`}
+              label={field.label}
+              hint={field.hint}
+              fallback={field.fallback}
+              value={colors[field.key]}
+              onChange={(value) => setColors((current) => ({ ...current, [field.key]: value }))}
+            />
           ))}
-        </ul>
-      )}
+        </section>
 
-      <section className="grid gap-3 lg:grid-cols-2">
-        <Preview
-          scheme="light"
-          vars={vars.light}
-          logo={logoPreview}
-          businessName={businessName}
-          branchLabel={branchLabel}
-        />
-        <Preview
-          scheme="dark"
-          vars={vars.dark}
-          logo={logoPreview}
-          businessName={businessName}
-          branchLabel={branchLabel}
-        />
-        <p className="text-xs text-muted-foreground lg:col-span-2">
-          Si la tienda en línea se ve clara, oscura o como la tenga el cliente se elige en Tienda en
-          línea. El panel respeta lo que elija cada quien en su teléfono.
-        </p>
+        {warnings.length > 0 && (
+          <ul className="flex flex-col gap-1 rounded-lg border border-border bg-muted p-3 text-sm">
+            {warnings.map((warning) => (
+              <li key={warning.text} className="flex items-start gap-2 text-foreground">
+                {warning.tone === "warning" ? (
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                ) : (
+                  <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                )}
+                {warning.text}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <section className="grid gap-3 lg:grid-cols-2">
+          <Preview
+            scheme="light"
+            vars={vars.light}
+            logo={logoPreview}
+            businessName={businessName}
+            branchLabel={branchLabel}
+          />
+          <Preview
+            scheme="dark"
+            vars={vars.dark}
+            logo={logoPreview}
+            businessName={businessName}
+            branchLabel={branchLabel}
+          />
+          <p className="text-xs text-muted-foreground lg:col-span-2">
+            Si la tienda en línea se ve clara, oscura o como la tenga el cliente se elige en Tienda
+            en línea. El panel respeta lo que elija cada quien en su teléfono.
+          </p>
+        </section>
+
+        <section className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label>Logo</Label>
+            <ImageGalleryField
+              value={logo}
+              onChange={setLogo}
+              max={1}
+              hint="sale en la tienda en línea. PNG o WEBP con fondo transparente se ve mejor; en los correos y al compartir el enlace va sobre blanco (u oscuro si el logo es claro). "
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="brand-branch-singular">Cómo llamas a un punto</Label>
+            <Input
+              id="brand-branch-singular"
+              placeholder="Punto"
+              maxLength={30}
+              value={singular}
+              onChange={(event) => setSingular(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="brand-branch-plural">Y a varios</Label>
+            <Input
+              id="brand-branch-plural"
+              placeholder="Puntos"
+              maxLength={30}
+              value={plural}
+              onChange={(event) => setPlural(event.target.value)}
+            />
+          </div>
+        </section>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label>Logo</Label>
-          <ImageGalleryField
-            value={logo}
-            onChange={setLogo}
-            max={1}
-            hint="sale en la tienda en línea. PNG o WEBP con fondo transparente se ve mejor; en los correos y al compartir el enlace va sobre blanco (u oscuro si el logo es claro). "
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-branch-singular">Cómo llamas a un punto</Label>
-          <Input
-            id="brand-branch-singular"
-            placeholder="Punto"
-            maxLength={30}
-            value={singular}
-            onChange={(event) => setSingular(event.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-branch-plural">Y a varios</Label>
-          <Input
-            id="brand-branch-plural"
-            placeholder="Puntos"
-            maxLength={30}
-            value={plural}
-            onChange={(event) => setPlural(event.target.value)}
-          />
-        </div>
-      </section>
+      <DomainExtrasSection hasDomain={hasDomain}>
+        <AppIconSection
+          businessName={businessName}
+          draft={appIcon}
+          generated={generated}
+          onDraftChange={setAppIcon}
+          appName={appName}
+          onAppNameChange={setAppName}
+          hasDomain={hasDomain}
+          disabled={busy}
+        />
 
-      <AppIconSection
-        businessName={businessName}
-        draft={appIcon}
-        generated={generated}
-        onDraftChange={setAppIcon}
-        appName={appName}
-        onAppNameChange={setAppName}
-        hasDomain={hasDomain}
-        disabled={busy}
-      />
-
-      <SharePreviewSection
-        businessName={businessName}
-        description={shareDescription}
-        onDescriptionChange={setShareDescription}
-        image={shareImage}
-        link={shareLink}
-        hasDomain={hasDomain}
-        disabled={busy}
-      />
+        <SharePreviewSection
+          businessName={businessName}
+          description={shareDescription}
+          onDescriptionChange={setShareDescription}
+          image={shareImage}
+          link={shareLink}
+          hasDomain={hasDomain}
+          disabled={busy}
+        />
+      </DomainExtrasSection>
 
       <div className="flex justify-end border-t border-border pt-4">
         <Button onClick={() => void submit()} disabled={busy || isOffline || invalid}>

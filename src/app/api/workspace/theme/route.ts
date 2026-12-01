@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { workspaceHasDomain } from "@/entities/domain/server";
 import { isMainAdmin, loadActorName, loadWorkspaceActor } from "@/entities/member/server";
 import { brandInputSchema, saveWorkspaceBrand } from "@/entities/workspace/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       workspaceId,
       brand: { theme, labels },
       actorName: await loadActorName(db, auth.user.uid),
+      customDomain: await workspaceHasDomain(db, workspaceId, actor.workspace.username),
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ ok: true });
