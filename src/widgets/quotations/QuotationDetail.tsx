@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileCheck2,
+  Info,
   Loader2,
   Pencil,
   RotateCcw,
@@ -208,6 +209,12 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
             )}
         </div>
       </div>
+      {!ownLocation && (
+        <p className="-mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Info className="size-4 shrink-0 text-primary-text" aria-hidden />
+          Sólo consulta: esta cotización la administra {quotation.locationName} desde su panel.
+        </p>
+      )}
       {quotationExpired(quotation, now) && (
         <p className="-mt-3 text-sm text-destructive">
           La vigencia venció el {dateTime(quotation.validUntil)}. Se puede aprobar igual.
@@ -268,8 +275,8 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
                   ? "El anticipo pasa a la venta al aprobar."
                   : "Se abona también a su venta."
               }
-              onRecord={async (cents, method) => {
-                await addQuotationPayment(workspaceId, quotation.id, cents, method);
+              onRecord={async (cents, method, reference) => {
+                await addQuotationPayment(workspaceId, quotation.id, cents, method, reference);
               }}
             />
           )}

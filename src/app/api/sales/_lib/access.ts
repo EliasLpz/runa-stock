@@ -13,7 +13,7 @@ export function canSellAt(locationId: string) {
 }
 
 /**
- * Quién toca una venta ya hecha: `roles` de la ubicación de la venta o el admin de la principal.
+ * Quién toca una venta ya hecha: `roles` de la ubicación de la venta (no el admin de la principal).
  * Cancelar es sólo de admins (D-7.7); abonar, de quien vende ahí.
  */
 export function canHandleSale(
@@ -25,9 +25,9 @@ export function canHandleSale(
     const header = await loadSaleHeader(db, workspaceId, saleId);
     if (!header) return true; // que la operación responda 404
     const role = roleAtLocation(actor, header.locationId);
-    return (
-      (role !== null && (roles as string[]).includes(role)) ||
-      roleAtLocation(actor, "main") === "admin"
-    );
+    // Cada ubicación opera lo suyo (Elias, 1-dic-2026): el admin de la principal ve las de los
+    // puntos en Reportes, pero no las cancela, cobra, aprueba ni rechaza. El dueño sí (es admin
+    // en todas).
+    return role !== null && (roles as string[]).includes(role);
   };
 }

@@ -287,7 +287,7 @@ export function reopenQuotation(db: Firestore, input: Scope) {
  */
 export async function addQuotationPayment(
   db: Firestore,
-  input: Scope & { amountCents: number; method: PaymentMethod },
+  input: Scope & { amountCents: number; method: PaymentMethod; reference?: string | null },
 ): Promise<{ paidCents: number }> {
   const ref = quotationRefs(db, input.workspaceId).quotation(input.quotationId);
   const header = (await ref.get()).data();
@@ -311,7 +311,13 @@ export async function addQuotationPayment(
       paidCents,
       payments: [
         ...asPayments(data.payments),
-        { at: now, amountCents: input.amountCents, method: input.method, byName: input.actorName },
+        {
+          at: now,
+          amountCents: input.amountCents,
+          method: input.method,
+          byName: input.actorName,
+          reference: input.reference ?? null,
+        },
       ],
       updatedAt: now,
     });
@@ -392,6 +398,7 @@ export async function approveQuotation(
         lines: saleLines,
         paidCents: 0,
         method: "cash",
+        reference: null,
         notes: [`Cotización ${String(data.folio)}`, text(data.notes)].filter(Boolean).join(" · "),
       },
     },

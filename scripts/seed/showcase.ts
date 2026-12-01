@@ -514,6 +514,36 @@ export async function seedShowcase(options: SeedOptions) {
     },
     actorName: ctx.actorName,
   });
+  // Fase 17: datos de pago en la principal y en dos puntos (CLABE de ejemplo con verificador
+  // válido; no es una cuenta real).
+  // La principal y Plaza los muestran; Mercado los tiene guardados pero apagados ("Sin publicar");
+  // Norte y los demás puntos no tienen.
+  for (const [locationId, holder, enabled, extra] of [
+    ["main", "Bodega Muestra", true, { cardNumber: null, payLinkUrl: null }],
+    ["plaza", "Punto Plaza", true, { cardNumber: "4152313800000005", payLinkUrl: null }],
+    [
+      "mercado",
+      "Punto Mercado",
+      false,
+      { cardNumber: null, payLinkUrl: "https://example.com/pagar/punto-mercado" },
+    ],
+  ] as const) {
+    const now = Date.now();
+    await root
+      .collection("paymentDetails")
+      .doc(locationId)
+      .set({
+        enabled,
+        holder,
+        bank: "BBVA",
+        clabe: "002010077777777771",
+        ...extra,
+        instructions: "Manda tu comprobante por WhatsApp. Datos de prueba: no deposites.",
+        updatedAt: now,
+        updatedByName: ctx.actorName,
+      });
+    await root.collection("paymentStatus").doc(locationId).set({ enabled, updatedAt: now });
+  }
   await root.collection("pdfSettings").doc("main").set({
     businessName: "Bodega Muestra",
     phone: "55 0000 0100",
@@ -1151,11 +1181,20 @@ export async function seedShowcase(options: SeedOptions) {
     const total = lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
     // Una de cada ocho queda a crédito con abono parcial (cuenta por cobrar del cliente).
     const onCredit = local.length > 0 && rand() < 0.125;
+    const method = pick([...methods]);
+    // Fase 17: los cobros con tarjeta o transferencia llevan el folio de la terminal o del banco.
+    const reference =
+      method === "card"
+        ? `MP-${String(100_000 + Math.floor(rand() * 900_000))}`
+        : method === "transfer"
+          ? `SPEI ${String(1_000_000 + Math.floor(rand() * 9_000_000))}`
+          : null;
     await on(daysAgo, hour, () =>
       sell(locationId === "plaza" ? branchCtx : ctx, {
         locationId,
         lines,
-        method: pick([...methods]),
+        method,
+        reference,
         customerId: onCredit || rand() < 0.4 ? (pick(local)?.id ?? null) : null,
         paidCents: onCredit ? Math.round(total / 2) : total,
       }),
@@ -1197,6 +1236,7 @@ export async function seedShowcase(options: SeedOptions) {
         },
       ],
       method: "card",
+      reference: "MP-482913",
       customerId: "cliente-02",
     }),
   );
@@ -1218,6 +1258,7 @@ export async function seedShowcase(options: SeedOptions) {
         },
       ],
       method: "transfer",
+      reference: "SPEI 7712093",
       customerId: "cliente-05",
     }),
   );
@@ -1374,6 +1415,7 @@ export async function seedShowcase(options: SeedOptions) {
       ...scope(sent.quotationId),
       amountCents: peso(500),
       method: "transfer",
+      reference: "SPEI 5530178",
     }),
   );
   const approved = await quote(15, "cliente-06", [
@@ -1468,8 +1510,22 @@ export async function seedShowcase(options: SeedOptions) {
 
   // --- tiendas y pedidos
   console.log("· tiendas y pedidos");
+  // Fase 17: lo que se vende desde un ticket tiene que estar en existencia en esa ubicación.
+  const inStock = (location: string, candidates: string[], qty: number) =>
+    [...candidates, ...quantityProducts.map((p) => p.id)].find(
+      (id) => stock.get(location, id, "good") >= qty && byId.get(id)?.publicPriceCents,
+    ) ?? candidates[0]!;
+  const mainItem = inStock("main", ["cargador-20-w-negro"], 3);
+  const plazaItem = inStock("plaza", plazaProducts.slice(1), 1);
+  const plazaPaidItem = inStock(
+    "plaza",
+    plazaProducts.filter((id) => id !== plazaItem),
+    1,
+  );
+  const mercadoItem = inStock("mercado", mercadoProducts, 1);
   await openStore(ctx, { locationId: "main", title: "Bodega Muestra", whatsapp: "5500000100" });
   await openStore(ctx, { locationId: "plaza", title: "Punto Plaza", branchSlug: "plaza" });
+  await openStore(ctx, { locationId: "mercado", title: "Punto Mercado", branchSlug: "mercado" });
   await writeTickets(ctx, [
     {
       id: "t1presenta",
@@ -1503,10 +1559,10 @@ export async function seedShowcase(options: SeedOptions) {
       hoursAgo: 20,
       lines: [
         {
-          productId: "cargador-20-w-negro",
-          name: "Cargador 20 W negro",
+          productId: mainItem,
+          name: byId.get(mainItem)?.name ?? "Producto",
           qty: 3,
-          priceCents: byId.get("cargador-20-w-negro")?.publicPriceCents ?? null,
+          priceCents: byId.get(mainItem)?.publicPriceCents ?? null,
         },
       ],
     },
@@ -1519,14 +1575,154 @@ export async function seedShowcase(options: SeedOptions) {
       hoursAgo: 30,
       lines: [
         {
-          productId: plazaProducts[0]!,
-          name: byId.get(plazaProducts[0]!)?.name ?? "Producto",
+          productId: plazaItem,
+          name: byId.get(plazaItem)?.name ?? "Producto",
           qty: 1,
-          priceCents: byId.get(plazaProducts[0]!)?.publicPriceCents ?? null,
+          priceCents: byId.get(plazaItem)?.publicPriceCents ?? null,
         },
       ],
     },
   ]);
+  // --- Fase 17: un ticket por cada caso de "Cómo pagar"
+  console.log("· datos de pago en tickets");
+  const ticketLine = (productId: string, qty: number) => ({
+    productId,
+    name: byId.get(productId)?.name ?? "Producto",
+    qty,
+    priceCents: byId.get(productId)?.publicPriceCents ?? peso(250),
+  });
+  await writeTickets(ctx, [
+    {
+      id: "t4presenta",
+      locationId: "main",
+      status: "in_progress",
+      customerName: "Rosa Villa",
+      customerPhone: "5500000034",
+      note: "¿Me hacen precio por las dos?",
+      hoursAgo: 26,
+      lines: [ticketLine("lampara-led-de-escritorio-blanco", 2)],
+    },
+    {
+      id: "t5presenta",
+      locationId: "plaza",
+      status: "ready",
+      customerName: "Jorge Ríos",
+      customerPhone: "5500000035",
+      hoursAgo: 8,
+      lines: [ticketLine(plazaPaidItem, 1)],
+    },
+    {
+      id: "t6presenta",
+      locationId: "mercado",
+      status: "in_progress",
+      customerName: "Elena Cruz",
+      customerPhone: "5500000036",
+      hoursAgo: 5,
+      lines: [ticketLine(mercadoItem, 1)],
+    },
+  ]);
+  // Venta de un ticket con lo que haya en existencia (al precio de la tienda).
+  const sellTicket = async (input: {
+    ticketId: string;
+    locationId: string;
+    productId: string;
+    qty: number;
+    paidShare: number;
+    method: "cash" | "card" | "transfer";
+    reference: string | null;
+  }) => {
+    const qty = stock.take(input.locationId, input.productId, "good", input.qty);
+    if (qty === 0) {
+      console.log(`  (sin existencia para ${input.ticketId}: queda sin venta)`);
+      return;
+    }
+    const price = byId.get(input.productId)?.publicPriceCents ?? peso(250);
+    await sell(input.locationId === "plaza" ? branchCtx : ctx, {
+      locationId: input.locationId,
+      lines: [{ productId: input.productId, qty, unitPriceCents: price }],
+      paidCents: Math.round(qty * price * input.paidShare),
+      method: input.method,
+      reference: input.reference,
+      ticketId: input.ticketId,
+    });
+  };
+  // Principal · venta con anticipo: "Cómo pagar" con el saldo (Pedro Salas).
+  await sellTicket({
+    ticketId: "t2presenta",
+    locationId: "main",
+    productId: mainItem,
+    qty: 3,
+    paidShare: 1 / 3,
+    method: "transfer",
+    reference: "SPEI 9902114",
+  });
+  // Principal · cotización emitida con anticipo: "Cómo pagar" con el saldo (Rosa Villa).
+  const ticketQuote = await saveQuotation(db, {
+    workspaceId: SHOWCASE.id,
+    quotationId: null,
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+    quotation: quotationInputSchema.parse({
+      locationId: "main",
+      customerId: "cliente-03",
+      lines: [
+        {
+          kind: "product",
+          productId: "lampara-led-de-escritorio-blanco",
+          condition: "good",
+          qty: 2,
+          unitPriceCents: byId.get("lampara-led-de-escritorio-blanco")?.directPriceCents ?? 0,
+        },
+      ],
+      discountPct: 10,
+      discountReason: "Precio por las dos",
+      validDays: 15,
+      terms: null,
+      notes: null,
+      ticketId: "t4presenta",
+    }),
+  });
+  await issueQuotation(db, scope(ticketQuote.quotationId));
+  const quoteTotal = Number(
+    (await root.collection("quotations").doc(ticketQuote.quotationId).get()).data()?.totalCents ??
+      0,
+  );
+  await addQuotationPayment(db, {
+    ...scope(ticketQuote.quotationId),
+    amountCents: Math.max(1, Math.round(quoteTotal * 0.3)),
+    method: "transfer",
+    reference: "SPEI 6610245",
+  });
+  // Plaza · venta sin pago: "Cómo pagar" con CLABE y tarjeta (Lucía Ortega).
+  await sellTicket({
+    ticketId: "t3presenta",
+    locationId: "plaza",
+    productId: plazaItem,
+    qty: 1,
+    paidShare: 0,
+    method: "cash",
+    reference: null,
+  });
+  // Plaza · venta pagada con tarjeta: el seguimiento dice "Pagado" (Jorge Ríos).
+  await sellTicket({
+    ticketId: "t5presenta",
+    locationId: "plaza",
+    productId: plazaPaidItem,
+    qty: 1,
+    paidShare: 1,
+    method: "card",
+    reference: "MP-730415",
+  });
+  // Mercado · venta con saldo pero datos apagados: el seguimiento no muestra cómo pagar.
+  await sellTicket({
+    ticketId: "t6presenta",
+    locationId: "mercado",
+    productId: mercadoItem,
+    qty: 1,
+    paidShare: 0,
+    method: "cash",
+    reference: null,
+  });
 
   return { workspace: SHOWCASE, products: catalog.length };
 }

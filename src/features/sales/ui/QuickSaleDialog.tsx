@@ -3,7 +3,13 @@
 import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { changeCents, MethodSelect, type PaymentMethod } from "@/entities/sale";
+import {
+  changeCents,
+  MethodSelect,
+  methodTakesReference,
+  PaymentReferenceField,
+  type PaymentMethod,
+} from "@/entities/sale";
 import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
@@ -43,6 +49,7 @@ export function QuickSaleDialog({
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [paysWith, setPaysWith] = useState("");
+  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
 
   const payload = cartToLines(lines, context);
@@ -64,6 +71,7 @@ export function QuickSaleDialog({
         lines: payload,
         paidCents: total,
         method,
+        reference: methodTakesReference(method) ? reference : null,
         notes: null,
       });
       toast.success(`${result.folio} cobrada · ${formatCents(total)}`);
@@ -71,6 +79,7 @@ export function QuickSaleDialog({
       setLines([]);
       setCustomerId(null);
       setPaysWith("");
+      setReference("");
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo cobrar");
@@ -99,6 +108,12 @@ export function QuickSaleDialog({
             />
             <MethodSelect value={method} onChange={setMethod} />
           </div>
+          <PaymentReferenceField
+            method={method}
+            value={reference}
+            onChange={setReference}
+            id="quick-reference"
+          />
           {method === "cash" && (
             <div className="grid grid-cols-2 items-end gap-3">
               <div className="flex flex-col gap-1.5">

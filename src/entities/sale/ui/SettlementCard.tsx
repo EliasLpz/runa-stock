@@ -11,8 +11,14 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { PAYMENT_METHOD_LABELS, type PaymentMethod, type SalePayment } from "../model/schema";
+import {
+  methodTakesReference,
+  PAYMENT_METHOD_LABELS,
+  type PaymentMethod,
+  type SalePayment,
+} from "../model/schema";
 import { MethodSelect } from "./MethodSelect";
+import { PaymentReferenceField } from "./PaymentReferenceField";
 
 function dateTime(ms: number) {
   return new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
@@ -42,7 +48,8 @@ export function SettlementCard({
   payments: SalePayment[];
   /** Quien puede cobrar y la cuenta sigue abierta. */
   canRecord: boolean;
-  onRecord: (amountCents: number, method: PaymentMethod) => Promise<void>;
+  /** `reference`: folio de la terminal o del banco (Fase 17), `null` si no se capturó. */
+  onRecord: (amountCents: number, method: PaymentMethod, reference: string | null) => Promise<void>;
   recordLabel?: string;
   /** Una línea bajo el formulario (p. ej. "El anticipo pasa a la venta al aprobar"). */
   note?: string;
@@ -54,6 +61,7 @@ export function SettlementCard({
   const [adding, setAdding] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const cents = parsePesosInput(amount);
   const valid = cents !== null && !Number.isNaN(cents) && cents >= 1 && cents <= balance;
@@ -62,13 +70,15 @@ export function SettlementCard({
     setAdding(false);
     setAmount("");
     setMethod("cash");
+    setReference("");
   }
 
   async function submit() {
     if (!valid || cents === null) return;
     setBusy(true);
     try {
-      await onRecord(cents, method);
+      const trimmed = reference.trim();
+      await onRecord(cents, method, methodTakesReference(method) && trimmed ? trimmed : null);
       toast.success(`Pago de ${formatCents(cents)} registrado`);
       close();
     } catch (error) {
@@ -132,6 +142,11 @@ export function SettlementCard({
                   </td>
                   <td className="px-3 py-2 text-foreground">
                     {PAYMENT_METHOD_LABELS[payment.method]}
+                    {payment.reference && (
+                      <span className="block font-mono text-xs break-all text-muted-foreground">
+                        Ref. {payment.reference}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground max-sm:hidden">
                     {payment.byName ?? "—"}
@@ -176,6 +191,12 @@ export function SettlementCard({
               </div>
               <MethodSelect value={method} onChange={setMethod} id="settlement-method" />
             </div>
+            <PaymentReferenceField
+              method={method}
+              value={reference}
+              onChange={setReference}
+              id="settlement-reference"
+            />
             {note && <p className="text-xs text-muted-foreground">{note}</p>}
             <div className="flex gap-2">
               <Button

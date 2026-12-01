@@ -228,7 +228,11 @@ export async function sell(
     }>;
     paidCents?: number;
     method?: "cash" | "card" | "transfer";
+    /** Fase 17: folio de la terminal o del banco. */
+    reference?: string | null;
     customerId?: string | null;
+    /** Venta de un ticket de la tienda: queda ligada (sin entregarlo). */
+    ticketId?: string;
   },
 ) {
   const total = input.lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
@@ -238,7 +242,9 @@ export async function sell(
     lines: input.lines.map((line) => ({ condition: "good", unitIds: [], ...line })),
     paidCents: input.paidCents ?? total,
     method: input.method ?? "cash",
+    reference: input.reference ?? null,
     ...(input.customerId ? { customerId: input.customerId } : {}),
+    ...(input.ticketId ? { ticketId: input.ticketId } : {}),
   });
   return createSale(ctx.db, {
     workspaceId: ctx.workspaceId,

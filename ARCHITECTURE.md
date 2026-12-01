@@ -140,8 +140,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 12** (`tests/firestore-rules/storefronts.test.ts`): `storefronts/{wid}__{loc}` lo lee la
   gente de esa ubicación (lo escribe `/api/storefront`); `publicListings` cerrado (lo lee y escribe
   sólo el servidor). `workspaces/{wid}/tickets`: alta anónima validada (`isValidNewTicket`: forma,
-  tienda abierta, bodega activa); lectura de la ubicación y de toda la principal; cambio de estado
-  por quien vende ahí o el admin de la principal, sin tocar terminales ni lo que liga el servidor.
+  tienda abierta, bodega activa); lectura sólo de la gente de esa ubicación y cambio de estado por
+  quien vende ahí, sin tocar terminales ni lo que liga el servidor. Cada ubicación es independiente
+  (1-dic-2026): la principal no ve ni mueve los de los puntos; el dueño sí, por ser admin en todas.
   Un solo camino por ticket: `delivered` sólo con `saleId` (la venta descuenta) y `cancelled` sólo
   sin `saleId` ni `quotationId`; el que va con cotización se cancela por
   `/api/tickets/{id}/cancel`, que la rechaza en la misma transacción.
@@ -168,6 +169,13 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   cliente (lo guarda `/api/push/tokens`, máximo 10 por persona).
 - **Fase 2 · correo** (`inventory.test.ts`): `emailLog` y `emailUsage` bajo la bodega, cerrados
   (`if false`); los escribe `sendWorkspaceEmail` con Admin SDK y se borran con la bodega.
+- **Fase 17** (`tests/firestore-rules/payment-details.test.ts`): `paymentDetails/{locationId}`
+  (CLABE, tarjeta, link e instrucciones de cada ubicación) lo leen admin y ventas de esa ubicación;
+  en un punto, nunca el dueño (D-17.3). `paymentStatus/{locationId}` (sólo `enabled`) lo lee quien
+  tenga acceso a la ubicación, el dueño incluido. Ambos `write: false`: los escribe
+  `/api/payment-details` (admin de esa ubicación; en un punto por acceso propio, como
+  `pdfSettings/{branchId}`), que revisa la CLABE con su dígito verificador. El seguimiento público
+  los lee con el Admin SDK y sólo los muestra con saldo (D-17.4). Bandera `enablePaymentDetails`.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

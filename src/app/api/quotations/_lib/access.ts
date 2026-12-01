@@ -20,7 +20,7 @@ export function canQuoteAt(locationId: string) {
 }
 
 /**
- * Quién toca una cotización: `roles` de su ubicación o el admin de la principal. Descongelar es
+ * Quién toca una cotización: `roles` de su ubicación (no el admin de la principal). Descongelar es
  * sólo de admins (D-8.1); lo demás, de quien cotiza ahí.
  */
 export function canHandleQuotation(
@@ -32,10 +32,10 @@ export function canHandleQuotation(
     const header = await loadQuotationHeader(db, workspaceId, quotationId);
     if (!header) return true; // que la operación responda 404
     const role = roleAtLocation(actor, header.locationId);
-    return (
-      (role !== null && (roles as string[]).includes(role)) ||
-      roleAtLocation(actor, "main") === "admin"
-    );
+    // Cada ubicación opera lo suyo (Elias, 1-dic-2026): el admin de la principal ve las de los
+    // puntos en Reportes, pero no las cancela, cobra, aprueba ni rechaza. El dueño sí (es admin
+    // en todas).
+    return role !== null && (roles as string[]).includes(role);
   };
 }
 

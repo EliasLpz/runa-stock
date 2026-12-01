@@ -1,0 +1,167 @@
+# Fase 18 · Cobro 2: cobro en línea con Mercado Pago
+
+> Estado: **planeada, se arranca después de liberar la Fase 17** · Depende de: Fase 17 y Fase 15 ·
+> Rama: `develop` · Análisis: `docs/ANALISIS-PASARELA-PAGOS.md` (§5 a §9, decisiones D-P1 a D-P14)
+
+## Por qué
+
+Que cada ubicación cobre en línea con **su propia** cuenta de Mercado Pago, sin que el dinero pase
+por Runa Stock (comisión 0) y sin repetir el alta tediosa de Stripe de Runa Forge. Nace apagada y se
+prueba primero con la bodega de Elias y la de Charly (piloto por bodega). La fase va en seis bloques;
+cada uno es un commit propio en `develop` y se puede pausar entre bloques.
+
+## Cómo se libera
+
+| Momento                    | Qué                                                                             | Quién                |
+| -------------------------- | ------------------------------------------------------------------------------- | -------------------- |
+| Tras 18.1, 18.2 y 18.3     | Release con la bandera en **Sólo piloto** (bodegas de Elias y Charly)           | Elias (bump y merge) |
+| Piloto (§9.7 del análisis) | Elias y Charly conectan, cobran, reembolsan                                     | Elias y Charly       |
+| Piloto sin problemas       | Bandera a **Encendido** en `/admin` (no requiere deploy)                        | Elias                |
+| Tras 18.4 y 18.5           | Release de envíos y cobro al pedir (se pueden posponer sin afectar lo anterior) | Elias                |
+| 18.6                       | Guía pública y landing; se ven solas cuando la bandera está encendida           | —                    |
+
+## Decisiones de la fase
+
+Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de implementación:
+
+- **D-18.1 · Piloto por bodega, genérico.** `appConfig/featureFlags.pilot{Flag}` (booleano) +
+  `workspaces/{wid}.featurePilots: string[]`. Tres estados en `/admin`: Apagado · Sólo piloto ·
+  Encendido. Una sola función de resolución para cliente, servidor y tienda pública (§9.3).
+- **D-18.2 · Capa de proveedores.** `entities/payment` con la interfaz `PaymentProvider`, estados
+  normalizados y el núcleo `applyPayment`; adaptadores en `entities/payment/api/providers/*.server.ts`
+  (`mercadopago` y `fake`). Nada fuera del adaptador sabe que existe Mercado Pago (§8).
+- **D-18.3 · Sin SDK.** REST con `fetch`; cifrado AES-256-GCM con `node:crypto`. Cero dependencias
+  nuevas.
+- **D-18.4 · El webhook nunca se apaga** y no confía en el cuerpo: consulta el pago con el token de
+  la ubicación y valida referencia, cobrador y monto (§6.2).
+- **D-18.5 · Renovación perezosa del token** (al cobrar y al abrir la pestaña Cobro); sin cron.
+- **D-18.6 · Proveedor `fake`** sólo fuera de producción o con emuladores, para e2e y
+  `seed:presentacion`.
+
+## Fuera de alcance
+
+- Stripe (D-P6), comisión por venta (D-P5), Bricks/Checkout API dentro de la página, terminal Point
+  por API, cotizar guías con paqueterías.
+
+---
+
+## Bloque 18.1 · Base: piloto por bodega y capa de proveedores
+
+- [ ] `entities/feature-flags`: `enableOnlinePayments` (default `false`), `pilotEnableOnlinePayments`
+      (default `false`), lista `PILOTABLE_FLAG_KEYS`, `featurePilots` en el esquema de la bodega y
+      `resolveFeatureFlags(global, overrides, pilots)` (prueba de la tabla de §9.3, incluido que el
+      apagado de la bodega gana sobre su piloto).
+- [ ] `assertFeatureEnabled` y `useWorkspaceFeatureFlags` pasan los pilotos; `loadPublicStore` igual.
+- [ ] `/api/admin/workspaces/{wid}/features` acepta "piloto"; ruta para el estado de tres posiciones.
+- [ ] `/admin`: selector de tres estados en las banderas que admiten piloto + "Bodegas en piloto"
+      (agregar desde la lista, quitar); el diálogo por bodega suma "Piloto".
+- [ ] `firestore.rules`: llaves nuevas en `appConfig/featureFlags`; `featurePilots` fuera de lo que
+      el dueño toca (ya lo está; prueba que lo confirme).
+- [ ] `entities/payment`: tipos, `PaymentProvider`, `NormalizedPayment`, `applyPayment` (registrar
+      abono, reembolso como abono negativo D-P12, contracargo marcado, idempotencia por
+      `paymentEvents`), registro `getPaymentProvider(id)`.
+- [ ] `PAYMENT_METHODS` suma `online` ("En línea").
+- [ ] Adaptador `fake` (D-18.6).
+- [ ] Reglas cerradas para `paymentSecrets`, `oauthStates`, `paymentIntents`, `paymentEvents`.
+- [ ] Pruebas: resolución de banderas, `applyPayment` (abono, doble evento, reembolso parcial,
+      pagado de más), reglas de las colecciones cerradas y de `featurePilots`.
+- [ ] Commit `feat(fase-18.1): piloto por bodega y capa de proveedores de pago`.
+
+## Bloque 18.2 · Conectar Mercado Pago
+
+- [ ] Adaptador `mercadopago`: `authorizeUrl` (PKCE S256, `platform_id=mp`, `state`),
+      `exchangeCode`, `refresh` (guardar el par rotado en la misma transacción), errores legibles
+      (lección FIX-1944).
+- [ ] **Antes de escribir el adaptador:** probar en sandbox el canje y la renovación y anotar aquí lo
+      comprobado (la documentación de Mercado Pago tiene inconsistencias, §3.2 del análisis).
+- [ ] Cifrado de tokens con `PAYMENTS_TOKEN_KEY` y `keyVersion`.
+- [ ] Rutas `/api/payments/[provider]/connect | callback | disconnect` con chequeo de **rol propio en
+      esa ubicación** (D-P3: el dueño no conecta la cuenta de un punto).
+- [ ] `paymentAccounts/{loc}` (lee sólo el admin de esa ubicación); `storefronts.payments.onlineEnabled`
+      como espejo público "cobra en línea" (D-P7).
+- [ ] **D-P14:** al quitar a un miembro o bajarle el rol (rutas de equipo existentes) y al archivar
+      un punto, si es quien conectó, desconectar en la misma transacción.
+- [ ] Pestaña Cobro: opción "Mercado Pago" con conectar, estado (Activa · Reconectar ·
+      Desconectada), correo de la cuenta, desconectar con confirmación, y "Cómo funciona" (contenido
+      de la guía montado en el panel para el piloto, §9.5).
+- [ ] Marca "Cobra en línea" para el dueño en Puntos y Tiendas.
+- [ ] Variables: `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY` en
+      `.env.example` y en el runbook (mismo commit). Nunca en `apphosting.yaml`.
+- [ ] Pruebas de servidor: conectar sólo el admin de esa ubicación; el dueño rechazado en un punto;
+      `state` usado o vencido; D-P14 desconecta; reglas de `paymentAccounts`.
+- [ ] Commit `feat(fase-18.2): conectar mercado pago por ubicacion`.
+
+## Bloque 18.3 · Cobro al confirmar, webhook y legales (cierra lo necesario para el piloto)
+
+- [ ] `POST /api/payments/checkout`: intento por el saldo de una venta o cotización; monto editable
+      hacia abajo, nunca arriba (D-P13); preferencia sin `marketplace_fee`, `external_reference`,
+      `notification_url` con `w` y `l`, `back_urls` al seguimiento en el dominio de la tienda,
+      vence a 48 h.
+- [ ] `POST /api/payments/[provider]/webhook`: 200 rápido, consulta el pago, valida, `applyPayment`;
+      `x-signature` si existe el secreto. Abono `online` con `reference = id del pago` y
+      `byName = "Mercado Pago"`.
+- [ ] Reembolsos y contracargos (D-P12): abono negativo y aviso en la venta; no se cancela sola.
+- [ ] Botón "Cobrar en línea" y "Copiar enlace" en venta, ticket y cotización (D-P8); chip de pago
+      en el tablero; "Pagar $X" y "Pagado" en el seguimiento; push al punto al pagarse.
+- [ ] Cancelar venta o cotización con intento abierto lo marca `expired`.
+- [ ] Legales: términos (Runa Stock no es parte de la compraventa, no recibe ni retiene, comisión 0,
+      reembolsos/contracargos/CFDI del vendedor; Mercado Pago es tercero) y aviso de privacidad
+      (vinculación con Mercado Pago: id, correo, token cifrado). `LEGAL_TERMS_VERSION` nueva.
+- [ ] Pruebas de servidor: webhook con referencia de otra bodega, cobrador distinto o monto distinto
+      no cambia nada; evento repetido no duplica; reembolso parcial; checkout con monto mayor al
+      saldo → 400; bandera apagada → 404 en checkout pero el webhook sigue.
+- [ ] e2e con el proveedor `fake`: conectar, cobrar al confirmar, pagado.
+- [ ] Sección en `docs/PRUEBAS-MANUALES.md` con el plan de piloto (§9.7 del análisis).
+- [ ] Commit `feat(fase-18.3): cobro en linea al confirmar con mercado pago`.
+- [ ] **Del titular:** aplicación en Mercado Pago (PKCE, `offline_access`, redirect), usuarios de
+      prueba, variables en App Hosting, deploy de reglas, release y poner la bandera en "Sólo piloto"
+      con su bodega y la de Charly.
+
+## Bloque 18.4 · Envíos (pestaña Entrega)
+
+- [ ] `storefronts.fulfillment` (recoger y envío; `costMode` fijo, gratis desde, aparte) escrito por
+      `/api/storefront`; pestaña **Entrega** propia (D-P10).
+- [ ] Carrito: elegir recoger o envío, dirección, costo calculado en el servidor.
+- [ ] Ticket con `fulfillment`; "En camino" en el seguimiento cuando es envío; campo "Paquetería y
+      guía".
+- [ ] Venta: línea "Envío" en `extraLines` (abierta a ventas de ticket); reportes: **ingreso por
+      envíos** aparte, fuera de la utilidad por producto (D-P11).
+- [ ] Aviso de privacidad: dirección de entrega.
+- [ ] Pruebas: costo alterado desde el cliente no se respeta; utilidad sin el envío.
+- [ ] Commit `feat(fase-18.4): envios por ubicacion`.
+
+## Bloque 18.5 · Cobro al pedir en la tienda
+
+- [ ] Pestaña Cobro: "¿Cuándo se cobra?" (al confirmar / al pedir) y casilla "Aceptar OXXO y
+      efectivo" (D-P9).
+- [ ] `POST /api/storefront/order`: total en servidor con `publicListings` y envío, intento con
+      `orderDraft`, vence a 30 min (o 3 días con OXXO).
+- [ ] `applyPayment` para pedidos: al aprobarse, en una transacción crea la venta (misma lógica que
+      `/api/sales`, asignaciones del punto), el abono y el ticket ligado; aviso si dejó existencia
+      negativa; `pending` con OXXO crea el ticket "Esperando pago"; vencido lo cancela.
+- [ ] Correos al admin y a ventas de la ubicación + push; correo al cliente si dejó.
+- [ ] Pruebas: carrito alterado, pago aprobado dos veces, existencia insuficiente avisa y no
+      bloquea, OXXO pendiente → aprobado y → vencido.
+- [ ] Commit `feat(fase-18.5): cobro al pedir en la tienda`.
+
+## Bloque 18.6 · Guía pública, landing y cierre
+
+- [ ] Guía: módulo "Cobro en línea con Mercado Pago" con todo lo sensible (§9.6 del análisis:
+      responsabilidades, quién conecta, comisiones, al confirmar vs al pedir, anticipos, OXXO,
+      reembolsos paso a paso, contracargos, envíos, conexión vencida, preguntas frecuentes).
+- [ ] Guía y landing gobernadas por la bandera **global** (`"use cache"` + `cacheTag` invalidado al
+      guardar banderas); apagada, el módulo no se lista y su URL da 404.
+- [ ] Landing: sección "Cobra en línea con Mercado Pago" y renglón en funciones.
+- [ ] Exportar bodega: qué ubicaciones cobran en línea y abonos "En línea"; nunca secretos.
+- [ ] Eliminar bodega o cuenta desde `/admin` borra secretos e intentos.
+- [ ] `ARCHITECTURE.md`, `CLAUDE.md`, runbook (§1 variables y pasos de la aplicación de Mercado
+      Pago).
+- [ ] Commit `feat(fase-18.6): guia y landing de cobro en linea`.
+
+## Cierre de cada bloque
+
+- [ ] `npm run build` · `npm run lint` (techo 0) · `npm run format:check` · `npm run test` ·
+      `npm run test:rules` si cambian reglas — los corre Elias.
+- [ ] Tokens de `DESIGN_SYSTEM.md`; montos y folios en Geist Mono; spring; móvil primero;
+      confirmación en desconectar y en cancelar con pago.
+- [ ] Queda abierto y es del titular: deploy de reglas, variables en App Hosting, release.

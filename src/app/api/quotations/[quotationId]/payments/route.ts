@@ -13,6 +13,7 @@ const handler = quotationAction({
       quotationId,
       amountCents: body.amountCents,
       method: body.method,
+      reference: body.reference,
       actorUid: context.uid,
       actorName: context.actorName,
     }),

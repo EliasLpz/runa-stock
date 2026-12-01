@@ -154,7 +154,15 @@ export async function createSale(
   const payments: SalePayment[] = quotation
     ? quotation.payments
     : sale.paidCents > 0
-      ? [{ at: 0, amountCents: sale.paidCents, method: sale.method, byName: input.actorName }]
+      ? [
+          {
+            at: 0,
+            amountCents: sale.paidCents,
+            method: sale.method,
+            byName: input.actorName,
+            reference: sale.reference ?? null,
+          },
+        ]
       : [];
   const paidCents = payments.reduce((sum, payment) => sum + payment.amountCents, 0);
   if (totalCents < 0) throw new InventoryError(400, "El descuento no puede pasar del total");
@@ -736,6 +744,8 @@ export type AddSalePaymentInput = Actor & {
   saleId: string;
   amountCents: number;
   method: PaymentMethod;
+  /** Fase 17: folio de la terminal o del banco. */
+  reference?: string | null;
 };
 
 /** Abono a una venta con saldo (pago parcial al vender). No pasa del total. */
@@ -764,6 +774,7 @@ export async function addSalePayment(
       amountCents: input.amountCents,
       method: input.method,
       byName: input.actorName,
+      reference: input.reference ?? null,
     };
     transaction.update(s.sale(input.saleId), {
       paidCents,

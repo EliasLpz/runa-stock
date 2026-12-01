@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { PAYMENT_METHODS } from "@/entities/sale/model/schema";
+import { PAYMENT_METHODS, paymentReferenceInputSchema } from "@/entities/sale/model/schema";
 import { addSalePayment } from "@/entities/sale/server";
 import { guardInventory, inventoryErrorResponse } from "../../../inventory/_lib/guard";
 import { canHandleSale } from "../../_lib/access";
@@ -9,6 +9,7 @@ const bodySchema = z.object({
   workspaceId: z.string().min(1),
   amountCents: z.number().int().min(1).max(10_000_000_000),
   method: z.enum(PAYMENT_METHODS),
+  reference: paymentReferenceInputSchema,
 });
 
 /** Abono a una venta con saldo pendiente: quien vende en esa ubicación. */
@@ -31,6 +32,7 @@ export async function POST(
       saleId,
       amountCents: body.data.amountCents,
       method: body.data.method,
+      reference: body.data.reference,
       actorUid: guard.context.uid,
       actorName: guard.context.actorName,
     });

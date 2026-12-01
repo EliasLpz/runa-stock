@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCog, Palette, ShoppingBag, type LucideIcon } from "lucide-react";
+import { FileCog, HandCoins, Palette, ShoppingBag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
@@ -18,7 +18,7 @@ type SettingsTab = {
 };
 
 /**
- * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Marca y Documentos PDF en un solo lugar del
+ * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Cobro (Fase 17), Marca y Documentos PDF en un solo lugar del
  * menú. En un punto hay tienda y, para su admin, sus datos de contacto en PDF (1.1.6); la marca es
  * de toda la bodega. Ventas sólo ve la tienda (Ajustes 4).
  */
@@ -38,6 +38,10 @@ export function useSettingsTabs(): SettingsTab[] {
       icon: ShoppingBag,
       path: "/tienda",
     });
+    // Fase 17: sus datos de pago (la Fase 18 suma Mercado Pago aquí). Misma gente que la tienda.
+    if (flags.enablePaymentDetails) {
+      tabs.push({ key: "cobro", label: "Cobro", short: "Cobro", icon: HandCoins, path: "/cobro" });
+    }
   }
   if (atMain && settings) {
     tabs.push({ key: "marca", label: "Marca", short: "Marca", icon: Palette, path: "/marca" });

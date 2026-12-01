@@ -4,6 +4,7 @@ import {
   MAX_SALE_LINES,
   MAX_SALE_PRICE_CENTS,
   PAYMENT_METHODS,
+  paymentReferenceInputSchema,
   salePaymentSchema,
 } from "@/entities/sale/model/schema";
 
@@ -149,6 +150,8 @@ export type QuotationInput = z.infer<typeof quotationInputSchema>;
 export const quotationPaymentInputSchema = z.object({
   amountCents: z.number().int().min(1).max(10_000_000_000),
   method: z.enum(PAYMENT_METHODS),
+  /** Fase 17: folio de la terminal o del banco (opcional). */
+  reference: paymentReferenceInputSchema,
 });
 
 export function formatQuotationFolio(sequence: number): string {

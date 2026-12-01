@@ -13,6 +13,7 @@ import {
 } from "@dnd-kit/core";
 import {
   FileText,
+  Info,
   Mail,
   MessageCircle,
   Receipt,
@@ -23,15 +24,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useBranches } from "@/entities/branch";
-import { MAIN_LOCATION_ID } from "@/entities/location";
-import { requestPushNotice } from "@/entities/push";
-import { whatsAppNumber } from "@/entities/sale";
+import { useActiveLocation } from "@/entities/location";
 import {
+  canReadPaymentDetails,
+  chargeBalanceCents,
+  hasPaymentMethod,
+  usePaymentDetails,
+  type LinkedCharge,
+  type PaymentDetails,
+} from "@/entities/payment-details";
+import { requestPushNotice } from "@/entities/push";
+import { useQuotation } from "@/entities/quotation";
+import { useSale, whatsAppNumber } from "@/entities/sale";
+import {
+  useCurrentUserId,
   useCurrentWorkspaceId,
   useCurrentWorkspaceSlug,
   useSessionStore,
 } from "@/entities/session";
+import { useStorefront } from "@/entities/storefront";
 import { useSaleAccess } from "@/entities/team";
 import {
   canMoveTicket,
@@ -45,7 +56,9 @@ import {
   type Ticket,
   type TicketStatus,
 } from "@/entities/ticket";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { CustomerFormDialog } from "@/features/customers";
+import { SharePaymentDetailsButton } from "@/features/payment-details";
 import { ConfirmTicketMoveDialog } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
 import { useOrigin } from "@/shared/hooks/useOrigin";
@@ -92,23 +105,134 @@ function Column({
   );
 }
 
+type ChargeShare = { details: PaymentDetails; storeTitle: string; trackingUrl: string | null };
+
+/** Chip "Por cobrar $X" / "Pagado" y, con saldo, "Compartir datos de pago" (Fase 17). */
+function ChargeChip({
+  ticket,
+  charge,
+  share,
+}: {
+  ticket: Ticket;
+  charge: LinkedCharge | null;
+  share: ChargeShare | null;
+}) {
+  const balance = chargeBalanceCents(charge);
+  if (balance === null) return null;
+  return (
+    <>
+      {balance === 0 ? (
+        <Badge variant="secondary">Pagado</Badge>
+      ) : (
+        <Badge variant="outline" className="font-mono text-primary-text">
+          Por cobrar {formatCents(balance)}
+        </Badge>
+      )}
+      {share && balance > 0 && (
+        <div className="w-full" onPointerDown={(event) => event.stopPropagation()}>
+          <SharePaymentDetailsButton
+            storeTitle={share.storeTitle}
+            ticketCode={ticketCode(ticket.id)}
+            balanceCents={balance}
+            details={share.details}
+            trackingUrl={share.trackingUrl}
+            customerPhone={ticket.customerPhone}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function SaleCharge({
+  workspaceId,
+  ticket,
+  saleId,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  saleId: string;
+  share: ChargeShare | null;
+}) {
+  const { sale } = useSale(workspaceId, saleId);
+  const charge: LinkedCharge | null = sale
+    ? { kind: "sale", status: sale.status, totalCents: sale.totalCents, paidCents: sale.paidCents }
+    : null;
+  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+}
+
+function QuotationCharge({
+  workspaceId,
+  ticket,
+  quotationId,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  quotationId: string;
+  share: ChargeShare | null;
+}) {
+  const { quotation } = useQuotation(workspaceId, quotationId);
+  const charge: LinkedCharge | null = quotation
+    ? {
+        kind: "quotation",
+        status: quotation.status,
+        totalCents: quotation.totalCents,
+        paidCents: quotation.paidCents,
+      }
+    : null;
+  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+}
+
+function TicketCharge({
+  workspaceId,
+  ticket,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  share: ChargeShare | null;
+}) {
+  if (ticket.saleId) {
+    return (
+      <SaleCharge workspaceId={workspaceId} ticket={ticket} saleId={ticket.saleId} share={share} />
+    );
+  }
+  if (ticket.quotationId) {
+    return (
+      <QuotationCharge
+        workspaceId={workspaceId}
+        ticket={ticket}
+        quotationId={ticket.quotationId}
+        share={share}
+      />
+    );
+  }
+  return null;
+}
+
 function Card({
   workspaceId,
   ticket,
   movable,
-  locationName,
   slug,
   now,
   canLink,
+  canSeeCharge,
+  payment,
   onMove,
 }: {
   workspaceId: string;
   ticket: Ticket;
   movable: boolean;
-  locationName: string | null;
   slug: string;
   now: number;
   canLink: boolean;
+  /** Puede leer la venta o cotización ligada (quien vende ahí o el admin de la principal). */
+  canSeeCharge: boolean;
+  /** Datos de pago publicados de la ubicación activa, si se pueden compartir (Fase 17). */
+  payment: { details: PaymentDetails; storeTitle: string } | null;
   onMove: (to: TicketStatus) => void;
 }) {
   const origin = useOrigin();
@@ -137,11 +261,6 @@ function Card({
         <span className="font-mono font-medium text-foreground">{ticketCode(ticket.id)}</span>
         <span className="text-xs text-muted-foreground">{ago(ticket.createdAt, now)}</span>
       </div>
-      {locationName && (
-        <Badge variant="outline" className="w-fit">
-          {locationName}
-        </Badge>
-      )}
       <div className="flex flex-col">
         <span className="text-foreground">{ticket.customerName}</span>
         {number ? (
@@ -177,7 +296,23 @@ function Card({
         ))}
       </ul>
       {ticket.note && <p className="text-xs text-foreground">“{ticket.note}”</p>}
-      <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
+        {canSeeCharge && (ticket.saleId || ticket.quotationId) && (
+          <TicketCharge
+            workspaceId={workspaceId}
+            ticket={ticket}
+            share={
+              canLink && payment && ticket.status !== "cancelled"
+                ? {
+                    ...payment,
+                    trackingUrl: origin ? `${origin}/${slug}/pedido/${ticket.id}` : null,
+                  }
+                : null
+            }
+          />
+        )}
+      </div>
       <div className="flex flex-wrap gap-1" onPointerDown={(event) => event.stopPropagation()}>
         {movable && (
           <Select value={ticket.status} onValueChange={(next) => onMove(next as TicketStatus)}>
@@ -215,7 +350,7 @@ function Card({
           <CustomerFormDialog
             workspaceId={workspaceId}
             locationId={ticket.locationId}
-            locationName={locationName}
+            locationName={null}
             defaultName={ticket.customerName}
             defaultPhone={ticket.customerPhone}
             defaultEmail={ticket.customerEmail ?? ""}
@@ -270,8 +405,8 @@ function Card({
 
 /**
  * Tablero de tickets de la tienda (§7): se arrastra entre columnas (o con "Mover a" en el
- * teléfono). En la principal se ven los de todas las ubicaciones; los mueve quien vende en la
- * ubicación del ticket o el admin de la principal (espejo de `firestore.rules`).
+ * teléfono). Cada ubicación ve y mueve sólo los suyos, la principal también: es un lugar
+ * independiente con su propia tienda (Elias, 1-dic-2026; espejo de `firestore.rules`).
  */
 export function TicketsBoard() {
   const workspaceId = useCurrentWorkspaceId();
@@ -282,9 +417,28 @@ export function TicketsBoard() {
   const byName = useSessionStore((state) => state.user?.displayName ?? state.user?.email ?? null);
   const { tickets, isLoading, error } = useTickets(
     access.locationId ? workspaceId : null,
-    access.atMain ? null : access.locationId,
+    access.locationId,
   );
-  const { branches } = useBranches(access.atMain ? workspaceId : null);
+  // Fase 17: datos de pago de la ubicación activa, para compartirlos desde sus tickets.
+  const uid = useCurrentUserId();
+  const { role } = useActiveLocation();
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
+  const canReadDetails =
+    flags.enablePaymentDetails &&
+    access.locationId !== null &&
+    canReadPaymentDetails({ locationId: access.locationId, isOwner: uid === workspaceId, role });
+  const { details } = usePaymentDetails(
+    canReadDetails ? workspaceId : null,
+    canReadDetails ? access.locationId : null,
+  );
+  const { storefront } = useStorefront(
+    canReadDetails ? workspaceId : null,
+    canReadDetails ? access.locationId : null,
+  );
+  const payment =
+    details?.enabled && hasPaymentMethod(details)
+      ? { details, storeTitle: storefront?.title ?? access.locationName }
+      : null;
   const [confirm, setConfirm] = useState<{
     ticket: Ticket;
     to: "delivered" | "cancelled";
@@ -295,17 +449,9 @@ export function TicketsBoard() {
     useSensor(KeyboardSensor),
   );
 
-  const mainAdmin = access.atMain && access.canCancel;
-  const movable = (ticket: Ticket) =>
-    !["delivered", "cancelled"].includes(ticket.status) &&
-    ((access.canSell && ticket.locationId === access.locationId) || mainAdmin);
   const canLink = (ticket: Ticket) => access.canSell && ticket.locationId === access.locationId;
-  const nameOf = (locationId: string) =>
-    !access.atMain
-      ? null
-      : locationId === MAIN_LOCATION_ID
-        ? "Principal"
-        : (branches.find((branch) => branch.id === locationId)?.name ?? "Punto");
+  const movable = (ticket: Ticket) =>
+    !["delivered", "cancelled"].includes(ticket.status) && canLink(ticket);
 
   async function move(ticket: Ticket, to: TicketStatus) {
     if (!canMoveTicket(ticket.status, to) || !movable(ticket)) return;
@@ -335,9 +481,22 @@ export function TicketsBoard() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tickets</h1>
         <p className="text-sm text-muted-foreground">
-          {access.atMain ? "Todas las tiendas" : access.locationName} · lo que piden en la tienda en
-          línea
+          {access.locationName} · lo que piden en su tienda en línea
         </p>
+      </div>
+      <div className="flex gap-3 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
+        <div className="flex flex-col gap-1">
+          <p className="font-medium text-foreground">
+            Aquí sólo están los pedidos de la tienda de {access.locationName}.
+          </p>
+          <p className="text-muted-foreground">
+            Cada {access.atMain ? "punto" : "lugar"} atiende, vende, entrega y cancela los pedidos y
+            las ventas de su propia tienda desde su panel
+            {access.atMain ? ": la bodega principal no los mueve" : ""}. Si tienes acceso a otra
+            tienda, cámbiate de ubicación arriba para ver los suyos.
+          </p>
+        </div>
       </div>
       {error && <p className="text-sm text-destructive">No se pudieron cargar los tickets.</p>}
       {isLoading ? (
@@ -364,10 +523,11 @@ export function TicketsBoard() {
                       workspaceId={workspaceId}
                       ticket={ticket}
                       movable={movable(ticket)}
-                      locationName={nameOf(ticket.locationId)}
                       slug={slug}
                       now={now}
                       canLink={canLink(ticket)}
+                      canSeeCharge={canLink(ticket)}
+                      payment={payment}
                       onMove={(to) => void move(ticket, to)}
                     />
                   ))}

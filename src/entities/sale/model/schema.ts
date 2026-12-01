@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { matchesSearch } from "@/shared/lib/text";
 import { CONDITIONS } from "@/entities/inventory/model/schema";
 
 /**
@@ -32,6 +33,26 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   transfer: "Transferencia",
   other: "Otro",
 };
+
+/**
+ * Referencia de un pago (Fase 17, D-17.8): folio u operación de la terminal o del banco, para cruzar
+ * después contra el estado de cuenta. Opcional siempre; en efectivo no se pide.
+ */
+export const PAYMENT_REFERENCE_MAX = 80;
+
+/** Lo que llega del formulario: recortada, vacía = `null`. */
+export const paymentReferenceInputSchema = z
+  .string()
+  .trim()
+  .max(PAYMENT_REFERENCE_MAX, `La referencia lleva máximo ${PAYMENT_REFERENCE_MAX} caracteres`)
+  .nullable()
+  .optional()
+  .transform((value) => (value ? value : null));
+
+/** ¿Este método pide referencia? El efectivo no deja rastro que cruzar. */
+export function methodTakesReference(method: PaymentMethod): boolean {
+  return method !== "cash";
+}
 
 export const MAX_SALE_LINES = 100;
 export const MAX_SALE_PRICE_CENTS = 100_000_000;
@@ -76,6 +97,8 @@ export const salePaymentSchema = z.object({
   amountCents: z.number().int(),
   method: z.enum(PAYMENT_METHODS),
   byName: z.string().nullable(),
+  /** Fase 17: folio de la terminal o del banco; los pagos de antes no la tienen. */
+  reference: z.string().nullable().default(null),
 });
 export type SalePayment = z.infer<typeof salePaymentSchema>;
 
@@ -152,6 +175,8 @@ export const saleInputSchema = z.object({
     .min(0)
     .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
   method: z.enum(PAYMENT_METHODS),
+  /** Referencia del cobro al vender (Fase 17); sólo cuenta si se cobró algo. */
+  reference: paymentReferenceInputSchema,
   notes: optionalText(500),
   /** Venta al entregar un ticket de la tienda (D-12.3): queda `origin: ticket` y se liga. */
   ticketId: z.string().min(1).max(128).optional(),
@@ -183,4 +208,17 @@ export function whatsAppNumber(phone: string | null): string | null {
   const digits = (phone ?? "").replace(/\D/g, "");
   if (digits.length === 10) return `52${digits}`;
   return digits.length >= 11 && digits.length <= 15 ? digits : null;
+}
+
+/** Búsqueda en la lista de ventas (Fase 17): folio, cliente y la referencia de cualquier pago. */
+export function saleMatchesSearch(
+  sale: Pick<Sale, "folio" | "customerName" | "payments">,
+  query: string,
+): boolean {
+  if (!query.trim()) return true;
+  return matchesSearch(query, [
+    sale.folio,
+    sale.customerName,
+    ...sale.payments.map((payment) => payment.reference),
+  ]);
 }

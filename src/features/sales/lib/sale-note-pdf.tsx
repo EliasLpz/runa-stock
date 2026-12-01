@@ -109,6 +109,7 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
           {sale.payments.map((payment, index) => (
             <Text key={index} style={styles.muted}>
               Pagó {formatCents(payment.amountCents)} · {PAYMENT_METHOD_LABELS[payment.method]}
+              {payment.reference ? ` · Ref. ${payment.reference}` : ""}
             </Text>
           ))}
           {balance > 0 ? <Text>Por pagar {formatCents(balance)}</Text> : null}

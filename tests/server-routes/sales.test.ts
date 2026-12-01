@@ -374,7 +374,9 @@ describe("cancelar y abonar", () => {
       { productId: "cable", qty: 2, unitPriceCents: 35000 },
     ]);
     expect((await cancel("tiaventas", body.saleId)).status).toBe(403);
-    const response = await cancel("primo", body.saleId);
+    // El admin de la principal no opera ventas de un punto (1-dic-2026); el dueño sí.
+    expect((await cancel("primo", body.saleId)).status).toBe(403);
+    const response = await cancel(WID, body.saleId);
     expect(response.status).toBe(200);
     expect(stockQty("cable__good__tia")).toBe(2);
     expect(soldQty(transferId)).toEqual([0]);
@@ -390,7 +392,7 @@ describe("cancelar y abonar", () => {
       status: "cancelled",
       cancelReason: "Se equivocó de pieza",
     });
-    expect((await cancel("primo", body.saleId)).status).toBe(409);
+    expect((await cancel(WID, body.saleId)).status).toBe(409);
   });
 
   it("cancelar una serie la regresa a inventario", async () => {
@@ -425,8 +427,24 @@ describe("cancelar y abonar", () => {
         params({ saleId: body.saleId }),
       );
     expect((await pay(30000)).status).toBe(409);
-    expect((await pay(20000)).status).toBe(200);
+    // Fase 17: la referencia lleva máximo 80 caracteres.
+    const withReference = (reference: string) =>
+      addPayment(
+        post(`/api/sales/${body.saleId}/payments`, "vendedor", {
+          amountCents: 5000,
+          method: "card",
+          reference,
+        }),
+        params({ saleId: body.saleId }),
+      );
+    expect((await withReference("x".repeat(81))).status).toBe(400);
+    expect((await withReference(" MP-4829 ")).status).toBe(200);
+    expect((await pay(15000)).status).toBe(200);
+    const payments = firestore.raw(`${W}/sales/${body.saleId}`)?.payments as Array<{
+      reference: string | null;
+    }>;
+    expect(payments.map((payment) => payment.reference)).toEqual([null, "MP-4829", null]);
     expect(firestore.raw(`${W}/sales/${body.saleId}`)).toMatchObject({ paidCents: 30000 });
-    expect((firestore.raw(`${W}/sales/${body.saleId}`)?.payments as unknown[]).length).toBe(2);
+    expect((firestore.raw(`${W}/sales/${body.saleId}`)?.payments as unknown[]).length).toBe(3);
   });
 });

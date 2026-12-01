@@ -38,11 +38,13 @@ export function addQuotationPayment(
   quotationId: string,
   amountCents: number,
   method: PaymentMethod,
+  reference: string | null = null,
 ) {
   return post<{ paidCents: number }>(path(quotationId, "payments"), {
     workspaceId,
     amountCents,
     method,
+    reference,
   });
 }
 

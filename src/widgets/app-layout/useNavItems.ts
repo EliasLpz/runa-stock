@@ -29,13 +29,10 @@ export function useNavItems() {
   const { requests } = useBranchRequests(inbox ? workspaceId : null, null);
   const pending = requests.filter(isPending).length;
   // Tickets en "Nuevo" (Ajustes 9): que un pedido de la tienda no se quede esperando sin que nadie
-  // lo vea. La principal cuenta los de todos los lugares, como su tablero.
+  // lo vea. Cada ubicación cuenta sólo los suyos, la principal también (1-dic-2026).
   const watchTickets =
     flags.enableStorefronts && locationId !== null && canSeeModule("tickets", locationId, role);
-  const newTickets = useNewTicketCount(
-    watchTickets ? workspaceId : null,
-    locationId === MAIN_LOCATION_ID ? null : locationId,
-  );
+  const newTickets = useNewTicketCount(watchTickets ? workspaceId : null, locationId);
   const settingsTabs = useSettingsTabs();
   return NAV_ITEMS.filter((item) => {
     if (item.platformAdminOnly) return admin;

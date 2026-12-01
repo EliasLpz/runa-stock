@@ -645,6 +645,22 @@ describe("un solo camino por ticket (no descuenta dos veces)", () => {
     expect(ticket("t3").status).toBe("ready");
   });
 
+  it("la principal no cancela el ticket de un punto; su admin sí (1-dic-2026)", async () => {
+    firestore.seed(`${W}/tickets/tp`, {
+      ...ticket(),
+      storefrontId: `${WID}__tia`,
+      locationId: "tia",
+      status: "new",
+      saleId: null,
+      quotationId: null,
+    });
+    expect((await cancel("primo", "tp")).status).toBe(403);
+    expect((await cancel("vendedor", "tp")).status).toBe(403);
+    expect(ticket("tp").status).toBe("new");
+    expect((await cancel("tiaadmin", "tp")).status).toBe(200);
+    expect(ticket("tp").status).toBe("cancelled");
+  });
+
   it("cancelar la venta suelta el ticket; si ya estaba entregado vuelve a «listo»", async () => {
     await seedStock();
     const response = await sell(2, { ticketId: "t2", deliverTicket: true });

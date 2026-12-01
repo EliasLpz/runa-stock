@@ -345,6 +345,21 @@ service cloud.firestore {
           && isNullableTimestamp(request.resource.data.get('updatedAt', null));
       }
 
+      // Fase 17. Datos de pago por ubicación (D-17.1). Los escribe sólo `/api/payment-details`
+      // (Admin SDK: revisa la CLABE con su verificador y que sea el admin de esa ubicación). Los
+      // lee quien cobra ahí (admin y ventas); en un punto, nunca el dueño ni otra ubicación
+      // (D-17.3): el dueño sólo ve el "sí/no" de `paymentStatus`.
+      match /paymentDetails/{locationId} {
+        allow read: if canSellAt(wid, locationId)
+          && (locationId == 'main' || !isOwner(wid));
+        allow write: if false;
+      }
+
+      match /paymentStatus/{locationId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, locationId);
+        allow write: if false;
+      }
+
       // Condiciones guardadas: se copian como texto a cada cotización; archivar, no borrar.
       match /pdfConditions/{conditionId} {
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
@@ -591,15 +606,15 @@ service cloud.firestore {
       }
 
       // Tickets de la tienda (Fase 12, D-12.2): el cliente los levanta sin cuenta si la tienda está
-      // abierta; los ve la gente de la ubicación y toda la principal; los mueve quien vende ahí o
-      // el admin de la principal. Entregado y cancelado no se mueven; la venta o cotización ligada
-      // la pone el servidor.
+      // abierta. Cada ubicación es independiente (Elias, 1-dic-2026): sólo la gente de la ubicación
+      // del ticket los ve y los mueve; la principal no ve los de los puntos (el dueño sí, por ser
+      // admin en todas). Los mueve admin o ventas de esa ubicación. Entregado y cancelado no se
+      // mueven; la venta o cotización ligada la pone el servidor.
       match /tickets/{ticketId} {
         allow read: if isPlatformAdmin()
-          || canAccessLocation(wid, 'main')
           || canAccessLocation(wid, resource.data.locationId);
         allow create: if isValidNewTicket(wid, request.resource.data);
-        allow update: if (canSellAt(wid, resource.data.locationId) || isMainAdmin(wid))
+        allow update: if canSellAt(wid, resource.data.locationId)
           && !(resource.data.status in ['delivered', 'cancelled'])
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'updatedAt', 'updatedByName'])
@@ -964,7 +979,8 @@ service cloud.firestore {
       allow create, update: if isPlatformAdmin()
         && request.resource.data.keys().hasOnly([
           'requireWorkspaceApproval', 'enablePurchaseOrders', 'enableAssignments', 'enableSales',
-          'enableQuotations', 'enableBranchLedger', 'enableBranchRequests', 'enableStorefronts'])
+          'enableQuotations', 'enableBranchLedger', 'enableBranchRequests', 'enableStorefronts',
+          'enablePaymentDetails'])
         && request.resource.data.values().hasOnly([true, false]);
       allow delete: if false;
     }

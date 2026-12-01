@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   changeCents,
   formatSaleFolio,
+  methodTakesReference,
+  paymentReferenceInputSchema,
   saleBalanceCents,
   saleInputSchema,
+  saleMatchesSearch,
+  salePaymentSchema,
   saleTotalCents,
   whatsAppNumber,
 } from "./schema";
@@ -49,5 +53,45 @@ describe("ventas", () => {
       saleInputSchema.safeParse({ ...base, lines: [{ ...base.lines[0], unitPriceCents: -1 }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("referencia en pagos (Fase 17, D-17.8)", () => {
+  it("recorta, vacía es null y lleva máximo 80", () => {
+    expect(paymentReferenceInputSchema.parse("  SPEI 123 ")).toBe("SPEI 123");
+    expect(paymentReferenceInputSchema.parse("   ")).toBeNull();
+    expect(paymentReferenceInputSchema.parse(undefined)).toBeNull();
+    expect(paymentReferenceInputSchema.safeParse("x".repeat(81)).success).toBe(false);
+  });
+
+  it("los pagos de antes sin el campo se leen como null", () => {
+    const payment = salePaymentSchema.parse({
+      at: 1,
+      amountCents: 100,
+      method: "cash",
+      byName: null,
+    });
+    expect(payment.reference).toBeNull();
+  });
+
+  it("sólo tarjeta, transferencia u otro la piden", () => {
+    expect(methodTakesReference("cash")).toBe(false);
+    expect(methodTakesReference("card")).toBe(true);
+    expect(methodTakesReference("transfer")).toBe(true);
+  });
+
+  it("la búsqueda de ventas encuentra por referencia", () => {
+    const sale = {
+      folio: "V-0007",
+      customerName: "Oficina Norte",
+      payments: [
+        { at: 1, amountCents: 100, method: "card" as const, byName: null, reference: "MP-4829" },
+      ],
+    };
+    expect(saleMatchesSearch(sale, "mp-4829")).toBe(true);
+    expect(saleMatchesSearch(sale, "v-0007")).toBe(true);
+    expect(saleMatchesSearch(sale, "norte")).toBe(true);
+    expect(saleMatchesSearch(sale, "SPEI")).toBe(false);
+    expect(saleMatchesSearch(sale, "")).toBe(true);
   });
 });
