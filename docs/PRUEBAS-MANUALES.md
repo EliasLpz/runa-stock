@@ -840,3 +840,17 @@ pidiendo confirmación.
 - [ ] Vista previa por WhatsApp con ícono subido: sale el ícono (PNG) en vez del logo.
 - [ ] `stock.runaforge.app`: favicon, manifiesto e ícono de la app siguen siendo de Runa Stock.
 - [ ] Notificación push en la app de la bodega: el ícono es el suyo.
+
+## 1.2.1 · Vista previa de WhatsApp en el dominio propio (1-dic-2026)
+
+En App Hosting la página llegaba con los metadatos dentro del `<body>` y WhatsApp sólo enseñaba el
+dominio. Ahora `src/proxy.ts` le responde a los lectores de vista previa un HTML corto con todo en
+el `<head>`.
+
+- [ ] `curl.exe -s -A "WhatsApp/2.23.20.0 A" https://{dominio}/` devuelve un HTML corto que empieza
+      con `<title>{bodega}</title>` y los `og:*`.
+- [ ] Compartir `https://{dominio}/?v=3` por WhatsApp: título y texto de la bodega (con imagen si
+      tiene logo o ícono de la app).
+- [ ] `stock.runaforge.app/{enlace}` compartido también sale con la bodega; `stock.runaforge.app`
+      sigue con Runa Stock.
+- [ ] Abrir el dominio en el navegador: la página es la de siempre.

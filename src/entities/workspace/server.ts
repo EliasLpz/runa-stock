@@ -26,6 +26,7 @@ export { renameWorkspaceIdentity, resetIdentityChanges } from "./api/identity.se
 export type { IdentityResult } from "./api/identity.server";
 export { clearBrandMetaCache, loadBrandMeta } from "./api/brand-meta.server";
 export { brandDescription, brandMetadata, type BrandMeta } from "./lib/brand-metadata";
+export { isPreviewBot, linkPreviewHtml } from "./lib/link-preview";
 export { brandAssetUrl, brandManifest, hasCustomApp, type BrandAsset } from "./lib/brand-manifest";
 
 /** Lo que manda el cambio de nombre y enlace (Ajustes 5). El enlace se valida aparte. */

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { normalizeHostname } from "../model/schema";
-import { brandAssetPath, isPlatformHost, rewriteForDomain, type DomainRoute } from "./rewrite";
+import {
+  brandAssetPath,
+  isPagePath,
+  isPlatformHost,
+  platformSlugFromPath,
+  rewriteForDomain,
+  type DomainRoute,
+} from "./rewrite";
 
 const OPEN: DomainRoute = { slug: "cdr", storeOpen: true, storePath: null };
 const CLOSED: DomainRoute = { slug: "cdr", storeOpen: false, storePath: null };
@@ -82,5 +89,18 @@ describe("ruteo por dominio propio", () => {
     expect(brandAssetPath("/favicon.ico", nameOnly)).toBeNull();
     // Sin personalizar: todo como Runa Stock.
     expect(brandAssetPath("/manifest.webmanifest", null)).toBeNull();
+  });
+
+  it("páginas y enlaces de bodega para la vista previa (1.2.1)", () => {
+    expect(isPagePath("/")).toBe(true);
+    expect(isPagePath("/login")).toBe(true);
+    expect(isPagePath("/favicon.ico")).toBe(false);
+    expect(isPagePath("/legal/terminos")).toBe(false);
+    expect(platformSlugFromPath("/cdr")).toBe("cdr");
+    expect(platformSlugFromPath("/cdr/p/norte")).toBe("cdr");
+    expect(platformSlugFromPath("/")).toBeNull();
+    expect(platformSlugFromPath("/login")).toBeNull();
+    expect(platformSlugFromPath("/guia/ventas")).toBeNull();
+    expect(platformSlugFromPath("/manifest.webmanifest")).toBeNull();
   });
 });
