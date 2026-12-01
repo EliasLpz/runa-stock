@@ -13,6 +13,7 @@ import {
 } from "@dnd-kit/core";
 import {
   FileText,
+  Info,
   Mail,
   MessageCircle,
   Receipt,
@@ -482,6 +483,20 @@ export function TicketsBoard() {
         <p className="text-sm text-muted-foreground">
           {access.locationName} · lo que piden en su tienda en línea
         </p>
+      </div>
+      <div className="flex gap-3 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
+        <div className="flex flex-col gap-1">
+          <p className="font-medium text-foreground">
+            Aquí sólo están los pedidos de la tienda de {access.locationName}.
+          </p>
+          <p className="text-muted-foreground">
+            Cada {access.atMain ? "punto" : "lugar"} atiende, vende, entrega y cancela los pedidos y
+            las ventas de su propia tienda desde su panel
+            {access.atMain ? ": la bodega principal no los mueve" : ""}. Si tienes acceso a otra
+            tienda, cámbiate de ubicación arriba para ver los suyos.
+          </p>
+        </div>
       </div>
       {error && <p className="text-sm text-destructive">No se pudieron cargar los tickets.</p>}
       {isLoading ? (

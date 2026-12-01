@@ -374,7 +374,9 @@ describe("cancelar y abonar", () => {
       { productId: "cable", qty: 2, unitPriceCents: 35000 },
     ]);
     expect((await cancel("tiaventas", body.saleId)).status).toBe(403);
-    const response = await cancel("primo", body.saleId);
+    // El admin de la principal no opera ventas de un punto (1-dic-2026); el dueño sí.
+    expect((await cancel("primo", body.saleId)).status).toBe(403);
+    const response = await cancel(WID, body.saleId);
     expect(response.status).toBe(200);
     expect(stockQty("cable__good__tia")).toBe(2);
     expect(soldQty(transferId)).toEqual([0]);
@@ -390,7 +392,7 @@ describe("cancelar y abonar", () => {
       status: "cancelled",
       cancelReason: "Se equivocó de pieza",
     });
-    expect((await cancel("primo", body.saleId)).status).toBe(409);
+    expect((await cancel(WID, body.saleId)).status).toBe(409);
   });
 
   it("cancelar una serie la regresa a inventario", async () => {

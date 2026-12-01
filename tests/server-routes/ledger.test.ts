@@ -250,7 +250,7 @@ describe("saldo del punto", () => {
       { productId: "cable", qty: 1, unitPriceCents: 35000 },
     ]);
     expect(balance()).toBe(28000);
-    await cancel("primo", body.saleId);
+    await cancel(WID, body.saleId);
     expect(balance()).toBe(0);
     expect(balance()).toBe(bookBalance());
   });

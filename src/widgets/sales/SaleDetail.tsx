@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban } from "lucide-react";
+import { ArrowLeft, Ban, Info } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { CustomerContactCard, useCustomerLink } from "@/entities/customer";
@@ -130,6 +130,12 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
           <p className="text-sm text-muted-foreground">
             {sale.locationName} · {SALE_ORIGIN_LABELS[sale.origin]} · {dateTime(sale.createdAt)}
           </p>
+          {!ownLocation && (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Info className="size-4 shrink-0 text-primary-text" aria-hidden />
+              Sólo consulta: esta venta la administra {sale.locationName} desde su panel.
+            </p>
+          )}
           {sale.origin === "quotation" && sale.originId && (
             <Link
               href={`${backHref.replace(/\/ventas$/, "/cotizaciones")}/${sale.originId}`}
