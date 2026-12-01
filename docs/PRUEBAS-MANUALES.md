@@ -880,3 +880,24 @@ es "Sitio oficial de {bodega}." y en Marca → "Al compartir tu enlace" la bodeg
       `og:description`. Compartir `https://{dominio}/?v=6` por WhatsApp y verla.
 - [ ] Borrar la descripción y guardar: vuelve a "Sitio oficial de {bodega}.".
 - [ ] Con dominio propio, la tarjeta enseña el dominio; sin él, `stock.runaforge.app/{enlace}`.
+
+## Logo sin transparencia en correos y vista previa (1-dic-2026)
+
+Un logo PNG con fondo transparente y trazos negros llegaba al correo de pedido como un rectángulo
+negro: el logo se guarda en WebP con transparencia, Outlook no sabe WebP y varios clientes de
+correo (y WhatsApp/Facebook en la vista previa) rellenan lo transparente de negro. Ahora, al
+guardar Marca, se genera además un **logo plano** (PNG sin transparencia: sobre blanco, u oscuro
+con margen si el logo es claro) que es el que va en los correos y en la vista previa del enlace. La
+tienda, el login y los PDF siguen con el logo original.
+
+- [ ] Marca → subir un logo PNG transparente con trazos negros y guardar. En Storage, en
+      `workspaces/{wid}/branding/`, aparece un segundo PNG (el plano) y `theme.logoFlatUrl` en la
+      bodega.
+- [ ] Hacer un pedido en la tienda con correo: el logo llega con fondo blanco, no negro (Gmail y
+      Outlook).
+- [ ] Bodega con logo guardado antes de este cambio: abrir Marca y pulsar Guardar sin tocar nada;
+      se genera el plano y el siguiente correo ya lleva el logo (antes de guardar sale el nombre).
+- [ ] Logo blanco sobre transparente: en el correo va sobre una placa oscura y se lee.
+- [ ] Quitar el logo y guardar: se borran el original y el plano; el correo lleva el nombre.
+- [ ] Con ícono de la app, la vista previa en WhatsApp usa el ícono con fondo (el redondo de
+      Android), no el transparente. Sin ícono, el logo plano.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { brandDescription, brandMetadata, type BrandMeta } from "./brand-metadata";
+import { DEFAULT_THEME } from "../model/theme";
+import { brandDescription, brandMetadata, shareImage, type BrandMeta } from "./brand-metadata";
 
 const meta: BrandMeta = {
   workspaceId: "w1",
@@ -34,5 +35,34 @@ describe("brandMetadata", () => {
     expect(brandMetadata(custom).openGraph).toMatchObject({
       description: "Celulares y accesorios en CDMX.",
     });
+  });
+});
+
+describe("shareImage (1.2.4: la vista previa nunca lleva transparencia)", () => {
+  const file = (name: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/x/o/workspaces%2Fw1%2Fbranding%2F${name}?alt=media`;
+  const appIcon = {
+    icon192: file("a.png"),
+    icon512: file("b.png"),
+    maskable512: file("c.png"),
+    apple180: file("d.png"),
+    favicon48: file("e.png"),
+    background: "#ffffff",
+  };
+
+  it("prefiere el ícono de la app con fondo (maskable), no el transparente", () => {
+    expect(shareImage({ ...DEFAULT_THEME, appIcon, logoUrl: file("l.webp") })).toBe(file("c.png"));
+  });
+
+  it("sin ícono, el logo plano", () => {
+    expect(
+      shareImage({ ...DEFAULT_THEME, logoUrl: file("l.webp"), logoFlatUrl: file("p.png") }),
+    ).toBe(file("p.png"));
+  });
+
+  it("sin logo plano, sólo un logo JPEG; si no, ninguna imagen", () => {
+    expect(shareImage({ ...DEFAULT_THEME, logoUrl: file("l.jpg") })).toBe(file("l.jpg"));
+    expect(shareImage({ ...DEFAULT_THEME, logoUrl: file("l.webp") })).toBeNull();
+    expect(shareImage(DEFAULT_THEME)).toBeNull();
   });
 });

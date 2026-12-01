@@ -98,6 +98,16 @@ describe("marca de la bodega", () => {
     expect((await save(WID, { logoUrl: null })).status).toBe(200);
   });
 
+  it("el logo plano (1.2.4) tiene que ser de la bodega y no vive sin su logo", async () => {
+    const flat = LOGO.replace("logo.png", "plano.png");
+    expect((await save(WID, { logoUrl: LOGO, logoFlatUrl: flat })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ logoUrl: LOGO, logoFlatUrl: flat });
+    expect((await save(WID, { logoUrl: null, logoFlatUrl: flat })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ logoUrl: null, logoFlatUrl: null });
+    const evil = { logoUrl: LOGO, logoFlatUrl: "https://evil.example/pixel.png" };
+    expect((await save(WID, evil)).status).toBe(400);
+  });
+
   it("el ícono de la app (1.2.0) tiene que ser de la bodega, archivo por archivo", async () => {
     const own = (file: string) => LOGO.replace("logo.png", `${file}.png`);
     const appIcon = {

@@ -6,7 +6,10 @@ import {
 } from "@/entities/workspace";
 import type { GeneratedAppIcons } from "@/shared/lib/app-icons";
 import { authedFetch } from "@/shared/api/authed-fetch";
+import { auth } from "@/shared/api/firebase";
 import { deleteWorkspaceImage, uploadWorkspaceImage } from "@/shared/api/storage";
+import { generateFlatLogo } from "@/shared/lib/flat-logo";
+import { logger } from "@/shared/lib/logger";
 
 /** Sube el logo a `workspaces/{wid}/branding/` (`storage.rules`: admin de la principal). */
 export function uploadBrandLogo(workspaceId: string, file: File): Promise<string> {
@@ -16,6 +19,41 @@ export function uploadBrandLogo(workspaceId: string, file: File): Promise<string
 /** El logo anterior se borra después de guardar, nunca antes (best-effort). */
 export function deleteBrandLogo(url: string): Promise<void> {
   return deleteWorkspaceImage(url);
+}
+
+/**
+ * El logo que la bodega tiene guardado, por `/api/workspace/logo` (mismo origen: leerlo directo de
+ * Storage desde el navegador pediría CORS en el bucket). `null` si no se pudo.
+ */
+export async function fetchCurrentLogo(workspaceId: string): Promise<Blob | null> {
+  try {
+    const user = auth.currentUser;
+    if (!user) return null;
+    const response = await fetch(
+      `/api/workspace/logo?workspaceId=${encodeURIComponent(workspaceId)}`,
+      { headers: { Authorization: `Bearer ${await user.getIdToken()}` } },
+    );
+    return response.ok ? await response.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Aplana el logo (sin transparencia, `generateFlatLogo`) y lo sube junto al original. Avisa y no
+ * bloquea: si falla, la marca se guarda igual y los correos llevan el nombre en vez del logo.
+ */
+export async function uploadFlatLogo(
+  workspaceId: string,
+  image: Blob | null,
+): Promise<string | null> {
+  if (!image) return null;
+  try {
+    return await uploadWorkspaceImage(workspaceId, "branding", await generateFlatLogo(image));
+  } catch (error) {
+    logger.storageError("uploadFlatLogo", error, { path: `workspaces/${workspaceId}/branding` });
+    return null;
+  }
 }
 
 export function saveBrand(workspaceId: string, theme: WorkspaceTheme, labels: WorkspaceLabels) {

@@ -23,9 +23,11 @@ import { Label } from "@/shared/ui/label";
 import {
   deleteAppIcons,
   deleteBrandLogo,
+  fetchCurrentLogo,
   saveBrand,
   uploadAppIcons,
   uploadBrandLogo,
+  uploadFlatLogo,
 } from "../api/branding";
 import { AppIconSection, useGeneratedPreviews, type AppIconDraft } from "./AppIconSection";
 import { SharePreviewSection } from "./SharePreviewSection";
@@ -240,9 +242,9 @@ export function BrandingForm({
   // Lo mismo que elige el servidor (`loadBrandMeta`): el ícono de la app y, si no hay, el logo.
   const shareImage =
     appIcon.kind === "saved"
-      ? appIcon.icon.icon512
+      ? appIcon.icon.maskable512
       : appIcon.kind === "new"
-        ? (generated?.square ?? null)
+        ? (generated?.round ?? null)
         : logoPreview;
   const vars = themeVars(draft);
   const warnings = themeWarnings(draft);
@@ -257,6 +259,16 @@ export function BrandingForm({
           ? logoItem.url
           : await uploadBrandLogo(workspaceId, logoItem.file)
         : null;
+      // Versión plana para correos y vista previa (1.2.4). Un logo de antes se aplana al guardar.
+      const keepFlat = logoUrl !== null && logoUrl === theme.logoUrl && theme.logoFlatUrl !== null;
+      const logoFlatUrl = !logoItem
+        ? null
+        : keepFlat
+          ? theme.logoFlatUrl
+          : await uploadFlatLogo(
+              workspaceId,
+              logoItem.kind === "file" ? logoItem.file : await fetchCurrentLogo(workspaceId),
+            );
       const icon =
         appIcon.kind === "new"
           ? await uploadAppIcons(workspaceId, appIcon.generated)
@@ -265,10 +277,13 @@ export function BrandingForm({
             : null;
       await saveBrand(
         workspaceId,
-        { ...draft, logoUrl, appIcon: icon },
+        { ...draft, logoUrl, logoFlatUrl, appIcon: icon },
         { branchSingular: singular.trim() || null, branchPlural: plural.trim() || null },
       );
       if (theme.logoUrl && theme.logoUrl !== logoUrl) void deleteBrandLogo(theme.logoUrl);
+      if (theme.logoFlatUrl && theme.logoFlatUrl !== logoFlatUrl) {
+        void deleteBrandLogo(theme.logoFlatUrl);
+      }
       if (theme.appIcon && theme.appIcon.icon512 !== icon?.icon512) deleteAppIcons(theme.appIcon);
       if (icon) setAppIcon({ kind: "saved", icon });
       toast.success("Marca guardada");
@@ -338,7 +353,7 @@ export function BrandingForm({
             value={logo}
             onChange={setLogo}
             max={1}
-            hint="sale en la tienda en línea. PNG o WEBP con fondo transparente se ve mejor. "
+            hint="sale en la tienda en línea. PNG o WEBP con fondo transparente se ve mejor; en los correos y al compartir el enlace va sobre blanco (u oscuro si el logo es claro). "
           />
         </div>
         <div className="flex flex-col gap-1.5">
