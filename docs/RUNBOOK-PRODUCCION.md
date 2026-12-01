@@ -209,6 +209,11 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
 
 ## 7.2 Cobro en línea con Mercado Pago (Fase 18)
 
+> **Estado (1-dic-2026): bloqueado por Mercado Pago.** "Editar aplicación" → Configuración
+> avanzada regresa a la tabla y no deja guardar la Redirect URL ni PKCE (paso 2). Soporte lo
+> confirmó como falla de su plataforma, ticket **WCS-60772**; no conviene recrear la aplicación.
+> El webhook (paso 3) ya quedó creado. Al arreglarse, se sigue desde el paso 2 sin cambiar código.
+
 Cada ubicación conecta **su propia** cuenta de Mercado Pago (OAuth); el dinero va directo a esa
 cuenta y Runa Stock no cobra comisión. Tú sólo registras **una** aplicación de plataforma. Todo esto
 se hace una vez.

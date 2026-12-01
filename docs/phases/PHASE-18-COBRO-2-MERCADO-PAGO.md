@@ -3,6 +3,12 @@
 > Estado: **en curso** (VoBo de Elias, 1-dic-2026: la bandera nace apagada y él pone en piloto su
 > bodega y `seed-presentacion`) · Depende de: Fase 17 y Fase 15 ·
 > Rama: `develop` · Análisis: `docs/ANALISIS-PASARELA-PAGOS.md` (§5 a §9, decisiones D-P1 a D-P14)
+>
+> **En pausa (1-dic-2026).** 18.1 a 18.3 están en `develop`. El panel de Mercado Pago falla al
+> "Editar aplicación" (Configuración avanzada) y no deja registrar la Redirect URL ni activar PKCE;
+> soporte lo confirmó como falla de su plataforma, sin alternativa (ticket **WCS-60772**). Cuando lo
+> arreglen: registrar `https://stock.runaforge.app/api/payments/mercadopago/callback` con PKCE y
+> probar en sandbox; el código no cambia. 18.4 a 18.6 esperan a que Elias avise.
 
 ## Por qué
 
