@@ -7,7 +7,7 @@ import {
   parseFeaturePilots,
 } from "@/entities/feature-flags/model/feature-flags";
 import { getFeatureFlagsOnServer } from "@/entities/feature-flags/server";
-import { paymentVisibility } from "@/entities/payment-details/model/schema";
+import { onlinePayVisibility, paymentVisibility } from "@/entities/payment-details/model/schema";
 import { loadLinkedCharge, loadPaymentDetails } from "@/entities/payment-details/server";
 import {
   DEFAULT_TAX_PCT,
@@ -34,15 +34,44 @@ function millis(value: unknown): number | null {
     : null;
 }
 
+function first(value: string | string[] | undefined): string | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
+/**
+ * Al volver de pagar (Fase 18): el simulado deja `pago=pagado|rechazado` y Mercado Pago
+ * `status`/`collection_status`. Sólo es un aviso: lo que vale es lo que asienta el webhook.
+ */
+function payReturn(query: {
+  pago?: string | string[];
+  status?: string | string[];
+  collection_status?: string | string[];
+}): "approved" | "pending" | "rejected" | null {
+  const pago = first(query.pago);
+  if (pago === "pagado") return "approved";
+  if (pago === "rechazado") return "rejected";
+  const status = first(query.collection_status) ?? first(query.status);
+  if (status === "approved") return "approved";
+  if (status === "pending" || status === "in_process") return "pending";
+  if (status === "rejected") return "rejected";
+  return null;
+}
+
 async function Tracking({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string; ticketId: string }>;
-  searchParams: Promise<{ nuevo?: string | string[] }>;
+  searchParams: Promise<{
+    nuevo?: string | string[];
+    pago?: string | string[];
+    status?: string | string[];
+    collection_status?: string | string[];
+  }>;
 }) {
   const { slug, ticketId } = await params;
-  const { nuevo } = await searchParams;
+  const query = await searchParams;
+  const { nuevo } = query;
   await connection();
   const db = getAdminFirestore();
   if (!db) notFound();
@@ -84,11 +113,21 @@ async function Tracking({
     loadPaymentDetails(db, owner, locationId),
     loadLinkedCharge(db, owner, ticket.data),
   ]);
+  // Con sólo el cobro en línea encendido se ve el "Pagado", pero nunca los datos de pago.
+  const detailsFlag = Boolean(flags?.enablePaymentDetails && flags.enableStorefronts);
+  const onlineFlag = Boolean(flags?.enableOnlinePayments && flags.enableStorefronts);
   const payment = paymentVisibility({
-    flagEnabled: Boolean(flags?.enablePaymentDetails && flags.enableStorefronts),
+    flagEnabled: detailsFlag || onlineFlag,
     workspaceActive: workspace?.status === "active",
     ticketCancelled: ticket.data.status === "cancelled",
-    details,
+    details: detailsFlag ? details : null,
+    charge,
+  });
+  // Fase 18: "Pagar $X en línea" con el enlace vigente que generó el punto.
+  const online = onlinePayVisibility({
+    flagEnabled: onlineFlag,
+    workspaceActive: workspace?.status === "active",
+    ticketCancelled: ticket.data.status === "cancelled",
     charge,
   });
   const contact = parsePdfLocationContact(contactSnapshot?.data());
@@ -109,6 +148,8 @@ async function Tracking({
         customerName={ticket.data.customerName}
         createdAt={millis(raw?.createdAt)}
         justPlaced={nuevo === "1"}
+        online={online ? { url: online.url, amountCents: online.amountCents } : null}
+        payReturn={onlineFlag ? payReturn(query) : null}
         payment={
           payment.show === "details"
             ? {

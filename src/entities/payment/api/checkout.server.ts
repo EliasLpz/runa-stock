@@ -3,14 +3,14 @@ import { randomBytes } from "node:crypto";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { InventoryError, num, text, type Data } from "@/entities/inventory/server";
 import { serverNow } from "@/shared/lib/server-clock";
-import { externalReference, intentDocId } from "../model/intent";
+import { externalReference, intentDocId, MIN_ONLINE_CENTS } from "../model/intent";
+
+export { MIN_ONLINE_CENTS };
 import { PaymentProviderError, type PaymentProvider } from "../model/provider";
 import { loadFreshTokens, loadPaymentAccount } from "./accounts.server";
 
 /** Lo que dura un enlace de cobro al confirmar (§6.3). */
 export const CHECKOUT_TTL_MS = 48 * 60 * 60 * 1000;
-/** Mercado Pago no acepta cobros diminutos; abajo de esto se cobra en mostrador. */
-export const MIN_ONLINE_CENTS = 1_000;
 
 export type CheckoutTarget = { kind: "sale" | "quotation"; id: string };
 

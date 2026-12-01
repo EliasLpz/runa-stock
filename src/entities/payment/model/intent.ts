@@ -95,3 +95,6 @@ export function isIntentPayable(
 ): boolean {
   return intent.status === "open" && intent.expiresAt > now;
 }
+
+/** Mercado Pago no acepta cobros diminutos; abajo de esto se cobra en mostrador. */
+export const MIN_ONLINE_CENTS = 1_000;

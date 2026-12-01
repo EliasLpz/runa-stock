@@ -110,26 +110,27 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 
 ## Bloque 18.3 · Cobro al confirmar, webhook y legales (cierra lo necesario para el piloto)
 
-- [ ] `POST /api/payments/checkout`: intento por el saldo de una venta o cotización; monto editable
+- [x] (1-dic-2026) `POST /api/payments/checkout`: intento por el saldo de una venta o cotización; monto editable
       hacia abajo, nunca arriba (D-P13); preferencia sin `marketplace_fee`, `external_reference`,
       `notification_url` con `w` y `l`, `back_urls` al seguimiento en el dominio de la tienda,
       vence a 48 h.
-- [ ] `POST /api/payments/[provider]/webhook`: 200 rápido, consulta el pago, valida, `applyPayment`;
+- [x] (1-dic-2026) `POST /api/payments/[provider]/webhook`: 200 rápido, consulta el pago, valida, `applyPayment`;
       `x-signature` si existe el secreto. Abono `online` con `reference = id del pago` y
       `byName = "Mercado Pago"`.
-- [ ] Reembolsos y contracargos (D-P12): abono negativo y aviso en la venta; no se cancela sola.
-- [ ] Botón "Cobrar en línea" y "Copiar enlace" en venta, ticket y cotización (D-P8); chip de pago
+- [x] (1-dic-2026) Reembolsos y contracargos (D-P12): abono negativo y aviso en la venta; no se cancela sola.
+- [x] (1-dic-2026) Botón "Cobrar en línea" y "Copiar enlace" en venta, ticket y cotización (D-P8); chip de pago
       en el tablero; "Pagar $X" y "Pagado" en el seguimiento; push al punto al pagarse.
-- [ ] Cancelar venta o cotización con intento abierto lo marca `expired`.
-- [ ] Legales: términos (Runa Stock no es parte de la compraventa, no recibe ni retiene, comisión 0,
+- [x] (1-dic-2026) Cancelar venta o cotización con intento abierto lo marca `expired`.
+- [x] (1-dic-2026) Legales: términos (Runa Stock no es parte de la compraventa, no recibe ni retiene, comisión 0,
       reembolsos/contracargos/CFDI del vendedor; Mercado Pago es tercero) y aviso de privacidad
       (vinculación con Mercado Pago: id, correo, token cifrado). `LEGAL_TERMS_VERSION` nueva.
-- [ ] Pruebas de servidor: webhook con referencia de otra bodega, cobrador distinto o monto distinto
+- [x] (1-dic-2026) Pruebas de servidor: webhook con referencia de otra bodega, cobrador distinto o monto distinto
       no cambia nada; evento repetido no duplica; reembolso parcial; checkout con monto mayor al
       saldo → 400; bandera apagada → 404 en checkout pero el webhook sigue.
-- [ ] e2e con el proveedor `fake`: conectar, cobrar al confirmar, pagado.
-- [ ] Sección en `docs/PRUEBAS-MANUALES.md` con el plan de piloto (§9.7 del análisis).
-- [ ] Commit `feat(fase-18.3): cobro en linea al confirmar con mercado pago`.
+- [ ] e2e con el proveedor `fake`: conectar, cobrar al confirmar, pagado. (Pendiente: el flujo
+      completo se cubre en `tests/server-routes/online-checkout.test.ts` y en la siembra.)
+- [x] (1-dic-2026) Sección en `docs/PRUEBAS-MANUALES.md` con el plan de piloto (§9.7 del análisis).
+- [x] (1-dic-2026) Commit `feat(fase-18.3): cobro en linea al confirmar con mercado pago`.
 - [ ] **Del titular:** aplicación en Mercado Pago (PKCE, `offline_access`, redirect), usuarios de
       prueba, variables en App Hosting, deploy de reglas, release y poner la bandera en "Sólo piloto"
       con su bodega y la de Charly.

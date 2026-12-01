@@ -35,7 +35,7 @@ import {
 } from "@/entities/payment-details";
 import { requestPushNotice } from "@/entities/push";
 import { useQuotation } from "@/entities/quotation";
-import { useSale, whatsAppNumber } from "@/entities/sale";
+import { useSale, whatsAppNumber, type OnlineCheckout } from "@/entities/sale";
 import {
   useCurrentUserId,
   useCurrentWorkspaceId,
@@ -58,6 +58,7 @@ import {
 } from "@/entities/ticket";
 import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { CustomerFormDialog } from "@/features/customers";
+import { OnlineChargeButton, useOnlineChargeAvailable } from "@/features/online-payments";
 import { SharePaymentDetailsButton } from "@/features/payment-details";
 import { ConfirmTicketMoveDialog } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
@@ -107,15 +108,27 @@ function Column({
 
 type ChargeShare = { details: PaymentDetails; storeTitle: string; trackingUrl: string | null };
 
+/** Cobro en línea desde el ticket (Fase 18): la ubicación cobra en línea y quien mira vende ahí. */
+type OnlineCharge = {
+  business: string;
+  target: { kind: "sale" | "quotation"; id: string };
+  folio: string;
+  checkout: OnlineCheckout | null;
+};
+
 /** Chip "Por cobrar $X" / "Pagado" y, con saldo, "Compartir datos de pago" (Fase 17). */
 function ChargeChip({
+  workspaceId,
   ticket,
   charge,
   share,
+  online,
 }: {
+  workspaceId: string;
   ticket: Ticket;
   charge: LinkedCharge | null;
   share: ChargeShare | null;
+  online: OnlineCharge | null;
 }) {
   const balance = chargeBalanceCents(charge);
   if (balance === null) return null;
@@ -140,6 +153,20 @@ function ChargeChip({
           />
         </div>
       )}
+      {online && balance > 0 && (
+        <div className="w-full" onPointerDown={(event) => event.stopPropagation()}>
+          <OnlineChargeButton
+            size="sm"
+            workspaceId={workspaceId}
+            target={online.target}
+            folio={online.folio}
+            business={online.business}
+            balanceCents={balance}
+            checkout={online.checkout}
+            customerPhone={ticket.customerPhone}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -149,17 +176,36 @@ function SaleCharge({
   ticket,
   saleId,
   share,
+  onlineBusiness,
 }: {
   workspaceId: string;
   ticket: Ticket;
   saleId: string;
   share: ChargeShare | null;
+  onlineBusiness: string | null;
 }) {
   const { sale } = useSale(workspaceId, saleId);
   const charge: LinkedCharge | null = sale
     ? { kind: "sale", status: sale.status, totalCents: sale.totalCents, paidCents: sale.paidCents }
     : null;
-  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+  const online =
+    sale && onlineBusiness && sale.status === "completed"
+      ? {
+          business: onlineBusiness,
+          target: { kind: "sale" as const, id: sale.id },
+          folio: sale.folio,
+          checkout: sale.onlineCheckout,
+        }
+      : null;
+  return (
+    <ChargeChip
+      workspaceId={workspaceId}
+      ticket={ticket}
+      charge={charge}
+      share={share}
+      online={online}
+    />
+  );
 }
 
 function QuotationCharge({
@@ -167,13 +213,19 @@ function QuotationCharge({
   ticket,
   quotationId,
   share,
+  onlineBusiness,
 }: {
   workspaceId: string;
   ticket: Ticket;
   quotationId: string;
   share: ChargeShare | null;
+  onlineBusiness: string | null;
 }) {
   const { quotation } = useQuotation(workspaceId, quotationId);
+  // Aprobada, el enlace nuevo vive en su venta.
+  const approvedSaleId =
+    onlineBusiness && quotation?.status === "approved" ? quotation.saleId : null;
+  const { sale } = useSale(approvedSaleId ? workspaceId : null, approvedSaleId ?? "");
   const charge: LinkedCharge | null = quotation
     ? {
         kind: "quotation",
@@ -182,21 +234,48 @@ function QuotationCharge({
         paidCents: quotation.paidCents,
       }
     : null;
-  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+  const online =
+    quotation && onlineBusiness && (quotation.status === "sent" || quotation.status === "approved")
+      ? {
+          business: onlineBusiness,
+          target: approvedSaleId
+            ? { kind: "sale" as const, id: approvedSaleId }
+            : { kind: "quotation" as const, id: quotation.id },
+          folio: quotation.folio,
+          checkout: (approvedSaleId ? sale?.onlineCheckout : null) ?? quotation.onlineCheckout,
+        }
+      : null;
+  return (
+    <ChargeChip
+      workspaceId={workspaceId}
+      ticket={ticket}
+      charge={charge}
+      share={share}
+      online={online}
+    />
+  );
 }
 
 function TicketCharge({
   workspaceId,
   ticket,
   share,
+  onlineBusiness,
 }: {
   workspaceId: string;
   ticket: Ticket;
   share: ChargeShare | null;
+  onlineBusiness: string | null;
 }) {
   if (ticket.saleId) {
     return (
-      <SaleCharge workspaceId={workspaceId} ticket={ticket} saleId={ticket.saleId} share={share} />
+      <SaleCharge
+        workspaceId={workspaceId}
+        ticket={ticket}
+        saleId={ticket.saleId}
+        share={share}
+        onlineBusiness={onlineBusiness}
+      />
     );
   }
   if (ticket.quotationId) {
@@ -206,6 +285,7 @@ function TicketCharge({
         ticket={ticket}
         quotationId={ticket.quotationId}
         share={share}
+        onlineBusiness={onlineBusiness}
       />
     );
   }
@@ -221,6 +301,7 @@ function Card({
   canLink,
   canSeeCharge,
   payment,
+  onlineBusiness,
   onMove,
 }: {
   workspaceId: string;
@@ -233,6 +314,8 @@ function Card({
   canSeeCharge: boolean;
   /** Datos de pago publicados de la ubicación activa, si se pueden compartir (Fase 17). */
   payment: { details: PaymentDetails; storeTitle: string } | null;
+  /** Nombre con el que se comparte el enlace de pago, si la ubicación cobra en línea (Fase 18). */
+  onlineBusiness: string | null;
   onMove: (to: TicketStatus) => void;
 }) {
   const origin = useOrigin();
@@ -310,6 +393,7 @@ function Card({
                   }
                 : null
             }
+            onlineBusiness={canLink && ticket.status !== "cancelled" ? onlineBusiness : null}
           />
         )}
       </div>
@@ -439,6 +523,11 @@ export function TicketsBoard() {
     details?.enabled && hasPaymentMethod(details)
       ? { details, storeTitle: storefront?.title ?? access.locationName }
       : null;
+  const onlineAvailable = useOnlineChargeAvailable(
+    access.canSell ? workspaceId : null,
+    access.locationId,
+  );
+  const onlineBusiness = onlineAvailable ? (storefront?.title ?? access.locationName) : null;
   const [confirm, setConfirm] = useState<{
     ticket: Ticket;
     to: "delivered" | "cancelled";
@@ -528,6 +617,7 @@ export function TicketsBoard() {
                       canLink={canLink(ticket)}
                       canSeeCharge={canLink(ticket)}
                       payment={payment}
+                      onlineBusiness={onlineBusiness}
                       onMove={(to) => void move(ticket, to)}
                     />
                   ))}

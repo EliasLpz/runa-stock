@@ -5,6 +5,7 @@ import {
   formatClabe,
   isValidClabe,
   maskDigits,
+  onlinePayVisibility,
   parsePaymentDetails,
   paymentDetailsInputSchema,
   paymentVisibility,
@@ -182,5 +183,45 @@ describe("compartir datos de pago (D-17.6)", () => {
     expect(text).toContain("Concepto: T-ABC123");
     expect(text).toContain("https://pago.mx/a");
     expect(text).toContain("https://stock.cdr-store.mx/cdr/pedido/abc");
+  });
+});
+
+describe("onlinePayVisibility (Fase 18)", () => {
+  const checkout = { url: "https://mp.example/x", amountCents: 50_000, expiresAt: 2_000 };
+  const base = {
+    flagEnabled: true,
+    workspaceActive: true,
+    ticketCancelled: false,
+    now: 1_000,
+    charge: {
+      kind: "sale" as const,
+      status: "completed" as const,
+      totalCents: 80_000,
+      paidCents: 30_000,
+      checkout,
+    },
+  };
+
+  it("muestra el enlace vigente por el saldo", () => {
+    expect(onlinePayVisibility(base)).toEqual(checkout);
+  });
+
+  it("no lo muestra vencido, sin bandera, cancelado ni con la bodega suspendida", () => {
+    expect(onlinePayVisibility({ ...base, now: 2_000 })).toBeNull();
+    expect(onlinePayVisibility({ ...base, flagEnabled: false })).toBeNull();
+    expect(onlinePayVisibility({ ...base, ticketCancelled: true })).toBeNull();
+    expect(onlinePayVisibility({ ...base, workspaceActive: false })).toBeNull();
+  });
+
+  it("no lo muestra pagado, por más del saldo ni en una venta cancelada", () => {
+    expect(
+      onlinePayVisibility({ ...base, charge: { ...base.charge, paidCents: 80_000 } }),
+    ).toBeNull();
+    expect(
+      onlinePayVisibility({ ...base, charge: { ...base.charge, paidCents: 40_000 } }),
+    ).toBeNull();
+    expect(
+      onlinePayVisibility({ ...base, charge: { ...base.charge, status: "cancelled" } }),
+    ).toBeNull();
   });
 });

@@ -169,14 +169,46 @@ export function parsePaymentStatus(data: Record<string, unknown> | undefined | n
 // ------------------------------------------------------------------ seguimiento (D-17.4)
 
 /** Lo que el seguimiento sabe de la venta o cotización ligada al ticket. */
+/** Enlace de cobro en línea vigente de la venta o cotización (Fase 18), lo que ve el cliente. */
+export type LinkedCheckout = { url: string; amountCents: number; expiresAt: number };
+
 export type LinkedCharge =
-  | { kind: "sale"; status: "completed" | "cancelled"; totalCents: number; paidCents: number }
+  | {
+      kind: "sale";
+      status: "completed" | "cancelled";
+      totalCents: number;
+      paidCents: number;
+      checkout?: LinkedCheckout | null;
+    }
   | {
       kind: "quotation";
       status: "draft" | "sent" | "approved" | "rejected";
       totalCents: number;
       paidCents: number;
+      checkout?: LinkedCheckout | null;
     };
+
+/**
+ * "Pagar $X en línea" en el seguimiento (Fase 18): con la bandera, la bodega activa, el ticket
+ * vivo, saldo por cobrar y un enlace que no ha vencido. Nunca por más del saldo.
+ */
+export function onlinePayVisibility(input: {
+  flagEnabled: boolean;
+  workspaceActive: boolean;
+  ticketCancelled: boolean;
+  charge: LinkedCharge | null;
+  /** Por omisión, ahora (el seguimiento se arma en cada petición). */
+  now?: number;
+}): LinkedCheckout | null {
+  const { flagEnabled, workspaceActive, ticketCancelled, charge } = input;
+  const now = input.now ?? Date.now();
+  if (!flagEnabled || !workspaceActive || ticketCancelled) return null;
+  const balance = chargeBalanceCents(charge);
+  const checkout = charge?.checkout ?? null;
+  if (!balance || !checkout || checkout.expiresAt <= now) return null;
+  if (checkout.amountCents > balance) return null;
+  return checkout;
+}
 
 /**
  * Saldo que se le puede cobrar al cliente: el de la venta (completada) o el de la cotización ya

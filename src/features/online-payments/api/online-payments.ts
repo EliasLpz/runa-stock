@@ -30,3 +30,24 @@ export function disconnectPaymentAccount(input: {
     body: JSON.stringify({ workspaceId: input.workspaceId, locationId: input.locationId }),
   });
 }
+
+/**
+ * "Cobrar en línea" (D-P8): enlace de pago por el saldo de una venta o cotización, o por menos
+ * (anticipo, D-P13). Si ya hay uno vigente por ese monto, el servidor regresa el mismo.
+ */
+export function createOnlineCheckout(input: {
+  workspaceId: string;
+  target: { kind: "sale" | "quotation"; id: string };
+  amountCents: number | null;
+}) {
+  return authedFetch<{
+    intentId: string;
+    url: string;
+    amountCents: number;
+    expiresAt: number;
+    reused: boolean;
+  }>("/api/payments/checkout", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}

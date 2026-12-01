@@ -986,3 +986,54 @@ propios tickets. Antes el tablero de la principal juntaba los de todas las tiend
       el contador del menú y el inicio cuentan sólo esos. T-T6PRES (Mercado) ya no aparece.
 - [ ] Cambiando a Punto Mercado (como dueño), ahí sí aparece T-T6PRES y se puede mover.
 - [ ] Un admin de la principal sin acceso a Mercado no lo ve en ningún lado.
+
+## Fase 18 · Cobro en línea con Mercado Pago, piloto (1-dic-2026)
+
+Cada ubicación conecta su propia cuenta de Mercado Pago y manda enlaces de pago por el saldo de una
+venta o cotización. El dinero cae directo en su cuenta; Runa Stock sólo asienta lo que Mercado Pago
+confirma (abono "En línea" con el id del pago como referencia). La bandera nace **apagada**.
+
+Antes del piloto (lo del titular, ver runbook § 7.2):
+
+- [ ] Aplicación en Mercado Pago, variables en App Hosting (`MP_CLIENT_ID`, `MP_CLIENT_SECRET`,
+      `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY`) y release.
+- [ ] Desplegar reglas (`firebase deploy --only firestore:rules`): `paymentAccounts`,
+      `paymentEvents`, `paymentSecrets`, `oauthStates`, `paymentIntents` y las banderas nuevas.
+- [ ] Al entrar, todas las cuentas vuelven a aceptar términos (versión `2026-12-01.5`): Términos § 6
+      y Privacidad § 2 y § 4 mencionan Mercado Pago.
+
+Piloto (§ 9.7 del análisis):
+
+- [ ] `/admin` → banderas: "Cobro en línea" en **Sólo piloto**; agregar tu bodega y
+      `seed-presentacion`. Otra bodega no ve nada (ni en Ajustes → Cobro ni en ventas).
+- [ ] En `/admin` → bodegas → banderas de una bodega piloto, ponerle "Apagado" gana sobre el
+      piloto.
+- [ ] Admin de la principal → Ajustes → Cobro → "Conectar Mercado Pago": te manda a Mercado Pago,
+      autorizas con tu cuenta (o un usuario de prueba) y vuelves con "Cuenta conectada". La tarjeta
+      dice con qué cuenta. Cancelar en Mercado Pago regresa con un aviso, sin conectar.
+- [ ] Como dueño en un punto: Cobro sólo dice "Cobra en línea: Sí/No"; no puede conectar ni ver la
+      cuenta del punto. Ubicaciones muestra la insignia "Cobra en línea" donde aplica.
+- [ ] Venta con saldo en la principal → "Cobrar en línea": el monto propone el saldo; más que el
+      saldo o menos de $10 no deja. "Generar enlace" → copiar o mandar por WhatsApp. El botón
+      cambia a "Enlace de pago $X" con vencimiento a 48 h; pedirlo otra vez por el mismo monto
+      regresa el mismo enlace.
+- [ ] Pagar el enlace (usuario de prueba o un cobro real chico): al volver, el seguimiento dice
+      "Recibimos tu pago" y en segundos "Pagado". La venta tiene el abono "En línea" con la
+      referencia del pago y llega el aviso push "Pago en línea". El dinero aparece en tu cuenta de
+      Mercado Pago, no en la de Runa Stock.
+- [ ] Pago rechazado: el seguimiento dice "El pago no pasó" y la venta no cambia.
+- [ ] Cotización emitida con anticipo en línea: el abono queda en la cotización y pasa a la venta al
+      aprobarla. Aprobada, "Cobrar en línea" cobra sobre su venta.
+- [ ] Ticket de la tienda con venta o cotización: el tablero muestra "Cobrar en línea" o "Enlace de
+      pago" debajo de "Por cobrar"; el seguimiento del cliente muestra "Pagar $X en línea" arriba
+      de los datos de pago.
+- [ ] Cancelar la venta (o rechazar o descongelar la cotización) con un enlace abierto: el enlace
+      desaparece. Si el cliente paga de todos modos, la venta muestra el aviso "Llegó un pago en
+      línea a algo que ya estaba cancelado".
+- [ ] Reembolsar desde tu cuenta de Mercado Pago: la venta muestra un abono negativo "En línea" y
+      el aviso de reembolso; la venta no se cancela sola.
+- [ ] Desconectar la cuenta (confirmación): ya no sale "Cobrar en línea"; un pago que llegue
+      después de un enlace viejo se sigue registrando.
+- [ ] Quitarle el rol de admin a quien conectó un punto, o archivar el punto: la cuenta se
+      desconecta sola.
+- [ ] Sin problemas: pasar la bandera a "Encendido".

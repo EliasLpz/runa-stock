@@ -27,6 +27,7 @@ export {
   INTENT_TARGET_KINDS,
   intentDocId,
   isIntentPayable,
+  MIN_ONLINE_CENTS,
   parseExternalReference,
   parsePaymentIntent,
   paymentEventId,

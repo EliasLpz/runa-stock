@@ -1,4 +1,12 @@
-import { BadgeCheck, CheckCircle2, HandCoins, PartyPopper } from "lucide-react";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  HandCoins,
+  PartyPopper,
+  XCircle,
+} from "lucide-react";
 import type { PaymentDetails } from "@/entities/payment-details/model/schema";
 import { PaymentDetailsView } from "@/entities/payment-details/ui/PaymentDetailsView";
 import type { PdfBrand } from "@/entities/pdf-settings";
@@ -78,6 +86,76 @@ function HowToPay({
   );
 }
 
+export type TrackingOnline = { url: string; amountCents: number };
+export type TrackingPayReturn = "approved" | "pending" | "rejected";
+
+const PAY_RETURN: Record<TrackingPayReturn, { title: string; text: string }> = {
+  approved: {
+    title: "Recibimos tu pago",
+    text: "Mercado Pago lo está confirmando; en unos momentos aquí cambia a “Pagado”.",
+  },
+  pending: {
+    title: "Tu pago está en proceso",
+    text: "Cuando Mercado Pago lo acredite, aquí cambia a “Pagado”.",
+  },
+  rejected: {
+    title: "El pago no pasó",
+    text: "No se cobró nada. Puedes intentar de nuevo con otra tarjeta.",
+  },
+};
+
+/** Aviso al volver de pagar (sólo orienta: lo que vale es lo que confirma el proveedor). */
+function PayReturnNote({ result }: { result: TrackingPayReturn }) {
+  const Icon = result === "approved" ? CheckCircle2 : result === "pending" ? Clock : XCircle;
+  const copy = PAY_RETURN[result];
+  return (
+    <section
+      role="status"
+      className={
+        result === "rejected"
+          ? "flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4"
+          : "flex items-start gap-3 rounded-xl border border-border bg-card p-4"
+      }
+    >
+      <Icon
+        className={
+          result === "rejected"
+            ? "mt-0.5 size-5 shrink-0 text-destructive"
+            : "mt-0.5 size-5 shrink-0 text-primary-text"
+        }
+        aria-hidden
+      />
+      <div className="flex flex-col">
+        <p className="font-medium text-foreground">{copy.title}</p>
+        <p className="text-sm text-muted-foreground">{copy.text}</p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * "Pagar $X en línea" (Fase 18): el enlace que generó el punto con su cuenta de Mercado Pago. El
+ * dinero llega directo a la tienda; Runa Stock no lo recibe.
+ */
+function PayOnline({ online, storeTitle }: { online: TrackingOnline; storeTitle: string }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <a
+        href={online.url}
+        rel="noopener noreferrer"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+      >
+        <CreditCard className="size-5" aria-hidden />
+        Pagar <span className="font-mono">{formatCents(online.amountCents)}</span> en línea
+      </a>
+      <p className="text-xs text-muted-foreground">
+        Pagas en Mercado Pago con tarjeta o saldo y el dinero llega directo a {storeTitle}. Aquí
+        cambia a “Pagado” en cuanto se acredite.
+      </p>
+    </section>
+  );
+}
+
 /**
  * Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). Desde Ajustes 9
  * trae el PDF del pedido y el enlace para mandárselo por WhatsApp: quien cerraba esta pantalla ya
@@ -95,6 +173,8 @@ export function TicketTracking({
   brand,
   justPlaced = false,
   payment = null,
+  online = null,
+  payReturn = null,
 }: {
   ticketId: string;
   status: TicketStatus;
@@ -108,6 +188,10 @@ export function TicketTracking({
   justPlaced?: boolean;
   /** Fase 17: datos de pago o "Pagado"; `null` si no aplica (D-17.4). */
   payment?: TrackingPayment | null;
+  /** Fase 18: enlace vigente para pagar en línea. */
+  online?: TrackingOnline | null;
+  /** Fase 18: al volver de pagar, qué dijo el proveedor (sólo orienta). */
+  payReturn?: TrackingPayReturn | null;
 }) {
   const reached = STEPS.indexOf(status);
   const code = ticketCode(ticketId);
@@ -148,6 +232,8 @@ export function TicketTracking({
           ))}
         </ol>
       )}
+      {payReturn && payment?.show !== "paid" && <PayReturnNote result={payReturn} />}
+      {online && payment?.show !== "paid" && <PayOnline online={online} storeTitle={storeTitle} />}
       {payment && <HowToPay payment={payment} code={code} storeTitle={storeTitle} />}
       <ul className="flex flex-col gap-2">
         {lines.map((line) => (
