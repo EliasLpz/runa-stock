@@ -915,7 +915,7 @@ habilitada (funciona también con `stock.runaforge.app/{enlace}`) y avisa del ex
 - [ ] Landing: la tarjeta "Tu marca, en tu dominio". Guía → Marca: "Dominio propio" y "Al
       compartir tu enlace".
 
-## Extras del dominio bloqueados sin dominio (develop, 1-dic-2026)
+## 1.2.6 · Extras del dominio bloqueados sin dominio y recuadros (1-dic-2026)
 
 En Marca, "Tu dominio propio" junta la app instalable y "Al compartir tu enlace". En Tienda en
 línea, la ruta en el dominio pasa al recuadro de tienda abierta/cerrada. Sin dominio propio activo
