@@ -25,15 +25,17 @@
 | `RESEND_API_KEY`                           | llave de Resend                                | RUNTIME         | secreto |
 | `EMAIL_FROM_ADDRESS` (opcional)            | sin ella, `stock@runaforge.app`                | RUNTIME         | texto   |
 | `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (opc.)   | sin ella, sin tope                             | RUNTIME         | texto   |
-| `MP_CLIENT_ID`                             | número de la aplicación de Mercado Pago (§10)  | RUNTIME         | texto   |
-| `MP_CLIENT_SECRET`                         | Client Secret de esa aplicación (§10)          | RUNTIME         | secreto |
+| `MP_CLIENT_ID`                             | Client ID de la aplicación de Mercado Pago     | RUNTIME         | texto   |
+| `MP_CLIENT_SECRET`                         | Client Secret de esa aplicación                | RUNTIME         | secreto |
 | `MP_WEBHOOK_SECRET`                        | clave secreta de Webhooks de la aplicación     | RUNTIME         | secreto |
-| `PAYMENTS_TOKEN_KEY`                       | 32 bytes al azar en base64 (§10)               | RUNTIME         | secreto |
+| `PAYMENTS_TOKEN_KEY`                       | 32 bytes al azar en base64 (§7.2)              | RUNTIME         | secreto |
 
 No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
-identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
-`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` ni `NEXT_PUBLIC_DEV_DOMAINS` (son de local; la última,
-además, se ignora en un build de producción).
+identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`,
+`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN`, `NEXT_PUBLIC_DEV_DOMAINS`, `GUIDE_DEMO_EMAIL`,
+`GUIDE_DEMO_SLUG` ni `CHROMIUM_PATH` (son de local; `NEXT_PUBLIC_DEV_DOMAINS`, además, se ignora
+en un build de producción). `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` es opcional y hoy no se usa.
+`.env.example` sigue este mismo orden: producción (texto y luego secretos) y después lo local.
 
 ### 1.1 Dar de alta un secreto (p. ej. `RESEND_API_KEY`)
 
