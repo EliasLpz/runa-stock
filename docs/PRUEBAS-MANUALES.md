@@ -854,3 +854,16 @@ el `<head>`.
 - [ ] `stock.runaforge.app/{enlace}` compartido también sale con la bodega; `stock.runaforge.app`
       sigue con Runa Stock.
 - [ ] Abrir el dominio en el navegador: la página es la de siempre.
+
+## 1.2.2 · Título de la bodega en el `<head>` sin depender del agente (1-dic-2026)
+
+La 1.2.1 no bastó: en App Hosting el agente "WhatsApp/… W" queda en el log del balanceador pero no
+le llega a la app. Ahora `src/proxy.ts` marca las páginas públicas de la bodega y Next las sirve con
+los metadatos en el `<head>` para cualquier agente. La respuesta trae `x-runa-agent` con el agente
+que vio la app (diagnóstico).
+
+- [ ] `curl.exe -s -D h.txt -o p.html https://{dominio}/`: en `p.html`, `<title>{bodega}</title>`
+      aparece antes de `</head>`. En `h.txt`, `x-runa-agent` dice qué agente llegó.
+- [ ] Compartir `https://{dominio}/?v=5` por WhatsApp Web y desde el teléfono: título y texto de la
+      bodega.
+- [ ] El panel (`/{enlace}/inicio`) y la landing cargan igual que antes.

@@ -48,6 +48,12 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   cacheComponents: true,
+  // Lectores que sólo leen el `<head>`: la lista de Next (`html-bots.ts`) más la marca que
+  // `src/proxy.ts` pone en las páginas de una bodega (1.2.2, `HEAD_METADATA_MARKER`). En App
+  // Hosting el agente real (p. ej. "WhatsApp/… W") no llega a la app y los metadatos de la bodega
+  // se iban en streaming dentro del `<body>`: WhatsApp enseñaba sólo el dominio.
+  htmlLimitedBots:
+    /RunaStockHeadMetadata|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Viber|Pinterest/i,
   partialPrefetching: true,
   turbopack: {
     rules: {

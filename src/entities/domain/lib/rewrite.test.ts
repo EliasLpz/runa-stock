@@ -4,6 +4,7 @@ import {
   brandAssetPath,
   isPagePath,
   isPlatformHost,
+  isPublicSlugPage,
   platformSlugFromPath,
   rewriteForDomain,
   type DomainRoute,
@@ -102,5 +103,9 @@ describe("ruteo por dominio propio", () => {
     expect(platformSlugFromPath("/login")).toBeNull();
     expect(platformSlugFromPath("/guia/ventas")).toBeNull();
     expect(platformSlugFromPath("/manifest.webmanifest")).toBeNull();
+    expect(isPublicSlugPage("/cdr")).toBe(true);
+    expect(isPublicSlugPage("/cdr/pedido/abc")).toBe(true);
+    expect(isPublicSlugPage("/cdr/inicio")).toBe(false);
+    expect(isPublicSlugPage("/login")).toBe(false);
   });
 });
