@@ -46,9 +46,34 @@ describe("vista previa en el proxy", () => {
     expect(html).toContain('content="https://stock.cdr-store.mx/"');
   });
 
-  it("un navegador en el dominio sigue con la reescritura de siempre", async () => {
+  it("un navegador en el dominio sigue con la reescritura de siempre, con la marca de <head>", async () => {
     const response = await proxy(request("https://stock.cdr-store.mx/", CHROME));
     expect(response.headers.get("x-middleware-rewrite")).toContain("/cdr/acceso");
+    expect(response.headers.get("x-middleware-request-user-agent")).toBe(
+      `${CHROME} RunaStockHeadMetadata`,
+    );
+    expect(response.headers.get("x-runa-agent")).toBe(CHROME.slice(0, 120));
+  });
+
+  it("la marca va en las páginas públicas de la bodega, no en el panel ni la landing (1.2.2)", async () => {
+    const marked = (response: Response) =>
+      (response.headers.get("x-middleware-request-user-agent") ?? "").includes(
+        "RunaStockHeadMetadata",
+      );
+    expect(marked(await proxy(request("https://stock.runaforge.app/cdr", CHROME)))).toBe(true);
+    expect(marked(await proxy(request("https://stock.runaforge.app/cdr/acceso", CHROME)))).toBe(
+      true,
+    );
+    expect(marked(await proxy(request("https://stock.runaforge.app/cdr/p/norte", CHROME)))).toBe(
+      true,
+    );
+    expect(marked(await proxy(request("https://stock.runaforge.app/cdr/inicio", CHROME)))).toBe(
+      false,
+    );
+    expect(marked(await proxy(request("https://stock.runaforge.app/", CHROME)))).toBe(false);
+    expect(marked(await proxy(request("https://stock.runaforge.app/login", CHROME)))).toBe(false);
+    // Sin agente (como puede llegar en App Hosting) también.
+    expect(marked(await proxy(request("https://stock.cdr-store.mx/login", "")))).toBe(true);
   });
 
   it("en la plataforma, /{enlace} también; la landing y /login no", async () => {

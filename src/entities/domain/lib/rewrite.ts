@@ -73,6 +73,22 @@ export function platformSlugFromPath(pathname: string): string | null {
   }
 }
 
+/** Páginas públicas de una bodega bajo `/{enlace}`: tienda, su login, tiendas de punto y pedidos. */
+const PUBLIC_SLUG_PAGE = /^\/[^/]+(\/(acceso|p\/[^/]+|pedido\/[^/]+))?\/?$/;
+
+/** ¿Es una página pública de bodega en la plataforma (`/cdr`, `/cdr/acceso`, `/cdr/p/norte`)? */
+export function isPublicSlugPage(pathname: string): boolean {
+  return platformSlugFromPath(pathname) !== null && PUBLIC_SLUG_PAGE.test(pathname);
+}
+
+/**
+ * Marca que `src/proxy.ts` agrega al `User-Agent` de las páginas públicas de una bodega (1.2.2) y
+ * que `htmlLimitedBots` (`next.config.ts`) reconoce: Next las renderiza completas con los metadatos
+ * en el `<head>`, sin el cascarón prerenderizado que los mandaba al `<body>`. No depende del agente
+ * real, que en App Hosting no siempre le llega a la app.
+ */
+export const HEAD_METADATA_MARKER = "RunaStockHeadMetadata";
+
 /** Qué personalizó la bodega de su app instalable (1.2.0). */
 export type DomainBrandApp = {
   workspaceId: string;
