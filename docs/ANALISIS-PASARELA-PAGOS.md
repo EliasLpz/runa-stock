@@ -1,13 +1,14 @@
 # Pasarela de pagos en la tienda: análisis y recomendación
 
-> **Estado (1-dic-2026):** sólo análisis, guardado para implementarlo cuando un cliente lo pida.
-> Sin código ni commits de producto. Análisis sobre `develop` (1.2.5, `da26e96`). Decisiones
-> abiertas al final (§9).
+> **Estado (1-dic-2026, segunda versión):** sólo análisis, guardado para implementarlo cuando un
+> cliente lo pida. Sin código de producto. Las decisiones D-P1 a D-P6 ya las tomó Elias (§10). Quedan
+> abiertas las de cobro en tienda y envíos (D-P7 a D-P11). Análisis sobre `develop` (1.2.6).
 
-**Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. Cada ubicación
-(la bodega y cada punto) recibe su propio dinero; Charly con 5 puntos serían 6 cuentas. Es opcional:
-quien no lo active sigue con trato directo. Elias sólo da la conexión; reembolsos, impuestos y
-contracargos son de cada quien. Configurarlo tiene que ser lo más fácil posible del lado del cliente.
+**Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. La bodega tiene
+su cuenta y cada punto, si quiere cobrar con tarjeta, liga la suya: Charly con 5 puntos serían hasta
+6 cuentas, cada una dada de alta por su responsable. Es opcional: quien no lo active sigue con datos
+de pago o trato directo. Runa Stock sólo da la conexión; el dinero no pasa por la plataforma, y
+reembolsos, impuestos, CFDI y contracargos son de cada quien.
 
 ---
 
@@ -18,24 +19,36 @@ contracargos son de cada quien. Configurarlo tiene que ser lo más fácil posibl
    pérdidas. La única fila donde Stripe asume todo es Standard, que es una cuenta de Stripe completa
    con su alta (RFC exacto, CLABE, sitio web, domicilio, descripción del negocio, verificación). Lo
    tedioso de Runa Forge no era la pantalla: era el alta. El onboarding embebido no lo quita.
-2. **Recomendación: Mercado Pago conectado por OAuth, por ubicación**, sin comisión de plataforma.
-   Conectar es "Iniciar sesión con Mercado Pago → Autorizar" (un minuto si ya tiene cuenta, y casi
-   todo comerciante en México ya la tiene por Mercado Libre). El cobro se crea con el token de esa
-   cuenta, así que el dinero cae directo en ella; Mercado Pago le cobra su comisión a ella, y
-   reembolsos y contracargos se atienden en su cuenta. Runa Stock nunca toca el dinero.
-3. **Una cuenta por ubicación es el máximo, no la obligación.** El diseño permite que varias
-   ubicaciones usen la misma cuenta (si Charly es dueño de 3 puntos, los conecta a su misma cuenta
-   y el pedido lleva de qué punto es). Así "6 cuentas" sólo pasa cuando de verdad son 6 dueños.
-4. **Antes de eso, un escalón gratis: "Datos de pago" por ubicación** (CLABE, beneficiario y, si
-   quiere, su propio link de pago de Mercado Pago, Clip o Stripe). Se muestran en el seguimiento del
-   pedido y el punto marca "Pagado" a mano. Cero integración, cero comisión de Runa Stock, cero
-   riesgo. Cubre a quien no quiere conectar nada.
-5. **Cobrar cuando el punto confirma, no al pedir.** Hoy el ticket se levanta con precios
-   orientativos y sin apartar existencia. Si se cobra al pedir, cada pieza que ya no esté es un
-   reembolso. Si se cobra cuando el punto confirma (pasa a "Preparando"), se cobra lo que de verdad
-   hay y al precio final.
-6. Sin dependencias nuevas: la API de Mercado Pago es REST (`fetch`) y el cifrado de tokens sale de
+2. **Decidido: Mercado Pago conectado por OAuth, una cuenta por ubicación, comisión de plataforma 0.** Conectar es "Iniciar sesión con Mercado Pago → Autorizar" (un minuto si ya tiene cuenta;
+   Charly ya la tiene verificada por su terminal). El cobro se crea con el token de esa cuenta, así
+   que el dinero cae directo en ella; Mercado Pago le cobra su comisión a ella, y reembolsos y
+   contracargos se atienden en su cuenta. Runa Stock nunca toca el dinero.
+3. **Cada quien liga la suya.** El admin de la bodega sólo conecta la de la bodega; el admin de cada
+   punto conecta la de su punto. El dueño no ve ni toca las cuentas de los puntos (mismo criterio
+   que el contacto por punto en `pdfSettings`).
+4. **"Datos de pago" es la alternativa a no ligar Mercado Pago:** CLABE, beneficiario y, si quiere,
+   su propio link de pago. Se muestran al cliente y el punto marca "Pagado" a mano. Es la única otra
+   forma; si no configura ninguna, trato directo como hoy. Va en el plan, pero se arranca después de
+   la base (D-P4).
+5. **El momento del cobro se elige en Ajustes, por ubicación** (pestaña "Cobro"):
+   - **Al confirmar** (por omisión): el punto convierte el ticket en venta o cotización y ahí se
+     genera el cobro por el saldo. Lo de hoy, más un botón "Pagar". Sirve mientras el inventario no
+     sea estable.
+   - **Al pedir, en la tienda**: el cliente paga al hacer el pedido y, cuando Mercado Pago lo
+     aprueba, el servidor crea la venta (descuenta), el ticket nace ya ligado y les llega correo al
+     admin y a ventas. Para quien ya confía en su existencia.
+6. **El cobro es un abono a la venta o cotización, no al ticket.** Ventas y cotizaciones ya tienen
+   `payments[]`, `paidCents` y "por cobrar". El webhook sólo agrega un abono con método "En línea".
+   Así no hay un segundo libro de pagos.
+7. **Envíos** entran con el cobro al pedir: el cliente elige recoger o envío, captura la dirección,
+   y cada ubicación configura si envía, cuánto cuesta o si se cobra aparte (§7).
+8. **Capa de proveedores:** todo lo de Mercado Pago vive en un adaptador detrás de una interfaz
+   (`connect`, `createCheckout`, `getPayment`, `parseWebhook`…). Cambiar o sumar otro proveedor es
+   escribir otro adaptador, sin tocar ventas, tickets ni pantallas (§8).
+9. Sin dependencias nuevas: la API de Mercado Pago es REST (`fetch`) y el cifrado de tokens sale de
    `node:crypto`. Sin Cloud Functions: el webhook es una ruta `/api`.
+10. **Aparte y chico:** las ventas en terminal (presencial) hoy no guardan referencia. Se propone un
+    campo opcional "Referencia" en cada pago (§9).
 
 ---
 
@@ -105,16 +118,16 @@ Consecuencias para cobrar en línea:
 Criterios de Elias: alta fácil para cada ubicación, impuestos/CFDI/reembolsos/contracargos fuera de
 Elias, costo, varias cuentas por bodega, integración con Firebase sin dependencias pesadas.
 
-| Opción                                                                 | Alta de cada ubicación                                                               | ¿Quién responde por reembolsos y contracargos?             | Costo por cobro (tarjeta, sin IVA)                                             | Varias cuentas por bodega                          | Integración                                                                                                             | Veredicto                                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **Stripe Connect Express** (o `controller` con plataforma responsable) | Ligera (Stripe pide menos)                                                           | **Elias** (comisiones y pérdidas)                          | Stripe MX ~3.6 % + $3 MXN (de memoria, verificar)                              | Sí                                                 | SDK `stripe` o REST                                                                                                     | **Descartada**: es justo lo que no se quiere.                    |
-| **Stripe Connect Standard**                                            | **Pesada**: alta completa de Stripe por cuenta, revisión de días                     | La ubicación (Stripe le cobra a ella)                      | Igual que arriba                                                               | Sí, pero 6 altas completas                         | REST + Account Links (o `@stripe/connect-js` embebido, dep nueva)                                                       | Funciona, es lo de Runa Forge. Sólo si un cliente ya usa Stripe. |
-| **Mercado Pago OAuth** (Checkout Pro con el token del vendedor)        | **Ligera**: iniciar sesión en Mercado Pago y "Autorizar". Requiere cuenta verificada | La ubicación (Mercado Pago le cobra y le descuenta a ella) | 3.49 % + $4 (al instante), 3.19 % (7 a 14 días), 2.95 % (30 días); OXXO 3.79 % | Sí, y una cuenta puede servir a varias ubicaciones | REST con `fetch`, webhook en `/api`, sin SDK                                                                            | **Recomendada**                                                  |
-| Mercado Pago "pega tu access token"                                    | Media (entrar al panel de desarrolladores y copiar una credencial)                   | La ubicación                                               | Igual que arriba                                                               | Sí                                                 | Igual, pero Runa Stock guarda la credencial maestra de cada cuenta                                                      | Descartada: inseguro y confuso para un comerciante.              |
-| **Conekta**                                                            | Alta de comercio con contrato y revisión                                             | La ubicación                                               | Desde 3.4 % + $3 (plan pymes, según QUASA 15-nov-2026)                         | Sólo si cada una da su llave privada               | Llave privada por comercio; no hay modelo de cuentas conectadas para terceros (sólo dispersiones desde el saldo propio) | Descartada para varios dueños.                                   |
-| **OpenPay (BBVA)**                                                     | Alta de comercio con revisión                                                        | La ubicación                                               | 2.9 % + $2.50 (tabla publicada, según QUASA)                                   | Sólo si cada una da su llave privada               | Igual que Conekta; no se encontró modo plataforma                                                                       | Descartada para varios dueños.                                   |
-| **Clip**                                                               | Fácil si ya tiene terminal Clip                                                      | La ubicación                                               | No verificado                                                                  | Sólo si cada una da su llave                       | API con autenticación Basic por comercio; no se encontró modo plataforma (fuente secundaria)                            | Sirve como **link manual** (§5), no como integración.            |
-| **Datos de pago manuales** (CLABE + link propio)                       | **Ninguna**: escribe su CLABE o pega su link                                         | La ubicación (Runa Stock ni se entera del dinero)          | SPEI gratis; el link, lo que cobre su proveedor                                | Sí                                                 | Un campo de texto por tienda                                                                                            | **Recomendada como primer escalón**                              |
+| Opción                                                                 | Alta de cada ubicación                                                               | ¿Quién responde por reembolsos y contracargos?             | Costo por cobro (tarjeta, sin IVA)                                             | Varias cuentas por bodega            | Integración                                                                                                             | Veredicto                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Stripe Connect Express** (o `controller` con plataforma responsable) | Ligera (Stripe pide menos)                                                           | **Elias** (comisiones y pérdidas)                          | Stripe MX ~3.6 % + $3 MXN (de memoria, verificar)                              | Sí                                   | SDK `stripe` o REST                                                                                                     | **Descartada**: es justo lo que no se quiere.                    |
+| **Stripe Connect Standard**                                            | **Pesada**: alta completa de Stripe por cuenta, revisión de días                     | La ubicación (Stripe le cobra a ella)                      | Igual que arriba                                                               | Sí, pero 6 altas completas           | REST + Account Links (o `@stripe/connect-js` embebido, dep nueva)                                                       | Funciona, es lo de Runa Forge. Sólo si un cliente ya usa Stripe. |
+| **Mercado Pago OAuth** (Checkout Pro con el token del vendedor)        | **Ligera**: iniciar sesión en Mercado Pago y "Autorizar". Requiere cuenta verificada | La ubicación (Mercado Pago le cobra y le descuenta a ella) | 3.49 % + $4 (al instante), 3.19 % (7 a 14 días), 2.95 % (30 días); OXXO 3.79 % | Sí: cada ubicación conecta la suya   | REST con `fetch`, webhook en `/api`, sin SDK                                                                            | **Elegida (D-P1)**                                               |
+| Mercado Pago "pega tu access token"                                    | Media (entrar al panel de desarrolladores y copiar una credencial)                   | La ubicación                                               | Igual que arriba                                                               | Sí                                   | Igual, pero Runa Stock guarda la credencial maestra de cada cuenta                                                      | Descartada: inseguro y confuso para un comerciante.              |
+| **Conekta**                                                            | Alta de comercio con contrato y revisión                                             | La ubicación                                               | Desde 3.4 % + $3 (plan pymes, según QUASA 15-nov-2026)                         | Sólo si cada una da su llave privada | Llave privada por comercio; no hay modelo de cuentas conectadas para terceros (sólo dispersiones desde el saldo propio) | Descartada para varios dueños.                                   |
+| **OpenPay (BBVA)**                                                     | Alta de comercio con revisión                                                        | La ubicación                                               | 2.9 % + $2.50 (tabla publicada, según QUASA)                                   | Sólo si cada una da su llave privada | Igual que Conekta; no se encontró modo plataforma                                                                       | Descartada para varios dueños.                                   |
+| **Clip**                                                               | Fácil si ya tiene terminal Clip                                                      | La ubicación                                               | No verificado                                                                  | Sólo si cada una da su llave         | API con autenticación Basic por comercio; no se encontró modo plataforma (fuente secundaria)                            | Sirve como **link manual** (§5), no como integración.            |
+| **Datos de pago manuales** (CLABE + link propio)                       | **Ninguna**: escribe su CLABE o pega su link                                         | La ubicación (Runa Stock ni se entera del dinero)          | SPEI gratis; el link, lo que cobre su proveedor                                | Sí                                   | Un campo de texto por tienda                                                                                            | **Recomendada como primer escalón**                              |
 
 Fuentes: documentación de desarrolladores de Mercado Pago México (marketplace, OAuth, renovación,
 contracargos) y páginas de Checkout Pro y Link de pago leídas el 1-dic-2026; soporte de Stripe
@@ -175,152 +188,184 @@ Esto se tiene que confirmar con el contador de Elias; aquí sólo va el razonami
 
 ---
 
-## 5. Escalera recomendada
+## 5. Las tres formas de cobro y la pestaña "Cobro"
 
-Cada escalón es opcional por ubicación. Sin configurar nada, la tienda funciona como hoy.
+Cada ubicación tiene en Ajustes → Tienda una pestaña **Cobro** con dos preguntas.
 
-| Nivel | Nombre en la UI                     | Qué hace                                                                                                                                                                                                             | Costo para Runa Stock  |
-| ----- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 0     | Trato directo (hoy)                 | El cliente pide, el punto le escribe y cobran como acuerden.                                                                                                                                                         | Nada                   |
-| 1     | **Datos de pago**                   | La ubicación escribe CLABE, beneficiario, banco y, opcional, su link de pago (Mercado Pago, Clip, Stripe…). Se muestran en el seguimiento cuando el punto confirma. El punto marca "Pagado" a mano.                  | Un campo y un botón    |
-| 2     | **Cobro en línea con Mercado Pago** | La ubicación conecta su cuenta. Al confirmar el pedido se genera el cobro por el monto final; el cliente paga desde el seguimiento (o del enlace que le llega por WhatsApp); el webhook marca el ticket como pagado. | Rutas `/api` + webhook |
+**¿Cómo te pagan?**
 
-El nivel 1 se puede hacer ya y por sí solo. El nivel 2 se implementa cuando un cliente lo pida.
-Stripe Standard queda como posible nivel 2 alterno sólo si un cliente ya opera en Stripe (mismo
-diseño, otro `provider`).
+| Opción                  | Qué ve el cliente                                                                                | Qué hace el punto                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Trato directo (hoy)     | "Te contactamos para el pago"                                                                    | Cobra como acuerden                             |
+| Datos de pago           | CLABE, beneficiario, banco, nota y, si lo puso, su link de pago (Mercado Pago, Clip, lo que sea) | Marca "Pagado" a mano (con referencia opcional) |
+| Mercado Pago (en línea) | Botón "Pagar $X" (tarjeta, débito, saldo, SPEI, OXXO, meses)                                     | Nada: el webhook registra el abono              |
+
+**¿Cuándo se cobra?** (sólo con Mercado Pago; con datos de pago siempre es al confirmar)
+
+| Opción                     | Cuándo descuenta                           | Riesgo                                                         | Para quién                                     |
+| -------------------------- | ------------------------------------------ | -------------------------------------------------------------- | ---------------------------------------------- |
+| **Al confirmar** (omisión) | Al convertir el ticket en venta (como hoy) | Ninguno: se cobra lo que hay y al precio final                 | Inventario aún no estable (Charly, Héctor hoy) |
+| **Al pedir**               | Cuando Mercado Pago aprueba el pago        | Vender algo que ya no hay → el punto reembolsa desde su cuenta | Bodegas con existencia confiable               |
+
+El cambio de una a otra es un ajuste, no una migración: los tickets ya hechos siguen su camino.
 
 ---
 
-## 6. Diseño de alto nivel (nivel 2, Mercado Pago)
+## 6. Diseño de alto nivel
 
 ### 6.1 Modelo de datos
 
 ```
-workspaces/{wid}/paymentAccounts/{accountId}          ← lo ve la gente con permiso, lo escribe sólo el servidor
+workspaces/{wid}/paymentAccounts/{locationId}         ← una por ubicación; lee sólo el admin de ESA ubicación
   provider: "mercadopago"
-  mpUserId: string                                     ← user_id de la respuesta de /oauth/token
-  label: string                                        ← "MP de Charly", "MP Punto Centro" (editable)
-  ownerLocationId: string                              ← quién la conectó (main o un punto)
-  status: "active" | "needs_reconnect" | "revoked"
+  externalUserId: string                               ← user_id de Mercado Pago
+  externalLabel: string | null                         ← nickname o correo que devuelve el proveedor
+  status: "active" | "needs_reconnect" | "disconnected"
   liveMode: boolean
   tokenExpiresAt: number
   connectedBy, connectedByName, connectedAt, updatedAt
-  archivedAt: number | null                            ← desconectar archiva, no borra
+  disconnectedAt: number | null                        ← desconectar archiva, no borra
 
-paymentSecrets/{wid}__{accountId}                     ← allow read, write: if false
-  accessTokenEnc, refreshTokenEnc                      ← AES-256-GCM con PAYMENTS_TOKEN_KEY (node:crypto)
+paymentSecrets/{wid}__{locationId}                    ← allow read, write: if false
+  provider, accessTokenEnc, refreshTokenEnc            ← AES-256-GCM con PAYMENTS_TOKEN_KEY (node:crypto)
   keyVersion: number                                   ← para rotar la llave
 
 oauthStates/{nonce}                                    ← allow read, write: if false
-  wid, locationId, uid, codeVerifier (PKCE), returnTo, expiresAt (10 min), usedAt
+  wid, locationId, uid, provider, codeVerifier (PKCE), returnTo, expiresAt (10 min), usedAt
 
-storefronts/{wid}__{loc}.payments                      ← lo escribe /api/storefront
-  mode: "direct" | "manual" | "online"
+storefronts/{wid}__{loc}.payments                      ← lo escribe /api/storefront, sólo el admin de esa ubicación
+  method: "direct" | "manual" | "online"
   manual: { holder, bank, clabe, payLinkUrl, note } | null
-  accountId: string | null                             ← cuenta propia o una compartida de la bodega
-  collectAt: "on_confirm" | "on_order"                 ← D-P2; por omisión on_confirm
+  collectAt: "on_confirm" | "on_order"
+  onlineEnabled: boolean                               ← espejo público "esta tienda cobra en línea" (sin datos de la cuenta)
 
-workspaces/{wid}/tickets/{id}.payment                  ← sólo servidor (la regla de update ya limita las llaves)
-  status: "none" | "awaiting" | "pending" | "paid" | "refunded" | "charged_back" | "cancelled"
-  mode: "manual" | "online"
-  accountId, provider
-  amountCents: number                                  ← lo que se cobró, calculado en el servidor
-  preferenceId, checkoutUrl, expiresAt
-  paymentId, method ("credit_card", "debit_card", "account_money", "ticket", "bank_transfer"…)
-  paidAt, markedByName (manual)
+storefronts/{wid}__{loc}.fulfillment                   ← §7
 
-workspaces/{wid}/paymentEvents/{provider}_{paymentId}_{status}   ← bitácora e idempotencia del webhook
+paymentIntents/{wid}__{intentId}                       ← allow read, write: if false (sólo servidor)
+  provider, locationId, target: { kind: "sale" | "quotation" | "order", id }
+  amountCents, currency: "MXN"
+  checkoutId (preferenceId), checkoutUrl, expiresAt
+  status: "open" | "approved" | "rejected" | "expired" | "refunded" | "charged_back"
+  externalPaymentId, externalMethod, approvedAt
+  orderDraft: {...} | null                             ← sólo "al pedir": carrito, cliente, entrega
+
+workspaces/{wid}/paymentEvents/{provider}_{externalPaymentId}_{status}   ← bitácora e idempotencia del webhook
 ```
 
-Notas:
+En las colecciones que ya existen:
 
-- **Cuenta compartida:** `storefronts.payments.accountId` puede apuntar a cualquier cuenta activa
-  de la bodega. Elegir una cuenta que conectó otra ubicación lo puede hacer sólo el admin de la
-  principal (el dinero va a otro lado; regla gemela en `/api/storefront`). Un punto sólo puede
-  elegir la suya.
-- **Quién conecta:** admin de esa ubicación o admin de la principal. Lo de servidor se valida en la
-  ruta, igual que hoy `/api/storefront`.
-- **Los secretos nunca viajan al cliente** ni se guardan en `workspaces/**`, que tiene lectores. Un
-  documento aparte con `if false` y cifrado: si alguien exporta la base, los tokens no sirven sin
-  la llave.
-- **Ventas:** `PAYMENT_METHODS` suma `online` ("En línea"). Al vender un ticket pagado, el pago de
-  la venta se precarga con `method: "online"` y el monto cobrado; si la venta sale distinta a lo
-  cobrado, se avisa y no se bloquea (la diferencia la arregla el punto con su cliente).
+- `sales/{id}.payments[]` y los pagos de cotización: `method` suma **`online`** ("En línea") y
+  todos los pagos suman **`reference: string | null`** (§9). El abono en línea lleva
+  `reference = externalPaymentId` y `byName = "Mercado Pago"`.
+- `sales/{id}.extraLines`: hoy sólo las usan las ventas que vienen de cotización; se abren para la
+  venta de la tienda con el concepto "Envío" (no mueve inventario ni tiene costo).
+- `tickets/{id}` suma `payment: { status, intentId, method }` y `fulfillment` (§7), ambos escritos
+  sólo por el servidor. La regla de update ya limita las llaves que el equipo toca y el alta anónima
+  no los admite.
 - **Feature flag** `enableOnlinePayments` (global y por bodega, Fase 15), apagado por omisión. El
-  apagado global gana (D-15.4). El nivel 1 puede ir con su propio flag o sin él.
+  apagado global gana (D-15.4).
+
+**Quién hace qué (regla gemela en servidor, como `pdfSettings`):**
+
+| Acción                                        | Admin de esa ubicación | Admin de la bodega (sobre un punto) | Ventas |
+| --------------------------------------------- | ---------------------- | ----------------------------------- | ------ |
+| Conectar / desconectar su Mercado Pago        | Sí                     | **No**                              | No     |
+| Ver la cuenta ligada (correo, estado)         | Sí                     | No; sólo "cobra en línea: sí/no"    | No     |
+| Elegir método y momento de cobro              | Sí                     | No                                  | No     |
+| Generar/copiar el enlace de pago de un ticket | Sí                     | —                                   | Sí     |
+| Marcar pagado (datos de pago)                 | Sí                     | —                                   | Sí     |
+
+El chequeo es el rol **en esa ubicación** (`roleAt(wid, loc) == "admin"`), no el acceso que la
+principal tiene a todo, porque el dinero de un punto no es de la bodega (D-P3).
 
 ### 6.2 Rutas `/api` (Admin SDK, regla FIX-2018)
 
-| Ruta                                                  | Quién                       | Qué hace                                                                                                                                                                                                                                                                                                                                                    |
-| ----------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/payments/mp/connect`                       | admin de la ubicación       | Crea `oauthStates/{nonce}` con PKCE (S256) y devuelve la URL `auth.mercadopago.com/authorization?client_id&response_type=code&platform_id=mp&state&redirect_uri&code_challenge&code_challenge_method=S256`.                                                                                                                                                 |
-| `GET /api/payments/mp/callback`                       | Mercado Pago redirige       | Valida `state` (existe, no usado, no vencido), cambia `code` por tokens en `/oauth/token` (vale 10 min), cifra y guarda, crea `paymentAccounts`, liga la tienda si venía de ahí, redirige a `returnTo`. Si el `mpUserId` ya está conectado en la bodega, reutiliza la cuenta.                                                                               |
-| `POST /api/payments/mp/disconnect`                    | admin                       | Archiva la cuenta, borra los secretos, pasa a `direct` las tiendas que la usaban.                                                                                                                                                                                                                                                                           |
-| `POST /api/tickets/{id}/payment`                      | quien vende en la ubicación | Nivel 2: renueva el token si hace falta, calcula el monto en el servidor, crea la preferencia con el token del vendedor y guarda `payment`. Nivel 1: `{ action: "mark_paid" }` con método y monto.                                                                                                                                                          |
-| `POST /api/payments/mp/webhook?a={accountId}&w={wid}` | Mercado Pago                | Contesta 200 rápido. **No confía en el cuerpo**: con `data.id` consulta `GET /v1/payments/{id}` con el token de esa cuenta, comprueba `external_reference`, `collector_id == mpUserId` y monto, y en transacción actualiza `ticket.payment` y escribe `paymentEvents` (idempotente). Valida `x-signature` si la aplicación tiene clave secreta de webhooks. |
-| `POST /api/tickets/{id}/cancel` (existente)           | —                           | Si el ticket tiene un cobro `pending`, lo marca `cancelled` (la preferencia se deja vencer). Si ya está `paid`, no se cancela sin antes registrar que el vendedor reembolsó en su cuenta.                                                                                                                                                                   |
+| Ruta                                                    | Quién                 | Qué hace                                                                                                                                                                                                               |
+| ------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/payments/{provider}/connect`                 | admin de la ubicación | Crea `oauthStates/{nonce}` con PKCE (S256) y devuelve la URL de autorización del proveedor.                                                                                                                            |
+| `GET /api/payments/{provider}/callback`                 | el proveedor redirige | Valida `state` (existe, no usado, no vencido), cambia `code` por tokens, cifra y guarda, crea `paymentAccounts/{loc}`, redirige a `returnTo` (validado contra el dominio de la plataforma o `domains/{host}`).         |
+| `POST /api/payments/{provider}/disconnect`              | admin de la ubicación | Marca la cuenta `disconnected`, borra los secretos y regresa la tienda a "datos de pago" o "trato directo".                                                                                                            |
+| `POST /api/payments/checkout`                           | ventas o admin        | Al confirmar: crea el intento por el **saldo** de una venta o cotización y devuelve el enlace.                                                                                                                         |
+| `POST /api/storefront/order`                            | público (App Check)   | Al pedir: valida carrito y entrega con `publicListings` y `fulfillment`, calcula el total en el servidor, crea el intento con `orderDraft` y devuelve el enlace. Todavía no hay ticket ni venta.                       |
+| `POST /api/payments/{provider}/webhook?w={wid}&l={loc}` | el proveedor          | Contesta 200 rápido. **No confía en el cuerpo**: consulta el pago con el token de esa ubicación, comprueba referencia, cobrador y monto, y aplica el resultado en transacción (§6.3). Idempotente por `paymentEvents`. |
+| `POST /api/payments/{intentId}/mark-paid`               | ventas o admin        | Datos de pago: registra el abono manual (método, monto, referencia).                                                                                                                                                   |
 
-La preferencia lleva:
+`external_reference` del cobro = `{wid}:{intentId}`; `notification_url` lleva `w` y `l` para saber
+con qué token consultar. Sin `marketplace_fee`. `back_urls` vuelven al seguimiento del pedido en el
+dominio de la tienda.
 
-```
-items: [{ title: "Pedido T-ABC123 · {Tienda}", quantity: 1, unit_price: amountCents / 100, currency_id: "MXN" }]
-external_reference: "{wid}:{ticketId}"
-notification_url: "{APP_URL}/api/payments/mp/webhook?a={accountId}&w={wid}"
-back_urls: success|pending|failure → "{origen de la tienda}/pedido/{ticketId}"
-auto_return: "approved"
-expires: true, expiration_date_to: ahora + 48 h
-statement_descriptor: nombre corto de la tienda
-payer: { name, phone, email } del ticket si existe
-(sin marketplace_fee)
-```
-
-Un solo concepto con el folio en vez de las líneas: el detalle ya está en el pedido, y así el
-monto confirmado por el punto (con descuentos o piezas quitadas) no tiene que cuadrar línea por
-línea.
-
-### 6.3 Flujo del pedido (por omisión, cobro al confirmar)
+### 6.3 Flujo "al confirmar" (por omisión)
 
 ```
-Cliente                       Runa Stock (servidor)                 Punto                      Mercado Pago
-  │ pide en la tienda ──────────▶ ticket new (como hoy)
-  │                                                              ◀── ve el ticket, revisa existencia
-  │                                                                  "Confirmar y cobrar" (monto final)
-  │                              POST /tickets/{id}/payment ◀────────┘
-  │                              preferencia con token del punto ─────────────────────────────▶
-  │                              ticket.payment = pending, ticket in_progress
-  │ ◀── seguimiento muestra "Pagar $X" (y el punto le manda el enlace por WhatsApp)
-  │ paga en Checkout Pro ──────────────────────────────────────────────────────────────────────▶ cobra en la cuenta del punto
-  │ ◀── vuelve a /pedido/{id}                                                                  │
-  │                              webhook ◀───────────────────────────────────────────────────────┘
-  │                              GET /v1/payments/{id} (token del punto) → paid
-  │                              ticket.payment = paid, aviso push al punto, correo al cliente si dejó
-  │                                                              ◀── "Pagado" en el tablero
-  │                                                                  entrega: venta con method online
+Cliente                   Servidor                                  Punto                       Mercado Pago
+  │ pide ─────────────────▶ ticket new (como hoy, sin cobro)
+  │                                                               ◀── revisa existencia
+  │                                                                   "Vender" (sin entregar) o "Cotizar"
+  │                         venta (descuenta, por cobrar) ◀───────────┘
+  │                         POST /payments/checkout (saldo de la venta)
+  │                         preferencia con token del punto ─────────────────────────────────▶
+  │ ◀── seguimiento: "Pagar $X" (y el punto le manda el enlace por WhatsApp)
+  │ paga ────────────────────────────────────────────────────────────────────────────────────▶ cobra en la cuenta del punto
+  │                         webhook ◀──────────────────────────────────────────────────────────┘
+  │                         consulta el pago → abono "online" a la venta (paidCents sube)
+  │                         ticket.payment = paid, push al punto
+  │                                                               ◀── "Pagado"; entrega y cierra
 ```
 
-Con `collectAt: "on_order"` (decisión del punto, D-P2): el ticket se crea **por el servidor**
-(`POST /api/storefront/order`), que calcula el monto con `publicListings`, y el cliente pasa directo
-a pagar. Si algo ya no está, el punto reembolsa desde su cuenta. Por eso no es la opción por omisión.
+Con cotización es igual: el abono cae en la cotización (que ya admite pagos) y al aprobarla pasa a
+la venta como hoy. Si el punto cancela la venta antes del pago, el intento se marca `expired` y el
+enlace deja de servir; si ya estaba pagada, primero reembolsa en su cuenta (el webhook lo refleja).
 
-Nivel 1 usa el mismo flujo sin Mercado Pago: al confirmar, el seguimiento muestra los datos de pago
-(CLABE, beneficiario, link) y el monto; el punto marca "Pagado" a mano cuando ve el dinero.
+### 6.4 Flujo "al pedir" (en la tienda)
 
-### 6.4 Reglas y pruebas
+```
+Cliente                   Servidor                                               Mercado Pago
+  │ carrito + recoger/envío + datos ─▶ POST /storefront/order
+  │                         total en servidor (vitrina + envío), intento con orderDraft
+  │ ◀── redirige a Checkout Pro ───────────────────────────────────────────────────▶
+  │ paga ──────────────────────────────────────────────────────────────────────────▶ cobra en la cuenta del punto
+  │                         webhook "approved" ◀─────────────────────────────────────┘
+  │                         en UNA transacción:
+  │                           · crea la venta (origin "ticket", vendedor "Tienda en línea"),
+  │                             descuenta con la misma lógica que /api/sales (asignaciones del punto, D-7.5)
+  │                             y la deja pagada con el abono "online" (+ línea "Envío")
+  │                           · crea el ticket ya ligado (saleId) en "Nuevo"
+  │                           · si alguna línea dejó existencia negativa: aviso en la venta y en el ticket
+  │                         correo al admin y a ventas de la ubicación + push; correo al cliente si dejó
+  │ ◀── vuelve al seguimiento del pedido
+```
 
-- `firestore.rules`: `paymentAccounts` lectura para quien administra la bodega o la ubicación
-  dueña, escritura `false`; `paymentSecrets`, `oauthStates` y `paymentEvents` cerradas por completo;
-  `tickets` sigue sin dejar al cliente tocar `payment` (la lista `hasOnly` de update ya lo impide; el
-  alta anónima no lo admite porque `isValidNewTicket` lista las llaves).
-- `tests/firestore-rules`: nadie lee secretos ni estados; el cliente anónimo no puede crear un
-  ticket con `payment`; el equipo no puede escribir `payment` ni `paymentAccounts`.
-- `tests/server-routes`: conectar sólo admin de la ubicación; elegir cuenta ajena sólo admin de la
-  principal; webhook con `external_reference` de otra bodega, `collector_id` distinto o monto
-  distinto no cambia nada; el mismo evento dos veces no duplica.
-- Sandbox de Mercado Pago con usuarios de prueba (vendedor y comprador) para OAuth, cobro, reembolso
-  y contracargo antes de cerrar la fase. Lo que no se pueda probar en sandbox se anota como pendiente
-  de Elias, no se marca.
+Puntos finos:
 
-### 6.5 Variables de entorno (consola de App Hosting, nunca `apphosting.yaml`)
+- **Nada se crea antes de que el pago se apruebe.** Un carrito abandonado no deja tickets basura. El
+  intento vence (`expiration_date_to`) a los 30 min.
+- **Pagos que tardan** (OXXO, efectivo): en este modo se excluyen (`excluded_payment_types`) para
+  que la aprobación sea inmediata. Si se quieren, el pedido queda "Esperando pago" hasta 3 días y la
+  existencia no se aparta; por eso no van por omisión (D-P9).
+- **"Avisa y no bloquea":** si cuando llega el pago ya no alcanza, la venta se hace igual con su
+  aviso. El punto decide: lo consigue o reembolsa desde su cuenta de Mercado Pago y cancela la
+  venta en Runa Stock (el webhook de `refunded` marca el pago).
+- **Precio:** el de vitrina de `publicListings` en el momento del pedido, guardado en `orderDraft`.
+  Si cambia mientras paga, se respeta lo que se le mostró.
+- **El vendedor de la venta** es "Tienda en línea" (`byName`), para que en reportes se distinga de la
+  venta en mostrador.
+
+### 6.5 Reglas y pruebas
+
+- `firestore.rules`: `paymentAccounts/{loc}` lectura sólo para `roleAt(wid, loc) == "admin"`,
+  escritura `false`; `paymentSecrets`, `oauthStates`, `paymentIntents` y `paymentEvents` cerradas.
+  `storefronts.payments` y `fulfillment` siguen escritos por `/api/storefront`.
+- `tests/firestore-rules`: nadie lee secretos, estados ni intentos; el admin de la bodega no lee la
+  cuenta de un punto; el cliente anónimo no crea tickets con `payment` o `fulfillment`.
+- `tests/server-routes`: conectar/desconectar sólo el admin de esa ubicación (el de la bodega,
+  rechazado en un punto); webhook con referencia de otra bodega, cobrador distinto o monto distinto
+  no cambia nada; el mismo evento dos veces no duplica el abono ni la venta; `storefront/order` con
+  precios o envío alterados desde el cliente no los respeta.
+- Sandbox de Mercado Pago con usuarios de prueba (vendedor y comprador) para OAuth, cobro,
+  reembolso y contracargo antes de cerrar cada fase. Lo que no se pueda probar en sandbox se anota
+  como pendiente de Elias, no se marca.
+
+### 6.6 Variables de entorno (consola de App Hosting, nunca `apphosting.yaml`)
 
 | Variable             | Secreto | Para qué                                          |
 | -------------------- | ------- | ------------------------------------------------- |
@@ -331,61 +376,185 @@ Nivel 1 usa el mismo flujo sin Mercado Pago: al confirmar, el seguimiento muestr
 
 Se documentan en `.env.example` y en el runbook en el mismo commit que las use.
 
-### 6.6 Lo que Elias tiene que hacer una vez (titular)
+### 6.7 Lo que Elias tiene que hacer una vez (titular)
 
-1. Crear la aplicación en "Tus integraciones" de Mercado Pago con su cuenta (tipo Checkout Pro,
-   con OAuth/marketplace), activar PKCE y registrar el redirect
-   `https://{dominio de la plataforma}/api/payments/mp/callback`.
-2. Pedir `offline_access` en los permisos de la aplicación.
-3. Crear usuarios de prueba (vendedor y comprador) para el sandbox.
-4. Cargar las cuatro variables en App Hosting.
-5. Confirmar con su contador el punto 4 (sin comisión por venta, sin tocar el dinero).
-
-### 6.7 Pantallas
-
-- **Ajustes → Tienda (por ubicación):** tarjeta "Cobro" con tres opciones (Trato directo · Datos de
-  pago · Cobro en línea). En línea: "Conectar Mercado Pago" o elegir una cuenta ya conectada;
-  estado (Activa · Reconectar · Desconectada); texto fijo: "El dinero cae en tu cuenta de Mercado
-  Pago. Mercado Pago te cobra su comisión. Reembolsos, contracargos y facturas los manejas tú desde
-  tu cuenta. Runa Stock no cobra comisión."
-- **Tablero de tickets:** chip de pago (Por cobrar · Pagado · Reembolsado · Contracargo); botón
-  "Confirmar y cobrar" con el monto editable; "Copiar enlace de pago" para WhatsApp; "Marcar
-  pagado" en nivel 1.
-- **Seguimiento público:** "Pagar $X" (botón a `checkoutUrl`) o los datos de transferencia; después,
-  "Pagado". Sin datos de la cuenta de Mercado Pago del vendedor más allá del nombre de la tienda.
-- Móvil primero, montos en Geist Mono, sin colores literales.
+1. Crear la aplicación en "Tus integraciones" de Mercado Pago con su cuenta (Checkout Pro, con
+   OAuth), activar PKCE, pedir `offline_access` y registrar el redirect
+   `https://{dominio de la plataforma}/api/payments/mercadopago/callback`.
+2. Crear usuarios de prueba (vendedor y comprador) para el sandbox.
+3. Cargar las cuatro variables en App Hosting.
 
 ---
 
-## 7. Fases sugeridas (cuando se pida)
+## 7. Envíos
 
-| Fase | Qué                                                                                                                  | Tamaño  |
-| ---- | -------------------------------------------------------------------------------------------------------------------- | ------- |
-| P-1  | Nivel 1: `storefronts.payments` (manual), datos en el seguimiento, `ticket.payment` manual, `online` en ventas       | Chica   |
-| P-2  | Conectar Mercado Pago: aplicación, OAuth con PKCE, cifrado, `paymentAccounts`, pantalla de Ajustes, reglas y pruebas | Mediana |
-| P-3  | Cobro: preferencia al confirmar, webhook, estados del ticket, avisos push y correo, pruebas de servidor              | Mediana |
-| P-4  | Reembolsos y contracargos reflejados (webhook), "Cobrar al pedir" opcional, reportes con método en línea             | Chica   |
-| P-5  | Legales (términos, privacidad, `LEGAL_TERMS_VERSION`), guía de usuario, runbook, pruebas manuales en sandbox         | Chica   |
+Hoy la tienda sólo contempla "pasa por él". Con cobro al pedir hace falta saber, antes de cobrar,
+cómo se entrega y cuánto cuesta. Con cobro al confirmar también sirve: el punto ve la dirección y
+suma el envío a la venta.
+
+**Configuración por ubicación** (`storefronts.fulfillment`, en la pestaña Cobro o en una pestaña
+"Entrega"):
+
+```
+pickup:   { enabled: boolean, note: string | null }          ← "Recoger en tienda" (dirección del punto)
+delivery: { enabled: boolean,
+            coverageNote: string | null,                     ← "Sólo zona metropolitana de Monterrey"
+            costMode: "fixed" | "free_over" | "separate",
+            feeCents: number | null,                         ← fixed y free_over
+            freeOverCents: number | null,                    ← free_over: gratis desde este total
+            note: string | null }                            ← "Entregamos de 1 a 3 días hábiles"
+```
+
+| `costMode`  | Al pedir (cobro en línea)                                                                                                      | Al confirmar                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `fixed`     | Se suma al cobro como línea "Envío"                                                                                            | El punto la ve y la suma a la venta     |
+| `free_over` | Fijo hasta el monto; gratis después                                                                                            | Igual                                   |
+| `separate`  | Se cobran sólo los productos; el envío se arregla aparte (datos de pago o contra entrega) y la pantalla lo dice antes de pagar | El punto lo cotiza y lo suma a la venta |
+
+**Lo que captura el cliente** (si elige envío): nombre de quien recibe, teléfono, calle y número,
+colonia, código postal, ciudad, estado y referencias. Se guarda en el ticket (`fulfillment.address`)
+y sólo lo ven la ubicación y la principal, como hoy el teléfono. Es dato personal nuevo: entra en el
+aviso de privacidad.
+
+**En el tablero:** el ticket dice "Recoger" o "Envío" con la dirección; "Listo para entregar" se
+muestra como "En camino" al cliente cuando es envío, con un campo opcional "Paquetería y guía". No
+hace falta un estado nuevo.
+
+**Fuera de alcance:** cotizar guías con paqueterías (Envía, Skydropx, Mercado Envíos) o calcular por
+distancia. Si un cliente lo pide, es otro análisis.
 
 ---
 
-## 8. Lo que queda fuera
+## 8. Capa de proveedores (para poder cambiar o sumar otro)
 
-- Cobrar comisión por venta, dispersiones o cualquier saldo en cuentas de Elias.
+Sí se puede, y conviene hacerlo desde la primera fase. La regla: **nada fuera del adaptador sabe que
+existe Mercado Pago.** Ventas, cotizaciones, tickets y pantallas sólo conocen "intento de pago",
+"abono en línea" y "cuenta conectada".
+
+```ts
+// src/entities/payment/model/provider.ts  (sólo tipos, sin I/O)
+type PaymentProviderId = "mercadopago"; // mañana: | "stripe" | "clip"…
+
+interface PaymentProvider {
+  id: PaymentProviderId;
+  label: string; // "Mercado Pago"
+  // Conexión
+  authorizeUrl(input: { state: string; codeChallenge: string; redirectUri: string }): string;
+  exchangeCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<ProviderTokens>;
+  refresh(tokens: ProviderTokens): Promise<ProviderTokens>; // rota el refresh si el proveedor lo hace
+  revoke?(tokens: ProviderTokens): Promise<void>;
+  // Cobro
+  createCheckout(
+    tokens: ProviderTokens,
+    input: CheckoutInput,
+  ): Promise<{ checkoutId: string; url: string; expiresAt: number }>;
+  getPayment(tokens: ProviderTokens, externalPaymentId: string): Promise<NormalizedPayment>;
+  // Webhook
+  verifyWebhook(request: Request, secret: string | undefined): Promise<boolean>;
+  parseWebhook(body: unknown, url: URL): { externalPaymentId: string } | null;
+}
+
+type NormalizedPaymentStatus =
+  "pending" | "approved" | "rejected" | "refunded" | "charged_back" | "cancelled";
+interface NormalizedPayment {
+  externalPaymentId: string;
+  externalReference: string; // "{wid}:{intentId}"
+  collectorId: string; // debe coincidir con paymentAccounts.externalUserId
+  amountCents: number;
+  status: NormalizedPaymentStatus;
+  method: string; // "credit_card", "debit_card", "account_money", "bank_transfer"…
+  approvedAt: number | null;
+}
+```
+
+- **Dónde vive:** tipos y estados normalizados en `src/entities/payment` (FSD); los adaptadores en
+  `src/entities/payment/api/providers/mercadopago.server.ts` (sólo servidor, `fetch` + Admin SDK); un
+  registro `getPaymentProvider(id)` en `server.ts`. Las rutas son `/api/payments/[provider]/…` y
+  resuelven el adaptador por el segmento.
+- **Lo que se guarda es genérico:** `provider`, `externalUserId`, `externalPaymentId`,
+  estados normalizados. Nada de `preference_id` o `collector_id` fuera del adaptador.
+- **El núcleo** (`applyPayment(intent, normalizedPayment)`) es una función de servidor que no sabe
+  del proveedor: registra el abono, crea la venta del pedido o marca el reembolso. Es la única que
+  toca ventas y tickets, y es la que se prueba a fondo.
+- **Sumar otro proveedor** = un archivo nuevo que implemente la interfaz, una opción más en la
+  pestaña Cobro y sus variables. Si el otro no tiene OAuth (Clip, Conekta), `authorizeUrl` y
+  `exchangeCode` no aplican y se pediría su llave; eso va contra el criterio de alta fácil, así que
+  la interfaz lo permite pero no se recomienda.
+- **Si Mercado Pago falla o se cambia:** las cuentas ya conectadas se quedan en su proveedor; cada
+  ubicación vuelve a "datos de pago" con un clic y los abonos ya registrados no se tocan.
+
+---
+
+## 9. Referencia del pago en venta presencial (independiente)
+
+Hoy **no** se guarda: `salePaymentSchema` tiene `at`, `amountCents`, `method` y `byName`; no hay
+campo para el folio de la terminal.
+
+Propuesta: `reference: string | null` (hasta 80 caracteres) en los pagos de venta y de cotización.
+En el formulario aparece "Referencia (opcional)" cuando el método es tarjeta, transferencia u otro,
+con ayuda "Folio u operación de la terminal o del banco". Se ve en el detalle de la venta, en el PDF y
+en la búsqueda. Es la misma llave que usa el abono en línea (`reference = id del pago`), así que con
+esto Charly puede cruzar lo de su terminal de Mercado Pago contra Runa Stock.
+
+Es chico, no depende de nada de lo demás y se puede hacer cuando Elias diga (sirve desde ya).
+
+---
+
+## 10. Fases sugeridas (cuando se pida)
+
+| Fase | Qué                                                                                                                           | Tamaño  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
+| P-0  | Referencia en los pagos (§9). Independiente.                                                                                  | Chica   |
+| P-1  | Base: `entities/payment` con la interfaz y el núcleo `applyPayment`, `online` en métodos, flag, reglas cerradas               | Chica   |
+| P-2  | Conectar Mercado Pago: aplicación, OAuth con PKCE, cifrado, `paymentAccounts/{loc}`, pestaña Cobro con permisos por ubicación | Mediana |
+| P-3  | Cobro al confirmar: enlace por saldo de venta o cotización, webhook, abono, chip de pago en tablero y seguimiento             | Mediana |
+| P-4  | Datos de pago (nivel manual) y "marcar pagado"                                                                                | Chica   |
+| P-5  | Envíos: configuración, captura de dirección, línea "Envío" en la venta, "En camino" y guía                                    | Mediana |
+| P-6  | Cobro al pedir: `storefront/order`, venta desde el webhook, correos al admin y a ventas, avisos de existencia                 | Mediana |
+| P-7  | Reembolsos y contracargos reflejados, legales (términos, privacidad, `LEGAL_TERMS_VERSION`), guía, runbook, pruebas manuales  | Chica   |
+
+¿Lo complica? Al confirmar es casi gratis: reusa el flujo de hoy y los abonos que ya existen. Lo
+pesado es "al pedir" junto con envíos (P-5 y P-6), porque la venta la crea el servidor sin nadie
+enfrente. Por eso van al final y se pueden posponer sin afectar lo demás.
+
+---
+
+## 11. Lo que queda fuera
+
+- Comisión por venta, dispersiones o cualquier saldo en cuentas de Elias (D-P5).
+- Stripe para las tiendas (D-P6). Stripe para la suscripción de Runa Stock, como en Runa Forge, es
+  otro tema y hoy no hace falta.
 - Pagos con tarjeta dentro de la página (Bricks / Checkout API): obliga a cambiar la CSP y carga
   JavaScript de Mercado Pago. Checkout Pro redirige y no toca la CSP.
-- Pago en el punto con terminal (Point, Clip): es venta presencial, ya entra como `card`.
-- Suscripciones de Runa Stock: siguen por transferencia, por fuera.
+- Integrar la terminal Point por API: la venta presencial ya entra como `card` con su referencia
+  (§9).
+- Cotizar guías con paqueterías (§7).
 
 ---
 
-## 9. Decisiones abiertas para Elias
+## 12. Decisiones
 
-| Id   | Pregunta                                                  | Recomendación                                  | Por qué                                                                                   |
-| ---- | --------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| D-P1 | Proveedor del cobro en línea                              | Mercado Pago (OAuth)                           | Único con alta ligera y responsabilidad 100 % del vendedor; Stripe Express no lo permite. |
-| D-P2 | ¿Cuándo se cobra?                                         | Al confirmar; "al pedir" como opción del punto | El ticket no aparta existencia; cobrar al pedir convierte faltantes en reembolsos.        |
-| D-P3 | ¿Varias ubicaciones pueden usar la misma cuenta?          | Sí, la elige el admin de la principal          | "6 cuentas" sólo cuando son 6 dueños.                                                     |
-| D-P4 | ¿Nivel 1 (datos de pago manuales) primero y por separado? | Sí                                             | Gratis, sin riesgo y sirve hoy a quien no quiere conectar nada.                           |
-| D-P5 | Comisión de plataforma                                    | 0, sin `marketplace_fee`                       | Deja a Runa Stock fuera del cobro, de retenciones y de reembolsos proporcionales.         |
-| D-P6 | ¿Stripe Standard como alterno?                            | No por ahora                                   | Mismo diseño con otro `provider` si un cliente ya opera en Stripe.                        |
+### Tomadas por Elias (1-dic-2026)
+
+| Id   | Decisión                                                                                                                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-P1 | Mercado Pago, conectado por OAuth.                                                                                                                                    |
+| D-P2 | El momento del cobro se configura por ubicación: al confirmar (venta o cotización) o al pedir en la tienda (§5).                                                      |
+| D-P3 | Una cuenta por ubicación. El admin de la bodega sólo conecta la de la bodega; cada admin de punto conecta la suya. El dueño no se mete con las cuentas de los puntos. |
+| D-P4 | "Datos de pago" es la alternativa para quien no liga Mercado Pago; va en el plan, pero no se arranca hasta tener la base.                                             |
+| D-P5 | Comisión de plataforma 0. Runa Stock sólo da la infraestructura; el dinero no pasa por ella. Términos y aviso lo dicen.                                               |
+| D-P6 | Stripe fuera por ahora; se contempla si un cliente lo pide (la capa de proveedores lo permite).                                                                       |
+
+### Abiertas
+
+| Id    | Pregunta                                                                    | Recomendación                                                          | Por qué                                                                  |
+| ----- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| D-P7  | ¿El admin de la bodega ve si un punto cobra en línea?                       | Sólo "sí/no", sin datos de la cuenta                                   | Sabe qué tiendas cobran sin meterse en el dinero del punto.              |
+| D-P8  | Con cobro al confirmar, ¿se genera el enlace solo al vender o con un botón? | Botón "Cobrar en línea" en la venta y en el ticket                     | No toda venta de un ticket se cobra en línea (puede pagar en mostrador). |
+| D-P9  | Al pedir: ¿se aceptan OXXO y efectivo?                                      | No por omisión; casilla para activarlos                                | Tardan hasta 3 días y la existencia no se aparta mientras.               |
+| D-P10 | Envíos: ¿pestaña propia "Entrega" o dentro de "Cobro"?                      | Propia                                                                 | Aplica también a trato directo y datos de pago.                          |
+| D-P11 | ¿El envío cuenta en la utilidad?                                            | No: se registra como ingreso aparte, fuera de la utilidad por producto | No tiene costo en Runa Stock y deformaría el margen de los productos.    |
