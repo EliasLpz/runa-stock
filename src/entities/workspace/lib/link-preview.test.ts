@@ -6,7 +6,7 @@ const META = {
   slug: "cdr",
   name: `Carlos "CDR" <Store>`,
   logoUrl: null,
-  storeOpen: false,
+  shareDescription: null,
 };
 
 describe("vista previa de enlaces (1.2.1)", () => {
@@ -30,9 +30,19 @@ describe("vista previa de enlaces (1.2.1)", () => {
       '<meta property="og:title" content="Carlos &quot;CDR&quot; &lt;Store&gt;">',
     );
     expect(head).toContain('<meta property="og:url" content="https://stock.cdr-store.mx/">');
-    expect(head).toContain("acceso para su equipo");
+    expect(head).toContain("Sitio oficial de Carlos &quot;CDR&quot; &lt;Store&gt;.");
     expect(head).not.toContain("og:image");
     expect(html).not.toContain("Runa");
+  });
+
+  it("con descripción propia, la usa escapada (1.2.3)", () => {
+    const html = linkPreviewHtml(
+      { ...META, shareDescription: "Ofertas <hoy> & más" },
+      "https://x/",
+    );
+    expect(html).toContain(
+      '<meta property="og:description" content="Ofertas &lt;hoy&gt; &amp; más">',
+    );
   });
 
   it("con logo o ícono, lleva og:image", () => {

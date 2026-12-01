@@ -61,6 +61,17 @@ export type AppIconKey = (typeof APP_ICON_KEYS)[number];
 /** Nombre de la app instalada; más de 12 letras se corta bajo el ícono en Android. */
 export const APP_NAME_MAX = 30;
 
+/** Descripción de la vista previa al compartir el enlace (1.2.3); WhatsApp enseña unas dos líneas. */
+export const SHARE_DESCRIPTION_MAX = 160;
+
+/**
+ * Descripción por omisión al compartir el enlace (1.2.3): general, porque el mismo enlace lleva a
+ * la tienda o al acceso del equipo según la bodega lo tenga.
+ */
+export function defaultShareDescription(name: string): string {
+  return `Sitio oficial de ${name}.`;
+}
+
 export const workspaceThemeSchema = z.object({
   primary: hexColor.nullable().default(null),
   secondary: hexColor.nullable().default(null),
@@ -72,6 +83,14 @@ export const workspaceThemeSchema = z.object({
   appName: z.string().trim().max(APP_NAME_MAX).nullable().default(null),
   // `.catch`: un ícono a medio guardar no tira el resto de la marca al tema de Runa Stock.
   appIcon: appIconSchema.nullable().default(null).catch(null),
+  /** Descripción al compartir el enlace (1.2.3); `null` = `defaultShareDescription`. */
+  shareDescription: z
+    .string()
+    .trim()
+    .max(SHARE_DESCRIPTION_MAX, `La descripción lleva ${SHARE_DESCRIPTION_MAX} letras o menos`)
+    .transform((value) => value || null)
+    .nullable()
+    .default(null),
 });
 export type WorkspaceTheme = z.infer<typeof workspaceThemeSchema>;
 
@@ -83,6 +102,7 @@ export const DEFAULT_THEME: WorkspaceTheme = {
   logoUrl: null,
   appName: null,
   appIcon: null,
+  shareDescription: null,
 };
 
 /** Tema guardado o el de Runa Stock si no hay o no se puede leer. */

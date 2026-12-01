@@ -505,6 +505,7 @@ export async function seedShowcase(options: SeedOptions) {
         colorScheme: "system",
         logoUrl: null,
         appName: null,
+        shareDescription: null,
         appIcon: null,
       },
       labels: { branchSingular: null, branchPlural: null },

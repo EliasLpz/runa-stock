@@ -276,7 +276,8 @@ primero y enforce después (`docs/RUNBOOK-PRODUCCION.md`).
   En su dominio, `src/proxy.ts` reescribe `/manifest.webmanifest`, `/favicon.ico`, `/icon.png` y
   `/apple-icon.png` a `/api/brand/{wid}/…` (mismo origen, `Cache-Control: private`). Sin ícono ni
   nombre, se queda la de Runa Stock. Los metadatos de `/{slug}/…` (título, Open Graph, iOS) salen de
-  `src/app/[slug]/layout.tsx` (1.1.10). "Powered by Runa Stock" (`shared/ui/powered-by.tsx`) en
+  `src/app/[slug]/layout.tsx` (1.1.10); la descripción es `theme.shareDescription` o
+  "Sitio oficial de {bodega}." (1.2.3, Marca → "Al compartir tu enlace"). "Powered by Runa Stock" (`shared/ui/powered-by.tsx`) en
   tienda, login de la bodega, carga y pedidos; no se apaga.
 - **Marca**: runas R + S (`BRAND_MARK_PATH` en `src/shared/ui/brand-mark.tsx`, mismo trazo en
   `public/icons/icon-mark*.svg`). `npm run icons` regenera PNG, `favicon.ico`, `icon.png` y

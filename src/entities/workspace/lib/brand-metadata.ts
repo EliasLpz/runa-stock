@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { defaultShareDescription } from "../model/theme";
 
 /**
- * Lo mínimo de la bodega para sus metadatos (Marca por dominio, 1.1.10): nombre, logo y si su
- * tienda principal está abierta. Lo lee `loadBrandMeta` (servidor) y lo usa `src/app/[slug]`.
+ * Lo mínimo de la bodega para sus metadatos (Marca por dominio, 1.1.10): nombre, logo y la
+ * descripción al compartir. Lo lee `loadBrandMeta` (servidor) y lo usa `src/app/[slug]`.
  */
 export type BrandMeta = {
   workspaceId: string;
@@ -10,14 +11,13 @@ export type BrandMeta = {
   name: string;
   /** Imagen de la vista previa: el ícono de la app (PNG) o, si no hay, el logo. */
   logoUrl: string | null;
-  storeOpen: boolean;
+  /** La que la bodega escribió en Marca (1.2.3), o `null`. */
+  shareDescription: string | null;
 };
 
-/** Texto de la vista previa: la tienda si está abierta; si no, el acceso del equipo. */
-export function brandDescription(meta: Pick<BrandMeta, "name" | "storeOpen">): string {
-  return meta.storeOpen
-    ? `Consulta los productos de ${meta.name} y haz tu pedido en línea.`
-    : `Sitio de ${meta.name}: acceso para su equipo de trabajo.`;
+/** Texto de la vista previa: el de la bodega o uno general que sirve a la tienda y al acceso. */
+export function brandDescription(meta: Pick<BrandMeta, "name" | "shareDescription">): string {
+  return meta.shareDescription || defaultShareDescription(meta.name);
 }
 
 /**

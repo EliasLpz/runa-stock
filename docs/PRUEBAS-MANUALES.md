@@ -867,3 +867,16 @@ que vio la app (diagnóstico).
 - [ ] Compartir `https://{dominio}/?v=5` por WhatsApp Web y desde el teléfono: título y texto de la
       bodega.
 - [ ] El panel (`/{enlace}/inicio`) y la landing cargan igual que antes.
+
+## 1.2.3 · Descripción al compartir el enlace (1-dic-2026)
+
+La descripción de la vista previa ya no cambia según la tienda esté abierta o cerrada: por omisión
+es "Sitio oficial de {bodega}." y en Marca → "Al compartir tu enlace" la bodega escribe la suya
+(160 letras como máximo), con una tarjeta de ejemplo como la de WhatsApp.
+
+- [ ] En Marca, el campo vacío enseña el texto general de ejemplo y la tarjeta lo usa.
+- [ ] Escribir una descripción: la tarjeta cambia al momento; el contador llega a 160 y no pasa.
+- [ ] Guardar y, un minuto después, `curl.exe -s https://{dominio}/ -A WhatsApp` trae la nueva en
+      `og:description`. Compartir `https://{dominio}/?v=6` por WhatsApp y verla.
+- [ ] Borrar la descripción y guardar: vuelve a "Sitio oficial de {bodega}.".
+- [ ] Con dominio propio, la tarjeta enseña el dominio; sin él, `stock.runaforge.app/{enlace}`.

@@ -19,8 +19,13 @@ export type AppIconDraft =
   | { kind: "new"; generated: GeneratedAppIcons }
   | { kind: "none" };
 
-/** URLs locales para ver los PNG generados antes de subirlos; se liberan al cambiar. */
-function useGeneratedPreviews(draft: AppIconDraft): { square: string; round: string } | null {
+export type GeneratedPreviews = { square: string; round: string };
+
+/**
+ * URLs locales para ver los PNG generados antes de subirlos; se liberan al cambiar. Las crea
+ * `BrandingForm`, que también enseña el ícono en la vista previa al compartir.
+ */
+export function useGeneratedPreviews(draft: AppIconDraft): GeneratedPreviews | null {
   const previews = useMemo(
     () =>
       draft.kind === "new"
@@ -50,6 +55,7 @@ function useGeneratedPreviews(draft: AppIconDraft): { square: string; round: str
 export function AppIconSection({
   businessName,
   draft,
+  generated,
   onDraftChange,
   appName,
   onAppNameChange,
@@ -57,6 +63,7 @@ export function AppIconSection({
 }: {
   businessName: string;
   draft: AppIconDraft;
+  generated: GeneratedPreviews | null;
   onDraftChange: (draft: AppIconDraft) => void;
   appName: string;
   onAppNameChange: (value: string) => void;
@@ -64,7 +71,6 @@ export function AppIconSection({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
-  const generated = useGeneratedPreviews(draft);
   const square = draft.kind === "saved" ? draft.icon.icon512 : (generated?.square ?? null);
   const round = draft.kind === "saved" ? draft.icon.maskable512 : (generated?.round ?? null);
   const small = draft.kind === "new" && draft.generated.sourceSide < APP_ICON_MIN_SIDE;
