@@ -197,6 +197,7 @@ export function BrandingForm({
   theme,
   labels,
   shareLink,
+  hasDomain,
 }: {
   workspaceId: string;
   businessName: string;
@@ -204,6 +205,8 @@ export function BrandingForm({
   labels: WorkspaceLabels;
   /** Enlace que comparte la bodega, sin protocolo (dominio propio o `plataforma/{enlace}`). */
   shareLink: string;
+  /** Tiene dominio propio activo: la app instalable sólo aplica ahí (1.2.5). */
+  hasDomain: boolean;
 }) {
   const { isOffline } = useNetworkStatus();
   const [colors, setColors] = useState<Record<ColorKey, string>>({
@@ -385,6 +388,7 @@ export function BrandingForm({
         onDraftChange={setAppIcon}
         appName={appName}
         onAppNameChange={setAppName}
+        hasDomain={hasDomain}
         disabled={busy}
       />
 
@@ -394,6 +398,7 @@ export function BrandingForm({
         onDescriptionChange={setShareDescription}
         image={shareImage}
         link={shareLink}
+        hasDomain={hasDomain}
         disabled={busy}
       />
 

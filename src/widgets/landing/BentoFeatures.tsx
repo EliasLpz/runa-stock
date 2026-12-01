@@ -92,8 +92,9 @@ const FEATURES = [
   },
   {
     icon: Palette,
-    title: "Tu marca",
-    description: "Tus colores, tu logo y, si quieres, tu propio dominio.",
+    title: "Tu marca, en tu dominio",
+    description:
+      "Tus colores y tu logo. Con dominio propio: tu tienda en tu dirección, tu app con tu ícono y tu enlace con tu nombre en WhatsApp.",
     span: "",
   },
 ];
