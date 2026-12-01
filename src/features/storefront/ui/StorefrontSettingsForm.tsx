@@ -33,6 +33,7 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { CustomDomainNote } from "@/shared/ui/custom-domain-note";
 import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveStorefront } from "../api/storefront";
@@ -147,6 +148,12 @@ export function StorefrontSettingsForm({
           </div>
           <Switch checked={isOpen} onCheckedChange={setIsOpen} aria-label="Abrir la tienda" />
         </div>
+        {atMain && !hasDomain && (
+          <CustomDomainNote className="rounded-none border-0 border-t bg-transparent px-0 pt-3 pb-0 text-xs">
+            Con dominio propio, tu tienda vive en tu dirección (por ejemplo tunegocio.mx) con tu
+            marca, y tu equipo entra desde ahí.
+          </CustomDomainNote>
+        )}
         {showDomain && (
           <p className="flex items-start gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <Globe className="mt-0.5 size-3.5 shrink-0 text-primary-text" aria-hidden />

@@ -570,7 +570,11 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Dominio propio",
-        body: "Pídelo al administrador de la plataforma: tu tienda y tu login quedan en tu dominio con tu marca.",
+        body: "Es un extra que se pide a soporte de Runa Stock. Con él, tu tienda y el acceso de tu equipo quedan en tu dirección con tu marca, y en Marca se habilita «App en tu dominio»: el ícono y el nombre de la app que se instala desde ahí, también el de la pestaña.",
+      },
+      {
+        title: "Al compartir tu enlace",
+        body: "En Marca escribes la descripción que sale al mandar tu enlace por WhatsApp, Facebook o Telegram, con una tarjeta de ejemplo. Funciona con o sin dominio propio. Si la dejas vacía, dice «Sitio oficial de» y el nombre de tu bodega.",
       },
       {
         title: "Descarga tus datos",

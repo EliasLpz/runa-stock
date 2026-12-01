@@ -10,6 +10,7 @@ import {
   type GeneratedAppIcons,
 } from "@/shared/lib/app-icons";
 import { Button } from "@/shared/ui/button";
+import { CustomDomainNote } from "@/shared/ui/custom-domain-note";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
@@ -50,7 +51,9 @@ export function useGeneratedPreviews(draft: AppIconDraft): GeneratedPreviews | n
 /**
  * App instalable en el dominio propio (1.2.0): ícono cuadrado y nombre corto. Se generan los PNG
  * aquí mismo (`generateAppIcons`) y se enseñan como quedan: recorte cuadrado (iPhone y escritorio)
- * y circular (Android). Sin ícono ni nombre, la app instalada se ve como Runa Stock.
+ * y circular (Android). Sin ícono ni nombre, la app instalada se ve como Runa Stock. Sólo aplica en
+ * el dominio propio: sin él, la sección queda deshabilitada con el aviso del extra (1.2.5), salvo
+ * "Quitar" si quedó un ícono de antes.
  */
 export function AppIconSection({
   businessName,
@@ -59,6 +62,7 @@ export function AppIconSection({
   onDraftChange,
   appName,
   onAppNameChange,
+  hasDomain,
   disabled,
 }: {
   businessName: string;
@@ -67,6 +71,8 @@ export function AppIconSection({
   onDraftChange: (draft: AppIconDraft) => void;
   appName: string;
   onAppNameChange: (value: string) => void;
+  /** La bodega tiene dominio propio activo; sin él, en la plataforma la app es la de Runa Stock. */
+  hasDomain: boolean;
   disabled: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,6 +81,7 @@ export function AppIconSection({
   const round = draft.kind === "saved" ? draft.icon.maskable512 : (generated?.round ?? null);
   const small = draft.kind === "new" && draft.generated.sourceSide < APP_ICON_MIN_SIDE;
   const shownName = appName.trim() || businessName;
+  const locked = disabled || !hasDomain;
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -99,6 +106,12 @@ export function AppIconSection({
           como Runa Stock.
         </p>
       </div>
+      {!hasDomain && (
+        <CustomDomainNote>
+          Disponible con dominio propio: tu app instalable con tu ícono y tu nombre, y tu tienda en
+          tu propia dirección.
+        </CustomDomainNote>
+      )}
 
       <div className="flex flex-wrap items-end gap-6">
         <div className="flex items-end gap-4">
@@ -137,7 +150,7 @@ export function AppIconSection({
             type="button"
             variant="outline"
             size="sm"
-            disabled={disabled || processing}
+            disabled={locked || processing}
             onClick={() => inputRef.current?.click()}
           >
             {processing ? <Loader2 className="animate-spin" /> : <ImagePlus />}
@@ -176,7 +189,7 @@ export function AppIconSection({
           placeholder={businessName}
           maxLength={APP_NAME_MAX}
           value={appName}
-          disabled={disabled}
+          disabled={locked}
           onChange={(event) => onAppNameChange(event.target.value)}
         />
         <p className="text-xs text-muted-foreground">

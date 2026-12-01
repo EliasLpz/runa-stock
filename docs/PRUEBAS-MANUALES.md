@@ -901,3 +901,16 @@ tienda, el login y los PDF siguen con el logo original.
 - [ ] Quitar el logo y guardar: se borran el original y el plano; el correo lleva el nombre.
 - [ ] Con ícono de la app, la vista previa en WhatsApp usa el ícono con fondo (el redondo de
       Android), no el transparente. Sin ícono, el logo plano.
+
+## 1.2.5 · Extras del dominio propio a la vista (1-dic-2026)
+
+"App en tu dominio" sólo aplica con dominio propio (en la plataforma la app es la de Runa Stock):
+sin dominio, la sección queda deshabilitada con el aviso del extra. "Al compartir tu enlace" sigue
+habilitada (funciona también con `stock.runaforge.app/{enlace}`) y avisa del extra.
+
+- [ ] Bodega sin dominio: en Marca, "App en tu dominio" con el aviso, "Subir ícono" y el nombre
+      deshabilitados; "Al compartir tu enlace" editable con la nota del dominio.
+- [ ] Bodega con dominio activo (CDR): las dos secciones como antes, sin avisos.
+- [ ] Tienda en línea en la principal sin dominio: la nota del extra bajo "Tienda abierta/cerrada".
+- [ ] Landing: la tarjeta "Tu marca, en tu dominio". Guía → Marca: "Dominio propio" y "Al
+      compartir tu enlace".

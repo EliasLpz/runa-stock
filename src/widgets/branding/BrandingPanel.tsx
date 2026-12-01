@@ -1,6 +1,6 @@
 "use client";
 
-import { useWorkspaceDomains } from "@/entities/domain";
+import { devHostsFor, useWorkspaceDomains } from "@/entities/domain";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import {
   useCurrentUserId,
@@ -33,6 +33,8 @@ export function BrandingPanel() {
   // El enlace que la bodega comparte: su dominio propio activo o el de la plataforma.
   const hosts = useWorkspaceDomains(allowed ? workspaceId : null);
   const shareLink = hosts[0] ?? `${platformHost()}/${slug}`;
+  // En desarrollo cuentan los dominios de prueba de `NEXT_PUBLIC_DEV_DOMAINS`.
+  const hasDomain = hosts.length > 0 || devHostsFor(slug).length > 0;
 
   if (!allowed) {
     return (
@@ -68,6 +70,7 @@ export function BrandingPanel() {
           theme={theme}
           labels={labels}
           shareLink={shareLink}
+          hasDomain={hasDomain}
         />
       )}
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
