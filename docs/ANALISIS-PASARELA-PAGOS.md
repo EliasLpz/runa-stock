@@ -1,8 +1,8 @@
 # Pasarela de pagos en la tienda: análisis y recomendación
 
-> **Estado (1-dic-2026, tercera versión):** sólo análisis, guardado para implementarlo cuando un
-> cliente lo pida. Sin código de producto. Decisiones D-P1 a D-P11 tomadas por Elias; quedan dos
-> abiertas (D-P12 y D-P13, §13). Análisis sobre `develop` (1.2.6).
+> **Estado (1-dic-2026, cuarta versión):** sólo análisis, guardado para implementarlo cuando un
+> cliente lo pida. Sin código de producto. Decisiones D-P1 a D-P13 tomadas por Elias; D-P14 (§6.6)
+> recomendada, por confirmar (§13). Análisis sobre `develop` (1.2.6).
 
 **Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. La bodega tiene
 su cuenta y cada punto, si quiere cobrar con tarjeta, liga la suya: Charly con 5 puntos serían hasta
@@ -379,7 +379,20 @@ Puntos finos:
   reembolso y contracargo antes de cerrar cada fase. Lo que no se pueda probar en sandbox se anota
   como pendiente de Elias, no se marca.
 
-### 6.6 Variables de entorno (consola de App Hosting, nunca `apphosting.yaml`)
+### 6.6 Casos de borde
+
+| Caso                                                                         | Qué pasa                                                                                                                                                                                                                                            | Por qué                                                                                                                          |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **El admin que conectó la cuenta deja el punto o deja de ser admin** (D-P14) | La conexión se corta sola (`disconnected`, secretos borrados) en la misma ruta que quita o cambia el rol, y la tienda regresa a datos de pago o trato directo. El nuevo admin conecta la suya. Se avisa al dueño con la marca "cobra en línea: no". | La cuenta es de una **persona**, no del punto. Si no se corta, el punto seguiría cobrando a la cuenta de alguien que ya no está. |
+| Se archiva un punto                                                          | Igual: se desconecta y su tienda se cierra como hoy.                                                                                                                                                                                                | Mismo motivo.                                                                                                                    |
+| El super admin suspende la bodega                                            | La tienda ya no abre, así que no se generan cobros. El webhook **sí** registra lo que estaba en vuelo.                                                                                                                                              | Un pago hecho se registra siempre; suspender no borra nada.                                                                      |
+| Se elimina una bodega o cuenta desde `/admin`                                | Se borran sus secretos y estados junto con lo demás.                                                                                                                                                                                                | Que no queden tokens huérfanos.                                                                                                  |
+| Exportar bodega (JSON)                                                       | Incluye qué ubicaciones cobran en línea y los abonos "En línea"; **nunca** tokens ni secretos.                                                                                                                                                      | La exportación es lista blanca.                                                                                                  |
+| Emuladores, e2e y `seed:presentacion`                                        | Un proveedor `fake` que implementa la misma interfaz (§8): "conecta" sin salir, genera un enlace local y simula el webhook. Sólo existe con `NODE_ENV !== "production"` o con emuladores.                                                           | Mercado Pago no corre en los emuladores, y la demo necesita mostrar el flujo sin cuentas reales.                                 |
+| Mercado Pago caído o lento al crear el cobro                                 | Error legible ("Mercado Pago no respondió, intenta de nuevo o cobra en mostrador"), nada a medias: el intento se guarda después de que el proveedor contesta.                                                                                       | Lección de FIX-1944: el mensaje dice de quién es el problema.                                                                    |
+| El cliente paga dos veces el mismo enlace                                    | El segundo abono se registra (es dinero real) y la venta avisa "pagado de más"; el punto reembolsa el excedente.                                                                                                                                    | "Avisa y no bloquea"; el webhook no puede rechazar un pago ya hecho.                                                             |
+
+### 6.7 Variables de entorno (consola de App Hosting, nunca `apphosting.yaml`)
 
 | Variable             | Secreto | Para qué                                          |
 | -------------------- | ------- | ------------------------------------------------- |
@@ -390,13 +403,16 @@ Puntos finos:
 
 Se documentan en `.env.example` y en el runbook en el mismo commit que las use.
 
-### 6.7 Lo que Elias tiene que hacer una vez (titular)
+### 6.8 Lo que Elias tiene que hacer una vez (titular)
 
 1. Crear la aplicación en "Tus integraciones" de Mercado Pago con su cuenta (Checkout Pro, con
    OAuth), activar PKCE, pedir `offline_access` y registrar el redirect
    `https://{dominio de la plataforma}/api/payments/mercadopago/callback`.
 2. Crear usuarios de prueba (vendedor y comprador) para el sandbox.
 3. Cargar las cuatro variables en App Hosting.
+4. Confirmar con su contador que, sin comisión por venta y sin que el dinero pase por sus cuentas,
+   Runa Stock no tiene obligación de retener (§4). Es una plática, no un trámite, pero conviene
+   antes de liberar global.
 
 ---
 
@@ -601,7 +617,53 @@ cuentas no se desconectan y nada se pierde.
   cada tienda, sin comisión de Runa Stock) y un renglón en la lista de funciones. Mismo criterio:
   sólo con la bandera encendida global.
 
-### 9.6 Plan de piloto
+### 9.6 Lo que la guía tiene que decir (temas sensibles)
+
+Pedido de Elias: que la guía deje claro todo lo delicado. Dos módulos, con el mismo tono que el
+resto de la guía (directo, con capturas), gobernados como se dice en §9.5.
+
+**Módulo "Cobro en línea con Mercado Pago"**
+
+1. **Quién es responsable de qué.** El dinero cae directo en la cuenta de Mercado Pago de cada
+   ubicación. Runa Stock no lo recibe, no lo retiene y no cobra comisión: sólo da la conexión.
+   Reembolsos, contracargos, garantías, facturas (CFDI) e impuestos son de quien vende.
+2. **Quién conecta.** Sólo el admin de esa ubicación conecta su propia cuenta. El dueño de la bodega
+   no ve ni toca las cuentas de los puntos; sólo ve qué ubicaciones cobran en línea.
+3. **Requisitos.** Cuenta de Mercado Pago verificada; cuentas nuevas pueden recibir el dinero a 7 días
+   al principio (eso es de Mercado Pago).
+4. **Comisiones.** Las cobra Mercado Pago a la cuenta del vendedor, según el plazo que tenga
+   configurado (al instante, 7/14 o 30 días) y el medio de pago; meses con sobretasa. Runa Stock: 0.
+5. **Al confirmar vs al pedir.** Qué pasa en cada uno, cuándo se descuenta la existencia y por qué
+   "al pedir" sólo conviene con inventario confiable (puede haber que reembolsar).
+6. **Anticipos.** "Cobrar en línea" propone el saldo; se puede cobrar menos (anticipo), nunca más.
+7. **OXXO y efectivo.** Si se activan, el pedido queda "Esperando pago" hasta 3 días y en ese tiempo
+   la existencia no se aparta; si vence, el pedido se cancela solo.
+8. **Reembolsos.** Se hacen en la cuenta de Mercado Pago (total o parcial). Runa Stock registra un
+   abono negativo y avisa en la venta, pero **no la cancela sola**: si la mercancía regresa o no se
+   entregó, el punto cancela la venta para que vuelva la existencia. Paso a paso con capturas.
+9. **Contracargos.** Qué son, que Mercado Pago descuenta el monto de la cuenta del vendedor si los
+   pierde, que se responde con evidencia desde su cuenta y en qué plazo, y que Runa Stock sólo lo
+   marca en la venta.
+10. **Envíos.** Quién define el costo, qué pasa con "se cobra aparte" y que la entrega es
+    responsabilidad de quien vende.
+11. **Conexión vencida o desconectada.** La conexión dura 180 días y se renueva sola al usarse; si
+    falla, la tienda regresa a datos de pago o trato directo y hay que reconectar. Desconectar no
+    borra ventas ni pagos registrados.
+12. **Preguntas frecuentes.** "¿Runa Stock puede ver mi saldo?" (no), "¿Puedo usar la cuenta de mi
+    terminal?" (sí, es la misma cuenta de Mercado Pago), "¿Quién le factura al cliente?" (tú).
+
+**Módulo "Datos de pago"**
+
+1. Qué se muestra al cliente y cuándo (al confirmar el pedido).
+2. **Confirmar antes de marcar pagado:** revisar el depósito en el banco o en la app, no sólo el
+   comprobante que mande el cliente (los comprobantes se falsifican). Runa Stock no verifica nada.
+3. La referencia del pago (folio u operación) para cruzar después.
+4. Reembolsos y aclaraciones: entre el punto y su cliente, por fuera.
+
+Los términos y el aviso de privacidad dicen lo mismo en lenguaje legal (P-7); la guía lo dice en
+lenguaje de mostrador y enlaza a ellos.
+
+### 9.7 Plan de piloto
 
 1. Desplegar con `enableOnlinePayments` en "Sólo piloto" y las bodegas de Elias y de Charly en la
    lista.
@@ -679,10 +741,7 @@ enfrente. Por eso van al final y se pueden posponer sin afectar lo demás.
 | D-P10    | Envíos en su propia pestaña "Entrega".                                                                                                                                                                                       |
 | D-P11    | El envío se registra como ingreso aparte, fuera de la utilidad por producto.                                                                                                                                                 |
 | D-P-flag | Mercado Pago nace apagado globalmente con piloto por bodega (la de Elias y la de Charly); menús, botones, guía y landing obedecen la bandera. Por bodega en vez de correos porque la tienda pública no tiene usuario (§9.2). |
-
-### Abiertas
-
-| Id    | Pregunta                                                                         | Recomendación                                                                                                    | Por qué                                                                                                                                                 |
-| ----- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-P12 | Cuando el punto reembolsa desde Mercado Pago, ¿qué hace Runa Stock con la venta? | Registrar un abono negativo "Reembolso en línea" (baja `paidCents`) y avisar en la venta; **no** cancelarla sola | El reembolso puede ser parcial o porque el cliente se quedó con otra cosa; cancelar regresa existencia y eso lo decide el punto ("avisa y no bloquea"). |
-| D-P13 | Con "Cobrar en línea", ¿se puede cobrar menos que el saldo (anticipo)?           | Sí: el monto sale con el saldo y quien vende lo puede bajar, nunca subir                                         | Sirve para apartar con anticipo en cotizaciones; subirlo dejaría la venta con más pagado que su total.                                                  |
+| D-P12    | Si el punto reembolsa desde Mercado Pago, Runa Stock registra un abono negativo "Reembolso en línea" (baja `paidCents`) y avisa en la venta; **no** la cancela sola. Cancelar (y regresar existencia) lo decide el punto.    |
+| D-P13    | "Cobrar en línea" sale con el saldo y quien vende lo puede bajar (anticipo), nunca subir.                                                                                                                                    |
+| D-P14    | Si quien conectó la cuenta de un punto deja el punto o deja de ser admin, la conexión se corta sola y el nuevo admin conecta la suya (§6.6). **Recomendado, por confirmar.**                                                 |
+| D-P-guía | Todo lo sensible (reembolsos, contracargos, anticipos, cobro en línea, OXXO, envíos, datos de pago) se documenta en la guía (§9.6).                                                                                          |
