@@ -218,7 +218,8 @@ se hace una vez.
    (no la de Preferences: Mercado Pago la marca como "será descontinuada pronto"). Nombre:
    "Runa Stock". Si pregunta el modelo, **Marketplace / con OAuth** (cobrar a nombre de otros
    vendedores).
-2. **OAuth.** En la aplicación → "Editar" (o "Configuración de OAuth"):
+2. **OAuth.** En la aplicación → **"Editar aplicación"** → sección **"Configuración avanzada"**
+   (ahí también está "API integrada": debe decir Orders):
    - URL de redirección: `https://stock.runaforge.app/api/payments/mercadopago/callback` (exacta,
      sin `/` al final; es la única URL que Mercado Pago acepta para volver).
    - Activa **PKCE**.
@@ -226,7 +227,8 @@ se hace una vez.
      vence a los 180 días).
 3. **Webhooks.** En la aplicación → "Webhooks" → modo productivo → URL
    `https://stock.runaforge.app/api/payments/mercadopago/webhook`, evento **Order (Mercado Pago)**
-   (no "Pagos"). Guarda y copia la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). El
+   (en "Otros eventos"; no "Pagos (legacy)" ni los demás: el webhook ignora cualquier otro aviso).
+   Guarda y copia la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). El
    aviso sólo trae el id de la orden; Runa Stock busca de qué bodega y ubicación es y la consulta
    con el token de esa cuenta. Con "Simular notificación" del panel el webhook contesta 200 y no
    cambia nada (esa orden no es de nadie).
