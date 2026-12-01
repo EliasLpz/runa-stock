@@ -27,8 +27,12 @@ export function DomainLoginScreen({
       <LoginSessionGate target={{ workspaceId, slug, name }}>
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle>Entra a {name}</CardTitle>
-            <CardDescription>Inventario, ventas y pedidos de la bodega.</CardDescription>
+            {/* Desde la tienda llega cualquiera con "Iniciar sesión": que quede claro que es para la
+                gente de la bodega y que para pedir no hace falta cuenta. */}
+            <CardTitle>Acceso del personal</CardTitle>
+            <CardDescription>
+              Sólo para el equipo de {name}. Si vienes a comprar, no necesitas cuenta.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <LoginForm scope={{ workspaceId, slug, name }} />

@@ -19,14 +19,30 @@ beforeEach(() => {
 describe("dominios propios", () => {
   it("un dominio activo de una bodega activa lleva a su slug, también con www", async () => {
     const db = firestore as never;
-    expect(await resolveDomainTarget(db, "cdr.com")).toEqual({
-      workspaceId: "charly",
-      slug: "cdr",
+    const target = { workspaceId: "charly", slug: "cdr", storeOpen: false, storePath: null };
+    expect(await resolveDomainTarget(db, "cdr.com")).toEqual(target);
+    expect(await resolveDomainTarget(db, "www.cdr.com")).toEqual(target);
+  });
+
+  it("trae si la tienda principal está abierta y su ruta en el dominio", async () => {
+    const db = firestore as never;
+    firestore.seed("storefronts/charly__main", { isOpen: true, domainPath: "tienda" });
+    expect(await resolveDomainTarget(db, "cdr.com")).toMatchObject({
+      storeOpen: true,
+      storePath: "tienda",
     });
-    expect(await resolveDomainTarget(db, "www.cdr.com")).toEqual({
-      workspaceId: "charly",
-      slug: "cdr",
+  });
+
+  it("con las tiendas apagadas en la bodega la raíz no es tienda (D-15.4)", async () => {
+    const db = firestore as never;
+    firestore.seed("storefronts/charly__main", { isOpen: true, domainPath: null });
+    firestore.seed("workspaces/charly", {
+      status: "active",
+      username: "cdr",
+      name: "CDR",
+      featureOverrides: { enableStorefronts: false },
     });
+    expect(await resolveDomainTarget(db, "cdr.com")).toMatchObject({ storeOpen: false });
   });
 
   it("configurando, de bodega suspendida o desconocido: nada", async () => {

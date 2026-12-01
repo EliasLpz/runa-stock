@@ -27,6 +27,32 @@ export const LISTINGS_VERSION = 2;
 
 export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * Rutas que el dominio propio ya usa (`src/proxy.ts`): la ruta de la tienda no puede ser una de
+ * ellas o taparía el login, las tiendas de los puntos o el seguimiento de pedidos.
+ */
+export const RESERVED_DOMAIN_PATHS: readonly string[] = [
+  "login",
+  "acceso",
+  "p",
+  "pedido",
+  "api",
+  "admin",
+  "legal",
+  "guia",
+  "reset-password",
+];
+
+/** `/tienda`, ` Tienda/ ` → `tienda`; vacío → `null`. No valida: eso lo hace el esquema. */
+export function normalizeDomainPath(value: string): string | null {
+  const path = value
+    .trim()
+    .toLowerCase()
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/\s+/g, "-");
+  return path || null;
+}
+
 export function storefrontId(workspaceId: string, locationId: string): string {
   return `${workspaceId}__${locationId}`;
 }
@@ -73,6 +99,12 @@ export const storefrontSchema = z.object({
   branchSlug: z.string().nullable(),
   title: z.string(),
   isOpen: z.boolean(),
+  /**
+   * Sólo la principal: ruta de la tienda en el dominio propio (`tienda` → `cdr.com/tienda`). Con
+   * ella, la raíz del dominio es el login de la bodega; sin ella, la raíz es la tienda mientras
+   * esté abierta (y el login si está cerrada).
+   */
+  domainPath: z.string().nullable().default(null),
   whatsapp: z.string().nullable(),
   message: z.string().nullable(),
   publishMode: z.enum(PUBLISH_MODES),
@@ -128,6 +160,15 @@ export const storefrontInputSchema = z.object({
     .nullable()
     .default(null),
   isOpen: z.boolean(),
+  domainPath: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(40, "Máximo 40 caracteres")
+    .regex(BRANCH_SLUG_PATTERN, "Sólo minúsculas, números y guiones")
+    .refine((value) => !RESERVED_DOMAIN_PATHS.includes(value), "Esa ruta ya la usa el sistema")
+    .nullable()
+    .default(null),
   whatsapp: optionalText(20),
   message: optionalText(500),
   publishMode: z.enum(PUBLISH_MODES),

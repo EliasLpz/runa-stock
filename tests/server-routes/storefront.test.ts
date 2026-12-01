@@ -341,6 +341,37 @@ describe("configurar y armar la vitrina", () => {
     );
     expect(await resolvePublicStore(firestore as never, "cdr", "nada")).toBeNull();
   });
+
+  it("la ruta en el dominio es de la principal y no puede tapar rutas del sistema", async () => {
+    expect((await store("primo", { domainPath: "login" })).status).toBe(400);
+    expect((await store("primo", { domainPath: "Mi Tienda" })).status).toBe(400);
+    expect((await store("primo", { domainPath: "tienda" })).status).toBe(200);
+    expect(firestore.raw(`storefronts/${WID}__main`)?.domainPath).toBe("tienda");
+    expect((await resolvePublicStore(firestore as never, "cdr", null))?.domainPath).toBe("tienda");
+    // Un punto no tiene ruta propia pero hereda la de la principal (sin botón de iniciar sesión).
+    const branch = await saveStorefront(
+      post("/api/storefront", "tiaadmin", {
+        storefront: {
+          locationId: "tia",
+          branchSlug: "tia-charly",
+          domainPath: "otra",
+          title: "Tienda",
+          isOpen: true,
+          whatsapp: null,
+          message: null,
+          publishMode: "all",
+        },
+      }),
+    );
+    expect(branch.status).toBe(200);
+    expect(firestore.raw(`storefronts/${WID}__tia`)?.domainPath).toBeNull();
+    expect((await resolvePublicStore(firestore as never, "cdr", "tia-charly"))?.domainPath).toBe(
+      "tienda",
+    );
+    // Sin ruta, todo como antes.
+    expect((await store("primo", { domainPath: null })).status).toBe(200);
+    expect((await resolvePublicStore(firestore as never, "cdr", null))?.domainPath).toBeNull();
+  });
 });
 
 describe("tienda de un punto (Ajustes 5)", () => {

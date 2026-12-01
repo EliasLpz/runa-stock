@@ -3,7 +3,6 @@
 import { Check, Copy, ExternalLink, Link2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { useWorkspaceDomains } from "@/entities/domain";
 import { Button } from "@/shared/ui/button";
 
 /** Origen de la plataforma: el de la configuración o, sin él, el del navegador. */
@@ -18,24 +17,29 @@ const subscribeNothing = () => () => {};
 /**
  * Enlaces de la tienda listos para copiar y mandar por WhatsApp: el de la plataforma y, si la
  * bodega tiene dominio propio activo, el de su dominio (Fase 14). Los dos llevan a la misma tienda.
- * Se enseñan desde antes de guardar la tienda por primera vez, para que se sepa cuál será.
+ * Con ruta propia en el dominio, la tienda es `dominio/{ruta}` y la raíz queda como el inicio de
+ * sesión del equipo: se enseñan los dos. Se enseñan desde antes de guardar la tienda por primera
+ * vez, para que se sepa cuál será.
  */
 export function StoreLinks({
-  workspaceId,
+  hosts,
   workspaceSlug,
   atMain,
   branchSlug,
   isOpen,
+  domainPath,
 }: {
-  workspaceId: string;
+  /** Dominios propios activos de la bodega. */
+  hosts: string[];
   workspaceSlug: string;
   atMain: boolean;
   /** Dirección del punto dentro de la bodega (`/p/{branchSlug}`); `null` en la principal. */
   branchSlug: string | null;
   /** `null`: la tienda todavía no se guarda. */
   isOpen: boolean | null;
+  /** Ruta de la tienda principal en el dominio propio (`tienda`), o `null`. */
+  domainPath: string | null;
 }) {
-  const hosts = useWorkspaceDomains(workspaceId);
   const origin = useSyncExternalStore(subscribeNothing, platformOrigin, () => "");
 
   if (!atMain && !branchSlug) {
@@ -53,10 +57,14 @@ export function StoreLinks({
   const branchPath = branchSlug ? `/p/${branchSlug}` : "";
   const links = [
     { label: "Enlace de la plataforma", url: `${origin}/${workspaceSlug}${branchPath}` },
-    ...hosts.map((host) => ({
-      label: "Tu dominio",
-      url: `https://${host}${branchPath || "/"}`,
-    })),
+    ...hosts.flatMap((host) =>
+      domainPath && !branchPath
+        ? [
+            { label: "Tu dominio", url: `https://${host}/${domainPath}` },
+            { label: "Inicio de sesión de tu equipo", url: `https://${host}/` },
+          ]
+        : [{ label: "Tu dominio", url: `https://${host}${branchPath || "/"}` }],
+    ),
   ];
 
   return (
@@ -70,7 +78,9 @@ export function StoreLinks({
               ? "Así quedará tu tienda. Guarda la configuración de abajo para que el enlace funcione."
               : isOpen
                 ? "Cópialos y compártelos: WhatsApp, redes, tarjetas."
-                : "La tienda está cerrada: quien abra el enlace verá que no está disponible."}
+                : hosts.length > 0 && atMain
+                  ? "La tienda está cerrada: el enlace de la plataforma avisa que no está disponible y tu dominio abre el inicio de sesión."
+                  : "La tienda está cerrada: quien abra el enlace verá que no está disponible."}
           </p>
         </div>
       </header>

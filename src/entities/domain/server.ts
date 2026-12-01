@@ -1,14 +1,21 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import {
+  parseFeatureOverrides,
+  parseFeatureFlags,
+  resolveFeatureFlags,
+} from "@/entities/feature-flags/model/feature-flags";
+import type { DomainRoute } from "./lib/rewrite";
 
 /** Punto de entrada **sólo de servidor** de los dominios (FIX-2018): Admin SDK, nunca el cliente. */
-export { isPlatformHost, rewriteForDomain } from "./lib/rewrite";
+export { isPlatformHost, rewriteForDomain, type DomainRoute } from "./lib/rewrite";
 export { normalizeHostname } from "./model/schema";
 
-export type DomainTarget = { workspaceId: string; slug: string };
+export type DomainTarget = DomainRoute & { workspaceId: string };
 
 /** Caché corta del mapa de dominios (D-14.2): una lectura por host y por minuto en cada
- * instancia. Lo que no es dominio de nadie también se guarda, para no leer en cada petición. */
+ * instancia. Lo que no es dominio de nadie también se guarda, para no leer en cada petición.
+ * Por eso abrir o cerrar la tienda tarda hasta un minuto en cambiar la raíz del dominio. */
 const TTL_MS = 60_000;
 const cache = new Map<string, { value: DomainTarget | null; expires: number }>();
 
@@ -19,7 +26,25 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   if (!workspace || workspace.status !== "active" || typeof workspace.username !== "string") {
     return null;
   }
-  return { workspaceId: domain.workspaceId, slug: workspace.username };
+  // La tienda principal decide la raíz: abierta, es la tienda; cerrada o con ruta propia, el login.
+  const [storefront, flags] = await Promise.all([
+    db.collection("storefronts").doc(`${domain.workspaceId}__main`).get(),
+    db.collection("appConfig").doc("featureFlags").get(),
+  ]);
+  const store = storefront.data();
+  // D-15.4: con las tiendas apagadas (global o de la bodega) la tienda da 404; la raíz, al login.
+  const enabled = resolveFeatureFlags(
+    parseFeatureFlags(flags.data()),
+    parseFeatureOverrides(workspace.featureOverrides),
+  ).enableStorefronts;
+  const storePath =
+    typeof store?.domainPath === "string" && store.domainPath ? store.domainPath : null;
+  return {
+    workspaceId: domain.workspaceId,
+    slug: workspace.username,
+    storeOpen: enabled && store?.isOpen === true,
+    storePath,
+  };
 }
 
 /**

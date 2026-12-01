@@ -46,6 +46,8 @@ export async function loadPublicStore(
       whatsapp: storefront.whatsapp,
       message: storefront.message,
       theme: found.theme,
+      // Con ruta propia en el dominio, el personal entra por la raíz: el botón sobra (y confunde).
+      showLogin: !found.domainPath,
     },
     listings: listings.map((listing) => ({
       id: listing.id,

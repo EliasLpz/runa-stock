@@ -541,7 +541,8 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
       "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande. Se ven 10 artículos por página.",
-      "Tu gente entra al panel desde la tienda con «Acceso del equipo», arriba a la derecha.",
+      "Tu gente entra al panel desde la tienda con «Iniciar sesión», arriba a la derecha.",
+      "Con dominio propio: si la tienda está cerrada, tu dominio abre directo en el inicio de sesión. Si le pones una ruta (por ejemplo /tienda), la tienda vive ahí y tu dominio sin ruta siempre abre el inicio de sesión.",
       "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
