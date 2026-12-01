@@ -1,7 +1,7 @@
 # Pasarela de pagos en la tienda: análisis y recomendación
 
 > **Estado (1-dic-2026, segunda versión):** sólo análisis, guardado para implementarlo cuando un
-> cliente lo pida. Sin código de producto. Las decisiones D-P1 a D-P6 ya las tomó Elias (§10). Quedan
+> cliente lo pida. Sin código de producto. Las decisiones D-P1 a D-P6 ya las tomó Elias (§12). Quedan
 > abiertas las de cobro en tienda y envíos (D-P7 a D-P11). Análisis sobre `develop` (1.2.6).
 
 **Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. La bodega tiene
