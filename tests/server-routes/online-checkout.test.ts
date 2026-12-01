@@ -135,6 +135,20 @@ describe("POST /api/payments/checkout", () => {
     expect(firestore.raw(`${W}/tickets/t1`)?.payment).toMatchObject({ status: "pending" });
   });
 
+  it("el cliente regresa al seguimiento: dominio propio activo o la plataforma", async () => {
+    const back = async () => {
+      const body = (await (await charge("tiaventas")).json()) as { url: string };
+      return new URL(body.url).searchParams.get("back");
+    };
+    expect(await back()).toBe("https://stock.runaforge.app/cdr/pedido/t1");
+    // Otro monto para que no reuse el enlace anterior.
+    firestore.seed("domains/stock.cdr-store.mx", { workspaceId: WID, status: "active" });
+    const body = (await (await charge("tiaventas", { kind: "sale", id: "v1" }, 20_000)).json()) as {
+      url: string;
+    };
+    expect(new URL(body.url).searchParams.get("back")).toBe("https://stock.cdr-store.mx/pedido/t1");
+  });
+
   it("el mismo monto otra vez regresa el mismo enlace", async () => {
     const first = (await (await charge("tiaventas")).json()) as { intentId: string };
     const again = (await (await charge("tiaventas")).json()) as {

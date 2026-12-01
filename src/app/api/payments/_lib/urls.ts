@@ -66,3 +66,24 @@ export function withResult(returnTo: string, result: string, reason?: string): s
   if (reason) url.searchParams.set("motivo", reason);
   return url.toString();
 }
+
+/**
+ * A dónde regresa el cliente después de pagar: el seguimiento de su pedido en el dominio propio
+ * de la bodega si tiene uno activo (ahí la conoce), si no en la plataforma. Sin ticket, la tienda.
+ */
+export async function customerReturnUrl(
+  db: Firestore,
+  input: { workspaceId: string; slug: string; ticketId: string | null },
+): Promise<string> {
+  const found = await db
+    .collection("domains")
+    .where("workspaceId", "==", input.workspaceId)
+    .where("status", "==", "active")
+    .limit(1)
+    .get()
+    .catch(() => null);
+  const host = found?.docs[0]?.id;
+  if (host) return input.ticketId ? `https://${host}/pedido/${input.ticketId}` : `https://${host}/`;
+  const base = `${platformBaseUrl()}/${input.slug}`;
+  return input.ticketId ? `${base}/pedido/${input.ticketId}` : base;
+}

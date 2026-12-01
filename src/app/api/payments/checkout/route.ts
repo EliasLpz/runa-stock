@@ -9,7 +9,7 @@ import {
 } from "@/entities/payment/server";
 import { guardInventory } from "../../inventory/_lib/guard";
 import { paymentErrorResponse } from "../_lib/guard";
-import { platformBaseUrl, webhookUrl } from "../_lib/urls";
+import { customerReturnUrl, webhookUrl } from "../_lib/urls";
 
 const bodySchema = z.object({
   workspaceId: z.string().min(1),
@@ -48,9 +48,11 @@ export async function POST(request: Request) {
   }
   const { db, actor, actorName } = guard.context;
   const slug = actor.workspace.username;
-  const backUrl = found.ticketId
-    ? `${platformBaseUrl()}/${slug}/pedido/${found.ticketId}`
-    : `${platformBaseUrl()}/${slug}`;
+  const backUrl = await customerReturnUrl(db, {
+    workspaceId,
+    slug,
+    ticketId: found.ticketId,
+  });
   try {
     const result = await createCheckout(db, {
       workspaceId,
