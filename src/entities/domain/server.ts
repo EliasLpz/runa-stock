@@ -25,7 +25,9 @@ async function domainOwner(db: Firestore, hostname: string): Promise<string | nu
   const devSlug = devDomains().get(hostname);
   if (devSlug) {
     const owner = (await db.collection("usernames").doc(devSlug).get()).data()?.ownerId;
-    return typeof owner === "string" ? owner : null;
+    if (typeof owner === "string") return owner;
+    devWarn(`${hostname} → "${devSlug}": no hay bodega con ese enlace en este proyecto.`);
+    return null;
   }
   const domain = (await db.collection("domains").doc(hostname).get()).data();
   if (!domain || domain.status !== "active" || typeof domain.workspaceId !== "string") return null;
@@ -37,6 +39,9 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   if (!workspaceId) return null;
   const workspace = (await db.collection("workspaces").doc(workspaceId).get()).data();
   if (!workspace || workspace.status !== "active" || typeof workspace.username !== "string") {
+    if (devDomains().has(hostname)) {
+      devWarn(`${hostname}: la bodega ${workspaceId} no existe o no está activa.`);
+    }
     return null;
   }
   // La tienda principal decide la raíz: abierta, es la tienda; cerrada o con ruta propia, el login.
@@ -77,9 +82,15 @@ export async function resolveDomainTarget(
     if (!value && hostname.startsWith("www.")) value = await lookup(db, hostname.slice(4));
     cache.set(hostname, { value, expires: now + TTL_MS });
     return value;
-  } catch {
+  } catch (error) {
+    if (devDomains().has(hostname)) devWarn(`${hostname}: no se pudo leer Firestore (${error}).`);
     return null;
   }
+}
+
+/** Sólo con `NEXT_PUBLIC_DEV_DOMAINS`: por qué el dominio de prueba cae a la landing. */
+function devWarn(message: string): void {
+  console.warn(`[NEXT_PUBLIC_DEV_DOMAINS] ${message} Se muestra la landing.`);
 }
 
 /** Para pruebas. */
