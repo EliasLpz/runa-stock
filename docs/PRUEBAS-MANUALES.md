@@ -799,3 +799,20 @@ en `.env.local`, `npm run dev` y abrir `http://demo.localhost:3000` (sólo en de
 - [ ] Borrar la ruta y guardar: todo vuelve a como estaba (tienda en la raíz si está abierta).
 - [ ] En la plataforma (`stock.runaforge.app/{enlace}`) nada cambia: la tienda cerrada muestra su
       aviso.
+
+## 1.1.10 · Vista previa al compartir el dominio con la marca de la bodega (1-dic-2026)
+
+Los metadatos se guardan hasta un minuto por instancia. WhatsApp guarda la vista previa de cada
+URL: lo que ya se compartió no cambia; para ver la nueva, compartir con un parámetro
+(`https://{dominio}/?v=2`). Facebook: https://developers.facebook.com/tools/debug/ ("Volver a
+extraer").
+
+- [ ] Compartir `https://{dominio}/` por WhatsApp: título = nombre de la bodega, sin "Runa Stock".
+      Texto: "Consulta los productos de {bodega} y haz tu pedido en línea." (tienda abierta) o
+      "Sitio de {bodega}: acceso para su equipo de trabajo." (cerrada).
+- [ ] Con logo en Marca, la vista previa lleva el logo (si WhatsApp no pinta el WebP, queda sin
+      imagen pero con título y texto; la 1.2.0 trae un PNG).
+- [ ] La pestaña del navegador en la raíz y en `/login` del dominio dice sólo el nombre de la
+      bodega; en el panel, "Inicio · {bodega}", "Ventas · {bodega}", etc.
+- [ ] iOS, "Agregar a inicio" desde el dominio propone el nombre de la bodega.
+- [ ] `stock.runaforge.app/login` y la landing siguen diciendo Runa Stock.

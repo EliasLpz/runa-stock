@@ -8,7 +8,9 @@ import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
 import { DomainLoginScreen } from "./domain-login-screen";
 
-export const metadata: Metadata = { title: "Entrar", robots: { index: false } };
+// Sin título propio: la raíz de un dominio cae aquí con la tienda cerrada y al compartirla tiene
+// que decir el nombre de la bodega (`[slug]/layout.tsx`), no "Entrar".
+export const metadata: Metadata = { robots: { index: false } };
 
 async function Access({ params }: { params: Promise<{ slug: string }> }) {
   const slug = decodeURIComponent((await params).slug);
