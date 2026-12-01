@@ -7,7 +7,7 @@ import {
   MethodSelect,
   methodTakesReference,
   PaymentReferenceField,
-  type PaymentMethod,
+  type ManualPaymentMethod,
 } from "@/entities/sale";
 import { ticketCode, ticketLineName, useTicket } from "@/entities/ticket";
 import { CustomerPicker } from "@/features/customers";
@@ -42,7 +42,7 @@ export function SaleForm({
   const { workspaceId, access, context, customers, isLoading } = useSellData(true);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [method, setMethod] = useState<ManualPaymentMethod>("cash");
   const [paid, setPaid] = useState("");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");

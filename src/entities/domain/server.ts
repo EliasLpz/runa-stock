@@ -67,10 +67,9 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   ]);
   const store = storefront.data();
   // D-15.4: con las tiendas apagadas (global o de la bodega) la tienda da 404; la raíz, al login.
-  const enabled = resolveFeatureFlags(
-    parseFeatureFlags(flags.data()),
-    parseFeatureOverrides(workspace.featureOverrides),
-  ).enableStorefronts;
+  const enabled = resolveFeatureFlags(parseFeatureFlags(flags.data()), {
+    featureOverrides: parseFeatureOverrides(workspace.featureOverrides),
+  }).enableStorefronts;
   const storePath =
     typeof store?.domainPath === "string" && store.domainPath ? store.domainPath : null;
   const theme = parseTheme(workspace.theme);

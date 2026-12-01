@@ -3,7 +3,8 @@ import { CONDITIONS, type Condition } from "@/entities/inventory/model/schema";
 import {
   MAX_SALE_LINES,
   MAX_SALE_PRICE_CENTS,
-  PAYMENT_METHODS,
+  MANUAL_PAYMENT_METHODS,
+  paymentAlertSchema,
   paymentReferenceInputSchema,
   salePaymentSchema,
 } from "@/entities/sale/model/schema";
@@ -76,6 +77,8 @@ export const quotationSchema = z.object({
   notes: z.string().nullable(),
   paidCents: z.number().int(),
   payments: z.array(salePaymentSchema),
+  /** Fase 18: aviso de un pago en línea (ver la venta). */
+  paymentAlert: paymentAlertSchema.nullable().default(null),
   saleId: z.string().nullable(),
   saleFolio: z.string().nullable(),
   /** Ticket de la tienda del que salió (D-12.3). */
@@ -149,7 +152,7 @@ export type QuotationInput = z.infer<typeof quotationInputSchema>;
 
 export const quotationPaymentInputSchema = z.object({
   amountCents: z.number().int().min(1).max(10_000_000_000),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
   /** Fase 17: folio de la terminal o del banco (opcional). */
   reference: paymentReferenceInputSchema,
 });

@@ -34,6 +34,7 @@ function sale(
     totalCents: lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0),
     paidCents: 0,
     payments: [],
+    paymentAlert: null,
     notes: null,
     soldBy: "u1",
     soldByName: "Mamá",

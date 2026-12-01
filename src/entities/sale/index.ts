@@ -18,6 +18,7 @@ export {
   methodTakesReference,
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
+  MANUAL_PAYMENT_METHODS,
   PAYMENT_REFERENCE_MAX,
   paymentReferenceInputSchema,
   SALE_ORIGIN_LABELS,
@@ -33,6 +34,7 @@ export {
   whatsAppNumber,
 } from "./model/schema";
 export type {
+  ManualPaymentMethod,
   PaymentMethod,
   Sale,
   SaleConsumption,

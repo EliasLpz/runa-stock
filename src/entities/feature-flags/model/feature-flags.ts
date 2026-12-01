@@ -22,16 +22,47 @@ export const FEATURE_FLAG_KEYS = [
   "enableBranchRequests",
   "enableStorefronts",
   "enablePaymentDetails",
+  "enableOnlinePayments",
 ] as const;
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
+/**
+ * Banderas que admiten piloto por bodega (Fase 18, D-18.1). Cada una tiene su gemela
+ * `pilot{Flag}` en `appConfig/featureFlags` (booleano, para que la regla no cambie de forma) y las
+ * bodegas piloto la llevan en `workspaces/{wid}.featurePilots`, que escribe sólo `/api/admin`.
+ */
+export const PILOTABLE_FLAG_KEYS = [
+  "enableOnlinePayments",
+] as const satisfies readonly FeatureFlagKey[];
+export type PilotableFlagKey = (typeof PILOTABLE_FLAG_KEYS)[number];
+
+export const PILOT_FLAG_KEYS = ["pilotEnableOnlinePayments"] as const;
+export type PilotFlagKey = (typeof PILOT_FLAG_KEYS)[number];
+
+const PILOT_KEY_OF: Record<PilotableFlagKey, PilotFlagKey> = {
+  enableOnlinePayments: "pilotEnableOnlinePayments",
+};
+
+export function pilotKeyOf(flag: PilotableFlagKey): PilotFlagKey {
+  return PILOT_KEY_OF[flag];
+}
+
+export function isPilotableFlag(key: string): key is PilotableFlagKey {
+  return (PILOTABLE_FLAG_KEYS as readonly string[]).includes(key);
+}
+
+/** Todas las llaves de `appConfig/featureFlags`: módulos y sus pilotos. */
+export const FEATURE_FLAG_DOC_KEYS = [...FEATURE_FLAG_KEYS, ...PILOT_FLAG_KEYS] as const;
+
 export const featureFlagsSchema = z.object(
-  Object.fromEntries(FEATURE_FLAG_KEYS.map((key) => [key, z.boolean()])) as Record<
-    FeatureFlagKey,
+  Object.fromEntries(FEATURE_FLAG_DOC_KEYS.map((key) => [key, z.boolean()])) as Record<
+    FeatureFlagKey | PilotFlagKey,
     z.ZodBoolean
   >,
 );
-export type FeatureFlags = Record<FeatureFlagKey, boolean>;
+/** Las llaves de módulo más las de piloto. Ya resueltas para una bodega, sólo importan las de
+ * módulo: el piloto ya se aplicó. */
+export type FeatureFlags = Record<FeatureFlagKey | PilotFlagKey, boolean>;
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   requireWorkspaceApproval: true,
@@ -43,6 +74,9 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableBranchRequests: true,
   enableStorefronts: true,
   enablePaymentDetails: true,
+  // Nivel 2 del cobro (Mercado Pago): nace apagado para todos y se prueba por bodega (§9.1).
+  enableOnlinePayments: false,
+  pilotEnableOnlinePayments: false,
 };
 
 export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; description: string }> = {
@@ -85,13 +119,18 @@ export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; descript
     description:
       "Cada ubicación publica su CLABE o link de pago y el cliente los ve en el seguimiento del ticket (Fase 17). Runa Stock no recibe ni verifica el dinero.",
   },
+  enableOnlinePayments: {
+    label: "Cobro en línea (Mercado Pago)",
+    description:
+      "Cada ubicación conecta su propia cuenta de Mercado Pago y cobra en línea; el dinero llega directo a su cuenta (Fase 18). Admite piloto por bodega.",
+  },
 };
 
 /** Lee el documento crudo con los defaults debajo: un campo ausente vale su default, y un campo
  * que no es booleano se ignora en vez de romper la pantalla. */
 export function parseFeatureFlags(data: Record<string, unknown> | undefined): FeatureFlags {
   const flags = { ...DEFAULT_FEATURE_FLAGS };
-  for (const key of FEATURE_FLAG_KEYS) {
+  for (const key of FEATURE_FLAG_DOC_KEYS) {
     if (typeof data?.[key] === "boolean") flags[key] = data[key] as boolean;
   }
   return flags;
@@ -134,23 +173,72 @@ export function parseFeatureOverrides(data: unknown): FeatureOverrides {
   return overrides;
 }
 
-/** D-15.4: encendido sólo si la global lo enciende y la bodega no lo apagó. Un `true` guardado
- * en la bodega ya no enciende nada que la global tenga apagado. */
+/** Lee `featurePilots` crudo: sólo banderas que admiten piloto, sin repetir. */
+export function parseFeaturePilots(data: unknown): PilotableFlagKey[] {
+  if (!Array.isArray(data)) return [];
+  return PILOTABLE_FLAG_KEYS.filter((key) => data.includes(key));
+}
+
+/** Lo que una bodega aporta a sus banderas: lo que apagó (D-15) y los pilotos en los que está
+ * (D-18.1). */
+export type WorkspaceFlagSettings = {
+  featureOverrides?: FeatureOverrides | null;
+  featurePilots?: readonly string[] | null;
+};
+
+/**
+ * Banderas efectivas de una bodega (§9.3 del análisis de pasarela). Una sola función para el
+ * cliente, el servidor y la tienda pública:
+ *
+ * `on(flag) = overrides[flag] !== false && (global[flag] || (global.pilot{Flag} && pilotos.includes(flag)))`
+ *
+ * - D-15.4: la bodega sólo apaga y el apagado global gana; un `true` guardado no enciende nada.
+ * - D-18.1: con la global apagada y su piloto encendido, sólo las bodegas en piloto la tienen.
+ *   Apagar la bodega gana también sobre su piloto, y con el piloto global apagado nadie la tiene
+ *   (interruptor de incidentes).
+ */
 export function resolveFeatureFlags(
   global: FeatureFlags,
-  overrides: FeatureOverrides | null | undefined,
+  settings: WorkspaceFlagSettings | null | undefined,
 ): FeatureFlags {
   const flags = { ...global };
+  const overrides = settings?.featureOverrides;
+  const pilots = settings?.featurePilots ?? [];
+  for (const key of PILOTABLE_FLAG_KEYS) {
+    flags[key] = global[key] || (global[pilotKeyOf(key)] && pilots.includes(key));
+  }
   for (const key of WORKSPACE_FLAG_KEYS) {
     if (overrides?.[key] === false) flags[key] = false;
   }
   return flags;
 }
 
-export type FlagSource = "inherited" | "off";
+/** Estado global de una bandera con piloto, como lo muestra `/admin`. */
+export type GlobalFlagState = "off" | "pilot" | "on";
+
+export function globalFlagState(flags: FeatureFlags, key: PilotableFlagKey): GlobalFlagState {
+  if (flags[key]) return "on";
+  return flags[pilotKeyOf(key)] ? "pilot" : "off";
+}
+
+/** Lo que se guarda en `appConfig/featureFlags` para cada estado (tabla de §9.3). */
+export function globalFlagPatch(
+  key: PilotableFlagKey,
+  state: GlobalFlagState,
+): Partial<FeatureFlags> {
+  return { [key]: state === "on", [pilotKeyOf(key)]: state !== "off" };
+}
+
+export type FlagSource = "inherited" | "pilot" | "off";
 
 /** Cómo está una bandera en una bodega, para el panel del super admin. Un `true` de antes de
- * D-15.4 cuenta como "hereda": ya no cambia nada. */
-export function overrideState(overrides: FeatureOverrides, key: WorkspaceFlagKey): FlagSource {
-  return overrides[key] === false ? "off" : "inherited";
+ * D-15.4 cuenta como "hereda": ya no cambia nada. "Piloto" sólo existe en las que lo admiten, y
+ * el apagado gana sobre él. */
+export function overrideState(
+  overrides: FeatureOverrides,
+  key: WorkspaceFlagKey,
+  pilots: readonly string[] = [],
+): FlagSource {
+  if (overrides[key] === false) return "off";
+  return isPilotableFlag(key) && pilots.includes(key) ? "pilot" : "inherited";
 }

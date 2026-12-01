@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@/entities/sale";
+import type { ManualPaymentMethod } from "@/entities/sale";
 import type { QuotationInput } from "@/entities/quotation";
 import { authedFetch } from "@/shared/api/authed-fetch";
 
@@ -37,7 +37,7 @@ export function addQuotationPayment(
   workspaceId: string,
   quotationId: string,
   amountCents: number,
-  method: PaymentMethod,
+  method: ManualPaymentMethod,
   reference: string | null = null,
 ) {
   return post<{ paidCents: number }>(path(quotationId, "payments"), {

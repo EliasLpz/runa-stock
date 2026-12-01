@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { parseFeatureOverrides } from "@/entities/feature-flags/model/feature-flags";
+import {
+  parseFeatureOverrides,
+  parseFeaturePilots,
+} from "@/entities/feature-flags/model/feature-flags";
 import { getFeatureFlagsOnServer } from "@/entities/feature-flags/server";
 import { paymentVisibility } from "@/entities/payment-details/model/schema";
 import { loadLinkedCharge, loadPaymentDetails } from "@/entities/payment-details/server";
@@ -74,7 +77,10 @@ async function Tracking({
   // Fase 17 (D-17.4): "Cómo pagar" sólo con la bandera, la bodega activa, el ticket vivo, una
   // venta o cotización ligada con saldo y los datos de pago encendidos.
   const [flags, details, charge] = await Promise.all([
-    getFeatureFlagsOnServer(parseFeatureOverrides(workspace?.featureOverrides)),
+    getFeatureFlagsOnServer({
+      featureOverrides: parseFeatureOverrides(workspace?.featureOverrides),
+      featurePilots: parseFeaturePilots(workspace?.featurePilots),
+    }),
     loadPaymentDetails(db, owner, locationId),
     loadLinkedCharge(db, owner, ticket.data),
   ]);

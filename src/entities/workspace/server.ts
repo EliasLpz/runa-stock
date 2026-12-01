@@ -15,8 +15,11 @@ import {
 } from "./model/theme";
 import {
   parseFeatureOverrides,
+  parseFeaturePilots,
+  PILOTABLE_FLAG_KEYS,
   WORKSPACE_FLAG_KEYS,
   type FeatureOverrides,
+  type PilotableFlagKey,
   type WorkspaceFlagKey,
 } from "@/entities/feature-flags/model/feature-flags";
 
@@ -207,27 +210,55 @@ export const featureOverridesInputSchema = z
   .strict();
 export type FeatureOverridesInput = z.infer<typeof featureOverridesInputSchema>;
 
+/** Entrar (`true`) o salir (`false`) del piloto de una bandera (Fase 18, D-18.1). */
+export const featurePilotsInputSchema = z
+  .object(
+    Object.fromEntries(PILOTABLE_FLAG_KEYS.map((key) => [key, z.boolean().optional()])) as Record<
+      PilotableFlagKey,
+      z.ZodOptional<z.ZodBoolean>
+    >,
+  )
+  .strict();
+export type FeaturePilotsInput = z.infer<typeof featurePilotsInputSchema>;
+
 /**
  * Banderas propias de una bodega (Fase 15, D-15.2: sólo el super admin, por su ruta). Mezcla con
- * lo que ya tenía; `null` borra la llave. `null` si la bodega no existe.
+ * lo que ya tenía; `null` borra la llave. Con `pilots` (D-18.1) la mete o la saca del piloto de
+ * cada bandera que lo admite. `null` si la bodega no existe.
  */
 export async function setWorkspaceFeatureOverrides(
   db: Firestore,
-  input: { workspaceId: string; changes: FeatureOverridesInput; actorUid: string; now?: number },
-): Promise<FeatureOverrides | null> {
+  input: {
+    workspaceId: string;
+    changes: FeatureOverridesInput;
+    pilots?: FeaturePilotsInput;
+    actorUid: string;
+    now?: number;
+  },
+): Promise<{ overrides: FeatureOverrides; pilots: PilotableFlagKey[] } | null> {
   const workspaceRef = db.collection("workspaces").doc(input.workspaceId);
   const snapshot = await workspaceRef.get();
   if (!snapshot.exists) return null;
-  const next = parseFeatureOverrides(snapshot.data()?.featureOverrides);
+  const data = snapshot.data();
+  const next = parseFeatureOverrides(data?.featureOverrides);
   for (const key of WORKSPACE_FLAG_KEYS) {
     const value = input.changes[key];
     if (value === null) delete next[key];
     else if (typeof value === "boolean") next[key] = value;
   }
+  const pilots = new Set(parseFeaturePilots(data?.featurePilots));
+  for (const key of PILOTABLE_FLAG_KEYS) {
+    const value = input.pilots?.[key];
+    if (value === true) pilots.add(key);
+    else if (value === false) pilots.delete(key);
+  }
+  const nextPilots = PILOTABLE_FLAG_KEYS.filter((key) => pilots.has(key));
+  const now = input.now ?? Date.now();
   await workspaceRef.update({
     featureOverrides: next,
-    featureOverridesUpdatedAt: input.now ?? Date.now(),
+    featurePilots: nextPilots,
+    featureOverridesUpdatedAt: now,
     featureOverridesUpdatedBy: input.actorUid,
   });
-  return next;
+  return { overrides: next, pilots: nextPilots };
 }

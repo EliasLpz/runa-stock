@@ -75,6 +75,17 @@ export const ticketSchema = z.object({
   staffNote: z.string().nullable().optional(),
   saleId: z.string().nullable().optional(),
   quotationId: z.string().nullable().optional(),
+  /** Cobro en línea (Fase 18): lo escribe sólo el servidor al confirmarse un pago. */
+  payment: z
+    .object({
+      status: z.enum(["pending", "partial", "paid", "refunded"]),
+      intentId: z.string().nullable().default(null),
+      method: z.string().nullable().default(null),
+      updatedAt: z.number().nullable().default(null),
+    })
+    .nullable()
+    .optional()
+    .catch(null),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
 

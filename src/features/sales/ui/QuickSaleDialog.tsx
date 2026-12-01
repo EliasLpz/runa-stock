@@ -8,7 +8,7 @@ import {
   MethodSelect,
   methodTakesReference,
   PaymentReferenceField,
-  type PaymentMethod,
+  type ManualPaymentMethod,
 } from "@/entities/sale";
 import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
@@ -47,7 +47,7 @@ export function QuickSaleDialog({
   const { workspaceId, access, context, customers } = useSellData(open);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [method, setMethod] = useState<ManualPaymentMethod>("cash");
   const [paysWith, setPaysWith] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);

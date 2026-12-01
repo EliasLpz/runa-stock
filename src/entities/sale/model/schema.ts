@@ -24,14 +24,24 @@ export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
   cancelled: "Cancelada",
 };
 
-export const PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+/**
+ * Métodos de un pago guardado. `online` (Fase 18) sólo lo escribe el servidor al confirmar un
+ * cobro en línea (webhook): lleva `reference` = id del pago en el proveedor y `byName` = el
+ * proveedor. Un reembolso o contracargo es un pago `online` negativo (D-P12).
+ */
+export const PAYMENT_METHODS = ["cash", "card", "transfer", "other", "online"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Los que alguien del equipo puede registrar a mano (formularios y rutas de abono). */
+export const MANUAL_PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Efectivo",
   card: "Tarjeta",
   transfer: "Transferencia",
   other: "Otro",
+  online: "En línea",
 };
 
 /**
@@ -102,6 +112,25 @@ export const salePaymentSchema = z.object({
 });
 export type SalePayment = z.infer<typeof salePaymentSchema>;
 
+/**
+ * Aviso del cobro en línea (Fase 18): lo deja el servidor cuando un pago necesita que el punto
+ * actúe en su cuenta del proveedor (pagaron de más, pagaron algo cancelado, reembolso,
+ * contracargo). Nunca cancela nada solo.
+ */
+export const PAYMENT_ALERT_KINDS = [
+  "overpaid",
+  "paid_while_closed",
+  "refunded",
+  "charged_back",
+] as const;
+export const paymentAlertSchema = z.object({
+  kind: z.enum(PAYMENT_ALERT_KINDS),
+  at: z.number(),
+  reference: z.string().nullable().default(null),
+  amountCents: z.number().int(),
+});
+export type PaymentAlert = z.infer<typeof paymentAlertSchema>;
+
 export const saleSchema = z.object({
   id: z.string(),
   folio: z.string(),
@@ -121,6 +150,7 @@ export const saleSchema = z.object({
   totalCents: z.number().int(),
   paidCents: z.number().int(),
   payments: z.array(salePaymentSchema),
+  paymentAlert: paymentAlertSchema.nullable().default(null),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),
@@ -174,7 +204,7 @@ export const saleInputSchema = z.object({
     .int()
     .min(0)
     .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
   /** Referencia del cobro al vender (Fase 17); sólo cuenta si se cobró algo. */
   reference: paymentReferenceInputSchema,
   notes: optionalText(500),

@@ -1,6 +1,7 @@
 # Fase 18 · Cobro 2: cobro en línea con Mercado Pago
 
-> Estado: **planeada, se arranca después de liberar la Fase 17** · Depende de: Fase 17 y Fase 15 ·
+> Estado: **en curso** (VoBo de Elias, 1-dic-2026: la bandera nace apagada y él pone en piloto su
+> bodega y `seed-presentacion`) · Depende de: Fase 17 y Fase 15 ·
 > Rama: `develop` · Análisis: `docs/ANALISIS-PASARELA-PAGOS.md` (§5 a §9, decisiones D-P1 a D-P14)
 
 ## Por qué
@@ -47,25 +48,31 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 
 ## Bloque 18.1 · Base: piloto por bodega y capa de proveedores
 
-- [ ] `entities/feature-flags`: `enableOnlinePayments` (default `false`), `pilotEnableOnlinePayments`
+- [x] `entities/feature-flags`: `enableOnlinePayments` (default `false`), `pilotEnableOnlinePayments`
       (default `false`), lista `PILOTABLE_FLAG_KEYS`, `featurePilots` en el esquema de la bodega y
       `resolveFeatureFlags(global, overrides, pilots)` (prueba de la tabla de §9.3, incluido que el
       apagado de la bodega gana sobre su piloto).
-- [ ] `assertFeatureEnabled` y `useWorkspaceFeatureFlags` pasan los pilotos; `loadPublicStore` igual.
-- [ ] `/api/admin/workspaces/{wid}/features` acepta "piloto"; ruta para el estado de tres posiciones.
-- [ ] `/admin`: selector de tres estados en las banderas que admiten piloto + "Bodegas en piloto"
+- [x] `assertFeatureEnabled` y `useWorkspaceFeatureFlags` pasan los pilotos; `loadPublicStore` igual.
+- [x] `/api/admin/workspaces/{wid}/features` acepta "piloto"; ruta para el estado de tres posiciones.
+      (El estado global se guarda como hoy, desde `/admin` con la regla de super admin: Apagado =
+      `false/false`, Sólo piloto = `false/true`, Encendido = `true/true`.)
+- [x] `/admin`: selector de tres estados en las banderas que admiten piloto + "Bodegas en piloto"
       (agregar desde la lista, quitar); el diálogo por bodega suma "Piloto".
-- [ ] `firestore.rules`: llaves nuevas en `appConfig/featureFlags`; `featurePilots` fuera de lo que
+- [x] `firestore.rules`: llaves nuevas en `appConfig/featureFlags`; `featurePilots` fuera de lo que
       el dueño toca (ya lo está; prueba que lo confirme).
-- [ ] `entities/payment`: tipos, `PaymentProvider`, `NormalizedPayment`, `applyPayment` (registrar
+- [x] `entities/payment`: tipos, `PaymentProvider`, `NormalizedPayment`, `applyPayment` (registrar
       abono, reembolso como abono negativo D-P12, contracargo marcado, idempotencia por
       `paymentEvents`), registro `getPaymentProvider(id)`.
-- [ ] `PAYMENT_METHODS` suma `online` ("En línea").
-- [ ] Adaptador `fake` (D-18.6).
-- [ ] Reglas cerradas para `paymentSecrets`, `oauthStates`, `paymentIntents`, `paymentEvents`.
-- [ ] Pruebas: resolución de banderas, `applyPayment` (abono, doble evento, reembolso parcial,
+- [x] `PAYMENT_METHODS` suma `online` ("En línea").
+- [x] Adaptador `fake` (D-18.6).
+- [x] Reglas cerradas para `paymentSecrets`, `oauthStates`, `paymentIntents`, `paymentEvents`.
+- [x] Pruebas: resolución de banderas, `applyPayment` (abono, doble evento, reembolso parcial,
       pagado de más), reglas de las colecciones cerradas y de `featurePilots`.
-- [ ] Commit `feat(fase-18.1): piloto por bodega y capa de proveedores de pago`.
+- [x] `PAYMENT_METHODS` guardados suman `online`; los formularios y las rutas de abono a mano usan
+      `MANUAL_PAYMENT_METHODS` (nadie registra "En línea" a mano). Venta y cotización suman
+      `paymentAlert` (pagado de más, pagado a algo cancelado, reembolso, contracargo) y el ticket
+      `payment` (lo escribe sólo el servidor).
+- [x] Commit `feat(fase-18.1): piloto por bodega y capa de proveedores de pago` (1-dic-2026).
 
 ## Bloque 18.2 · Conectar Mercado Pago
 

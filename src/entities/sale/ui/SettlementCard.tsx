@@ -14,6 +14,7 @@ import { Label } from "@/shared/ui/label";
 import {
   methodTakesReference,
   PAYMENT_METHOD_LABELS,
+  type ManualPaymentMethod,
   type PaymentMethod,
   type SalePayment,
 } from "../model/schema";
@@ -49,7 +50,11 @@ export function SettlementCard({
   /** Quien puede cobrar y la cuenta sigue abierta. */
   canRecord: boolean;
   /** `reference`: folio de la terminal o del banco (Fase 17), `null` si no se capturó. */
-  onRecord: (amountCents: number, method: PaymentMethod, reference: string | null) => Promise<void>;
+  onRecord: (
+    amountCents: number,
+    method: ManualPaymentMethod,
+    reference: string | null,
+  ) => Promise<void>;
   recordLabel?: string;
   /** Una línea bajo el formulario (p. ej. "El anticipo pasa a la venta al aprobar"). */
   note?: string;
@@ -60,7 +65,7 @@ export function SettlementCard({
   const settled = balance === 0;
   const [adding, setAdding] = useState(false);
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [method, setMethod] = useState<ManualPaymentMethod>("cash");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const cents = parsePesosInput(amount);

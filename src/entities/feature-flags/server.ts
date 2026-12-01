@@ -6,7 +6,7 @@ import {
   resolveFeatureFlags,
   type FeatureFlagKey,
   type FeatureFlags,
-  type FeatureOverrides,
+  type WorkspaceFlagSettings,
 } from "./model/feature-flags";
 
 /**
@@ -18,26 +18,27 @@ import {
  *
  * Vive en `entities/feature-flags/server.ts` y no en `shared/api` (donde estaba en Runa Forge)
  * porque depende del contrato de banderas de esta entidad, y `shared` no importa hacia arriba.
- * Con `overrides` (los de la bodega que llama, Fase 15) resuelve D-15.4: la bodega sólo puede
- * apagar; el apagado global gana siempre.
+ * Con `settings` (lo que apagó la bodega que llama, Fase 15, y sus pilotos, Fase 18) resuelve
+ * D-15.4 y D-18.1: la bodega sólo puede apagar, el apagado global gana siempre y una bandera en
+ * "Sólo piloto" vale sólo para las bodegas piloto.
  */
 export async function assertFeatureEnabled(
   flag: FeatureFlagKey,
-  overrides?: FeatureOverrides | null,
+  settings?: WorkspaceFlagSettings | null,
 ): Promise<NextResponse | null> {
-  const flags = await getFeatureFlagsOnServer(overrides);
+  const flags = await getFeatureFlagsOnServer(settings);
   if (flags?.[flag] ?? true) return null;
 
   return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 }
 
-/** Banderas leídas con Admin SDK, con los overrides de una bodega encima si se pasan. `null` si
- * el servidor no tiene credenciales. */
+/** Banderas leídas con Admin SDK, resueltas para una bodega si se pasan sus ajustes. `null` si
+ * el servidor no tiene credenciales. Sin bodega, una bandera en piloto se lee apagada. */
 export async function getFeatureFlagsOnServer(
-  overrides?: FeatureOverrides | null,
+  settings?: WorkspaceFlagSettings | null,
 ): Promise<FeatureFlags | null> {
   const adminFirestore = getAdminFirestore();
   if (!adminFirestore) return null;
   const snapshot = await adminFirestore.collection("appConfig").doc("featureFlags").get();
-  return resolveFeatureFlags(parseFeatureFlags(snapshot.data()), overrides);
+  return resolveFeatureFlags(parseFeatureFlags(snapshot.data()), settings);
 }

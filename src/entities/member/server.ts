@@ -2,7 +2,9 @@ import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import {
   parseFeatureOverrides,
+  parseFeaturePilots,
   type FeatureOverrides,
+  type PilotableFlagKey,
 } from "@/entities/feature-flags/model/feature-flags";
 import { MAIN_LOCATION_ID, type LocationAccess, type LocationRole } from "@/entities/location";
 
@@ -24,6 +26,8 @@ export type WorkspaceActor = {
     ownerId: string;
     /** Banderas propias de la bodega (Fase 15); las rutas las resuelven sobre la global. */
     featureOverrides: FeatureOverrides;
+    /** Banderas en las que la bodega es piloto (Fase 18, D-18.1). */
+    featurePilots: PilotableFlagKey[];
   };
 };
 
@@ -46,6 +50,7 @@ export async function loadWorkspaceActor(
     username: String(data.username ?? ""),
     ownerId: String(data.ownerId ?? workspaceId),
     featureOverrides: parseFeatureOverrides(data.featureOverrides),
+    featurePilots: parseFeaturePilots(data.featurePilots),
   };
 
   const isOwner = user.uid === workspaceId;

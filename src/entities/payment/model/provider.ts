@@ -1,0 +1,110 @@
+/**
+ * Capa de proveedores de cobro en línea (Fase 18, D-18.2, §8 del análisis). Sólo tipos, sin I/O:
+ * nada fuera de un adaptador (`api/providers/*.server.ts`) sabe que existe Mercado Pago. Ventas,
+ * cotizaciones, tickets y pantallas sólo conocen "intento de pago", "abono en línea" y "cuenta
+ * conectada".
+ */
+
+export const PAYMENT_PROVIDER_IDS = ["mercadopago", "fake"] as const;
+export type PaymentProviderId = (typeof PAYMENT_PROVIDER_IDS)[number];
+
+export const PAYMENT_PROVIDER_LABELS: Record<PaymentProviderId, string> = {
+  mercadopago: "Mercado Pago",
+  fake: "Pago de prueba",
+};
+
+export function isPaymentProviderId(value: unknown): value is PaymentProviderId {
+  return typeof value === "string" && (PAYMENT_PROVIDER_IDS as readonly string[]).includes(value);
+}
+
+/** Lo que devuelve el proveedor al conectar o renovar. Se guarda cifrado (`paymentSecrets`). */
+export type ProviderTokens = {
+  accessToken: string;
+  /** `null` si el proveedor no lo da (sin `offline_access`). */
+  refreshToken: string | null;
+  /** Milisegundos; `null` si no vence. */
+  expiresAt: number | null;
+  /** Id de la cuenta en el proveedor (el "cobrador" que se valida en cada pago). */
+  externalUserId: string;
+  /** Correo o apodo para enseñar al admin que conectó; nunca al público. */
+  externalLabel: string | null;
+  /** `false` con credenciales de prueba (sandbox). */
+  liveMode: boolean;
+};
+
+/** Cobro que se pide al proveedor (una preferencia de Checkout Pro, en Mercado Pago). */
+export type CheckoutInput = {
+  /** `{wid}:{intentId}`: lo único con lo que el webhook encuentra el intento. */
+  externalReference: string;
+  amountCents: number;
+  /** "Venta V-0012 · Punto Mercado": lo que ve el cliente al pagar. */
+  title: string;
+  /** Webhook con `w` y `l` para saber con qué token consultar. */
+  notificationUrl: string;
+  /** Regreso al seguimiento del pedido en el dominio de la tienda. */
+  backUrl: string;
+  expiresAt: number;
+  payerEmail?: string | null;
+  /** Excluir OXXO y efectivo (tardan días, D-P9). */
+  excludeDelayedMethods: boolean;
+};
+
+export type CheckoutResult = { checkoutId: string; url: string; expiresAt: number };
+
+export const NORMALIZED_PAYMENT_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "refunded",
+  "charged_back",
+  "cancelled",
+] as const;
+export type NormalizedPaymentStatus = (typeof NORMALIZED_PAYMENT_STATUSES)[number];
+
+/** Un pago tal como lo cuenta el proveedor al consultarlo (nunca el cuerpo del webhook, D-18.4). */
+export type NormalizedPayment = {
+  externalPaymentId: string;
+  /** `{wid}:{intentId}` */
+  externalReference: string;
+  /** Debe coincidir con `paymentAccounts.externalUserId` de la ubicación. */
+  collectorId: string;
+  amountCents: number;
+  /** Reembolsado hasta ahora (un reembolso parcial deja el pago `approved`). */
+  refundedCents: number;
+  status: NormalizedPaymentStatus;
+  /** "credit_card", "debit_card", "account_money", "ticket"…, sólo para mostrar. */
+  method: string | null;
+  approvedAt: number | null;
+};
+
+/** Error con mensaje para la persona y de quién es el problema (lección de FIX-1944). */
+export class PaymentProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status: number = 502,
+    readonly detail?: string,
+  ) {
+    super(message);
+    this.name = "PaymentProviderError";
+  }
+}
+
+export interface PaymentProvider {
+  id: PaymentProviderId;
+  label: string;
+  // Conexión (OAuth con PKCE)
+  authorizeUrl(input: { state: string; codeChallenge: string; redirectUri: string }): string;
+  exchangeCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<ProviderTokens>;
+  /** Rota el refresh si el proveedor lo hace; quien llama guarda el par nuevo. */
+  refresh(tokens: ProviderTokens): Promise<ProviderTokens>;
+  // Cobro
+  createCheckout(tokens: ProviderTokens, input: CheckoutInput): Promise<CheckoutResult>;
+  getPayment(tokens: ProviderTokens, externalPaymentId: string): Promise<NormalizedPayment>;
+  // Webhook
+  verifyWebhook(request: Request, rawBody: string, secret: string | undefined): Promise<boolean>;
+  parseWebhook(body: unknown, url: URL): { externalPaymentId: string } | null;
+}

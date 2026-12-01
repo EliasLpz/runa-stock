@@ -5,7 +5,9 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import { logger } from "@/shared/lib/logger";
 import {
   parseFeatureOverrides,
+  parseFeaturePilots,
   type FeatureOverrides,
+  type PilotableFlagKey,
 } from "@/entities/feature-flags/model/feature-flags";
 import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
@@ -282,6 +284,8 @@ export type PublicStore = {
   theme: WorkspaceTheme;
   /** Banderas propias de la bodega (D-15.1), para apagar su tienda aunque la global siga. */
   featureOverrides: FeatureOverrides;
+  /** Pilotos de la bodega (D-18.1): la tienda pública resuelve igual que el panel. */
+  featurePilots: PilotableFlagKey[];
   /**
    * Ruta de la tienda principal en el dominio propio. Con ella la raíz del dominio ya es el login
    * del personal y las tiendas de la bodega no enseñan el botón de iniciar sesión.
@@ -366,6 +370,7 @@ export async function resolvePublicStore(
     locationName,
     theme: parseTheme(workspace.theme),
     featureOverrides: parseFeatureOverrides(workspace.featureOverrides),
+    featurePilots: parseFeaturePilots(workspace.featurePilots),
   };
 }
 
