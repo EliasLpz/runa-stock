@@ -1,5 +1,9 @@
-export { subscribePaymentDetails, subscribePaymentStatus } from "./api/payment-details";
-export { usePaymentDetails, usePaymentStatus } from "./lib/usePaymentDetails";
+export {
+  subscribePaymentDetails,
+  subscribePaymentStatus,
+  subscribePaymentStatuses,
+} from "./api/payment-details";
+export { usePaymentDetails, usePaymentStatus, usePaymentStatuses } from "./lib/usePaymentDetails";
 export { canEditPaymentDetails, canReadPaymentDetails } from "./model/access";
 export {
   chargeBalanceCents,

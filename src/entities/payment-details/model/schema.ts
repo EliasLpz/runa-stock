@@ -149,9 +149,13 @@ export function hasPaymentMethod(
   return Boolean(details && (details.clabe || details.cardNumber || details.payLinkUrl));
 }
 
-/** `paymentStatus/{locationId}`: lo único que ve el dueño de un punto ajeno (D-17.3). */
+/**
+ * `paymentStatus/{locationId}`: lo único que ve el dueño de un punto ajeno (D-17.3). Desde la
+ * Fase 18 también dice si la ubicación cobra en línea (D-P7), sin cuenta, correo ni montos.
+ */
 export const paymentStatusSchema = z.object({
   enabled: z.boolean().default(false),
+  onlineEnabled: z.boolean().default(false),
   updatedAt: z.number().nullable().default(null),
 });
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;

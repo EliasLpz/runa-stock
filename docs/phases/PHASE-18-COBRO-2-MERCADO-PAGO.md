@@ -38,6 +38,11 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 - **D-18.5 · Renovación perezosa del token** (al cobrar y al abrir la pestaña Cobro); sin cron.
 - **D-18.6 · Proveedor `fake`** sólo fuera de producción o con emuladores, para e2e y
   `seed:presentacion`.
+- **D-18.7 · El "cobra en línea" vive en `paymentStatus/{loc}.onlineEnabled`** (1-dic-2026), junto
+  al "datos de pago: sí/no" de la Fase 17, y no en `storefronts.payments`. Por qué: `paymentStatus`
+  ya es el espejo que el dueño puede leer de cada punto (D-17.3) y `/api/storefront` reescribe el
+  documento de la tienda entero al guardar, así que un campo ajeno ahí se perdería. La tienda
+  pública lo lee con Admin SDK de `paymentAccounts`.
 
 ## Fuera de alcance
 
@@ -76,27 +81,32 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 
 ## Bloque 18.2 · Conectar Mercado Pago
 
-- [ ] Adaptador `mercadopago`: `authorizeUrl` (PKCE S256, `platform_id=mp`, `state`),
+- [x] Adaptador `mercadopago`: `authorizeUrl` (PKCE S256, `platform_id=mp`, `state`),
       `exchangeCode`, `refresh` (guardar el par rotado en la misma transacción), errores legibles
       (lección FIX-1944).
-- [ ] **Antes de escribir el adaptador:** probar en sandbox el canje y la renovación y anotar aquí lo
-      comprobado (la documentación de Mercado Pago tiene inconsistencias, §3.2 del análisis).
-- [ ] Cifrado de tokens con `PAYMENTS_TOKEN_KEY` y `keyVersion`.
-- [ ] Rutas `/api/payments/[provider]/connect | callback | disconnect` con chequeo de **rol propio en
+- [ ] **Del titular, antes del piloto:** probar en sandbox el canje y la renovación (desde la nube
+      no hay credenciales ni salida a Mercado Pago). El adaptador sigue la API documentada
+      (`/oauth/token` con `code_verifier`, `/users/me`, `/checkout/preferences`, `/v1/payments`) y
+      sus pruebas simulan `fetch`; lo que difiera en sandbox se corrige aquí.
+- [x] Cifrado de tokens con `PAYMENTS_TOKEN_KEY` y `keyVersion`.
+- [x] Rutas `/api/payments/[provider]/connect | callback | disconnect` con chequeo de **rol propio en
       esa ubicación** (D-P3: el dueño no conecta la cuenta de un punto).
-- [ ] `paymentAccounts/{loc}` (lee sólo el admin de esa ubicación); `storefronts.payments.onlineEnabled`
-      como espejo público "cobra en línea" (D-P7).
-- [ ] **D-P14:** al quitar a un miembro o bajarle el rol (rutas de equipo existentes) y al archivar
+- [x] `paymentAccounts/{loc}` (lee sólo el admin de esa ubicación); el espejo "cobra en línea"
+      (D-P7) va en `paymentStatus/{loc}.onlineEnabled` (**D-18.7**, abajo), no en `storefronts`.
+- [x] **D-P14:** al quitar a un miembro o bajarle el rol (rutas de equipo existentes) y al archivar
       un punto, si es quien conectó, desconectar en la misma transacción.
-- [ ] Pestaña Cobro: opción "Mercado Pago" con conectar, estado (Activa · Reconectar ·
+- [x] Pestaña Cobro: opción "Mercado Pago" con conectar, estado (Activa · Reconectar ·
       Desconectada), correo de la cuenta, desconectar con confirmación, y "Cómo funciona" (contenido
       de la guía montado en el panel para el piloto, §9.5).
-- [ ] Marca "Cobra en línea" para el dueño en Puntos y Tiendas.
-- [ ] Variables: `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY` en
+- [x] Marca "Cobra en línea" (y "Datos de pago") para el dueño en Puntos; en Cobro, sí/no para
+      quien no es admin de esa ubicación. Tiendas es por ubicación activa: no hace falta otra marca.
+- [x] Variables: `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY` en
       `.env.example` y en el runbook (mismo commit). Nunca en `apphosting.yaml`.
-- [ ] Pruebas de servidor: conectar sólo el admin de esa ubicación; el dueño rechazado en un punto;
+- [x] Pruebas de servidor: conectar sólo el admin de esa ubicación; el dueño rechazado en un punto;
       `state` usado o vencido; D-P14 desconecta; reglas de `paymentAccounts`.
-- [ ] Commit `feat(fase-18.2): conectar mercado pago por ubicacion`.
+- [x] Sin credenciales de Mercado Pago, fuera de producción "Conectar" usa el proveedor simulado
+      (D-18.6) y sin `PAYMENTS_TOKEN_KEY` cifra con una llave fija de desarrollo (versión 0).
+- [x] Commit `feat(fase-18.2): conectar mercado pago por ubicacion` (1-dic-2026).
 
 ## Bloque 18.3 · Cobro al confirmar, webhook y legales (cierra lo necesario para el piloto)
 

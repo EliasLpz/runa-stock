@@ -25,6 +25,10 @@
 | `RESEND_API_KEY`                           | llave de Resend                                | RUNTIME         | secreto |
 | `EMAIL_FROM_ADDRESS` (opcional)            | sin ella, `stock@runaforge.app`                | RUNTIME         | texto   |
 | `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (opc.)   | sin ella, sin tope                             | RUNTIME         | texto   |
+| `MP_CLIENT_ID`                             | número de la aplicación de Mercado Pago (§10)  | RUNTIME         | texto   |
+| `MP_CLIENT_SECRET`                         | Client Secret de esa aplicación (§10)          | RUNTIME         | secreto |
+| `MP_WEBHOOK_SECRET`                        | clave secreta de Webhooks de la aplicación     | RUNTIME         | secreto |
+| `PAYMENTS_TOKEN_KEY`                       | 32 bytes al azar en base64 (§10)               | RUNTIME         | secreto |
 
 No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
 identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
@@ -200,6 +204,57 @@ El plan Free de Resend (100 al día, 3,000 al mes) es de toda la cuenta y se com
 Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_PER_WORKSPACE`
 (número, en la consola de App Hosting). La cuenta diaria de cada bodega está en
 `workspaces/{wid}/emailUsage/{día}`.
+
+## 7.2 Cobro en línea con Mercado Pago (Fase 18)
+
+Cada ubicación conecta **su propia** cuenta de Mercado Pago (OAuth); el dinero va directo a esa
+cuenta y Runa Stock no cobra comisión. Tú sólo registras **una** aplicación de plataforma. Todo esto
+se hace una vez.
+
+1. **Aplicación.** En [Mercado Pago Developers → Tus integraciones](https://www.mercadopago.com.mx/developers/panel/app)
+   con tu cuenta: "Crear aplicación" → producto **Checkout Pro** (pagos en línea) → modelo de
+   integración **Marketplace / con OAuth** (para cobrar a nombre de otros vendedores). Nombre:
+   "Runa Stock".
+2. **OAuth.** En la aplicación → "Editar" (o "Configuración de OAuth"):
+   - URL de redirección: `https://stock.runaforge.app/api/payments/mercadopago/callback` (exacta,
+     sin `/` al final; es la única URL que Mercado Pago acepta para volver).
+   - Activa **PKCE**.
+   - Permisos: lectura, escritura y **`offline_access`** (sin él no da refresh token y la conexión
+     vence a los 180 días).
+3. **Webhooks.** En la aplicación → "Webhooks" → modo productivo → URL
+   `https://stock.runaforge.app/api/payments/mercadopago/webhook`, evento **Pagos**. Guarda y copia
+   la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). Cada cobro además manda su propia
+   `notification_url` con la bodega y la ubicación; las dos llegan al mismo lugar.
+4. **Credenciales.** "Credenciales de producción" → copia **Client ID** (`MP_CLIENT_ID`, texto) y
+   **Client Secret** (`MP_CLIENT_SECRET`, secreto).
+5. **Llave para cifrar los tokens.** En tu terminal, una vez: `openssl rand -base64 32`. El
+   resultado (44 caracteres) va en `PAYMENTS_TOKEN_KEY`, secreto. Guárdala en tu gestor: si se
+   pierde, todas las ubicaciones tienen que volver a conectar su cuenta (no se pierde dinero ni
+   pagos registrados).
+6. **Variables en App Hosting** (nunca en `apphosting.yaml`): `MP_CLIENT_ID` como texto y los tres
+   secretos (`MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY`) con §1.1 (Secret Manager,
+   referencia `latest` en RUNTIME y `grantaccess` al backend). Rollout.
+7. **Reglas.** `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y
+   colecciones cerradas de la Fase 18).
+8. **Piloto.** `/admin` → Módulos → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y, en
+   "Bodegas en piloto", agrega la tuya (y `seed-presentacion` si la quieres para la demo). Apagado
+   gana siempre: es el interruptor de incidentes. Cuando el piloto salga bien, **Encendido** (sin
+   deploy).
+9. **Sandbox (antes de cobrar en serio).** En "Cuentas de prueba" crea un **vendedor** y un
+   **comprador** de prueba. Entra a Runa Stock con una ubicación de la bodega piloto, conecta la
+   cuenta del vendedor de prueba (inicia sesión en Mercado Pago con ese usuario), cobra una venta y
+   págala con el comprador de prueba y sus tarjetas de prueba. La cuenta conectada dice "Cuenta de
+   prueba" y los cobros no son dinero real.
+
+**Local:** sin `MP_CLIENT_ID`/`MP_CLIENT_SECRET`, "Conectar Mercado Pago" usa el proveedor
+**simulado** (no sale a internet, sólo existe fuera de producción o con emuladores) y sin
+`PAYMENTS_TOKEN_KEY` cifra con una llave fija de desarrollo. Para probar el Mercado Pago real en
+local hace falta un túnel https (la URL de redirección tiene que ser la registrada).
+
+**Si algo falla:** el mensaje dice de quién es el problema. "Mercado Pago no está configurado en el
+servidor" = faltan `MP_CLIENT_ID`/`MP_CLIENT_SECRET`. "El servidor no tiene la llave…" = falta
+`PAYMENTS_TOKEN_KEY` (o no tiene 32 bytes). Una cuenta en "Reconectar" = Mercado Pago ya no acepta
+su token (cambió contraseña o retiró el permiso): la ubicación vuelve a conectar.
 
 ## 8. Datos de prueba y e2e
 

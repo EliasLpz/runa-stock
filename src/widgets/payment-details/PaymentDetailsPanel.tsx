@@ -1,6 +1,7 @@
 "use client";
 
 import { BadgeCheck, CircleSlash, ShieldAlert } from "lucide-react";
+import { canManagePaymentAccount } from "@/entities/payment";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import {
   canEditPaymentDetails,
@@ -11,13 +12,18 @@ import {
   usePaymentStatus,
 } from "@/entities/payment-details";
 import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
+import { OnlinePaymentsCard } from "@/features/online-payments";
 import { PaymentDetailsForm } from "@/features/payment-details";
 import { Badge } from "@/shared/ui/badge";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 /**
- * Ajustes → Cobro (Fase 17). Por ahora sólo "Datos de pago"; la Fase 18 suma Mercado Pago aquí.
+ * Ajustes → Cobro (Fase 17 y 18): "Datos de pago" y, con la bandera de cobro en línea encendida
+ * para la bodega (o en piloto), "Mercado Pago".
  *
+ * - Mercado Pago: sólo el admin de ESA ubicación conecta y ve la cuenta (D-P3); los demás ven si
+ *   la ubicación cobra en línea, sin cuenta ni correo.
  * - Admin de la ubicación (en un punto, por acceso propio): los edita.
  * - Ventas: los ve para dictarlos por teléfono.
  * - El dueño en un punto: sólo "sí/no" (D-17.3); la regla no le deja leer la CLABE.
@@ -40,6 +46,13 @@ export function PaymentDetailsPanel() {
     locationId,
   );
   const placeName = atMain ? "la bodega principal" : (name ?? "este punto");
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
+  const online = flags.enableOnlinePayments;
+  const canManageOnline = locationId !== null && canManagePaymentAccount(access);
+  const { status: onlineStatus, isLoading: onlineLoading } = usePaymentStatus(
+    online && !canManageOnline && locationId ? workspaceId : null,
+    locationId,
+  );
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -60,6 +73,39 @@ export function PaymentDetailsPanel() {
           {placeName} y su cliente.
         </p>
       </div>
+
+      {online && locationId ? (
+        canManageOnline ? (
+          <OnlinePaymentsCard
+            workspaceId={workspaceId}
+            locationId={locationId}
+            placeName={placeName}
+          />
+        ) : (
+          <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-foreground">Cobro en línea</h2>
+              {onlineLoading ? (
+                <Skeleton className="h-5 w-16" />
+              ) : onlineStatus?.onlineEnabled ? (
+                <Badge variant="secondary">
+                  <BadgeCheck />
+                  Sí
+                </Badge>
+              ) : (
+                <Badge variant="outline">
+                  <CircleSlash />
+                  No
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              La cuenta de Mercado Pago la conecta el admin de esta ubicación; el dinero llega a su
+              cuenta.
+            </p>
+          </section>
+        )
+      ) : null}
 
       {!canRead ? (
         <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">

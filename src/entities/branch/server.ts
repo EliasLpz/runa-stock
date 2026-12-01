@@ -1,5 +1,6 @@
 import "server-only";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { paymentRefs, writeDisconnect } from "@/entities/payment/server";
 import {
   BRANCH_STATUSES,
   nextBranchStatus,
@@ -40,6 +41,11 @@ export async function changeBranchStatus(
     .collection("members")
     .where("locationIds", "array-contains", input.branchId)
     .get();
+  // D-P14: archivar un punto corta su cuenta de cobro en línea en el mismo lote.
+  const account =
+    next === "archived"
+      ? (await paymentRefs(db, input.workspaceId, input.branchId).account.get()).data()
+      : undefined;
 
   const batch = db.batch();
   batch.update(branchRef, {
@@ -47,6 +53,14 @@ export async function changeBranchStatus(
     statusChangedAt: now,
     archivedAt: next === "archived" ? now : null,
   });
+  if (account && account.status !== "disconnected") {
+    writeDisconnect(batch, db, {
+      workspaceId: input.workspaceId,
+      locationId: input.branchId,
+      reason: "branch_archived",
+      now,
+    });
+  }
   const cut = next !== "active";
   for (const member of members.docs) {
     batch.update(member.ref, {

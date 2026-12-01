@@ -66,7 +66,12 @@ export async function savePaymentDetails(
     updatedAt: now,
     updatedByName: input.actorName ? input.actorName.slice(0, 80) : null,
   });
-  batch.set(root.collection("paymentStatus").doc(input.locationId), { enabled, updatedAt: now });
+  // `merge`: el mismo espejo lleva el "cobra en línea" de la Fase 18, que no se toca aquí.
+  batch.set(
+    root.collection("paymentStatus").doc(input.locationId),
+    { enabled, updatedAt: now },
+    { merge: true },
+  );
   await batch.commit();
   return { enabled };
 }

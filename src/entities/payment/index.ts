@@ -1,3 +1,13 @@
+export { subscribePaymentAccount } from "./api/accounts";
+export { usePaymentAccount } from "./lib/usePaymentAccount";
+export {
+  canManagePaymentAccount,
+  DISCONNECT_REASON_LABELS,
+  isAccountUsable,
+  PAYMENT_ACCOUNT_STATUS_LABELS,
+  parsePaymentAccount,
+} from "./model/account";
+export type { DisconnectReason, PaymentAccount, PaymentAccountStatus } from "./model/account";
 export {
   nextIntentStatus,
   PAYMENT_ALERT_LABELS,
