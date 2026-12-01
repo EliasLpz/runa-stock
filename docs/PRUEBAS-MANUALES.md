@@ -964,5 +964,14 @@ llevan referencia opcional. Runa Stock no recibe ni verifica dinero.
 - [ ] Exportar la bodega: los pagos traen la columna `referencia`.
 - [ ] Guía → "Datos de pago" explica qué ve el cliente, revisar el depósito antes de registrar y que
       Runa Stock no verifica nada; el botón de ayuda de Cobro abre esa página.
-- [ ] `npm run seed:presentacion`: la principal, Plaza y Mercado tienen datos de pago; el pedido
-      de Pedro Salas tiene venta con saldo y su seguimiento muestra "Cómo pagar".
+- [ ] Con la bodega de presentación, sin tocar tu usuario: `npm run seed:presentacion -- --yes` la
+      borra y la vuelve a crear con todo esto:
+  - Datos de pago: la principal y Plaza los muestran (Plaza con tarjeta); Mercado los tiene
+    guardados pero apagados; Norte y los demás puntos no tienen.
+  - Pedro Salas (principal): venta con anticipo → "Cómo pagar" con el saldo.
+  - Rosa Villa (principal): cotización emitida con anticipo → "Cómo pagar" con el saldo.
+  - Lucía Ortega (Plaza): venta sin pago → "Cómo pagar" con CLABE y tarjeta.
+  - Jorge Ríos (Plaza): venta pagada con tarjeta (ref. MP-730415) → "Pagado".
+  - Elena Cruz (Mercado): venta con saldo y datos apagados → sin "Cómo pagar".
+  - Carla Méndez (principal): ticket nuevo sin venta → sin "Cómo pagar".
+  - Ventas con tarjeta o transferencia traen referencia (MP-…, SPEI …): búscalas en Ventas.
