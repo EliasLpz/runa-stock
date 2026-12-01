@@ -514,6 +514,33 @@ export async function seedShowcase(options: SeedOptions) {
     },
     actorName: ctx.actorName,
   });
+  // Fase 17: datos de pago en la principal y en dos puntos (CLABE de ejemplo con verificador
+  // válido; no es una cuenta real).
+  for (const [locationId, holder, extra] of [
+    ["main", "Bodega Muestra", { cardNumber: null, payLinkUrl: null }],
+    ["plaza", "Punto Plaza", { cardNumber: "4152313800000005", payLinkUrl: null }],
+    [
+      "mercado",
+      "Punto Mercado",
+      { cardNumber: null, payLinkUrl: "https://example.com/pagar/punto-mercado" },
+    ],
+  ] as const) {
+    const now = Date.now();
+    await root
+      .collection("paymentDetails")
+      .doc(locationId)
+      .set({
+        enabled: true,
+        holder,
+        bank: "BBVA",
+        clabe: "002010077777777771",
+        ...extra,
+        instructions: "Manda tu comprobante por WhatsApp. Datos de prueba: no deposites.",
+        updatedAt: now,
+        updatedByName: ctx.actorName,
+      });
+    await root.collection("paymentStatus").doc(locationId).set({ enabled: true, updatedAt: now });
+  }
   await root.collection("pdfSettings").doc("main").set({
     businessName: "Bodega Muestra",
     phone: "55 0000 0100",
@@ -1151,11 +1178,20 @@ export async function seedShowcase(options: SeedOptions) {
     const total = lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
     // Una de cada ocho queda a crédito con abono parcial (cuenta por cobrar del cliente).
     const onCredit = local.length > 0 && rand() < 0.125;
+    const method = pick([...methods]);
+    // Fase 17: los cobros con tarjeta o transferencia llevan el folio de la terminal o del banco.
+    const reference =
+      method === "card"
+        ? `MP-${String(100_000 + Math.floor(rand() * 900_000))}`
+        : method === "transfer"
+          ? `SPEI ${String(1_000_000 + Math.floor(rand() * 9_000_000))}`
+          : null;
     await on(daysAgo, hour, () =>
       sell(locationId === "plaza" ? branchCtx : ctx, {
         locationId,
         lines,
-        method: pick([...methods]),
+        method,
+        reference,
         customerId: onCredit || rand() < 0.4 ? (pick(local)?.id ?? null) : null,
         paidCents: onCredit ? Math.round(total / 2) : total,
       }),
@@ -1197,6 +1233,7 @@ export async function seedShowcase(options: SeedOptions) {
         },
       ],
       method: "card",
+      reference: "MP-482913",
       customerId: "cliente-02",
     }),
   );
@@ -1218,6 +1255,7 @@ export async function seedShowcase(options: SeedOptions) {
         },
       ],
       method: "transfer",
+      reference: "SPEI 7712093",
       customerId: "cliente-05",
     }),
   );
@@ -1374,6 +1412,7 @@ export async function seedShowcase(options: SeedOptions) {
       ...scope(sent.quotationId),
       amountCents: peso(500),
       method: "transfer",
+      reference: "SPEI 5530178",
     }),
   );
   const approved = await quote(15, "cliente-06", [
@@ -1527,6 +1566,20 @@ export async function seedShowcase(options: SeedOptions) {
       ],
     },
   ]);
+  // Fase 17: el pedido en preparación ya es venta con anticipo: su seguimiento muestra "Cómo
+  // pagar" con el saldo y el tablero, "Por cobrar".
+  const chargers = stock.take("main", "cargador-20-w-negro", "good", 3);
+  const chargerPrice = byId.get("cargador-20-w-negro")?.publicPriceCents ?? null;
+  if (chargers > 0 && chargerPrice) {
+    await sell(ctx, {
+      locationId: "main",
+      lines: [{ productId: "cargador-20-w-negro", qty: chargers, unitPriceCents: chargerPrice }],
+      paidCents: Math.round((chargers * chargerPrice) / 3),
+      method: "transfer",
+      reference: "SPEI 9902114",
+      ticketId: "t2presenta",
+    });
+  }
 
   return { workspace: SHOWCASE, products: catalog.length };
 }

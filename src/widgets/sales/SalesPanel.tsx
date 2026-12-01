@@ -7,6 +7,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import {
   saleBalanceCents,
   SALE_ORIGIN_LABELS,
+  saleMatchesSearch,
   SALE_STATUS_LABELS,
   SALES_PAGE_SIZE,
   useSales,
@@ -20,6 +21,7 @@ import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { FilterSelect, FILTER_ALL } from "@/shared/ui/filter-select";
+import { SearchInput } from "@/shared/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
@@ -69,6 +71,7 @@ export function SalesPanel() {
   const business = workspace?.name ?? "Runa Stock";
   const [range, setRange] = useState("1");
   const [seller, setSeller] = useState(ALL);
+  const [query, setQuery] = useState("");
   const since = sinceOf(now, Number(range));
   const { sales, isLoading, error } = useSales(
     access.canSell && now > 0 ? workspaceId : null,
@@ -85,7 +88,9 @@ export function SalesPanel() {
   }
 
   const sellers = [...new Map(sales.map((sale) => [sale.soldBy, sale.soldByName ?? "—"]))];
-  const rows = sales.filter((sale) => seller === ALL || sale.soldBy === seller);
+  const rows = sales.filter(
+    (sale) => (seller === ALL || sale.soldBy === seller) && saleMatchesSearch(sale, query),
+  );
   const completed = rows.filter((sale) => sale.status === "completed");
   const total = completed.reduce((sum, sale) => sum + sale.totalCents, 0);
   const pending = completed.reduce((sum, sale) => sum + saleBalanceCents(sale), 0);
@@ -127,6 +132,12 @@ export function SalesPanel() {
           onChange={setSeller}
           options={sellers.map(([uid, name]) => ({ value: uid, label: name }))}
         />
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Folio, cliente o referencia"
+          label="Buscar ventas"
+        />
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -153,7 +164,7 @@ export function SalesPanel() {
         </div>
       )}
       {rows.length > 0 && (
-        <Paginated items={rows} resetKey={`${range}|${seller}`}>
+        <Paginated items={rows} resetKey={`${range}|${seller}|${query}`}>
           {(page) => (
             <Table>
               <TableHeader>

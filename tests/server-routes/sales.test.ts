@@ -425,8 +425,24 @@ describe("cancelar y abonar", () => {
         params({ saleId: body.saleId }),
       );
     expect((await pay(30000)).status).toBe(409);
-    expect((await pay(20000)).status).toBe(200);
+    // Fase 17: la referencia lleva máximo 80 caracteres.
+    const withReference = (reference: string) =>
+      addPayment(
+        post(`/api/sales/${body.saleId}/payments`, "vendedor", {
+          amountCents: 5000,
+          method: "card",
+          reference,
+        }),
+        params({ saleId: body.saleId }),
+      );
+    expect((await withReference("x".repeat(81))).status).toBe(400);
+    expect((await withReference(" MP-4829 ")).status).toBe(200);
+    expect((await pay(15000)).status).toBe(200);
+    const payments = firestore.raw(`${W}/sales/${body.saleId}`)?.payments as Array<{
+      reference: string | null;
+    }>;
+    expect(payments.map((payment) => payment.reference)).toEqual([null, "MP-4829", null]);
     expect(firestore.raw(`${W}/sales/${body.saleId}`)).toMatchObject({ paidCents: 30000 });
-    expect((firestore.raw(`${W}/sales/${body.saleId}`)?.payments as unknown[]).length).toBe(2);
+    expect((firestore.raw(`${W}/sales/${body.saleId}`)?.payments as unknown[]).length).toBe(3);
   });
 });

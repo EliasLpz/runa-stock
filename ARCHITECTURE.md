@@ -168,6 +168,13 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   cliente (lo guarda `/api/push/tokens`, máximo 10 por persona).
 - **Fase 2 · correo** (`inventory.test.ts`): `emailLog` y `emailUsage` bajo la bodega, cerrados
   (`if false`); los escribe `sendWorkspaceEmail` con Admin SDK y se borran con la bodega.
+- **Fase 17** (`tests/firestore-rules/payment-details.test.ts`): `paymentDetails/{locationId}`
+  (CLABE, tarjeta, link e instrucciones de cada ubicación) lo leen admin y ventas de esa ubicación;
+  en un punto, nunca el dueño (D-17.3). `paymentStatus/{locationId}` (sólo `enabled`) lo lee quien
+  tenga acceso a la ubicación, el dueño incluido. Ambos `write: false`: los escribe
+  `/api/payment-details` (admin de esa ubicación; en un punto por acceso propio, como
+  `pdfSettings/{branchId}`), que revisa la CLABE con su dígito verificador. El seguimiento público
+  los lee con el Admin SDK y sólo los muestra con saldo (D-17.4). Bandera `enablePaymentDetails`.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

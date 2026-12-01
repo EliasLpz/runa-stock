@@ -175,6 +175,10 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertSucceeds(
         setDoc(doc(admin, "appConfig/featureFlags"), { requireWorkspaceApproval: false }),
       );
+      // Fase 17: la bandera de datos de pago también es conocida.
+      await assertSucceeds(
+        setDoc(doc(admin, "appConfig/featureFlags"), { enablePaymentDetails: false }),
+      );
       await assertFails(setDoc(doc(admin, "appConfig/featureFlags"), { enableSales: "si" }));
       await assertFails(setDoc(doc(admin, "appConfig/featureFlags"), { otraCosa: true }));
     });

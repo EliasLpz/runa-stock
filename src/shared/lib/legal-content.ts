@@ -16,8 +16,9 @@ export type LegalSection = {
 export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
 /** `.2`: la V1 (Fase 16) suma la tienda pública, los dominios propios, la baja y la jurisdicción.
  * `.3` (fase 2): registro de errores en Google Cloud, correos con Resend y el correo opcional de
- * quien pide en la tienda. */
-export const LEGAL_TERMS_VERSION = "2026-12-01.3";
+ * quien pide en la tienda. `.4` (Fase 17): datos de pago que publica cada ubicación; Runa Stock no
+ * recibe, no retiene ni verifica pagos. */
+export const LEGAL_TERMS_VERSION = "2026-12-01.4";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -61,6 +62,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     body: [
       "Si abres una tienda en línea, tú decides qué publicas y a qué precio, y respondes ante tus clientes por lo que vendes y entregas. Runa Stock no cobra ni procesa pagos: un pedido de la tienda es un ticket para que tú lo atiendas.",
       "Si conectas un dominio propio, debe ser tuyo o tener permiso de su titular. El responsable puede desconectarlo si se usa para engañar o para algo ilícito.",
+      "Cada ubicación (la bodega principal o un punto) puede publicar sus propios datos de pago (CLABE, tarjeta o un link de pago suyo) para que sus clientes le paguen directo. Los publica su administrador bajo su responsabilidad y deben ser de una cuenta a nombre del negocio o con permiso de su titular. Runa Stock no recibe, no retiene y no verifica esos pagos ni cobra comisión por ellos: el dinero va directo de tu cliente a la cuenta que publicaste. Confirmar que el pago llegó, las aclaraciones, los reembolsos y las facturas son entre la ubicación y su cliente.",
     ],
   },
   {

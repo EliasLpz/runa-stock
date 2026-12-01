@@ -154,6 +154,7 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
           {quotation.payments.map((payment, index) => (
             <Text key={index} style={styles.muted}>
               Anticipo {formatCents(payment.amountCents)} · {PAYMENT_METHOD_LABELS[payment.method]}
+              {payment.reference ? ` · Ref. ${payment.reference}` : ""}
             </Text>
           ))}
         </View>

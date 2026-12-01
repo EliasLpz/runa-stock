@@ -201,6 +201,7 @@ function payments(value: unknown) {
       monto: pesos(payment.amountCents),
       metodo: label(PAYMENT_METHOD_LABELS, payment.method),
       registro: text(payment.byName),
+      referencia: text(payment.reference),
     }),
   );
 }

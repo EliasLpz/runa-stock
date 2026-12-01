@@ -929,3 +929,40 @@ todo se ve deshabilitado con el aviso del extra, y el servidor tampoco lo guarda
 - [ ] Sin dominio, en Tienda en línea (principal): la ruta se ve deshabilitada bajo el interruptor.
 - [ ] CDR (con dominio): todo editable como antes; la ruta junto al interruptor con su explicación.
 - [ ] En local, con `NEXT_PUBLIC_DEV_DOMAINS` la bodega de prueba cuenta como con dominio.
+
+## Fase 17 · Datos de pago y referencia en pagos (1-dic-2026)
+
+Cada ubicación publica sus datos de pago (CLABE, tarjeta, link propio) en Ajustes → Cobro y el
+cliente los ve en el seguimiento cuando su ticket ya es venta o cotización con saldo. Los pagos
+llevan referencia opcional. Runa Stock no recibe ni verifica dinero.
+
+- [ ] Desplegar reglas (`firebase deploy --only firestore:rules`): `paymentDetails`,
+      `paymentStatus` y la bandera nueva en `appConfig/featureFlags`.
+- [ ] Al entrar, todas las cuentas vuelven a aceptar términos (versión `2026-12-01.4`) y la
+      cláusula nueva está en Términos § 6.
+- [ ] `/admin` → banderas: aparece "Datos de pago", encendida. Apagarla en una bodega quita la
+      pestaña Cobro y "Cómo pagar" del seguimiento; la referencia en pagos sigue.
+- [ ] Admin de un punto, Ajustes → Cobro: escribir una CLABE con un dígito cambiado avisa "el
+      dígito verificador no cuadra" y no guarda; con la correcta dice "CLABE válida". Un link
+      `http://` no pasa. Encender "Mostrar al cliente" sin beneficiario o sin ningún medio no pasa.
+- [ ] Como dueño, en ese punto: Cobro sólo dice "Datos de pago: Sí/No", sin CLABE. Como admin de
+      la principal en el punto, igual (no puede editarlos).
+- [ ] Ventas del punto: ve los datos con botón copiar, sin poder editarlos.
+- [ ] En la principal, el dueño o su admin los editan.
+- [ ] Ticket nuevo de la tienda: el seguimiento no muestra "Cómo pagar". Venderlo con anticipo:
+      el seguimiento muestra el saldo (no el total estimado), los datos, "copiar CLABE" y "usa el
+      folio T-… como concepto". Con cotización en borrador no sale; al emitirla, sí.
+- [ ] Registrar el resto del pago: el seguimiento cambia a "Pagado". Cancelar el ticket o la venta:
+      ya no sale nada.
+- [ ] Tablero de Tickets: el ticket con venta dice "Por cobrar $X" o "Pagado". Con saldo y datos
+      publicados, "Compartir datos de pago" → WhatsApp abre el chat del cliente con monto, datos,
+      concepto y enlace; "Copiar mensaje" lo copia.
+- [ ] Referencia: en venta rápida, venta normal (con cobro), abono y pago de cotización, el campo
+      "Referencia (opcional)" sale con tarjeta, transferencia u otro, no con efectivo. Se ve en el
+      detalle ("Ref. …"), en el PDF de la nota y de la cotización, y Ventas la encuentra en el
+      buscador. Al aprobar una cotización, la referencia de su anticipo pasa a la venta.
+- [ ] Exportar la bodega: los pagos traen la columna `referencia`.
+- [ ] Guía → "Datos de pago" explica qué ve el cliente, revisar el depósito antes de registrar y que
+      Runa Stock no verifica nada; el botón de ayuda de Cobro abre esa página.
+- [ ] `npm run seed:presentacion`: la principal, Plaza y Mercado tienen datos de pago; el pedido
+      de Pedro Salas tiene venta con saldo y su seguimiento muestra "Cómo pagar".

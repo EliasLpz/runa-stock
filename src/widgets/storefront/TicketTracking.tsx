@@ -1,4 +1,6 @@
-import { CheckCircle2, PartyPopper } from "lucide-react";
+import { BadgeCheck, CheckCircle2, HandCoins, PartyPopper } from "lucide-react";
+import type { PaymentDetails } from "@/entities/payment-details/model/schema";
+import { PaymentDetailsView } from "@/entities/payment-details/ui/PaymentDetailsView";
 import type { PdfBrand } from "@/entities/pdf-settings";
 import {
   TICKET_PUBLIC_LABELS,
@@ -13,6 +15,68 @@ import { formatCents } from "@/shared/lib/format";
 import { PoweredBy } from "@/shared/ui/powered-by";
 
 const STEPS: TicketStatus[] = ["new", "in_progress", "ready", "delivered"];
+
+export type TrackingPayment =
+  | {
+      show: "details";
+      balanceCents: number;
+      details: Pick<
+        PaymentDetails,
+        "holder" | "bank" | "clabe" | "cardNumber" | "payLinkUrl" | "instructions"
+      >;
+    }
+  | { show: "paid"; totalCents: number };
+
+/**
+ * "Cómo pagar" (Fase 17, D-17.4): el saldo de la venta o cotización que el punto ya confirmó, no
+ * el total orientativo, y los datos de pago de esa ubicación. Con el saldo en 0, "Pagado".
+ */
+function HowToPay({
+  payment,
+  code,
+  storeTitle,
+}: {
+  payment: TrackingPayment;
+  code: string;
+  storeTitle: string;
+}) {
+  if (payment.show === "paid") {
+    return (
+      <section className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+        <BadgeCheck className="size-5 shrink-0 text-primary-text" aria-hidden />
+        <div className="flex flex-col">
+          <p className="font-medium text-foreground">Pagado</p>
+          <p className="text-sm text-muted-foreground">
+            {storeTitle} registró tu pago de{" "}
+            <span className="font-mono">{formatCents(payment.totalCents)}</span>.
+          </p>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-medium text-foreground">
+          <HandCoins className="size-5 text-primary-text" aria-hidden />
+          Cómo pagar
+        </h2>
+        <div className="flex flex-col items-end">
+          <span className="text-xs text-muted-foreground">Por pagar</span>
+          <span className="font-mono text-lg font-semibold text-foreground">
+            {formatCents(payment.balanceCents)}
+          </span>
+        </div>
+      </div>
+      <PaymentDetailsView details={payment.details} />
+      <p className="text-xs text-muted-foreground">
+        Usa el folio <span className="font-mono text-foreground">{code}</span> como concepto. El
+        pago es directo a {storeTitle}: ellos lo confirman al verlo en su banco y aquí cambia a
+        “Pagado”.
+      </p>
+    </section>
+  );
+}
 
 /**
  * Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). Desde Ajustes 9
@@ -30,6 +94,7 @@ export function TicketTracking({
   createdAt,
   brand,
   justPlaced = false,
+  payment = null,
 }: {
   ticketId: string;
   status: TicketStatus;
@@ -41,6 +106,8 @@ export function TicketTracking({
   createdAt: number | null;
   brand: PdfBrand;
   justPlaced?: boolean;
+  /** Fase 17: datos de pago o "Pagado"; `null` si no aplica (D-17.4). */
+  payment?: TrackingPayment | null;
 }) {
   const reached = STEPS.indexOf(status);
   const code = ticketCode(ticketId);
@@ -81,6 +148,7 @@ export function TicketTracking({
           ))}
         </ol>
       )}
+      {payment && <HowToPay payment={payment} code={code} storeTitle={storeTitle} />}
       <ul className="flex flex-col gap-2">
         {lines.map((line) => (
           <li

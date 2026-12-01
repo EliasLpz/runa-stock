@@ -24,14 +24,25 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useBranches } from "@/entities/branch";
-import { MAIN_LOCATION_ID } from "@/entities/location";
-import { requestPushNotice } from "@/entities/push";
-import { whatsAppNumber } from "@/entities/sale";
+import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import {
+  canReadPaymentDetails,
+  chargeBalanceCents,
+  hasPaymentMethod,
+  usePaymentDetails,
+  type LinkedCharge,
+  type PaymentDetails,
+} from "@/entities/payment-details";
+import { requestPushNotice } from "@/entities/push";
+import { useQuotation } from "@/entities/quotation";
+import { useSale, whatsAppNumber } from "@/entities/sale";
+import {
+  useCurrentUserId,
   useCurrentWorkspaceId,
   useCurrentWorkspaceSlug,
   useSessionStore,
 } from "@/entities/session";
+import { useStorefront } from "@/entities/storefront";
 import { useSaleAccess } from "@/entities/team";
 import {
   canMoveTicket,
@@ -45,7 +56,9 @@ import {
   type Ticket,
   type TicketStatus,
 } from "@/entities/ticket";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { CustomerFormDialog } from "@/features/customers";
+import { SharePaymentDetailsButton } from "@/features/payment-details";
 import { ConfirmTicketMoveDialog } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
 import { useOrigin } from "@/shared/hooks/useOrigin";
@@ -92,6 +105,113 @@ function Column({
   );
 }
 
+type ChargeShare = { details: PaymentDetails; storeTitle: string; trackingUrl: string | null };
+
+/** Chip "Por cobrar $X" / "Pagado" y, con saldo, "Compartir datos de pago" (Fase 17). */
+function ChargeChip({
+  ticket,
+  charge,
+  share,
+}: {
+  ticket: Ticket;
+  charge: LinkedCharge | null;
+  share: ChargeShare | null;
+}) {
+  const balance = chargeBalanceCents(charge);
+  if (balance === null) return null;
+  return (
+    <>
+      {balance === 0 ? (
+        <Badge variant="secondary">Pagado</Badge>
+      ) : (
+        <Badge variant="outline" className="font-mono text-primary-text">
+          Por cobrar {formatCents(balance)}
+        </Badge>
+      )}
+      {share && balance > 0 && (
+        <div className="w-full" onPointerDown={(event) => event.stopPropagation()}>
+          <SharePaymentDetailsButton
+            storeTitle={share.storeTitle}
+            ticketCode={ticketCode(ticket.id)}
+            balanceCents={balance}
+            details={share.details}
+            trackingUrl={share.trackingUrl}
+            customerPhone={ticket.customerPhone}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function SaleCharge({
+  workspaceId,
+  ticket,
+  saleId,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  saleId: string;
+  share: ChargeShare | null;
+}) {
+  const { sale } = useSale(workspaceId, saleId);
+  const charge: LinkedCharge | null = sale
+    ? { kind: "sale", status: sale.status, totalCents: sale.totalCents, paidCents: sale.paidCents }
+    : null;
+  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+}
+
+function QuotationCharge({
+  workspaceId,
+  ticket,
+  quotationId,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  quotationId: string;
+  share: ChargeShare | null;
+}) {
+  const { quotation } = useQuotation(workspaceId, quotationId);
+  const charge: LinkedCharge | null = quotation
+    ? {
+        kind: "quotation",
+        status: quotation.status,
+        totalCents: quotation.totalCents,
+        paidCents: quotation.paidCents,
+      }
+    : null;
+  return <ChargeChip ticket={ticket} charge={charge} share={share} />;
+}
+
+function TicketCharge({
+  workspaceId,
+  ticket,
+  share,
+}: {
+  workspaceId: string;
+  ticket: Ticket;
+  share: ChargeShare | null;
+}) {
+  if (ticket.saleId) {
+    return (
+      <SaleCharge workspaceId={workspaceId} ticket={ticket} saleId={ticket.saleId} share={share} />
+    );
+  }
+  if (ticket.quotationId) {
+    return (
+      <QuotationCharge
+        workspaceId={workspaceId}
+        ticket={ticket}
+        quotationId={ticket.quotationId}
+        share={share}
+      />
+    );
+  }
+  return null;
+}
+
 function Card({
   workspaceId,
   ticket,
@@ -100,6 +220,8 @@ function Card({
   slug,
   now,
   canLink,
+  canSeeCharge,
+  payment,
   onMove,
 }: {
   workspaceId: string;
@@ -109,6 +231,10 @@ function Card({
   slug: string;
   now: number;
   canLink: boolean;
+  /** Puede leer la venta o cotización ligada (quien vende ahí o el admin de la principal). */
+  canSeeCharge: boolean;
+  /** Datos de pago publicados de la ubicación activa, si se pueden compartir (Fase 17). */
+  payment: { details: PaymentDetails; storeTitle: string } | null;
   onMove: (to: TicketStatus) => void;
 }) {
   const origin = useOrigin();
@@ -177,7 +303,23 @@ function Card({
         ))}
       </ul>
       {ticket.note && <p className="text-xs text-foreground">“{ticket.note}”</p>}
-      <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-foreground">{formatCents(ticket.totalCents)}</span>
+        {canSeeCharge && (ticket.saleId || ticket.quotationId) && (
+          <TicketCharge
+            workspaceId={workspaceId}
+            ticket={ticket}
+            share={
+              canLink && payment && ticket.status !== "cancelled"
+                ? {
+                    ...payment,
+                    trackingUrl: origin ? `${origin}/${slug}/pedido/${ticket.id}` : null,
+                  }
+                : null
+            }
+          />
+        )}
+      </div>
       <div className="flex flex-wrap gap-1" onPointerDown={(event) => event.stopPropagation()}>
         {movable && (
           <Select value={ticket.status} onValueChange={(next) => onMove(next as TicketStatus)}>
@@ -285,6 +427,26 @@ export function TicketsBoard() {
     access.atMain ? null : access.locationId,
   );
   const { branches } = useBranches(access.atMain ? workspaceId : null);
+  // Fase 17: datos de pago de la ubicación activa, para compartirlos desde sus tickets.
+  const uid = useCurrentUserId();
+  const { role } = useActiveLocation();
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
+  const canReadDetails =
+    flags.enablePaymentDetails &&
+    access.locationId !== null &&
+    canReadPaymentDetails({ locationId: access.locationId, isOwner: uid === workspaceId, role });
+  const { details } = usePaymentDetails(
+    canReadDetails ? workspaceId : null,
+    canReadDetails ? access.locationId : null,
+  );
+  const { storefront } = useStorefront(
+    canReadDetails ? workspaceId : null,
+    canReadDetails ? access.locationId : null,
+  );
+  const payment =
+    details?.enabled && hasPaymentMethod(details)
+      ? { details, storeTitle: storefront?.title ?? access.locationName }
+      : null;
   const [confirm, setConfirm] = useState<{
     ticket: Ticket;
     to: "delivered" | "cancelled";
@@ -368,6 +530,8 @@ export function TicketsBoard() {
                       slug={slug}
                       now={now}
                       canLink={canLink(ticket)}
+                      canSeeCharge={canLink(ticket) || mainAdmin}
+                      payment={payment}
                       onMove={(to) => void move(ticket, to)}
                     />
                   ))}

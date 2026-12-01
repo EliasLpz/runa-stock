@@ -115,7 +115,8 @@ reglas). Cero errores.
 
 ## 7. Fases, historial y fixes
 
-- `docs/phases/`: la línea de trabajo abierta (`PHASE-0` a `PHASE-16`) + `TEMPLATE-PHASE.md`.
+- `docs/phases/`: la línea de trabajo abierta (`PHASE-0` a `PHASE-18`) + `TEMPLATE-PHASE.md`. Las
+  17 y 18 son el cobro en la tienda (datos de pago y Mercado Pago, `docs/ANALISIS-PASARELA-PAGOS.md`).
 - `docs/historial/`: fases cerradas al cerrar un plan con tag. Se consultan, no se editan.
 - `docs/fixes/`: un `FIX-*.md` por cada `/fix`.
 - Orden recomendado (§12 del plan): 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 9, luego 8, 12, 13, 14 y el

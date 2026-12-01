@@ -550,6 +550,38 @@ export const GUIDE_MODULES: GuideModule[] = [
     access: ["storefront", "tickets"],
   },
   {
+    slug: "datos-de-pago",
+    title: "Datos de pago",
+    who: "Admin de cada ubicación (los edita) y ventas (los consulta)",
+    summary:
+      "Tu CLABE, tarjeta o link de pago para que tus clientes te paguen directo. Runa Stock no recibe ni verifica el dinero: tú confirmas el pago en tu banco.",
+    steps: [
+      {
+        title: "Pon tus datos",
+        body: "En Ajustes → Cobro llenas beneficiario, banco, CLABE y, si quieres, una tarjeta para depósito en tienda de conveniencia, un link de pago tuyo (sólo https://) e instrucciones. La CLABE se revisa con su dígito verificador al escribirla: aun así, compárala con tu estado de cuenta, porque un dígito mal manda el dinero a otra cuenta. Cada ubicación tiene los suyos: los de un punto los pone su admin; ni el dueño ni el admin de la principal los ven ni los cambian (el dueño sólo ve si el punto los publicó).",
+      },
+      {
+        title: "Qué ve el cliente y cuándo",
+        body: "Con «Mostrar al cliente» encendido, la página de seguimiento de su ticket muestra «Cómo pagar» sólo cuando ya lo pasaste a venta o a cotización enviada y tiene saldo. Ve el saldo (no el total estimado de la tienda), tus datos con botón para copiarlos y que use el folio del ticket (T-…) como concepto. Antes de que lo confirmes no ve nada: no se cobra lo que no has revisado. Al quedar el saldo en 0 ve «Pagado».",
+      },
+      {
+        title: "Compártelos desde el ticket",
+        body: "En Tickets, cada pedido con venta o cotización dice «Por cobrar» y cuánto, o «Pagado». Con saldo, «Compartir datos de pago» le manda por WhatsApp el monto, tus datos y el enlace de seguimiento, o lo copia para pegarlo donde quieras.",
+      },
+      {
+        title: "Registra el pago cuando lo veas en tu banco",
+        body: "Abre la venta o la cotización y usa «Registrar un pago». Pon la referencia (el folio de la terminal o la operación del banco): sale en el detalle, en el PDF y la encuentras en la búsqueda de ventas para cruzar tus depósitos. La referencia también sirve para cobros en mostrador con tarjeta o transferencia.",
+      },
+    ],
+    tips: [
+      "Revisa el depósito en tu banco antes de registrar el pago. Los comprobantes (capturas, PDF) se falsifican fácil: lo que cuenta es el dinero en tu cuenta.",
+      "Runa Stock no recibe, no retiene y no verifica pagos, y no cobra comisión: el dinero va directo de tu cliente a tu cuenta.",
+      "Aclaraciones, reembolsos y facturas son entre tú y tu cliente. Si devuelves dinero, hazlo por tu banco y deja nota en la venta; para deshacer una venta, cancélala.",
+      "Apagar «Mostrar al cliente» guarda tus datos pero deja de mostrarlos.",
+    ],
+    access: ["storefront", "tickets"],
+  },
+  {
     slug: "marca",
     title: "Marca y dominio propio",
     who: "Admin de la principal",
@@ -616,6 +648,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   reportes: "reportes",
   solicitudes: "solicitudes",
   tienda: "tienda",
+  cobro: "datos-de-pago",
   tickets: "tienda",
   marca: "marca",
 };

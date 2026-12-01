@@ -24,10 +24,12 @@ export function addSalePayment(
   saleId: string,
   amountCents: number,
   method: PaymentMethod,
+  reference: string | null = null,
 ) {
   return post<{ paidCents: number }>(`/api/sales/${encodeURIComponent(saleId)}/payments`, {
     workspaceId,
     amountCents,
     method,
+    reference,
   });
 }

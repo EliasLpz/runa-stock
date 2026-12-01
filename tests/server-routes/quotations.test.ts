@@ -240,9 +240,18 @@ describe("aprobar", () => {
     const id = body.quotationId as string;
     await action(issue, "issue", "vendedor", id);
     expect(
-      (await action(pay, "payments", "vendedor", id, { amountCents: 100000, method: "transfer" }))
-        .status,
+      (
+        await action(pay, "payments", "vendedor", id, {
+          amountCents: 100000,
+          method: "transfer",
+          reference: "  SPEI 123  ",
+        })
+      ).status,
     ).toBe(200);
+    // Fase 17: la referencia se guarda recortada.
+    expect((quotation(id).payments as Array<{ reference: string | null }>)[0].reference).toBe(
+      "SPEI 123",
+    );
 
     // Sin la serie de la laptop no se aprueba.
     expect((await action(approve, "approve", "vendedor", id)).status).toBe(400);
@@ -261,6 +270,8 @@ describe("aprobar", () => {
     expect(created.originId).toBe(id);
     expect(created.totalCents).toBe(quotation(id).totalCents);
     expect(created.paidCents).toBe(100000);
+    // Fase 17: al aprobar, la referencia pasa con el pago a la venta.
+    expect((created.payments as Array<{ reference: string | null }>)[0].reference).toBe("SPEI 123");
     expect((created.extraLines as unknown[]).length).toBe(1);
     expect(created.discountCents).toBe(51250);
     expect(firestore.raw(`${W}/saleCosts/${result.saleId}`)?.pending).toBe(true);

@@ -268,8 +268,8 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
                   ? "El anticipo pasa a la venta al aprobar."
                   : "Se abona también a su venta."
               }
-              onRecord={async (cents, method) => {
-                await addQuotationPayment(workspaceId, quotation.id, cents, method);
+              onRecord={async (cents, method, reference) => {
+                await addQuotationPayment(workspaceId, quotation.id, cents, method, reference);
               }}
             />
           )}

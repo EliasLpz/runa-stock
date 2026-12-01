@@ -21,6 +21,7 @@ export const FEATURE_FLAG_KEYS = [
   "enableBranchLedger",
   "enableBranchRequests",
   "enableStorefronts",
+  "enablePaymentDetails",
 ] as const;
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
@@ -41,6 +42,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableBranchLedger: true,
   enableBranchRequests: true,
   enableStorefronts: true,
+  enablePaymentDetails: true,
 };
 
 export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; description: string }> = {
@@ -77,6 +79,11 @@ export const FEATURE_FLAG_META: Record<FeatureFlagKey, { label: string; descript
   enableStorefronts: {
     label: "Tiendas públicas y tickets",
     description: "Tienda pública por ubicación y tickets de pedido (Fase 12).",
+  },
+  enablePaymentDetails: {
+    label: "Datos de pago",
+    description:
+      "Cada ubicación publica su CLABE o link de pago y el cliente los ve en el seguimiento del ticket (Fase 17). Runa Stock no recibe ni verifica el dinero.",
   },
 };
 

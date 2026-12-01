@@ -226,8 +226,8 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
               paidCents={sale.paidCents}
               payments={sale.payments}
               canRecord={canRecord}
-              onRecord={async (cents, method) => {
-                await addSalePayment(workspaceId, sale.id, cents, method);
+              onRecord={async (cents, method, reference) => {
+                await addSalePayment(workspaceId, sale.id, cents, method, reference);
               }}
             />
           )}

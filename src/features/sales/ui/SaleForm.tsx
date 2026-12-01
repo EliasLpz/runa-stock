@@ -3,7 +3,12 @@
 import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { MethodSelect, type PaymentMethod } from "@/entities/sale";
+import {
+  MethodSelect,
+  methodTakesReference,
+  PaymentReferenceField,
+  type PaymentMethod,
+} from "@/entities/sale";
 import { ticketCode, ticketLineName, useTicket } from "@/entities/ticket";
 import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
@@ -39,6 +44,7 @@ export function SaleForm({
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [paid, setPaid] = useState("");
+  const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const { ticket } = useTicket(ticketId ? workspaceId : null, ticketId);
@@ -102,6 +108,7 @@ export function SaleForm({
         lines: payload,
         paidCents,
         method,
+        reference: paidCents > 0 && methodTakesReference(method) ? reference : null,
         notes: notes.trim() || null,
         ...(linkable && ticket
           ? { ticketId: ticket.id, ...(deliverTicket ? { deliverTicket: true } : {}) }
@@ -192,6 +199,14 @@ export function SaleForm({
         </div>
         <MethodSelect value={method} onChange={setMethod} />
       </div>
+      {paidCents > 0 && (
+        <PaymentReferenceField
+          method={method}
+          value={reference}
+          onChange={setReference}
+          id="sale-reference"
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <div className="flex flex-col text-sm text-muted-foreground">
           <span>

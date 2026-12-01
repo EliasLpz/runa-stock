@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parseFeatureOverrides } from "@/entities/feature-flags/model/feature-flags";
+import { getFeatureFlagsOnServer } from "@/entities/feature-flags/server";
+import { paymentVisibility } from "@/entities/payment-details/model/schema";
+import { loadLinkedCharge, loadPaymentDetails } from "@/entities/payment-details/server";
 import {
   DEFAULT_TAX_PCT,
   parsePdfSettings,
@@ -65,7 +69,22 @@ async function Tracking({
     // Contacto del punto que atiende el pedido (1.1.6); lo vacío se toma de la bodega.
     locationId !== PDF_SETTINGS_DOC_ID ? pdfSettings.doc(locationId).get() : null,
   ]);
-  const theme = parseTheme(workspaceSnapshot.data()?.theme);
+  const workspace = workspaceSnapshot.data();
+  const theme = parseTheme(workspace?.theme);
+  // Fase 17 (D-17.4): "Cómo pagar" sólo con la bandera, la bodega activa, el ticket vivo, una
+  // venta o cotización ligada con saldo y los datos de pago encendidos.
+  const [flags, details, charge] = await Promise.all([
+    getFeatureFlagsOnServer(parseFeatureOverrides(workspace?.featureOverrides)),
+    loadPaymentDetails(db, owner, locationId),
+    loadLinkedCharge(db, owner, ticket.data),
+  ]);
+  const payment = paymentVisibility({
+    flagEnabled: Boolean(flags?.enablePaymentDetails && flags.enableStorefronts),
+    workspaceActive: workspace?.status === "active",
+    ticketCancelled: ticket.data.status === "cancelled",
+    details,
+    charge,
+  });
   const contact = parsePdfLocationContact(contactSnapshot?.data());
   const settings =
     settingsSnapshot.exists || contact
@@ -84,6 +103,25 @@ async function Tracking({
         customerName={ticket.data.customerName}
         createdAt={millis(raw?.createdAt)}
         justPlaced={nuevo === "1"}
+        payment={
+          payment.show === "details"
+            ? {
+                show: "details",
+                balanceCents: payment.balanceCents,
+                // Sólo lo que el cliente necesita (sin quién editó ni cuándo).
+                details: {
+                  holder: payment.details.holder,
+                  bank: payment.details.bank,
+                  clabe: payment.details.clabe,
+                  cardNumber: payment.details.cardNumber,
+                  payLinkUrl: payment.details.payLinkUrl,
+                  instructions: payment.details.instructions,
+                },
+              }
+            : payment.show === "paid"
+              ? { show: "paid", totalCents: payment.totalCents }
+              : null
+        }
         // La marca del PDF del pedido, sin logo: ése se lee con sesión (ver `order-pdf`).
         brand={{
           businessName: settings?.businessName || storeTitle,
