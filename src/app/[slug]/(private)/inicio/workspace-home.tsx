@@ -92,7 +92,8 @@ export function WorkspaceHome() {
   const { quotations } = useQuotations(showQuotations ? workspaceId : null, locationId);
 
   const showTickets = flags.enableStorefronts && saleAccess.canSell && can("tickets");
-  const { tickets } = useTickets(showTickets ? workspaceId : null, atMain ? null : locationId);
+  // Cada ubicación ve sólo sus tickets, la principal también (1-dic-2026).
+  const { tickets } = useTickets(showTickets ? workspaceId : null, locationId);
 
   const showOrders = flags.enablePurchaseOrders && purchase.canReceive;
   const { orders } = usePurchaseOrders(showOrders ? workspaceId : null, purchase.seesCosts);

@@ -23,8 +23,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useBranches } from "@/entities/branch";
-import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
+import { useActiveLocation } from "@/entities/location";
 import {
   canReadPaymentDetails,
   chargeBalanceCents,
@@ -216,7 +215,6 @@ function Card({
   workspaceId,
   ticket,
   movable,
-  locationName,
   slug,
   now,
   canLink,
@@ -227,7 +225,6 @@ function Card({
   workspaceId: string;
   ticket: Ticket;
   movable: boolean;
-  locationName: string | null;
   slug: string;
   now: number;
   canLink: boolean;
@@ -263,11 +260,6 @@ function Card({
         <span className="font-mono font-medium text-foreground">{ticketCode(ticket.id)}</span>
         <span className="text-xs text-muted-foreground">{ago(ticket.createdAt, now)}</span>
       </div>
-      {locationName && (
-        <Badge variant="outline" className="w-fit">
-          {locationName}
-        </Badge>
-      )}
       <div className="flex flex-col">
         <span className="text-foreground">{ticket.customerName}</span>
         {number ? (
@@ -357,7 +349,7 @@ function Card({
           <CustomerFormDialog
             workspaceId={workspaceId}
             locationId={ticket.locationId}
-            locationName={locationName}
+            locationName={null}
             defaultName={ticket.customerName}
             defaultPhone={ticket.customerPhone}
             defaultEmail={ticket.customerEmail ?? ""}
@@ -412,8 +404,8 @@ function Card({
 
 /**
  * Tablero de tickets de la tienda (§7): se arrastra entre columnas (o con "Mover a" en el
- * teléfono). En la principal se ven los de todas las ubicaciones; los mueve quien vende en la
- * ubicación del ticket o el admin de la principal (espejo de `firestore.rules`).
+ * teléfono). Cada ubicación ve y mueve sólo los suyos, la principal también: es un lugar
+ * independiente con su propia tienda (Elias, 1-dic-2026; espejo de `firestore.rules`).
  */
 export function TicketsBoard() {
   const workspaceId = useCurrentWorkspaceId();
@@ -424,9 +416,8 @@ export function TicketsBoard() {
   const byName = useSessionStore((state) => state.user?.displayName ?? state.user?.email ?? null);
   const { tickets, isLoading, error } = useTickets(
     access.locationId ? workspaceId : null,
-    access.atMain ? null : access.locationId,
+    access.locationId,
   );
-  const { branches } = useBranches(access.atMain ? workspaceId : null);
   // Fase 17: datos de pago de la ubicación activa, para compartirlos desde sus tickets.
   const uid = useCurrentUserId();
   const { role } = useActiveLocation();
@@ -457,17 +448,9 @@ export function TicketsBoard() {
     useSensor(KeyboardSensor),
   );
 
-  const mainAdmin = access.atMain && access.canCancel;
-  const movable = (ticket: Ticket) =>
-    !["delivered", "cancelled"].includes(ticket.status) &&
-    ((access.canSell && ticket.locationId === access.locationId) || mainAdmin);
   const canLink = (ticket: Ticket) => access.canSell && ticket.locationId === access.locationId;
-  const nameOf = (locationId: string) =>
-    !access.atMain
-      ? null
-      : locationId === MAIN_LOCATION_ID
-        ? "Principal"
-        : (branches.find((branch) => branch.id === locationId)?.name ?? "Punto");
+  const movable = (ticket: Ticket) =>
+    !["delivered", "cancelled"].includes(ticket.status) && canLink(ticket);
 
   async function move(ticket: Ticket, to: TicketStatus) {
     if (!canMoveTicket(ticket.status, to) || !movable(ticket)) return;
@@ -497,8 +480,7 @@ export function TicketsBoard() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tickets</h1>
         <p className="text-sm text-muted-foreground">
-          {access.atMain ? "Todas las tiendas" : access.locationName} · lo que piden en la tienda en
-          línea
+          {access.locationName} · lo que piden en su tienda en línea
         </p>
       </div>
       {error && <p className="text-sm text-destructive">No se pudieron cargar los tickets.</p>}
@@ -526,11 +508,10 @@ export function TicketsBoard() {
                       workspaceId={workspaceId}
                       ticket={ticket}
                       movable={movable(ticket)}
-                      locationName={nameOf(ticket.locationId)}
                       slug={slug}
                       now={now}
                       canLink={canLink(ticket)}
-                      canSeeCharge={canLink(ticket) || mainAdmin}
+                      canSeeCharge={canLink(ticket)}
                       payment={payment}
                       onMove={(to) => void move(ticket, to)}
                     />

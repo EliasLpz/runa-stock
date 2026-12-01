@@ -66,12 +66,13 @@ describe("Fase 12 · tiendas y tickets", () => {
   });
 
   beforeEach(async () => {
-    for (const uid of [WID, "ops", "vendedor", "tia", "tiaops", "papas"]) {
+    for (const uid of [WID, "ops", "vendedor", "primo", "tia", "tiaops", "papas"]) {
       await seedDoc(env, `users/${uid}`, userDoc(uid));
     }
     await seedDoc(env, W, workspaceDoc(WID, { status: "active" }));
     await seedDoc(env, `${W}/members/ops`, member("ops", { main: "operaciones" }));
     await seedDoc(env, `${W}/members/vendedor`, member("vendedor", { main: "ventas" }));
+    await seedDoc(env, `${W}/members/primo`, member("primo", { main: "admin" }));
     await seedDoc(env, `${W}/members/tia`, member("tia", { tia: "ventas" }));
     await seedDoc(env, `${W}/members/tiaops`, member("tiaops", { tia: "operaciones" }));
     await seedDoc(env, `${W}/members/papas`, member("papas", { papas: "ventas" }));
@@ -125,14 +126,26 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertSucceeds(getDoc(doc(asUser(env, "tia"), `${W}/tickets/t1`)));
     await assertSucceeds(getDoc(doc(asUser(env, "tiaops"), `${W}/tickets/t1`)));
     await assertFails(getDoc(doc(asUser(env, "papas"), `${W}/tickets/t1`)));
-    await assertSucceeds(getDoc(doc(asUser(env, "ops"), `${W}/tickets/t1`)));
-    await assertSucceeds(getDocs(collection(asUser(env, "vendedor"), `${W}/tickets`)));
+    // Cada ubicación es independiente (1-dic-2026): la principal no ve los tickets de un punto,
+    // ni su admin; el dueño sí (es admin en todas).
+    await assertFails(getDoc(doc(asUser(env, "ops"), `${W}/tickets/t1`)));
+    await assertFails(getDoc(doc(asUser(env, "primo"), `${W}/tickets/t1`)));
+    await assertSucceeds(getDoc(doc(asUser(env, WID), `${W}/tickets/t1`)));
+    await assertFails(getDocs(collection(asUser(env, "vendedor"), `${W}/tickets`)));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(asUser(env, "vendedor"), `${W}/tickets`),
+          where("locationId", "==", "main"),
+        ),
+      ),
+    );
     await assertSucceeds(
       getDocs(
         query(collection(asUser(env, "tia"), `${W}/tickets`), where("locationId", "==", "tia")),
       ),
     );
-    // El aviso del menú (Ajustes 9): los nuevos de su ubicación; sin ubicación, sólo la principal.
+    // El aviso del menú (Ajustes 9): sólo los nuevos de su ubicación, también en la principal.
     const fresh = (uid: string, loc: string | null) =>
       getDocs(
         loc
@@ -145,7 +158,8 @@ describe("Fase 12 · tiendas y tickets", () => {
       );
     await assertSucceeds(fresh("tia", "tia"));
     await assertFails(fresh("tia", null));
-    await assertSucceeds(fresh("vendedor", null));
+    await assertFails(fresh("vendedor", null));
+    await assertSucceeds(fresh("vendedor", "main"));
     await assertSucceeds(getDoc(doc(asUser(env, "tia"), `storefronts/${WID}__tia`)));
     await assertFails(getDoc(doc(asUser(env, "papas"), `storefronts/${WID}__tia`)));
     await assertFails(
@@ -253,6 +267,8 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertSucceeds(move("tia", "t1", { status: "in_progress" }));
     await assertFails(move("tiaops", "t1", { status: "ready" }));
     await assertFails(move("vendedor", "t1", { status: "ready" }));
+    // El admin de la principal ya no mueve los de un punto; el dueño sí.
+    await assertFails(move("primo", "t1", { status: "ready" }));
     await assertSucceeds(move(WID, "t1", { status: "ready" }));
     await assertFails(move("tia", "t1", { status: "perdido" }));
     await assertFails(move("tia", "t1", { saleId: "s1" }));

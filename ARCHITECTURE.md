@@ -140,8 +140,9 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
 - **Fase 12** (`tests/firestore-rules/storefronts.test.ts`): `storefronts/{wid}__{loc}` lo lee la
   gente de esa ubicación (lo escribe `/api/storefront`); `publicListings` cerrado (lo lee y escribe
   sólo el servidor). `workspaces/{wid}/tickets`: alta anónima validada (`isValidNewTicket`: forma,
-  tienda abierta, bodega activa); lectura de la ubicación y de toda la principal; cambio de estado
-  por quien vende ahí o el admin de la principal, sin tocar terminales ni lo que liga el servidor.
+  tienda abierta, bodega activa); lectura sólo de la gente de esa ubicación y cambio de estado por
+  quien vende ahí, sin tocar terminales ni lo que liga el servidor. Cada ubicación es independiente
+  (1-dic-2026): la principal no ve ni mueve los de los puntos; el dueño sí, por ser admin en todas.
   Un solo camino por ticket: `delivered` sólo con `saleId` (la venta descuenta) y `cancelled` sólo
   sin `saleId` ni `quotationId`; el que va con cotización se cancela por
   `/api/tickets/{id}/cancel`, que la rechaza en la misma transacción.

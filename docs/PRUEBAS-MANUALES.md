@@ -975,3 +975,14 @@ llevan referencia opcional. Runa Stock no recibe ni verifica dinero.
   - Elena Cruz (Mercado): venta con saldo y datos apagados → sin "Cómo pagar".
   - Carla Méndez (principal): ticket nuevo sin venta → sin "Cómo pagar".
   - Ventas con tarjeta o transferencia traen referencia (MP-…, SPEI …): búscalas en Ventas.
+
+## Tickets por ubicación: la principal no ve los de los puntos (1-dic-2026)
+
+Cada ubicación, la principal incluida, es independiente: sólo ve, mueve, cancela y vende sus
+propios tickets. Antes el tablero de la principal juntaba los de todas las tiendas.
+
+- [ ] Desplegar reglas (`firebase deploy --only firestore:rules`).
+- [ ] En la principal (dueño o admin), Tickets sólo muestra los pedidos de la tienda de la bodega;
+      el contador del menú y el inicio cuentan sólo esos. T-T6PRES (Mercado) ya no aparece.
+- [ ] Cambiando a Punto Mercado (como dueño), ahí sí aparece T-T6PRES y se puede mover.
+- [ ] Un admin de la principal sin acceso a Mercado no lo ve en ningún lado.
