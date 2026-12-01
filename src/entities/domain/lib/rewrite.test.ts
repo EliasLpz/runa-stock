@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeHostname } from "../model/schema";
-import { isPlatformHost, rewriteForDomain, type DomainRoute } from "./rewrite";
+import { brandAssetPath, isPlatformHost, rewriteForDomain, type DomainRoute } from "./rewrite";
 
 const OPEN: DomainRoute = { slug: "cdr", storeOpen: true, storePath: null };
 const CLOSED: DomainRoute = { slug: "cdr", storeOpen: false, storePath: null };
@@ -66,5 +66,21 @@ describe("ruteo por dominio propio", () => {
     expect(normalizeHostname("www.cdr.com.")).toBe("www.cdr.com");
     expect(normalizeHostname("localhost")).toBeNull();
     expect(normalizeHostname("cdr .com")).toBeNull();
+  });
+
+  it("en un dominio propio, el manifiesto y los íconos son los de la bodega si los personalizó (1.2.0)", () => {
+    const app = { workspaceId: "charly", icons: true, manifest: true, version: 1 };
+    expect(brandAssetPath("/manifest.webmanifest", app)).toBe("/api/brand/charly/manifest");
+    expect(brandAssetPath("/favicon.ico", app)).toBe("/api/brand/charly/favicon");
+    expect(brandAssetPath("/icon.png", app)).toBe("/api/brand/charly/icon-192");
+    expect(brandAssetPath("/apple-icon.png", app)).toBe("/api/brand/charly/apple");
+    expect(brandAssetPath("/login", app)).toBeNull();
+    expect(brandAssetPath("/icons/icon-192.png", app)).toBeNull();
+    // Sólo nombre propio: el manifiesto es suyo, los íconos se quedan los de Runa Stock.
+    const nameOnly = { ...app, icons: false };
+    expect(brandAssetPath("/manifest.webmanifest", nameOnly)).toBe("/api/brand/charly/manifest");
+    expect(brandAssetPath("/favicon.ico", nameOnly)).toBeNull();
+    // Sin personalizar: todo como Runa Stock.
+    expect(brandAssetPath("/manifest.webmanifest", null)).toBeNull();
   });
 });

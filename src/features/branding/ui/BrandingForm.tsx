@@ -20,7 +20,14 @@ import { Button } from "@/shared/ui/button";
 import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { deleteBrandLogo, saveBrand, uploadBrandLogo } from "../api/branding";
+import {
+  deleteAppIcons,
+  deleteBrandLogo,
+  saveBrand,
+  uploadAppIcons,
+  uploadBrandLogo,
+} from "../api/branding";
+import { AppIconSection, type AppIconDraft } from "./AppIconSection";
 
 type ColorKey = "primary" | "secondary" | "accent";
 
@@ -201,6 +208,10 @@ export function BrandingForm({
   const [logo, setLogo] = useState<GalleryItem[]>(
     urlsToGallery(theme.logoUrl ? [theme.logoUrl] : []),
   );
+  const [appIcon, setAppIcon] = useState<AppIconDraft>(
+    theme.appIcon ? { kind: "saved", icon: theme.appIcon } : { kind: "none" },
+  );
+  const [appName, setAppName] = useState(theme.appName ?? "");
   const [singular, setSingular] = useState(labels.branchSingular ?? "");
   const [plural, setPlural] = useState(labels.branchPlural ?? "");
   const [busy, setBusy] = useState(false);
@@ -216,6 +227,8 @@ export function BrandingForm({
     accent: normalizeHex(colors.accent),
     colorScheme: theme.colorScheme,
     logoUrl: logoItem?.kind === "url" ? logoItem.url : null,
+    appName: appName.trim() || null,
+    appIcon: appIcon.kind === "saved" ? appIcon.icon : null,
   });
   const vars = themeVars(draft);
   const warnings = themeWarnings(draft);
@@ -230,12 +243,20 @@ export function BrandingForm({
           ? logoItem.url
           : await uploadBrandLogo(workspaceId, logoItem.file)
         : null;
+      const icon =
+        appIcon.kind === "new"
+          ? await uploadAppIcons(workspaceId, appIcon.generated)
+          : appIcon.kind === "saved"
+            ? appIcon.icon
+            : null;
       await saveBrand(
         workspaceId,
-        { ...draft, logoUrl },
+        { ...draft, logoUrl, appIcon: icon },
         { branchSingular: singular.trim() || null, branchPlural: plural.trim() || null },
       );
       if (theme.logoUrl && theme.logoUrl !== logoUrl) void deleteBrandLogo(theme.logoUrl);
+      if (theme.appIcon && theme.appIcon.icon512 !== icon?.icon512) deleteAppIcons(theme.appIcon);
+      if (icon) setAppIcon({ kind: "saved", icon });
       toast.success("Marca guardada");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar la marca");
@@ -327,6 +348,15 @@ export function BrandingForm({
           />
         </div>
       </section>
+
+      <AppIconSection
+        businessName={businessName}
+        draft={appIcon}
+        onDraftChange={setAppIcon}
+        appName={appName}
+        onAppNameChange={setAppName}
+        disabled={busy}
+      />
 
       <div className="flex justify-end border-t border-border pt-4">
         <Button onClick={() => void submit()} disabled={busy || isOffline || invalid}>

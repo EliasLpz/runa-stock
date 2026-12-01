@@ -3,15 +3,8 @@ import { loadWorkspaceActor } from "@/entities/member/server";
 import { isOwnBrandingUrl, parseTheme } from "@/entities/workspace/server";
 import { getAdminFirestore, getAdminStorageBucket } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
+import { storageObjectPath } from "@/shared/lib/storage-object-path";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
-
-/** Ruta del objeto dentro del bucket a partir de su URL de descarga (`/v0/b/{bucket}/o/{ruta}`). */
-function objectPath(url: string): string | null {
-  const pathname = new URL(url).pathname;
-  const marker = "/o/";
-  const index = pathname.indexOf(marker);
-  return index === -1 ? null : decodeURIComponent(pathname.slice(index + marker.length));
-}
 
 /**
  * El logo de la bodega, servido desde el mismo origen para los PDF (Ajustes 4). Leerlo directo de
@@ -40,7 +33,8 @@ export async function GET(request: Request) {
   try {
     const snapshot = await db.collection("workspaces").doc(workspaceId).get();
     const logoUrl = parseTheme(snapshot.data()?.theme).logoUrl;
-    const path = logoUrl && isOwnBrandingUrl(workspaceId, logoUrl) ? objectPath(logoUrl) : null;
+    const path =
+      logoUrl && isOwnBrandingUrl(workspaceId, logoUrl) ? storageObjectPath(logoUrl) : null;
     if (!path || !path.startsWith(`workspaces/${workspaceId}/branding/`)) {
       return NextResponse.json({ error: "Sin logo" }, { status: 404 });
     }

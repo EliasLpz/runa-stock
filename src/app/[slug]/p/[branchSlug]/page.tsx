@@ -17,7 +17,7 @@ async function BranchStore({ params }: { params: Promise<{ slug: string; branchS
 /** Tienda pública de un punto: `/{slug}/p/{branchSlug}` (§7). */
 export default function TiendaPuntoPage(props: PageProps<"/[slug]/p/[branchSlug]">) {
   return (
-    <Suspense fallback={<FullScreenLoader />}>
+    <Suspense fallback={<FullScreenLoader poweredBy />}>
       <BranchStore params={props.params} />
     </Suspense>
   );

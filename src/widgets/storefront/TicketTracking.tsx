@@ -10,6 +10,7 @@ import {
 } from "@/entities/ticket/model/schema";
 import { OrderShareActions } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
+import { PoweredBy } from "@/shared/ui/powered-by";
 
 const STEPS: TicketStatus[] = ["new", "in_progress", "ready", "delivered"];
 
@@ -115,6 +116,7 @@ export function TicketTracking({
           brand,
         }}
       />
+      <PoweredBy className="pt-4" />
     </div>
   );
 }

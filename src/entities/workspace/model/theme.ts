@@ -32,13 +32,46 @@ const hexColor = z
   .regex(HEX_COLOR, "Usa un color como #0f766e")
   .transform((value) => value.toLowerCase());
 
+const storageUrl = z.string().url().max(2048);
+
+/**
+ * Íconos de la app instalable en el dominio propio (1.2.0): PNG que el navegador genera en Marca a
+ * partir de una imagen cuadrada (`shared/lib/app-icons.ts`) y sube a `workspaces/{wid}/branding/`.
+ * `background` es el color de relleno del maskable y del de Apple (y el `background_color` del
+ * manifiesto). Sin íconos, la app instalada se ve como Runa Stock.
+ */
+export const appIconSchema = z.object({
+  icon192: storageUrl,
+  icon512: storageUrl,
+  maskable512: storageUrl,
+  apple180: storageUrl,
+  favicon48: storageUrl,
+  background: hexColor,
+});
+export type AppIcon = z.infer<typeof appIconSchema>;
+export const APP_ICON_KEYS = [
+  "icon192",
+  "icon512",
+  "maskable512",
+  "apple180",
+  "favicon48",
+] as const;
+export type AppIconKey = (typeof APP_ICON_KEYS)[number];
+
+/** Nombre de la app instalada; más de 12 letras se corta bajo el ícono en Android. */
+export const APP_NAME_MAX = 30;
+
 export const workspaceThemeSchema = z.object({
   primary: hexColor.nullable().default(null),
   secondary: hexColor.nullable().default(null),
   accent: hexColor.nullable().default(null),
   /** Esquema de la tienda pública; el panel respeta lo que elija cada persona. */
   colorScheme: z.enum(COLOR_SCHEMES).default("system"),
-  logoUrl: z.string().url().max(2048).nullable().default(null),
+  logoUrl: storageUrl.nullable().default(null),
+  /** Nombre de la app instalada en el dominio propio (1.2.0); `null` = el de la bodega. */
+  appName: z.string().trim().max(APP_NAME_MAX).nullable().default(null),
+  // `.catch`: un ícono a medio guardar no tira el resto de la marca al tema de Runa Stock.
+  appIcon: appIconSchema.nullable().default(null).catch(null),
 });
 export type WorkspaceTheme = z.infer<typeof workspaceThemeSchema>;
 
@@ -48,6 +81,8 @@ export const DEFAULT_THEME: WorkspaceTheme = {
   accent: null,
   colorScheme: "system",
   logoUrl: null,
+  appName: null,
+  appIcon: null,
 };
 
 /** Tema guardado o el de Runa Stock si no hay o no se puede leer. */

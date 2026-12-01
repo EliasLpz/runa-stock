@@ -68,9 +68,11 @@ writeFileSync(
 );
 console.log("✓ src/app/favicon.ico");
 
-// `src/app/icon.svg` es el favicon vectorial que Next enlaza solo (convención de archivos).
-copyFileSync(path.join(iconsDir, "icon-mark.svg"), path.join(root, "src", "app", "icon.svg"));
-console.log("✓ src/app/icon.svg");
+// `src/app/icon.png` es el ícono que Next enlaza solo (convención de archivos). PNG y no SVG desde la
+// 1.2.0: en el dominio propio de una bodega `src/proxy.ts` sirve ahí su ícono, que es PNG, y un
+// `<link type="image/svg+xml">` no lo aceptaría.
+copyFileSync(path.join(iconsDir, "icon-192.png"), path.join(root, "src", "app", "icon.png"));
+console.log("✓ src/app/icon.png");
 copyFileSync(
   path.join(iconsDir, "apple-touch-icon.png"),
   path.join(root, "src", "app", "apple-icon.png"),

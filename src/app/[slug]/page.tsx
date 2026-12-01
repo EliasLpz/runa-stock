@@ -16,7 +16,7 @@ async function MainStore({ params }: { params: Promise<{ slug: string }> }) {
 /** Tienda pública de la bodega principal: `/{slug}` (§7). */
 export default function TiendaPage(props: PageProps<"/[slug]">) {
   return (
-    <Suspense fallback={<FullScreenLoader />}>
+    <Suspense fallback={<FullScreenLoader poweredBy />}>
       <MainStore params={props.params} />
     </Suspense>
   );

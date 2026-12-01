@@ -36,7 +36,7 @@ async function Access({ params }: { params: Promise<{ slug: string }> }) {
  */
 export default function AccesoPage(props: PageProps<"/[slug]/acceso">) {
   return (
-    <Suspense fallback={<FullScreenLoader />}>
+    <Suspense fallback={<FullScreenLoader poweredBy />}>
       <Access params={props.params} />
     </Suspense>
   );
