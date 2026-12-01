@@ -1,8 +1,9 @@
 # Pasarela de pagos en la tienda: análisis y recomendación
 
-> **Estado (1-dic-2026, cuarta versión):** sólo análisis, guardado para implementarlo cuando un
-> cliente lo pida. Sin código de producto. Decisiones D-P1 a D-P13 tomadas por Elias; D-P14 (§6.6)
-> recomendada, por confirmar (§13). Análisis sobre `develop` (1.2.6).
+> **Estado (1-dic-2026, versión final):** análisis cerrado; todas las decisiones (D-P1 a D-P14)
+> tomadas por Elias. Plan de ejecución en `docs/phases/PHASE-17-COBRO-1-DATOS-DE-PAGO.md` (nivel 1,
+> va primero) y `docs/phases/PHASE-18-COBRO-2-MERCADO-PAGO.md` (nivel 2, en bloques). Se arranca con
+> el VoBo de Elias. Análisis sobre `develop` (1.2.6).
 
 **Pedido de Elias:** cobrar en línea desde la tienda sin repetir lo de Runa Forge. La bodega tiene
 su cuenta y cada punto, si quiere cobrar con tarjeta, liga la suya: Charly con 5 puntos serían hasta
@@ -410,9 +411,8 @@ Se documentan en `.env.example` y en el runbook en el mismo commit que las use.
    `https://{dominio de la plataforma}/api/payments/mercadopago/callback`.
 2. Crear usuarios de prueba (vendedor y comprador) para el sandbox.
 3. Cargar las cuatro variables en App Hosting.
-4. Confirmar con su contador que, sin comisión por venta y sin que el dinero pase por sus cuentas,
-   Runa Stock no tiene obligación de retener (§4). Es una plática, no un trámite, pero conviene
-   antes de liberar global.
+4. ~~Confirmar con su contador~~ Hecho (1-dic-2026): sin comisión por venta y sin dinero en sus
+   cuentas, Runa Stock no retiene; sólo sus suscripciones, que ya tenía contempladas.
 
 ---
 
@@ -691,7 +691,11 @@ Es chico, no depende de nada de lo demás y se puede hacer cuando Elias diga (si
 
 ---
 
-## 11. Fases sugeridas (cuando se pida)
+## 11. Fases sugeridas
+
+> El plan ejecutable con checkboxes está en `docs/phases/PHASE-17-COBRO-1-DATOS-DE-PAGO.md` (P-0 y
+> P-4: datos de pago y referencia, va primero) y `docs/phases/PHASE-18-COBRO-2-MERCADO-PAGO.md`
+> (P-1 a P-3 y P-5 a P-7 como bloques 18.1 a 18.6). Esta tabla queda como resumen.
 
 | Fase | Qué                                                                                                                                                                                                                              | Tamaño  |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -743,5 +747,5 @@ enfrente. Por eso van al final y se pueden posponer sin afectar lo demás.
 | D-P-flag | Mercado Pago nace apagado globalmente con piloto por bodega (la de Elias y la de Charly); menús, botones, guía y landing obedecen la bandera. Por bodega en vez de correos porque la tienda pública no tiene usuario (§9.2). |
 | D-P12    | Si el punto reembolsa desde Mercado Pago, Runa Stock registra un abono negativo "Reembolso en línea" (baja `paidCents`) y avisa en la venta; **no** la cancela sola. Cancelar (y regresar existencia) lo decide el punto.    |
 | D-P13    | "Cobrar en línea" sale con el saldo y quien vende lo puede bajar (anticipo), nunca subir.                                                                                                                                    |
-| D-P14    | Si quien conectó la cuenta de un punto deja el punto o deja de ser admin, la conexión se corta sola y el nuevo admin conecta la suya (§6.6). **Recomendado, por confirmar.**                                                 |
+| D-P14    | Si quien conectó la cuenta de un punto deja el punto o deja de ser admin, la conexión se corta sola y el nuevo admin conecta la suya (§6.6). Confirmada por Elias.                                                           |
 | D-P-guía | Todo lo sensible (reembolsos, contracargos, anticipos, cobro en línea, OXXO, envíos, datos de pago) se documenta en la guía (§9.6).                                                                                          |
