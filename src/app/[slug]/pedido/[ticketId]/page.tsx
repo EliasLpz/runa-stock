@@ -102,7 +102,7 @@ async function Tracking({
 /** Seguimiento público de un ticket (el id largo hace de llave; no se indexa). */
 export default function PedidoPage(props: PageProps<"/[slug]/pedido/[ticketId]">) {
   return (
-    <Suspense fallback={<FullScreenLoader />}>
+    <Suspense fallback={<FullScreenLoader poweredBy />}>
       <Tracking params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );

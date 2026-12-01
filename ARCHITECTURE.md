@@ -270,8 +270,16 @@ primero y enforce después (`docs/RUNBOOK-PRODUCCION.md`).
   por `src/app/providers/pwa-register.tsx` sólo en producción. El worker **no** da modo offline
   (D-4): estáticos con Stale-While-Revalidate y, sin red, una página de "Sin conexión". `sw.js` va
   con `Cache-Control: no-cache` para que la app instalada tome la versión nueva.
+- **App de la bodega en su dominio (1.2.0)**: en Marca, "App en tu dominio" genera en el navegador
+  (`shared/lib/app-icons.ts`, canvas) los PNG 192, 512, maskable 512, Apple 180 y favicon 48 y los
+  sube a `workspaces/{wid}/branding/` (misma regla que el logo); `theme.appIcon` y `theme.appName`.
+  En su dominio, `src/proxy.ts` reescribe `/manifest.webmanifest`, `/favicon.ico`, `/icon.png` y
+  `/apple-icon.png` a `/api/brand/{wid}/…` (mismo origen, `Cache-Control: private`). Sin ícono ni
+  nombre, se queda la de Runa Stock. Los metadatos de `/{slug}/…` (título, Open Graph, iOS) salen de
+  `src/app/[slug]/layout.tsx` (1.1.10). "Powered by Runa Stock" (`shared/ui/powered-by.tsx`) en
+  tienda, login de la bodega, carga y pedidos; no se apaga.
 - **Marca**: runas R + S (`BRAND_MARK_PATH` en `src/shared/ui/brand-mark.tsx`, mismo trazo en
-  `public/icons/icon-mark*.svg`). `npm run icons` regenera PNG, `favicon.ico`, `icon.svg` y
+  `public/icons/icon-mark*.svg`). `npm run icons` regenera PNG, `favicon.ico`, `icon.png` y
   `apple-icon.png` (sharp, transitiva de Next, como en Runa Forge).
 - **Capturas**: `npm run capture:guide:emulators` siembra el demo en emuladores y guarda
   `public/assets/guide/*.png`; la landing y `/guia` las muestran con `AppScreenshot` (clic para

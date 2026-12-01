@@ -98,6 +98,25 @@ describe("marca de la bodega", () => {
     expect((await save(WID, { logoUrl: null })).status).toBe(200);
   });
 
+  it("el ícono de la app (1.2.0) tiene que ser de la bodega, archivo por archivo", async () => {
+    const own = (file: string) => LOGO.replace("logo.png", `${file}.png`);
+    const appIcon = {
+      icon192: own("a"),
+      icon512: own("b"),
+      maskable512: own("c"),
+      apple180: own("d"),
+      favicon48: own("e"),
+      background: "#FFFFFF",
+    };
+    expect((await save(WID, { appIcon, appName: "CDR" })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({
+      appName: "CDR",
+      appIcon: { ...appIcon, background: "#ffffff" },
+    });
+    const evil = { ...appIcon, favicon48: "https://evil.example/pixel.png" };
+    expect((await save(WID, { appIcon: evil })).status).toBe(400);
+  });
+
   it("la tienda pública lee la marca de la bodega", async () => {
     await save(WID);
     const found = await resolvePublicStore(firestore as never, "cdr", null);

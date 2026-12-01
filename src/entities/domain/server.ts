@@ -5,14 +5,26 @@ import {
   parseFeatureFlags,
   resolveFeatureFlags,
 } from "@/entities/feature-flags/model/feature-flags";
+import { hasCustomApp } from "@/entities/workspace/lib/brand-manifest";
+import { parseTheme } from "@/entities/workspace/model/theme";
 import { devDomains } from "./lib/dev-domains";
-import type { DomainRoute } from "./lib/rewrite";
+import type { DomainBrandApp, DomainRoute } from "./lib/rewrite";
 
 /** Punto de entrada **sólo de servidor** de los dominios (FIX-2018): Admin SDK, nunca el cliente. */
-export { isPlatformHost, rewriteForDomain, type DomainRoute } from "./lib/rewrite";
+export {
+  brandAssetPath,
+  isPlatformHost,
+  rewriteForDomain,
+  type DomainBrandApp,
+  type DomainRoute,
+} from "./lib/rewrite";
 export { normalizeHostname } from "./model/schema";
 
-export type DomainTarget = DomainRoute & { workspaceId: string };
+export type DomainTarget = DomainRoute & {
+  workspaceId: string;
+  /** App instalable con la marca de la bodega (1.2.0), o `null` si se queda la de Runa Stock. */
+  brandApp: DomainBrandApp | null;
+};
 
 /** Caché corta del mapa de dominios (D-14.2): una lectura por host y por minuto en cada
  * instancia. Lo que no es dominio de nadie también se guarda, para no leer en cada petición.
@@ -57,11 +69,21 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   ).enableStorefronts;
   const storePath =
     typeof store?.domainPath === "string" && store.domainPath ? store.domainPath : null;
+  const theme = parseTheme(workspace.theme);
+  const brandApp: DomainBrandApp | null = hasCustomApp(theme)
+    ? {
+        workspaceId,
+        icons: theme.appIcon !== null,
+        manifest: true,
+        version: typeof workspace.themeUpdatedAt === "number" ? workspace.themeUpdatedAt : 0,
+      }
+    : null;
   return {
     workspaceId,
     slug: workspace.username,
     storeOpen: enabled && store?.isOpen === true,
     storePath,
+    brandApp,
   };
 }
 

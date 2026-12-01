@@ -25,9 +25,50 @@ afterEach(() => {
 describe("dominios propios", () => {
   it("un dominio activo de una bodega activa lleva a su slug, también con www", async () => {
     const db = firestore as never;
-    const target = { workspaceId: "charly", slug: "cdr", storeOpen: false, storePath: null };
+    const target = {
+      workspaceId: "charly",
+      slug: "cdr",
+      storeOpen: false,
+      storePath: null,
+      brandApp: null,
+    };
     expect(await resolveDomainTarget(db, "cdr.com")).toEqual(target);
     expect(await resolveDomainTarget(db, "www.cdr.com")).toEqual(target);
+  });
+
+  it("trae la app instalable de la bodega sólo si la personalizó (1.2.0)", async () => {
+    const db = firestore as never;
+    const url = (file: string) =>
+      `https://firebasestorage.googleapis.com/v0/b/x/o/workspaces%2Fcharly%2Fbranding%2F${file}.png?alt=media`;
+    firestore.seed("workspaces/charly", {
+      status: "active",
+      username: "cdr",
+      name: "CDR",
+      themeUpdatedAt: 1234,
+      theme: {
+        appIcon: {
+          icon192: url("a"),
+          icon512: url("b"),
+          maskable512: url("c"),
+          apple180: url("d"),
+          favicon48: url("e"),
+          background: "#ffffff",
+        },
+      },
+    });
+    expect(await resolveDomainTarget(db, "cdr.com")).toMatchObject({
+      brandApp: { workspaceId: "charly", icons: true, manifest: true, version: 1234 },
+    });
+    clearDomainCache();
+    firestore.seed("workspaces/charly", {
+      status: "active",
+      username: "cdr",
+      name: "CDR",
+      theme: { appName: "CDR" },
+    });
+    expect(await resolveDomainTarget(db, "cdr.com")).toMatchObject({
+      brandApp: { icons: false, manifest: true },
+    });
   });
 
   it("trae si la tienda principal está abierta y su ruta en el dominio", async () => {

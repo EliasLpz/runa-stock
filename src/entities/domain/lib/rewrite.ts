@@ -39,6 +39,36 @@ export function rewriteForDomain(pathname: string, route: DomainRoute): string |
   return `/${slug}${path}`;
 }
 
+/** Qué personalizó la bodega de su app instalable (1.2.0). */
+export type DomainBrandApp = {
+  workspaceId: string;
+  /** Subió su ícono: favicon, ícono de Apple y el de `<link rel="icon">` son los suyos. */
+  icons: boolean;
+  /** Ícono o nombre propio: el manifiesto es el suyo. */
+  manifest: boolean;
+  /** `themeUpdatedAt`: rompe la caché de los íconos cuando cambian. */
+  version: number;
+};
+
+/**
+ * Archivos de la app que, en un dominio propio, se sirven con la marca de la bodega. Las mismas
+ * rutas que enlaza el `<head>` de Next (convención de archivos de `src/app`), así que la página no
+ * cambia: el proxy decide por host. En la plataforma siguen siendo los estáticos de Runa Stock.
+ */
+const BRAND_ASSETS: Record<string, { asset: string; needs: "icons" | "manifest" }> = {
+  "/manifest.webmanifest": { asset: "manifest", needs: "manifest" },
+  "/favicon.ico": { asset: "favicon", needs: "icons" },
+  "/icon.png": { asset: "icon-192", needs: "icons" },
+  "/apple-icon.png": { asset: "apple", needs: "icons" },
+};
+
+/** `/api/brand/{wid}/{archivo}` si el archivo es de la marca de la bodega; si no, `null`. */
+export function brandAssetPath(pathname: string, app: DomainBrandApp | null): string | null {
+  const entry = BRAND_ASSETS[pathname];
+  if (!entry || !app || !app[entry.needs]) return null;
+  return `/api/brand/${encodeURIComponent(app.workspaceId)}/${entry.asset}`;
+}
+
 /**
  * Dominio de producción de Runa Stock. Va fijo además de `NEXT_PUBLIC_APP_URL` (hotfix 1.0.1): si
  * esa variable no llega al build, el host de la plataforma se buscaba en `domains` y, dado de alta

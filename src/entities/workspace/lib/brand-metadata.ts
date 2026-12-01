@@ -8,6 +8,7 @@ export type BrandMeta = {
   workspaceId: string;
   slug: string;
   name: string;
+  /** Imagen de la vista previa: el ícono de la app (PNG) o, si no hay, el logo. */
   logoUrl: string | null;
   storeOpen: boolean;
 };

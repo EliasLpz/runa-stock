@@ -7,7 +7,7 @@ import {
   type WorkspaceStatus,
   type WorkspaceStatusAction,
 } from "./model/schema";
-import { workspaceLabelsSchema, workspaceThemeSchema } from "./model/theme";
+import { APP_ICON_KEYS, workspaceLabelsSchema, workspaceThemeSchema } from "./model/theme";
 import {
   parseFeatureOverrides,
   WORKSPACE_FLAG_KEYS,
@@ -26,6 +26,7 @@ export { renameWorkspaceIdentity, resetIdentityChanges } from "./api/identity.se
 export type { IdentityResult } from "./api/identity.server";
 export { clearBrandMetaCache, loadBrandMeta } from "./api/brand-meta.server";
 export { brandDescription, brandMetadata, type BrandMeta } from "./lib/brand-metadata";
+export { brandAssetUrl, brandManifest, hasCustomApp, type BrandAsset } from "./lib/brand-manifest";
 
 /** Lo que manda el cambio de nombre y enlace (Ajustes 5). El enlace se valida aparte. */
 export const identityInputSchema = z.object({
@@ -69,6 +70,10 @@ export async function saveWorkspaceBrand(
   const { theme, labels } = input.brand;
   if (theme.logoUrl && !isOwnBrandingUrl(input.workspaceId, theme.logoUrl)) {
     return { ok: false, status: 400, error: "El logo tiene que subirse desde esta pantalla" };
+  }
+  const appIcon = theme.appIcon;
+  if (appIcon && APP_ICON_KEYS.some((key) => !isOwnBrandingUrl(input.workspaceId, appIcon[key]))) {
+    return { ok: false, status: 400, error: "El ícono tiene que subirse desde esta pantalla" };
   }
   const ref = db.collection("workspaces").doc(input.workspaceId);
   const snapshot = await ref.get();

@@ -816,3 +816,27 @@ extraer").
       bodega; en el panel, "Inicio · {bodega}", "Ventas · {bodega}", etc.
 - [ ] iOS, "Agregar a inicio" desde el dominio propone el nombre de la bodega.
 - [ ] `stock.runaforge.app/login` y la landing siguen diciendo Runa Stock.
+
+## 1.2.0 · App de la bodega en su dominio y "Powered by Runa Stock" (1-dic-2026)
+
+Los cambios tardan hasta un minuto (caché del ruteo por dominio). Una app ya instalada en iOS no
+cambia: hay que quitarla y volver a agregarla. Android y Chrome la actualizan solos en un día o
+pidiendo confirmación.
+
+- [ ] Marca → "App en tu dominio": subir una imagen cuadrada. Se ven dos vistas (cuadrada y
+      redonda) antes de guardar. Con menos de 512 px avisa que se verá borrosa y deja seguir.
+- [ ] Imagen con fondo de color: el redondo continúa ese color en las orillas. Transparente: blanco.
+- [ ] Guardar. En `https://{dominio}/`: el ícono de la pestaña es el de la bodega;
+      `https://{dominio}/manifest.webmanifest` trae su nombre, sus colores y `/api/brand/…`.
+- [ ] Instalar desde el dominio en Android (Chrome → Instalar app): ícono y nombre de la bodega.
+      En iPhone (Compartir → Agregar a inicio): ícono y nombre de la bodega.
+- [ ] La app instalada abre el login de la bodega; mientras carga, abajo dice "Powered by Runa
+      Stock". El enlace abre `stock.runaforge.app`.
+- [ ] "Nombre de la app" con más de 12 letras: avisa que el teléfono lo corta.
+- [ ] Quitar el ícono y guardar (sin nombre): el dominio vuelve a los íconos y manifiesto de Runa
+      Stock.
+- [ ] Sólo nombre, sin ícono: la app instalada usa ese nombre con el ícono de Runa Stock.
+- [ ] Tienda (principal y de punto) y seguimiento de pedido: "Powered by Runa Stock" al pie.
+- [ ] Vista previa por WhatsApp con ícono subido: sale el ícono (PNG) en vez del logo.
+- [ ] `stock.runaforge.app`: favicon, manifiesto e ícono de la app siguen siendo de Runa Stock.
+- [ ] Notificación push en la app de la bodega: el ícono es el suyo.

@@ -42,6 +42,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/
 import { FILTER_ALL, FilterSelect } from "@/shared/ui/filter-select";
 import { Input } from "@/shared/ui/input";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { PoweredBy } from "@/shared/ui/powered-by";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
@@ -336,6 +337,10 @@ export function StorefrontView({
             )}
           </DialogContent>
         </Dialog>
+
+        <footer className="flex justify-center border-t border-border pt-6">
+          <PoweredBy />
+        </footer>
 
         <Sheet open={cartOpen} onOpenChange={setCartOpen}>
           <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto p-4 sm:max-w-md">

@@ -9,17 +9,19 @@
 // - En `localhost` no se guarda nada: el worker se registra al activar las notificaciones y, en
 //   desarrollo, una caché de estáticos serviría código viejo después de cada cambio.
 // - Notificaciones push (Ajustes 3, patrón de Runa Forge): ver los listeners del final.
+// - Sin la marca escrita (1.2.0): en el dominio propio de una bodega la app es la suya; el aviso sin
+//   conexión es genérico y el ícono de las notificaciones es `/icon.png`, que ahí es el de ella.
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_NAME = `runa-stock-${CACHE_VERSION}`;
 
 const OFFLINE_HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sin conexión · Runa Stock</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sin conexión</title>
 <style>body{margin:0;min-height:100svh;display:grid;place-items:center;background:#09090b;color:#fafafa;
 font-family:system-ui,sans-serif;text-align:center;padding:24px}p{color:#a1a1aa;max-width:28rem}
 button{margin-top:16px;padding:10px 18px;border-radius:8px;border:0;background:#14b8a6;color:#042f2e;
 font-weight:600;font-size:15px}</style></head><body><main><h1>Sin conexión</h1>
-<p>Runa Stock necesita internet para no perder ninguna venta ni recepción. Revisa tu conexión y vuelve a intentar.</p>
+<p>Se necesita internet para no perder ninguna venta ni recepción. Revisa tu conexión y vuelve a intentar.</p>
 <button onclick="location.reload()">Reintentar</button></main></body></html>`;
 
 self.addEventListener("install", (event) => {
@@ -96,7 +98,8 @@ self.addEventListener("push", (event) => {
     return;
   }
   const data = payload.data ?? payload;
-  const title = data.title || "Runa Stock";
+  // En el dominio propio de una bodega, `/icon.png` es su ícono (`src/proxy.ts`, 1.2.0).
+  const title = data.title || "Aviso";
   const body = data.body || "";
   const url = data.url || "/";
   event.waitUntil(
@@ -104,7 +107,7 @@ self.addEventListener("push", (event) => {
       if (clientList.some((client) => client.focused)) return undefined;
       return self.registration.showNotification(title, {
         body,
-        icon: "/icons/icon-192.png",
+        icon: "/icon.png",
         // Android usa el badge como máscara de alfa: monocromo y con fondo transparente.
         badge: "/icons/badge-96.png",
         tag: data.tag || undefined,

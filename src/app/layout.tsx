@@ -26,8 +26,9 @@ export const metadata: Metadata = {
   description:
     "Inventario multi-bodega: compras por pieza o por lote surtido, asignaciones a puntos, ventas, cotizaciones y cuenta corriente.",
   applicationName: "Runa Stock",
-  // Íconos por convención de archivos de Next: `src/app/favicon.ico`, `icon.svg` y `apple-icon.png`
-  // (Safari no usa el manifiesto para la pantalla de inicio). Se regeneran con `npm run icons`.
+  // Íconos por convención de archivos de Next: `src/app/favicon.ico`, `icon.png` y `apple-icon.png`
+  // (Safari no usa el manifiesto para la pantalla de inicio). Se regeneran con `npm run icons`. En
+  // el dominio propio de una bodega con ícono, `src/proxy.ts` sirve los suyos en esas mismas rutas.
   appleWebApp: { capable: true, title: "Runa Stock", statusBarStyle: "black-translucent" },
   robots: {
     index: false,

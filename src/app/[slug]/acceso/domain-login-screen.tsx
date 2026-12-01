@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LoginForm, LoginSessionGate } from "@/features/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { PoweredBy } from "@/shared/ui/powered-by";
 
 export function DomainLoginScreen({
   workspaceId,
@@ -39,16 +40,18 @@ export function DomainLoginScreen({
           </CardContent>
         </Card>
       </LoginSessionGate>
-      <p className="text-center text-xs text-muted-foreground">
-        Con tecnología de Runa Stock ·{" "}
-        <Link href="/legal/terminos" className="underline underline-offset-2">
-          Términos
-        </Link>{" "}
-        ·{" "}
-        <Link href="/legal/privacidad" className="underline underline-offset-2">
-          Privacidad
-        </Link>
-      </p>
+      <div className="flex flex-col items-center gap-2">
+        <PoweredBy />
+        <p className="text-center text-xs text-muted-foreground">
+          <Link href="/legal/terminos" className="underline underline-offset-2">
+            Términos
+          </Link>{" "}
+          ·{" "}
+          <Link href="/legal/privacidad" className="underline underline-offset-2">
+            Privacidad
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

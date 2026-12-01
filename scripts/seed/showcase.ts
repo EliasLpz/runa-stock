@@ -504,6 +504,8 @@ export async function seedShowcase(options: SeedOptions) {
         accent: "#1d4ed8",
         colorScheme: "system",
         logoUrl: null,
+        appName: null,
+        appIcon: null,
       },
       labels: { branchSingular: null, branchPlural: null },
     },

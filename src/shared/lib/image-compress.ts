@@ -32,7 +32,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number) 
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-async function loadBitmap(file: Blob): Promise<{
+export async function loadBitmap(file: Blob): Promise<{
   source: CanvasImageSource;
   width: number;
   height: number;

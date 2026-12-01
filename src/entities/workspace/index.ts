@@ -21,6 +21,8 @@ export {
 } from "./model/schema";
 export type { Workspace, WorkspaceStatus, WorkspaceStatusAction } from "./model/schema";
 export {
+  APP_ICON_KEYS,
+  APP_NAME_MAX,
   branchLabels,
   COLOR_SCHEME_LABELS,
   COLOR_SCHEMES,
@@ -34,6 +36,8 @@ export {
   workspaceThemeSchema,
 } from "./model/theme";
 export type {
+  AppIcon,
+  AppIconKey,
   ColorScheme,
   ThemeVars,
   ThemeWarning,

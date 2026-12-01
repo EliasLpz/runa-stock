@@ -21,11 +21,13 @@ async function lookup(db: Firestore, slug: string): Promise<BrandMeta | null> {
   const workspace = workspaceSnap.data();
   if (!workspace || workspace.status !== "active") return null;
   const name = typeof workspace.name === "string" && workspace.name.trim() ? workspace.name : slug;
+  const theme = parseTheme(workspace.theme);
   return {
     workspaceId: owner,
     slug,
     name: name.trim(),
-    logoUrl: parseTheme(workspace.theme).logoUrl,
+    // El ícono de la app es PNG cuadrado: WhatsApp lo pinta seguro; el logo suele ser WebP.
+    logoUrl: theme.appIcon?.icon512 ?? theme.logoUrl,
     storeOpen: storefrontSnap.data()?.isOpen === true,
   };
 }
