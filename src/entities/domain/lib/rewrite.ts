@@ -1,10 +1,14 @@
 /**
  * Ruteo por dominio propio (Fase 14, D-14.2), sin dependencias para probarlo solo.
  *
- * En `cdr.com` todo lo que no lleva ya la bodega se sirve como `/{slug}/…`: `/` es la tienda,
- * `/p/norte` la del punto, `/pedido/…` el seguimiento y `/login` el login con la marca de la
- * bodega (`/{slug}/acceso`). Lo que ya empieza con `/{slug}` pasa tal cual: los enlaces internos
- * del panel siguen siendo `/{slug}/inicio` y funcionan igual en los dos dominios.
+ * En `cdr.com` todo lo que no lleva ya la bodega se sirve como `/{slug}/…`: `/p/norte` es la
+ * tienda del punto, `/pedido/…` el seguimiento y `/login` el login con la marca de la bodega
+ * (`/{slug}/acceso`). Lo que ya empieza con `/{slug}` pasa tal cual: los enlaces internos del panel
+ * siguen siendo `/{slug}/inicio` y funcionan igual en los dos dominios.
+ *
+ * La raíz (`/`) depende de la tienda principal: abierta y sin ruta propia, es la tienda; cerrada,
+ * es el login. Con ruta propia (`storePath: "tienda"`), la tienda vive en `/tienda` y la raíz es
+ * siempre el login, para que el equipo entre sin pasar por la tienda.
  */
 
 /** Rutas globales que nunca se reescriben. */
@@ -13,7 +17,16 @@ const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/guia", "/reset-
 /** Archivos sueltos (`/favicon.ico`, `/manifest.webmanifest`, imágenes de `public/`). */
 const FILE = /\/[^/]+\.[a-z0-9]{2,12}$/i;
 
-export function rewriteForDomain(pathname: string, slug: string): string | null {
+export type DomainRoute = {
+  slug: string;
+  /** Tienda principal abierta (y las tiendas encendidas en la plataforma y en la bodega). */
+  storeOpen: boolean;
+  /** Ruta de la tienda en el dominio (`tienda`), o `null` para tenerla en la raíz. */
+  storePath: string | null;
+};
+
+export function rewriteForDomain(pathname: string, route: DomainRoute): string | null {
+  const { slug, storeOpen, storePath } = route;
   const path = pathname || "/";
   if (GLOBAL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
     return null;
@@ -21,7 +34,9 @@ export function rewriteForDomain(pathname: string, slug: string): string | null 
   if (FILE.test(path)) return null;
   if (path === `/${slug}` || path.startsWith(`/${slug}/`)) return null;
   if (path === "/login" || path === "/login/") return `/${slug}/acceso`;
-  return path === "/" ? `/${slug}` : `/${slug}${path}`;
+  if (storePath && (path === `/${storePath}` || path === `/${storePath}/`)) return `/${slug}`;
+  if (path === "/") return storePath || !storeOpen ? `/${slug}/acceso` : `/${slug}`;
+  return `/${slug}${path}`;
 }
 
 /**

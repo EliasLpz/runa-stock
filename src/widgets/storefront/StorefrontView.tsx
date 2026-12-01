@@ -57,6 +57,8 @@ export type PublicStoreProps = {
   whatsapp: string | null;
   message: string | null;
   theme: WorkspaceTheme;
+  /** "Iniciar sesión" arriba: no sale si la tienda tiene ruta propia en el dominio. */
+  showLogin: boolean;
 };
 
 /** Cómo se llama cada calidad en la tienda; lo bueno también, para poder filtrarlo. */
@@ -154,14 +156,17 @@ export function StorefrontView({
                 </a>
               </Button>
             )}
-            {/* La gente de la bodega entra desde su propia tienda: en un dominio propio la raíz es
-                la tienda, y éste es el camino a su login con marca (`/{slug}/acceso`). */}
-            <Button asChild variant="ghost" size="sm">
-              <Link href={`/${store.slug}/acceso`}>
-                <LogIn />
-                Acceso del equipo
-              </Link>
-            </Button>
+            {/* La gente de la bodega entra desde su propia tienda: en un dominio propio con la tienda
+                en la raíz, éste es el camino a su login con marca (`/{slug}/acceso`). Con ruta
+                propia, la raíz del dominio ya es ese login y el botón no sale. */}
+            {store.showLogin && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/${store.slug}/acceso`}>
+                  <LogIn />
+                  Iniciar sesión
+                </Link>
+              </Button>
+            )}
           </div>
         </header>
 

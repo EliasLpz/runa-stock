@@ -602,7 +602,7 @@ Directorio y contactos:
       panel (bueno en verde, con detalle en ámbar, para piezas en violeta…).
 - [ ] Tienda: filtro de calidad (sólo si hay más de una), orden por nombre, precio (de menor a mayor
       y al revés) y disponibles; 10 por página y al cambiar de página sube al principio de la lista.
-- [ ] Tienda: el botón de arriba dice "Acceso del equipo" y lleva al login de la bodega.
+- [ ] Tienda: el botón de arriba dice "Iniciar sesión" y lleva al login de la bodega.
 - [ ] Marca → "Tus datos" → Exportar toda la bodega: baja `runa-stock-{enlace}-{fecha}.json` en
       español, con nombres en vez de ids y el dinero en pesos. Ventas o un admin de punto no lo ven.
 - [ ] Super admin → Bodegas → "Exportar" en una bodega suspendida también funciona.
@@ -774,3 +774,22 @@ Directorio y contactos:
       punto, y al contestar el correo del pedido la respuesta llega al correo del punto.
 - [ ] Guía → "Documentos PDF y datos de contacto" explica bodega vs. punto; el botón de ayuda de
       Documentos PDF abre esa página.
+
+## Raíz del dominio propio y ruta de la tienda (1-dic-2026)
+
+Los cambios en el dominio tardan hasta un minuto en verse (caché del ruteo).
+
+- [ ] Tienda principal cerrada: `https://{dominio}/` abre el inicio de sesión con la marca de la
+      bodega (la URL se queda en la raíz). `/login`, `/p/{punto}` y `/pedido/…` siguen igual.
+- [ ] Abrirla y guardar: `https://{dominio}/` vuelve a ser la tienda, con "Iniciar sesión" arriba.
+- [ ] Tienda en línea (principal): bajo el interruptor, el texto explica qué ve el dominio cerrada y
+      abierta. El campo "Ruta en tu dominio" sólo aparece si la bodega tiene dominio activo.
+- [ ] Poner `tienda` y guardar: `https://{dominio}/tienda` es la tienda y `https://{dominio}/` el
+      inicio de sesión, abierta o cerrada. Enlaces de tu tienda muestra los dos enlaces del dominio.
+- [ ] Con ruta: la tienda (principal y de los puntos) ya no enseña "Iniciar sesión"; sin ruta sí.
+- [ ] El inicio de sesión de la bodega dice "Acceso del personal · Sólo para el equipo de {bodega}.
+      Si vienes a comprar, no necesitas cuenta."
+- [ ] `login`, `p` o `pedido` como ruta: no deja guardar ("Esa ruta ya la usa el sistema").
+- [ ] Borrar la ruta y guardar: todo vuelve a como estaba (tienda en la raíz si está abierta).
+- [ ] En la plataforma (`stock.runaforge.app/{enlace}`) nada cambia: la tienda cerrada muestra su
+      aviso.

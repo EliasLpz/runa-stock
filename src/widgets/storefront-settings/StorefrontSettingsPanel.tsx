@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceDomains } from "@/entities/domain";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useStorefront } from "@/entities/storefront";
@@ -19,6 +20,8 @@ export function StorefrontSettingsPanel() {
   const canEditScheme = atMain && role === "admin";
   const canEdit = locationId !== null && canWriteModule("storefront", locationId, role);
   const { storefront, isLoading } = useStorefront(canEdit ? workspaceId : null, locationId);
+  // Una sola suscripción para los enlaces y para lo que el formulario explica del dominio.
+  const hosts = useWorkspaceDomains(canEdit ? workspaceId : null);
   const locationName = atMain ? "Bodega principal" : (name ?? "Punto");
 
   if (!canEdit || !locationId) {
@@ -37,11 +40,12 @@ export function StorefrontSettingsPanel() {
       </div>
       {!isLoading && (
         <StoreLinks
-          workspaceId={workspaceId}
+          hosts={hosts}
           workspaceSlug={slug}
           atMain={atMain}
           branchSlug={storefront?.branchSlug ?? null}
           isOpen={storefront ? storefront.isOpen : null}
+          domainPath={atMain ? (storefront?.domainPath ?? null) : null}
         />
       )}
       {canEditScheme && <StorefrontSchemeCard workspaceId={workspaceId} />}
@@ -55,6 +59,7 @@ export function StorefrontSettingsPanel() {
           locationId={locationId}
           locationName={locationName}
           atMain={atMain}
+          hasDomain={hosts.length > 0}
           storefront={storefront}
         />
       )}

@@ -9,7 +9,8 @@ import { getAdminFirestore } from "@/shared/api/firebase-admin";
 
 /**
  * Dominios propios por bodega (Fase 14, D-14.2). En el dominio de la plataforma no hace nada; en
- * `cdr.com` reescribe a las rutas de la bodega (`/` → `/cdr`, `/login` → `/cdr/acceso`). No es
+ * `cdr.com` reescribe a las rutas de la bodega (`/` → `/cdr` con la tienda abierta o
+ * `/cdr/acceso` si está cerrada o vive en su propia ruta; `/login` → `/cdr/acceso`). No es
  * frontera de seguridad: eso son las reglas y las rutas `/api`.
  */
 export async function proxy(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function proxy(request: NextRequest) {
   if (!db) return NextResponse.next();
   const target = await resolveDomainTarget(db, hostname);
   if (!target) return NextResponse.next();
-  const path = rewriteForDomain(request.nextUrl.pathname, target.slug);
+  const path = rewriteForDomain(request.nextUrl.pathname, target);
   if (!path) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = path;

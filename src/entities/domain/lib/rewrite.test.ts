@@ -1,28 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { normalizeHostname } from "../model/schema";
-import { isPlatformHost, rewriteForDomain } from "./rewrite";
+import { isPlatformHost, rewriteForDomain, type DomainRoute } from "./rewrite";
+
+const OPEN: DomainRoute = { slug: "cdr", storeOpen: true, storePath: null };
+const CLOSED: DomainRoute = { slug: "cdr", storeOpen: false, storePath: null };
+const WITH_PATH: DomainRoute = { slug: "cdr", storeOpen: true, storePath: "tienda" };
 
 describe("ruteo por dominio propio", () => {
   it("lo de la bodega se sirve bajo su slug", () => {
-    expect(rewriteForDomain("/", "cdr")).toBe("/cdr");
-    expect(rewriteForDomain("/p/papas", "cdr")).toBe("/cdr/p/papas");
-    expect(rewriteForDomain("/pedido/abc", "cdr")).toBe("/cdr/pedido/abc");
-    expect(rewriteForDomain("/inicio", "cdr")).toBe("/cdr/inicio");
-    expect(rewriteForDomain("/login", "cdr")).toBe("/cdr/acceso");
+    expect(rewriteForDomain("/", OPEN)).toBe("/cdr");
+    expect(rewriteForDomain("/p/papas", OPEN)).toBe("/cdr/p/papas");
+    expect(rewriteForDomain("/pedido/abc", OPEN)).toBe("/cdr/pedido/abc");
+    expect(rewriteForDomain("/inicio", OPEN)).toBe("/cdr/inicio");
+    expect(rewriteForDomain("/login", OPEN)).toBe("/cdr/acceso");
+  });
+
+  it("con la tienda cerrada la raíz es el login", () => {
+    expect(rewriteForDomain("/", CLOSED)).toBe("/cdr/acceso");
+    expect(rewriteForDomain("/login", CLOSED)).toBe("/cdr/acceso");
+    expect(rewriteForDomain("/p/norte", CLOSED)).toBe("/cdr/p/norte");
+    expect(rewriteForDomain("/pedido/abc", CLOSED)).toBe("/cdr/pedido/abc");
+  });
+
+  it("con ruta propia la tienda vive ahí y la raíz es el login", () => {
+    expect(rewriteForDomain("/", WITH_PATH)).toBe("/cdr/acceso");
+    expect(rewriteForDomain("/tienda", WITH_PATH)).toBe("/cdr");
+    expect(rewriteForDomain("/tienda/", WITH_PATH)).toBe("/cdr");
+    expect(rewriteForDomain("/p/norte", WITH_PATH)).toBe("/cdr/p/norte");
+    expect(rewriteForDomain("/login", WITH_PATH)).toBe("/cdr/acceso");
+    // Cerrada, la ruta sigue enseñando la tienda (con su aviso de cerrada).
+    expect(rewriteForDomain("/tienda", { ...WITH_PATH, storeOpen: false })).toBe("/cdr");
+    // Sin ruta propia, `/tienda` es la de la configuración del panel, como siempre.
+    expect(rewriteForDomain("/tienda", OPEN)).toBe("/cdr/tienda");
   });
 
   it("lo que ya trae el slug y lo global pasa tal cual", () => {
-    expect(rewriteForDomain("/cdr", "cdr")).toBeNull();
-    expect(rewriteForDomain("/cdr/ventas", "cdr")).toBeNull();
-    expect(rewriteForDomain("/api/sales", "cdr")).toBeNull();
-    expect(rewriteForDomain("/_next/static/x.js", "cdr")).toBeNull();
-    expect(rewriteForDomain("/admin", "cdr")).toBeNull();
-    expect(rewriteForDomain("/legal/terminos", "cdr")).toBeNull();
-    expect(rewriteForDomain("/reset-password", "cdr")).toBeNull();
-    expect(rewriteForDomain("/guia/ventas", "cdr")).toBeNull();
-    expect(rewriteForDomain("/favicon.ico", "cdr")).toBeNull();
+    expect(rewriteForDomain("/cdr", OPEN)).toBeNull();
+    expect(rewriteForDomain("/cdr/ventas", OPEN)).toBeNull();
+    expect(rewriteForDomain("/api/sales", OPEN)).toBeNull();
+    expect(rewriteForDomain("/_next/static/x.js", OPEN)).toBeNull();
+    expect(rewriteForDomain("/admin", OPEN)).toBeNull();
+    expect(rewriteForDomain("/legal/terminos", OPEN)).toBeNull();
+    expect(rewriteForDomain("/reset-password", OPEN)).toBeNull();
+    expect(rewriteForDomain("/guia/ventas", OPEN)).toBeNull();
+    expect(rewriteForDomain("/favicon.ico", OPEN)).toBeNull();
     // Un slug que empieza igual que otro no se confunde.
-    expect(rewriteForDomain("/cdrx", "cdr")).toBe("/cdr/cdrx");
+    expect(rewriteForDomain("/cdrx", OPEN)).toBe("/cdr/cdrx");
   });
 
   it("los hosts de la plataforma no se buscan", () => {

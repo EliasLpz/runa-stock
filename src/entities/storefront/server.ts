@@ -282,6 +282,11 @@ export type PublicStore = {
   theme: WorkspaceTheme;
   /** Banderas propias de la bodega (D-15.1), para apagar su tienda aunque la global siga. */
   featureOverrides: FeatureOverrides;
+  /**
+   * Ruta de la tienda principal en el dominio propio. Con ella la raíz del dominio ya es el login
+   * del personal y las tiendas de la bodega no enseñan el botón de iniciar sesión.
+   */
+  domainPath: string | null;
 };
 
 /**
@@ -320,6 +325,7 @@ export async function resolvePublicStore(
       branchSlug: null,
       title: text(workspace.name) ?? "Tienda",
       isOpen: false,
+      domainPath: null,
       whatsapp: null,
       message: null,
       publishMode: "all",
@@ -346,8 +352,16 @@ export async function resolvePublicStore(
     }
   }
   if (!storefront) return null;
+  const domainPath =
+    branchSlug === null
+      ? storefront.domainPath
+      : (parseStorefront(
+          storefrontId(owner, MAIN_LOCATION_ID),
+          (await r.storefront(storefrontId(owner, MAIN_LOCATION_ID)).get()).data(),
+        )?.domainPath ?? null);
   return {
     storefront,
+    domainPath,
     businessName: text(workspace.name) ?? "Tienda",
     locationName,
     theme: parseTheme(workspace.theme),
@@ -422,6 +436,8 @@ export async function saveStorefront(
     branchSlug: atMain ? null : storefront.branchSlug,
     title: storefront.title,
     isOpen: storefront.isOpen,
+    // Sólo la principal: los puntos no son la raíz del dominio.
+    domainPath: atMain ? storefront.domainPath : null,
     whatsapp: storefront.whatsapp,
     message: storefront.message,
     publishMode: storefront.publishMode,
