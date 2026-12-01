@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearDomainCache, resolveDomainTarget } from "@/entities/domain/server";
 import { FakeAdminFirestore } from "./fake-admin";
 
@@ -14,6 +14,12 @@ beforeEach(() => {
   firestore.seed("domains/cdr.com", { workspaceId: "charly", status: "active" });
   firestore.seed("domains/nuevo.com", { workspaceId: "charly", status: "pending" });
   firestore.seed("domains/hector.com", { workspaceId: "hector", status: "active" });
+  firestore.seed("usernames/cdr", { ownerId: "charly" });
+  firestore.seed("usernames/hec", { ownerId: "hector" });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("dominios propios", () => {
@@ -58,5 +64,24 @@ describe("dominios propios", () => {
     firestore.seed("domains/cdr.com", { workspaceId: "charly", status: "disabled" });
     expect(await resolveDomainTarget(db, "cdr.com", 30_000)).not.toBeNull();
     expect(await resolveDomainTarget(db, "cdr.com", 62_000)).toBeNull();
+  });
+
+  it("en desarrollo, NEXT_PUBLIC_DEV_DOMAINS simula el dominio sin alta en domains", async () => {
+    const db = firestore as never;
+    vi.stubEnv("NEXT_PUBLIC_DEV_DOMAINS", "demo.localhost=cdr,hec.localhost=hec");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(await resolveDomainTarget(db, "demo.localhost")).toMatchObject({
+      workspaceId: "charly",
+      slug: "cdr",
+    });
+    // La bodega suspendida tampoco entra por aquí.
+    expect(await resolveDomainTarget(db, "hec.localhost")).toBeNull();
+  });
+
+  it("en producción la variable no hace nada", async () => {
+    const db = firestore as never;
+    vi.stubEnv("NEXT_PUBLIC_DEV_DOMAINS", "demo.localhost=cdr");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await resolveDomainTarget(db, "demo.localhost")).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   parseFeatureFlags,
   resolveFeatureFlags,
 } from "@/entities/feature-flags/model/feature-flags";
+import { devDomains } from "./lib/dev-domains";
 import type { DomainRoute } from "./lib/rewrite";
 
 /** Punto de entrada **sólo de servidor** de los dominios (FIX-2018): Admin SDK, nunca el cliente. */
@@ -19,16 +20,28 @@ export type DomainTarget = DomainRoute & { workspaceId: string };
 const TTL_MS = 60_000;
 const cache = new Map<string, { value: DomainTarget | null; expires: number }>();
 
-async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | null> {
+/** El dueño de un dominio: el alta en `domains` o, sólo en desarrollo, `NEXT_PUBLIC_DEV_DOMAINS`. */
+async function domainOwner(db: Firestore, hostname: string): Promise<string | null> {
+  const devSlug = devDomains().get(hostname);
+  if (devSlug) {
+    const owner = (await db.collection("usernames").doc(devSlug).get()).data()?.ownerId;
+    return typeof owner === "string" ? owner : null;
+  }
   const domain = (await db.collection("domains").doc(hostname).get()).data();
   if (!domain || domain.status !== "active" || typeof domain.workspaceId !== "string") return null;
-  const workspace = (await db.collection("workspaces").doc(domain.workspaceId).get()).data();
+  return domain.workspaceId;
+}
+
+async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | null> {
+  const workspaceId = await domainOwner(db, hostname);
+  if (!workspaceId) return null;
+  const workspace = (await db.collection("workspaces").doc(workspaceId).get()).data();
   if (!workspace || workspace.status !== "active" || typeof workspace.username !== "string") {
     return null;
   }
   // La tienda principal decide la raíz: abierta, es la tienda; cerrada o con ruta propia, el login.
   const [storefront, flags] = await Promise.all([
-    db.collection("storefronts").doc(`${domain.workspaceId}__main`).get(),
+    db.collection("storefronts").doc(`${workspaceId}__main`).get(),
     db.collection("appConfig").doc("featureFlags").get(),
   ]);
   const store = storefront.data();
@@ -40,7 +53,7 @@ async function lookup(db: Firestore, hostname: string): Promise<DomainTarget | n
   const storePath =
     typeof store?.domainPath === "string" && store.domainPath ? store.domainPath : null;
   return {
-    workspaceId: domain.workspaceId,
+    workspaceId,
     slug: workspace.username,
     storeOpen: enabled && store?.isOpen === true,
     storePath,

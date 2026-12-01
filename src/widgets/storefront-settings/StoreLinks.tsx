@@ -22,15 +22,15 @@ const subscribeNothing = () => () => {};
  * vez, para que se sepa cuál será.
  */
 export function StoreLinks({
-  hosts,
+  domainOrigins,
   workspaceSlug,
   atMain,
   branchSlug,
   isOpen,
   domainPath,
 }: {
-  /** Dominios propios activos de la bodega. */
-  hosts: string[];
+  /** Dominios propios activos de la bodega, con protocolo (`https://cdr.com`). */
+  domainOrigins: string[];
   workspaceSlug: string;
   atMain: boolean;
   /** Dirección del punto dentro de la bodega (`/p/{branchSlug}`); `null` en la principal. */
@@ -57,13 +57,13 @@ export function StoreLinks({
   const branchPath = branchSlug ? `/p/${branchSlug}` : "";
   const links = [
     { label: "Enlace de la plataforma", url: `${origin}/${workspaceSlug}${branchPath}` },
-    ...hosts.flatMap((host) =>
+    ...domainOrigins.flatMap((domain) =>
       domainPath && !branchPath
         ? [
-            { label: "Tu dominio", url: `https://${host}/${domainPath}` },
-            { label: "Inicio de sesión de tu equipo", url: `https://${host}/` },
+            { label: "Tu dominio", url: `${domain}/${domainPath}` },
+            { label: "Inicio de sesión de tu equipo", url: `${domain}/` },
           ]
-        : [{ label: "Tu dominio", url: `https://${host}${branchPath || "/"}` }],
+        : [{ label: "Tu dominio", url: `${domain}${branchPath || "/"}` }],
     ),
   ];
 
@@ -78,7 +78,7 @@ export function StoreLinks({
               ? "Así quedará tu tienda. Guarda la configuración de abajo para que el enlace funcione."
               : isOpen
                 ? "Cópialos y compártelos: WhatsApp, redes, tarjetas."
-                : hosts.length > 0 && atMain
+                : domainOrigins.length > 0 && atMain
                   ? "La tienda está cerrada: el enlace de la plataforma avisa que no está disponible y tu dominio abre el inicio de sesión."
                   : "La tienda está cerrada: quien abra el enlace verá que no está disponible."}
           </p>
@@ -89,7 +89,7 @@ export function StoreLinks({
           <LinkRow key={link.url} label={link.label} url={link.url} />
         ))}
       </ul>
-      {hosts.length === 0 && (
+      {domainOrigins.length === 0 && (
         <p className="text-xs text-muted-foreground">
           ¿Quieres tu propio dominio (por ejemplo, tunegocio.com)? Pídelo a soporte y aparecerá aquí
           cuando esté activo.

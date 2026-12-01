@@ -28,7 +28,8 @@
 
 No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
 identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
-`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` (son de local).
+`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` ni `NEXT_PUBLIC_DEV_DOMAINS` (son de local; la última,
+además, se ignora en un build de producción).
 
 ### 1.1 Dar de alta un secreto (p. ej. `RESEND_API_KEY`)
 

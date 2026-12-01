@@ -779,6 +779,9 @@ Directorio y contactos:
 
 Los cambios en el dominio tardan hasta un minuto en verse (caché del ruteo).
 
+Para probarlo en local sin dar de alta un dominio: `NEXT_PUBLIC_DEV_DOMAINS="demo.localhost=seed-presentacion"`
+en `.env.local`, `npm run dev` y abrir `http://demo.localhost:3000` (sólo en desarrollo).
+
 - [ ] Tienda principal cerrada: `https://{dominio}/` abre el inicio de sesión con la marca de la
       bodega (la URL se queda en la raíz). `/login`, `/p/{punto}` y `/pedido/…` siguen igual.
 - [ ] Abrirla y guardar: `https://{dominio}/` vuelve a ser la tienda, con "Iniciar sesión" arriba.
