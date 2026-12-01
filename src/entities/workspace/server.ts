@@ -72,6 +72,9 @@ export async function saveWorkspaceBrand(
   if (theme.logoUrl && !isOwnBrandingUrl(input.workspaceId, theme.logoUrl)) {
     return { ok: false, status: 400, error: "El logo tiene que subirse desde esta pantalla" };
   }
+  if (theme.logoFlatUrl && !isOwnBrandingUrl(input.workspaceId, theme.logoFlatUrl)) {
+    return { ok: false, status: 400, error: "El logo tiene que subirse desde esta pantalla" };
+  }
   const appIcon = theme.appIcon;
   if (appIcon && APP_ICON_KEYS.some((key) => !isOwnBrandingUrl(input.workspaceId, appIcon[key]))) {
     return { ok: false, status: 400, error: "El ícono tiene que subirse desde esta pantalla" };
@@ -81,7 +84,8 @@ export async function saveWorkspaceBrand(
   if (!snapshot.exists) return { ok: false, status: 404, error: "La bodega no existe" };
   const settings = (snapshot.data()?.settings ?? {}) as Record<string, unknown>;
   await ref.update({
-    theme,
+    // La versión plana no vive sin su logo.
+    theme: theme.logoUrl ? theme : { ...theme, logoFlatUrl: null },
     settings: { ...settings, labels },
     themeUpdatedAt: input.now ?? Date.now(),
     themeUpdatedByName: input.actorName,

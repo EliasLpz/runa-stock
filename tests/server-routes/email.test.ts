@@ -23,7 +23,8 @@ vi.mock("@/shared/api/firebase-admin", () => ({
 const members = await import("@/app/api/workspace/members/route");
 const { POST: workspaceStatus } = await import("@/app/api/admin/workspaces/[wid]/status/route");
 const { POST: diagnostics } = await import("@/app/api/admin/diagnostics/route");
-const { mexicoDay, sendWorkspaceEmail } = await import("@/shared/api/email/server");
+const { emailBrandFromWorkspace, mexicoDay, sendWorkspaceEmail } =
+  await import("@/shared/api/email/server");
 
 const WID = "charly";
 const ADMIN = "elias";
@@ -210,15 +211,17 @@ describe("bodega aprobada (POST /api/admin/workspaces/{wid}/status)", () => {
     expect(String(resendBody().html)).not.toContain("<img");
   });
 
-  it("con marca, el correo lleva el logo de Storage y el botón con el color de la bodega", async () => {
+  it("con marca, el correo lleva el logo plano de Storage y el botón con el color de la bodega", async () => {
+    const original =
+      "https://firebasestorage.googleapis.com/v0/b/runa-stock.appspot.com/o/workspaces%2Fcharly%2Fbranding%2Flogo.webp?alt=media&token=abc";
     const logo =
-      "https://firebasestorage.googleapis.com/v0/b/runa-stock.appspot.com/o/workspaces%2Fcharly%2Fbranding%2Flogo.png?alt=media&token=abc";
+      "https://firebasestorage.googleapis.com/v0/b/runa-stock.appspot.com/o/workspaces%2Fcharly%2Fbranding%2Fplano.png?alt=media&token=abc";
     firestore.seed(`workspaces/${WID}`, {
       status: "pending",
       name: "CDR",
       username: "cdr",
       ownerId: WID,
-      theme: { primary: "#c2410c", logoUrl: logo },
+      theme: { primary: "#c2410c", logoUrl: original, logoFlatUrl: logo },
     });
     await workspaceStatus(
       authedRequest(`http://localhost/api/admin/workspaces/${WID}/status`, {
@@ -321,5 +324,39 @@ describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
     const response = await diagnostics(authedRequest(url, { uid: ADMIN, body: { check: "log" } }));
     expect(response.status).toBe(200);
     expect((await response.json()).marker).toMatch(/^prueba-/);
+  });
+});
+
+describe("logo de los correos (1.2.4: nunca con transparencia)", () => {
+  const file = (name: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/x/o/workspaces%2Fw%2Fbranding%2F${name}?alt=media&token=t`;
+
+  it("usa la versión plana del logo", () => {
+    const brand = emailBrandFromWorkspace({
+      name: "CDR",
+      theme: { logoUrl: file("a.webp"), logoFlatUrl: file("b.png") },
+    });
+    expect(brand.logoUrl).toBe(file("b.png"));
+  });
+
+  it("sin versión plana, un logo WebP o PNG no entra (podría salir negro): va el nombre", () => {
+    expect(
+      emailBrandFromWorkspace({ name: "CDR", theme: { logoUrl: file("a.webp") } }).logoUrl,
+    ).toBeNull();
+    expect(
+      emailBrandFromWorkspace({ name: "CDR", theme: { logoUrl: file("a.png") } }).logoUrl,
+    ).toBeNull();
+  });
+
+  it("sin versión plana, un logo JPEG sí entra (ya es opaco)", () => {
+    expect(
+      emailBrandFromWorkspace({ name: "CDR", theme: { logoUrl: file("a.jpg") } }).logoUrl,
+    ).toBe(file("a.jpg"));
+  });
+
+  it("una versión plana sin logo no se usa", () => {
+    expect(
+      emailBrandFromWorkspace({ name: "CDR", theme: { logoFlatUrl: file("b.png") } }).logoUrl,
+    ).toBeNull();
   });
 });

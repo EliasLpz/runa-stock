@@ -2,6 +2,7 @@ import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { HEX_COLOR } from "@/shared/lib/contrast";
 import { logger } from "@/shared/lib/logger";
+import { storageObjectPath } from "@/shared/lib/storage-object-path";
 import type { EmailBrand } from "./layout";
 
 /**
@@ -63,17 +64,28 @@ export function emailBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "https://stock.runaforge.app").replace(/\/+$/, "");
 }
 
+/** Si la URL de Storage apunta a un JPEG (no tiene transparencia que se pueda volver negra). */
+function isOpaqueImageUrl(url: string): boolean {
+  return /\.jpe?g$/i.test(storageObjectPath(url) ?? "");
+}
+
 /**
- * Marca de la bodega para sus correos, leída de `workspaces/{wid}` (`name` y `theme.logoUrl` /
+ * Marca de la bodega para sus correos, leída de `workspaces/{wid}` (`name`, `theme.logoFlatUrl` /
  * `theme.primary`, Fase 13). Se valida aquí sin depender de `entities/workspace`: sólo un logo
  * `https` y un color `#rrggbb`. `name` reemplaza al de la bodega (p. ej. el título de su tienda).
+ *
+ * El logo es la versión plana (1.2.4), sin transparencia: el original suele ser WebP con alfa, que
+ * Outlook no pinta y que otros clientes rellenan de negro. Una bodega que guardó su logo antes de
+ * la versión plana sólo lo lleva si es JPEG (ya es opaco); si no, sale su nombre en texto.
  */
 export function emailBrandFromWorkspace(
   data: Record<string, unknown> | undefined,
   name?: string | null,
 ): EmailBrand {
   const theme = (data?.theme ?? {}) as Record<string, unknown>;
-  const logo = typeof theme.logoUrl === "string" ? theme.logoUrl : null;
+  const flat = typeof theme.logoFlatUrl === "string" ? theme.logoFlatUrl : null;
+  const original = typeof theme.logoUrl === "string" ? theme.logoUrl : null;
+  const logo = original ? flat || (isOpaqueImageUrl(original) ? original : null) : null;
   const color = typeof theme.primary === "string" ? theme.primary : null;
   return {
     name: name?.trim() || (typeof data?.name === "string" ? data.name : "") || "Runa Stock",

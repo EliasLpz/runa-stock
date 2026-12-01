@@ -79,6 +79,11 @@ export const workspaceThemeSchema = z.object({
   /** Esquema de la tienda pública; el panel respeta lo que elija cada persona. */
   colorScheme: z.enum(COLOR_SCHEMES).default("system"),
   logoUrl: storageUrl.nullable().default(null),
+  /**
+   * El logo sin transparencia (PNG sobre blanco, u oscuro si es claro), para correos y vista previa
+   * al compartir (1.2.4): fuera de la app lo transparente puede salir negro. Va junto con `logoUrl`.
+   */
+  logoFlatUrl: storageUrl.nullable().default(null),
   /** Nombre de la app instalada en el dominio propio (1.2.0); `null` = el de la bodega. */
   appName: z.string().trim().max(APP_NAME_MAX).nullable().default(null),
   // `.catch`: un ícono a medio guardar no tira el resto de la marca al tema de Runa Stock.
@@ -100,6 +105,7 @@ export const DEFAULT_THEME: WorkspaceTheme = {
   accent: null,
   colorScheme: "system",
   logoUrl: null,
+  logoFlatUrl: null,
   appName: null,
   appIcon: null,
   shareDescription: null,

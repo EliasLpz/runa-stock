@@ -1,6 +1,6 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
-import type { BrandMeta } from "../lib/brand-metadata";
+import { type BrandMeta, shareImage } from "../lib/brand-metadata";
 import { parseTheme } from "../model/theme";
 
 /**
@@ -22,8 +22,7 @@ async function lookup(db: Firestore, slug: string): Promise<BrandMeta | null> {
     workspaceId: owner,
     slug,
     name: name.trim(),
-    // El ícono de la app es PNG cuadrado: WhatsApp lo pinta seguro; el logo suele ser WebP.
-    logoUrl: theme.appIcon?.icon512 ?? theme.logoUrl,
+    logoUrl: shareImage(theme),
     shareDescription: theme.shareDescription,
   };
 }
