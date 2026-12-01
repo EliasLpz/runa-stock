@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceDomains } from "@/entities/domain";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import {
   useCurrentUserId,
@@ -12,6 +13,15 @@ import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { IdentityCard } from "@/features/workspace-identity";
 import { Skeleton } from "@/shared/ui/skeleton";
 
+/** Host de la plataforma para enseñar el enlace (`stock.runaforge.app`). */
+function platformHost(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL ?? "").host || "stock.runaforge.app";
+  } catch {
+    return "stock.runaforge.app";
+  }
+}
+
 /** Marca de toda la bodega (Fase 13): la cambia el dueño o el admin de la principal. */
 export function BrandingPanel() {
   const workspaceId = useCurrentWorkspaceId();
@@ -20,6 +30,9 @@ export function BrandingPanel() {
   const slug = useCurrentWorkspaceSlug();
   const allowed = locationId === MAIN_LOCATION_ID && role === "admin";
   const isOwner = useCurrentUserId() === workspace?.ownerId;
+  // El enlace que la bodega comparte: su dominio propio activo o el de la plataforma.
+  const hosts = useWorkspaceDomains(allowed ? workspaceId : null);
+  const shareLink = hosts[0] ?? `${platformHost()}/${slug}`;
 
   if (!allowed) {
     return (
@@ -54,6 +67,7 @@ export function BrandingPanel() {
           businessName={workspace.name}
           theme={theme}
           labels={labels}
+          shareLink={shareLink}
         />
       )}
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">

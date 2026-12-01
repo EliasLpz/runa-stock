@@ -6,7 +6,7 @@ const meta: BrandMeta = {
   slug: "cdr",
   name: "CDR Store",
   logoUrl: "https://firebasestorage.googleapis.com/v0/b/x/o/workspaces%2Fw1%2Fbranding%2Flogo.webp",
-  storeOpen: true,
+  shareDescription: null,
 };
 
 describe("brandMetadata", () => {
@@ -27,8 +27,12 @@ describe("brandMetadata", () => {
     expect(brandMetadata({ ...meta, logoUrl: null }).openGraph?.images).toBeUndefined();
   });
 
-  it("describe la tienda si está abierta y el acceso del equipo si no", () => {
-    expect(brandDescription(meta)).toContain("haz tu pedido");
-    expect(brandDescription({ ...meta, storeOpen: false })).toContain("acceso para su equipo");
+  it("usa la descripción de la bodega o, sin ella, una general (1.2.3)", () => {
+    expect(brandDescription(meta)).toBe("Sitio oficial de CDR Store.");
+    const custom = { ...meta, shareDescription: "Celulares y accesorios en CDMX." };
+    expect(brandDescription(custom)).toBe("Celulares y accesorios en CDMX.");
+    expect(brandMetadata(custom).openGraph).toMatchObject({
+      description: "Celulares y accesorios en CDMX.",
+    });
   });
 });

@@ -14,6 +14,7 @@ const { proxy } = await import("@/proxy");
 const { clearDomainCache } = await import("@/entities/domain/server");
 const { clearBrandMetaCache } = await import("@/entities/workspace/server");
 
+const firestore = () => state.firestore as FakeAdminFirestore;
 const WHATSAPP = "WhatsApp/2.23.20.0 A";
 const CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
 
@@ -44,6 +45,20 @@ describe("vista previa en el proxy", () => {
     const html = await response.text();
     expect(html.slice(0, html.indexOf("</head>"))).toContain("<title>Carlos Violante</title>");
     expect(html).toContain('content="https://stock.cdr-store.mx/"');
+    expect(html).toContain(
+      '<meta property="og:description" content="Sitio oficial de Carlos Violante.">',
+    );
+  });
+
+  it("con descripción propia en Marca, la vista previa la usa (1.2.3)", async () => {
+    firestore().seed("workspaces/charly", {
+      status: "active",
+      username: "cdr",
+      name: "Carlos Violante",
+      theme: { shareDescription: "Celulares, accesorios y reparaciones." },
+    });
+    const html = await (await proxy(request("https://stock.cdr-store.mx/", WHATSAPP))).text();
+    expect(html).toContain("Celulares, accesorios y reparaciones.");
   });
 
   it("un navegador en el dominio sigue con la reescritura de siempre, con la marca de <head>", async () => {

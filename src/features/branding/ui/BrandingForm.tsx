@@ -27,7 +27,8 @@ import {
   uploadAppIcons,
   uploadBrandLogo,
 } from "../api/branding";
-import { AppIconSection, type AppIconDraft } from "./AppIconSection";
+import { AppIconSection, useGeneratedPreviews, type AppIconDraft } from "./AppIconSection";
+import { SharePreviewSection } from "./SharePreviewSection";
 
 type ColorKey = "primary" | "secondary" | "accent";
 
@@ -184,7 +185,7 @@ function Preview({
 
 /**
  * Marca de la bodega (Fase 13): colores, logo y cómo se llaman los puntos, con vista previa en
- * vivo en claro y oscuro. El contraste AA avisa y no bloquea (D-13.3). El esquema claro u oscuro
+ * vivo en claro y oscuro; la app del dominio (1.2.0) y lo que se ve al compartir el enlace (1.2.3). El contraste AA avisa y no bloquea (D-13.3). El esquema claro u oscuro
  * de la tienda se elige en Tienda en línea (Ajustes 10, `StorefrontSchemeCard`): aquí se guarda
  * tal como esté.
  */
@@ -193,11 +194,14 @@ export function BrandingForm({
   businessName,
   theme,
   labels,
+  shareLink,
 }: {
   workspaceId: string;
   businessName: string;
   theme: WorkspaceTheme;
   labels: WorkspaceLabels;
+  /** Enlace que comparte la bodega, sin protocolo (dominio propio o `plataforma/{enlace}`). */
+  shareLink: string;
 }) {
   const { isOffline } = useNetworkStatus();
   const [colors, setColors] = useState<Record<ColorKey, string>>({
@@ -212,6 +216,8 @@ export function BrandingForm({
     theme.appIcon ? { kind: "saved", icon: theme.appIcon } : { kind: "none" },
   );
   const [appName, setAppName] = useState(theme.appName ?? "");
+  const [shareDescription, setShareDescription] = useState(theme.shareDescription ?? "");
+  const generated = useGeneratedPreviews(appIcon);
   const [singular, setSingular] = useState(labels.branchSingular ?? "");
   const [plural, setPlural] = useState(labels.branchPlural ?? "");
   const [busy, setBusy] = useState(false);
@@ -229,7 +235,15 @@ export function BrandingForm({
     logoUrl: logoItem?.kind === "url" ? logoItem.url : null,
     appName: appName.trim() || null,
     appIcon: appIcon.kind === "saved" ? appIcon.icon : null,
+    shareDescription: shareDescription.trim() || null,
   });
+  // Lo mismo que elige el servidor (`loadBrandMeta`): el ícono de la app y, si no hay, el logo.
+  const shareImage =
+    appIcon.kind === "saved"
+      ? appIcon.icon.icon512
+      : appIcon.kind === "new"
+        ? (generated?.square ?? null)
+        : logoPreview;
   const vars = themeVars(draft);
   const warnings = themeWarnings(draft);
   const branchLabel = plural.trim() || "Puntos";
@@ -352,9 +366,19 @@ export function BrandingForm({
       <AppIconSection
         businessName={businessName}
         draft={appIcon}
+        generated={generated}
         onDraftChange={setAppIcon}
         appName={appName}
         onAppNameChange={setAppName}
+        disabled={busy}
+      />
+
+      <SharePreviewSection
+        businessName={businessName}
+        description={shareDescription}
+        onDescriptionChange={setShareDescription}
+        image={shareImage}
+        link={shareLink}
         disabled={busy}
       />
 

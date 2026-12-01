@@ -117,6 +117,14 @@ describe("marca de la bodega", () => {
     expect((await save(WID, { appIcon: evil })).status).toBe(400);
   });
 
+  it("la descripción al compartir (1.2.3): se recorta, vacía queda en null y tiene tope", async () => {
+    expect((await save(WID, { shareDescription: "  Celulares en CDMX  " })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ shareDescription: "Celulares en CDMX" });
+    expect((await save(WID, { shareDescription: "   " })).status).toBe(200);
+    expect(firestore.raw(W)?.theme).toMatchObject({ shareDescription: null });
+    expect((await save(WID, { shareDescription: "x".repeat(161) })).status).toBe(400);
+  });
+
   it("la tienda pública lee la marca de la bodega", async () => {
     await save(WID);
     const found = await resolvePublicStore(firestore as never, "cdr", null);

@@ -14,11 +14,7 @@ const cache = new Map<string, { value: BrandMeta | null; expires: number }>();
 async function lookup(db: Firestore, slug: string): Promise<BrandMeta | null> {
   const owner = (await db.collection("usernames").doc(slug).get()).data()?.ownerId;
   if (typeof owner !== "string") return null;
-  const [workspaceSnap, storefrontSnap] = await Promise.all([
-    db.collection("workspaces").doc(owner).get(),
-    db.collection("storefronts").doc(`${owner}__main`).get(),
-  ]);
-  const workspace = workspaceSnap.data();
+  const workspace = (await db.collection("workspaces").doc(owner).get()).data();
   if (!workspace || workspace.status !== "active") return null;
   const name = typeof workspace.name === "string" && workspace.name.trim() ? workspace.name : slug;
   const theme = parseTheme(workspace.theme);
@@ -28,12 +24,12 @@ async function lookup(db: Firestore, slug: string): Promise<BrandMeta | null> {
     name: name.trim(),
     // El ícono de la app es PNG cuadrado: WhatsApp lo pinta seguro; el logo suele ser WebP.
     logoUrl: theme.appIcon?.icon512 ?? theme.logoUrl,
-    storeOpen: storefrontSnap.data()?.isOpen === true,
+    shareDescription: theme.shareDescription,
   };
 }
 
 /**
- * Nombre, logo y tienda de la bodega de un enlace, o `null` (no existe o no está activa: se quedan
+ * Nombre, logo y descripción de la bodega de un enlace, o `null` (no existe o no está activa: se quedan
  * los metadatos de Runa Stock). Un error de lectura no tumba la página ni se guarda en caché.
  */
 export async function loadBrandMeta(
