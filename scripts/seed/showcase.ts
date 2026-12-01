@@ -1,5 +1,5 @@
 import type { Auth } from "firebase-admin/auth";
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import {
   reclassifyPieces,
   returnFromRepair,
@@ -22,6 +22,16 @@ import {
   saveQuotation,
 } from "@/entities/quotation/server";
 import { quotationInputSchema } from "@/entities/quotation/model/schema";
+import { externalReference } from "@/entities/payment/model/intent";
+import {
+  applyPayment,
+  createCheckout,
+  FAKE_COLLECTOR_ID,
+  getPaymentProvider,
+  loadChargeTarget,
+  saveConnection,
+} from "@/entities/payment/server";
+import { addSalePayment } from "@/entities/sale/server";
 import { saveWorkspaceBrand } from "@/entities/workspace/server";
 import { setServerClock } from "@/shared/lib/server-clock";
 import { writeWorkspace, type SeedWorkspace } from "./accounts";
@@ -1724,5 +1734,181 @@ export async function seedShowcase(options: SeedOptions) {
     reference: null,
   });
 
+  await seedOnlinePayments({ ctx, branchCtx, root, stock, byId, plazaProducts, ticketLine });
+
   return { workspace: SHOWCASE, products: catalog.length };
+}
+
+// ------------------------------------------------------------------------------ Fase 18
+
+/** El enlace simulado sólo abre corriendo la app en local (`npm run dev`). */
+const LOCAL_APP_URL = "http://localhost:3000";
+
+/**
+ * Fase 18 con el proveedor simulado (D-18.6), sin cuentas reales: la bodega queda en el piloto
+ * (la bandera global la pone Elias en `/admin`), Punto Plaza conectado al simulador y un caso por
+ * pantalla: enlace abierto, pagado en línea, reembolso parcial y pagado de más. Los pagos se
+ * asientan con `applyPayment`, lo mismo que hace el webhook. La principal queda sin conectar
+ * para probar ahí la conexión real con Mercado Pago.
+ */
+async function seedOnlinePayments(input: {
+  ctx: SeedContext;
+  branchCtx: SeedContext;
+  root: DocumentReference;
+  stock: Ledger;
+  byId: Map<string, SeedProduct>;
+  plazaProducts: string[];
+  ticketLine: (
+    productId: string,
+    qty: number,
+  ) => { productId: string; name: string; qty: number; priceCents: number };
+}) {
+  const { ctx, branchCtx, root, stock, byId } = input;
+  const { db, workspaceId } = ctx;
+  console.log("· cobro en línea (simulado)");
+  await root.update({ featurePilots: ["enableOnlinePayments"] });
+  const provider = getPaymentProvider("fake");
+  if (!provider) {
+    console.log("  (simulador no disponible con NODE_ENV=production: sin cobro en línea)");
+    return;
+  }
+  await saveConnection(db, {
+    provider: "fake",
+    workspaceId,
+    locationId: "plaza",
+    tokens: {
+      accessToken: "fake-access-plaza",
+      refreshToken: "fake-refresh-plaza",
+      expiresAt: Date.now() + 180 * DAY,
+      externalUserId: FAKE_COLLECTOR_ID,
+      externalLabel: "punto.plaza@example.com",
+      liveMode: false,
+    },
+    connectedBy: branchCtx.actorUid,
+    connectedByName: branchCtx.actorName,
+  });
+
+  // Lo que hay en Plaza para estas ventas (al precio de la tienda).
+  const item = () => {
+    const id =
+      [...input.plazaProducts].find(
+        (productId) =>
+          stock.get("plaza", productId, "good") >= 1 && byId.get(productId)?.publicPriceCents,
+      ) ?? null;
+    if (id) stock.take("plaza", id, "good", 1);
+    return id;
+  };
+  type SeedTicket = {
+    id: string;
+    customerName: string;
+    customerPhone: string;
+    status: "in_progress" | "ready";
+    hoursAgo: number;
+  };
+  const saleFor = async (ticket: SeedTicket | null) => {
+    const productId = item();
+    if (!productId) {
+      console.log("  (sin existencia en Plaza: un caso de cobro en línea se omite)");
+      return null;
+    }
+    const ticketId = ticket?.id ?? null;
+    if (ticket) {
+      await writeTickets(ctx, [
+        { ...ticket, locationId: "plaza", lines: [input.ticketLine(productId, 1)] },
+      ]);
+    }
+    const { saleId } = await sell(branchCtx, {
+      locationId: "plaza",
+      lines: [{ productId, qty: 1, unitPriceCents: byId.get(productId)!.publicPriceCents! }],
+      paidCents: 0,
+      method: "cash",
+      ...(ticketId ? { ticketId } : {}),
+    });
+    return saleId;
+  };
+  const link = async (saleId: string, ticketId: string | null) => {
+    const target = await loadChargeTarget(db, workspaceId, { kind: "sale", id: saleId });
+    if (!target) throw new Error(`La venta ${saleId} no existe`);
+    return createCheckout(db, {
+      workspaceId,
+      target,
+      amountCents: null,
+      resolveProvider: getPaymentProvider,
+      notificationUrl: (id, locationId) =>
+        `${LOCAL_APP_URL}/api/payments/${id}/webhook?w=${workspaceId}&l=${locationId}`,
+      backUrl: ticketId
+        ? `${LOCAL_APP_URL}/${workspaceId}/pedido/${ticketId}`
+        : `${LOCAL_APP_URL}/${workspaceId}`,
+      title: `Venta ${target.folio} · ${SHOWCASE.name}`,
+      actorName: branchCtx.actorName,
+    });
+  };
+  // Lo que diría Mercado Pago al consultar el pago (ids legibles: es una siembra).
+  const settle = (
+    checkout: { intentId: string; amountCents: number },
+    paymentId: string,
+    extra: { amountCents?: number; refundedCents?: number } = {},
+  ) =>
+    applyPayment(db, {
+      workspaceId,
+      provider: "fake",
+      payment: {
+        externalPaymentId: paymentId,
+        externalReference: externalReference(workspaceId, checkout.intentId),
+        collectorId: FAKE_COLLECTOR_ID,
+        amountCents: extra.amountCents ?? checkout.amountCents,
+        refundedCents: extra.refundedCents ?? 0,
+        status: "approved",
+        method: "credit_card",
+        approvedAt: Date.now(),
+      },
+    });
+
+  // Sofía Luna · enlace abierto: "Enlace de pago" en el tablero y "Pagar $X en línea" en su
+  // seguimiento (en local abre la caja simulada).
+  const open = await saleFor({
+    id: "t7presenta",
+    customerName: "Sofía Luna",
+    customerPhone: "5500000037",
+    status: "in_progress",
+    hoursAgo: 3,
+  });
+  if (open) await link(open, "t7presenta");
+
+  // Mario Gil · pagado en línea: abono "En línea" con la referencia del pago y "Pagado".
+  const paid = await saleFor({
+    id: "t8presenta",
+    customerName: "Mario Gil",
+    customerPhone: "5500000038",
+    status: "ready",
+    hoursAgo: 6,
+  });
+  if (paid) await settle(await link(paid, "t8presenta"), "SIM-1000001");
+
+  // Venta de mostrador · pagada en línea y reembolsada a la mitad: abono negativo y aviso.
+  const refunded = await saleFor(null);
+  if (refunded) {
+    const checkout = await link(refunded, null);
+    await settle(checkout, "SIM-1000002");
+    await settle(checkout, "SIM-1000002", {
+      refundedCents: Math.round(checkout.amountCents / 2),
+    });
+  }
+
+  // Venta de mostrador · abonaron en efectivo y luego pagaron el enlace completo: aviso de
+  // "pagaron de más" para reembolsar el excedente desde la cuenta.
+  const overpaid = await saleFor(null);
+  if (overpaid) {
+    const checkout = await link(overpaid, null);
+    await addSalePayment(db, {
+      workspaceId,
+      saleId: overpaid,
+      amountCents: Math.round(checkout.amountCents / 2),
+      method: "cash",
+      reference: null,
+      actorUid: branchCtx.actorUid,
+      actorName: branchCtx.actorName,
+    });
+    await settle(checkout, "SIM-1000003");
+  }
 }

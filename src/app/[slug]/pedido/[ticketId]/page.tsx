@@ -9,6 +9,7 @@ import {
 import { getFeatureFlagsOnServer } from "@/entities/feature-flags/server";
 import { onlinePayVisibility, paymentVisibility } from "@/entities/payment-details/model/schema";
 import { loadLinkedCharge, loadPaymentDetails } from "@/entities/payment-details/server";
+import { getPaymentProvider } from "@/entities/payment/server";
 import {
   DEFAULT_TAX_PCT,
   parsePdfSettings,
@@ -123,13 +124,15 @@ async function Tracking({
     details: detailsFlag ? details : null,
     charge,
   });
-  // Fase 18: "Pagar $X en línea" con el enlace vigente que generó el punto.
-  const online = onlinePayVisibility({
+  // Fase 18: "Pagar $X en línea" con el enlace vigente que generó el punto (el del simulador no
+  // se ofrece donde el simulador no existe, p. ej. la siembra en producción).
+  const visible = onlinePayVisibility({
     flagEnabled: onlineFlag,
     workspaceActive: workspace?.status === "active",
     ticketCancelled: ticket.data.status === "cancelled",
     charge,
   });
+  const online = visible && getPaymentProvider(visible.provider) ? visible : null;
   const contact = parsePdfLocationContact(contactSnapshot?.data());
   const settings =
     settingsSnapshot.exists || contact

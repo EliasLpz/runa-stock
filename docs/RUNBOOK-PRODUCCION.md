@@ -237,9 +237,9 @@ se hace una vez.
 7. **Reglas.** `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y
    colecciones cerradas de la Fase 18).
 8. **Piloto.** `/admin` → Módulos → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y, en
-   "Bodegas en piloto", agrega la tuya (y `seed-presentacion` si la quieres para la demo). Apagado
+   "Bodegas en piloto", agrega la tuya. `seed-presentacion` ya entra sola al sembrarla (§8). Apagado
    gana siempre: es el interruptor de incidentes. Cuando el piloto salga bien, **Encendido** (sin
-   deploy).
+   deploy). La bandera nace apagada: hasta este paso nadie ve nada.
 9. **Sandbox (antes de cobrar en serio).** En "Cuentas de prueba" crea un **vendedor** y un
    **comprador** de prueba. Entra a Runa Stock con una ubicación de la bodega piloto, conecta la
    cuenta del vendedor de prueba (inicia sesión en Mercado Pago con ese usuario), cobra una venta y
@@ -263,6 +263,12 @@ su token (cambió contraseña o retiró el permiso): la ubicación vuelve a cone
   el sistema) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
   `@example.com`. Contra el proyecto real piden `-- --yes`; sin él sólo dicen qué harían. Volver a
   correrlo rehace sólo esa bodega; nunca toca una bodega real.
+- Fase 18: `seed:presentacion` deja la bodega en el piloto de "Cobro en línea", Punto Plaza
+  conectado al proveedor **simulado** y cuatro casos (enlace abierto de Sofía Luna, pagado en línea
+  de Mario Gil, reembolso parcial y pagado de más con su aviso). El simulado sólo cobra corriendo la
+  app en local; en producción esas ventas se ven igual, pero "Cobrar en línea" en Plaza dice que el
+  proveedor no está disponible. La principal queda sin conectar para probar ahí tu Mercado Pago de
+  prueba (§7.2 paso 9).
 - `npm run seed:borrar -- presentacion --yes` (o `demo`, `e2e`) borra esa bodega por completo y no
   la vuelve a crear: datos, archivos en Storage y sus cuentas `@example.com` en Auth. A una persona
   real que se haya invitado a la bodega de prueba sólo le quita esa bodega de su lista.

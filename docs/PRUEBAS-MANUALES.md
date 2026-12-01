@@ -1037,3 +1037,17 @@ Piloto (§ 9.7 del análisis):
 - [ ] Quitarle el rol de admin a quien conectó un punto, o archivar el punto: la cuenta se
       desconecta sola.
 - [ ] Sin problemas: pasar la bandera a "Encendido".
+- [ ] Con la bodega de presentación: `npm run seed:presentacion -- --yes` la deja en el piloto (sólo
+      falta la bandera global en "Sólo piloto") con Punto Plaza conectado al simulador
+      ("Pago de prueba", `punto.plaza@example.com`). Entra como Mónica (Plaza):
+  - Sofía Luna (T-T7PRES): tablero con "Enlace de pago"; su seguimiento muestra "Pagar $X en
+    línea". En local (`npm run dev`) el enlace abre la caja simulada: "Pagar" lo asienta y regresa
+    con "Recibimos tu pago" → "Pagado".
+  - Mario Gil (T-T8PRES): venta pagada en línea, abono "Pago de prueba" con referencia
+    `SIM-1000001`; el seguimiento dice "Pagado".
+  - Venta de mostrador con `SIM-1000002`: abono y abono negativo (reembolso de la mitad) y el aviso
+    de reembolso.
+  - Venta de mostrador con `SIM-1000003`: efectivo más el pago completo en línea y el aviso de
+    "pagaron de más".
+  - La principal no está conectada: ahí se prueba conectar tu Mercado Pago (o el simulador en
+    local).

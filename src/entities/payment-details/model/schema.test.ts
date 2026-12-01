@@ -187,7 +187,12 @@ describe("compartir datos de pago (D-17.6)", () => {
 });
 
 describe("onlinePayVisibility (Fase 18)", () => {
-  const checkout = { url: "https://mp.example/x", amountCents: 50_000, expiresAt: 2_000 };
+  const checkout = {
+    provider: "mercadopago",
+    url: "https://mp.example/x",
+    amountCents: 50_000,
+    expiresAt: 2_000,
+  };
   const base = {
     flagEnabled: true,
     workspaceActive: true,

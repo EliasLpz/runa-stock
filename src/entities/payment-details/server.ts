@@ -101,7 +101,8 @@ function linkedCheckout(value: unknown): LinkedCheckout | null {
   const expiresAt = cents(data.expiresAt);
   const amountCents = cents(data.amountCents);
   if (!expiresAt || amountCents <= 0) return null;
-  return { url: data.url, amountCents, expiresAt };
+  const provider = typeof data.provider === "string" ? data.provider : "";
+  return { provider, url: data.url, amountCents, expiresAt };
 }
 
 /**

@@ -140,7 +140,16 @@ export async function purgeWorkspaceData(
   workspaceId: string,
   options: { keepUsernames?: string[] } = {},
 ): Promise<{ files: number }> {
-  for (const collection of ["storefronts", "publicListings", "invites", "domains"]) {
+  for (const collection of [
+    "storefronts",
+    "publicListings",
+    // Fase 18: credenciales cifradas, intentos de cobro y conexiones a medias (fuera de la bodega).
+    "paymentSecrets",
+    "paymentIntents",
+    "oauthStates",
+    "invites",
+    "domains",
+  ]) {
     const docs = await db.collection(collection).where("workspaceId", "==", workspaceId).get();
     await Promise.all(docs.docs.map((document) => document.ref.delete()));
   }

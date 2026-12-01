@@ -170,7 +170,12 @@ export function parsePaymentStatus(data: Record<string, unknown> | undefined | n
 
 /** Lo que el seguimiento sabe de la venta o cotización ligada al ticket. */
 /** Enlace de cobro en línea vigente de la venta o cotización (Fase 18), lo que ve el cliente. */
-export type LinkedCheckout = { url: string; amountCents: number; expiresAt: number };
+export type LinkedCheckout = {
+  provider: string;
+  url: string;
+  amountCents: number;
+  expiresAt: number;
+};
 
 export type LinkedCharge =
   | {

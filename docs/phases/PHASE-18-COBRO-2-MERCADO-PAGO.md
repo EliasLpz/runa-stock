@@ -171,7 +171,8 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
       guardar banderas); apagada, el módulo no se lista y su URL da 404.
 - [ ] Landing: sección "Cobra en línea con Mercado Pago" y renglón en funciones.
 - [ ] Exportar bodega: qué ubicaciones cobran en línea y abonos "En línea"; nunca secretos.
-- [ ] Eliminar bodega o cuenta desde `/admin` borra secretos e intentos.
+- [x] (1-dic-2026) Eliminar bodega o cuenta desde `/admin` borra secretos e intentos (y
+      `seed:borrar`/`seed:*` también).
 - [ ] `ARCHITECTURE.md`, `CLAUDE.md`, runbook (§1 variables y pasos de la aplicación de Mercado
       Pago).
 - [ ] Commit `feat(fase-18.6): guia y landing de cobro en linea`.
