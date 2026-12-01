@@ -250,6 +250,41 @@ describe("webhook (D-18.4)", () => {
     expect(sale().paymentAlert).toMatchObject({ kind: "refunded" });
   });
 
+  it("aviso de la aplicación sin w ni l: la ubicación sale del intento con ese id", async () => {
+    const { ref, intentId } = await linked();
+    const id = encodeFakePayment({
+      ref,
+      amountCents: 40_000,
+      status: "approved",
+      refundedCents: 0,
+      n: 7,
+    });
+    // Como Mercado Pago: el id del aviso es el de la orden que guardó el intento.
+    const intentPath = `paymentIntents/${WID}__${intentId}`;
+    firestore.seed(intentPath, { ...firestore.raw(intentPath), checkoutId: id });
+    const response = await webhook(
+      new Request("http://localhost/api/payments/fake/webhook", {
+        method: "POST",
+        body: JSON.stringify({ type: "order", data: { id } }),
+      }),
+      params({ provider: "fake" }),
+    );
+    expect(response.status).toBe(200);
+    expect(sale().paidCents).toBe(50_000);
+  });
+
+  it("aviso sin w ni l de un cobro que no existe: 200 sin hacer nada", async () => {
+    const response = await webhook(
+      new Request("http://localhost/api/payments/fake/webhook", {
+        method: "POST",
+        body: JSON.stringify({ type: "order", data: { id: "fake-desconocido" } }),
+      }),
+      params({ provider: "fake" }),
+    );
+    expect(response.status).toBe(200);
+    expect(sale().paidCents).toBe(10_000);
+  });
+
   it("aviso sin id o de otro tema: 200 sin hacer nada", async () => {
     const response = await webhook(
       new Request(`http://localhost/api/payments/fake/webhook?w=${WID}&l=tia`, {

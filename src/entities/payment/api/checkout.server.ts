@@ -246,3 +246,24 @@ export async function expireCheckout(
   await batch.commit();
   return true;
 }
+
+/**
+ * De qué bodega y ubicación es un cobro, por el id que dio el proveedor (la orden de Mercado
+ * Pago). Su webhook de aplicación no trae `w` ni `l`: se busca el intento que guardó ese id.
+ */
+export async function locateCheckout(
+  db: Firestore,
+  provider: string,
+  checkoutId: string,
+): Promise<{ workspaceId: string; locationId: string } | null> {
+  const found = await db
+    .collection("paymentIntents")
+    .where("checkoutId", "==", checkoutId)
+    .limit(5)
+    .get();
+  const intent = found.docs.map((doc) => doc.data()).find((data) => data.provider === provider);
+  if (!intent) return null;
+  const workspaceId = text(intent.workspaceId);
+  const locationId = text(intent.locationId);
+  return workspaceId && locationId ? { workspaceId, locationId } : null;
+}

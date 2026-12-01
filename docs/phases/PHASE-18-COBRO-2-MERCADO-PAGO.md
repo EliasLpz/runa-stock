@@ -43,6 +43,13 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
   ya es el espejo que el dueño puede leer de cada punto (D-17.3) y `/api/storefront` reescribe el
   documento de la tienda entero al guardar, así que un campo ajeno ahí se perdería. La tienda
   pública lo lee con Admin SDK de `paymentAccounts`.
+- **D-18.8 · Checkout Pro con la API de Orders** (Elias, 1-dic-2026). Al crear la aplicación,
+  Mercado Pago marca la API de Preferences como "será descontinuada pronto". Una orden
+  (`POST /v1/orders`, `type: online`, `processing_mode: manual`, `X-Idempotency-Key`) por intento;
+  su id es el "pago" normalizado y `GET /v1/orders/{id}` da estado, `total_paid_amount`,
+  reembolsos (`transactions.refunds`) y el cobrador (`user_id`). El webhook es el de la aplicación
+  (evento "Order (Mercado Pago)", `type: order`) y no trae la ubicación: se busca el intento con
+  ese `checkoutId`.
 
 ## Fuera de alcance
 
@@ -86,7 +93,7 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
       (lección FIX-1944).
 - [ ] **Del titular, antes del piloto:** probar en sandbox el canje y la renovación (desde la nube
       no hay credenciales ni salida a Mercado Pago). El adaptador sigue la API documentada
-      (`/oauth/token` con `code_verifier`, `/users/me`, `/checkout/preferences`, `/v1/payments`) y
+      (`/oauth/token` con `code_verifier`, `/users/me`, `/v1/orders`, `/v1/orders/{id}`) y
       sus pruebas simulan `fetch`; lo que difiera en sandbox se corrige aquí.
 - [x] Cifrado de tokens con `PAYMENTS_TOKEN_KEY` y `keyVersion`.
 - [x] Rutas `/api/payments/[provider]/connect | callback | disconnect` con chequeo de **rol propio en
@@ -111,8 +118,8 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 ## Bloque 18.3 · Cobro al confirmar, webhook y legales (cierra lo necesario para el piloto)
 
 - [x] (1-dic-2026) `POST /api/payments/checkout`: intento por el saldo de una venta o cotización; monto editable
-      hacia abajo, nunca arriba (D-P13); preferencia sin `marketplace_fee`, `external_reference`,
-      `notification_url` con `w` y `l`, `back_urls` al seguimiento en el dominio de la tienda,
+      hacia abajo, nunca arriba (D-P13); orden de Checkout Pro (D-18.8) sin `marketplace_fee`, con
+      `external_reference`, `config.online` de regreso al seguimiento en el dominio de la tienda,
       vence a 48 h.
 - [x] (1-dic-2026) `POST /api/payments/[provider]/webhook`: 200 rápido, consulta el pago, valida, `applyPayment`;
       `x-signature` si existe el secreto. Abono `online` con `reference = id del pago` y

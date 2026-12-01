@@ -24,6 +24,7 @@ export {
   createCheckout,
   expireCheckout,
   loadChargeTarget,
+  locateCheckout,
   MIN_ONLINE_CENTS,
 } from "./api/checkout.server";
 export type { ChargeTarget, CheckoutTarget, CreatedCheckout } from "./api/checkout.server";

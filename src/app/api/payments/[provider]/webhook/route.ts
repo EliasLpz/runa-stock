@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadFreshTokens } from "@/entities/payment/server";
+import { loadFreshTokens, locateCheckout } from "@/entities/payment/server";
 import { PaymentProviderError } from "@/entities/payment";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -10,9 +10,11 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * Aviso del proveedor (Fase 18, D-18.4). **Nunca se apaga** (un pago ya hecho se registra aunque
- * la bandera se haya apagado) y **no confía en el cuerpo**: sólo toma el id del pago, lo consulta
- * con el token de la ubicación `l` de la bodega `w` y `applyPayment` valida referencia, cobrador y
- * monto antes de tocar nada. Contesta 200 a todo lo que no se debe reintentar.
+ * la bandera se haya apagado) y **no confía en el cuerpo**: sólo toma el id del pago (la orden en
+ * Mercado Pago), lo consulta con el token de su ubicación y `applyPayment` valida referencia,
+ * cobrador y monto antes de tocar nada. La ubicación sale de `w` y `l` si vienen en la URL (el
+ * simulado) o del intento que guardó ese id (el webhook de la aplicación de Mercado Pago no las
+ * trae). Contesta 200 a todo lo que no se debe reintentar.
  */
 export async function POST(
   request: Request,
@@ -33,13 +35,26 @@ export async function POST(
     body = null;
   }
   const notice = provider.parseWebhook(body, url);
-  const workspaceId = url.searchParams.get("w") ?? "";
-  const locationId = url.searchParams.get("l") ?? "";
-  if (!notice || !ID.test(workspaceId) || !ID.test(locationId)) {
-    return NextResponse.json({ ok: true, ignored: true });
-  }
+  if (!notice) return NextResponse.json({ ok: true, ignored: true });
   const db = getAdminFirestore();
   if (!db) return NextResponse.json({ error: "Servidor sin credenciales" }, { status: 503 });
+  let workspaceId = url.searchParams.get("w") ?? "";
+  let locationId = url.searchParams.get("l") ?? "";
+  if (!workspaceId && !locationId) {
+    let located: Awaited<ReturnType<typeof locateCheckout>> = null;
+    try {
+      located = await locateCheckout(db, provider.id, notice.externalPaymentId);
+    } catch (error) {
+      // Firestore caído: que el proveedor reintente.
+      logger.serverError("POST /api/payments/[provider]/webhook", error, { step: "locate" });
+      return NextResponse.json({ ok: false }, { status: 500 });
+    }
+    workspaceId = located?.workspaceId ?? "";
+    locationId = located?.locationId ?? "";
+  }
+  if (!ID.test(workspaceId) || !ID.test(locationId)) {
+    return NextResponse.json({ ok: true, ignored: true });
+  }
   try {
     const { tokens } = await loadFreshTokens(db, provider, {
       workspaceId,

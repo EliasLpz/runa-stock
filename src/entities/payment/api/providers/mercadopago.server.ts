@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   PAYMENT_PROVIDER_LABELS,
   PaymentProviderError,
@@ -11,9 +11,11 @@ import {
 
 /**
  * Adaptador de Mercado Pago (D-18.2, D-18.3): REST con `fetch`, sin SDK. OAuth con PKCE (S256) y
- * `offline_access` para que cada ubicación conecte **su** cuenta; el cobro es Checkout Pro con el
- * token de esa cuenta y sin `marketplace_fee` (comisión 0, D-P5). Nada fuera de este archivo sabe
- * de `preference_id`, `collector_id` ni de los estados propios de Mercado Pago.
+ * `offline_access` para que cada ubicación conecte **su** cuenta; el cobro es Checkout Pro con la
+ * **API de Orders** (`/v1/orders`; la de Preferences va de salida, Elias 1-dic-2026), con el token
+ * de esa cuenta y sin `marketplace_fee` (comisión 0, D-P5). Una orden por intento: su id es el
+ * "pago" que ve el resto del sistema. Nada fuera de este archivo sabe de órdenes, transacciones ni
+ * de los estados propios de Mercado Pago.
  *
  * Variables (consola de App Hosting, nunca `apphosting.yaml`): `MP_CLIENT_ID` (texto),
  * `MP_CLIENT_SECRET` y `MP_WEBHOOK_SECRET` (secretos).
@@ -41,7 +43,13 @@ export function isMercadoPagoConfigured(): boolean {
 /** Llamada a la API con plazo y errores legibles: el mensaje dice de quién es el problema. */
 async function call<T>(
   path: string,
-  init: { method?: string; token?: string; body?: unknown; action: string },
+  init: {
+    method?: string;
+    token?: string;
+    body?: unknown;
+    action: string;
+    idempotencyKey?: string;
+  },
 ): Promise<T> {
   let response: Response;
   try {
@@ -51,6 +59,7 @@ async function call<T>(
         "Content-Type": "application/json",
         Accept: "application/json",
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+        ...(init.idempotencyKey ? { "X-Idempotency-Key": init.idempotencyKey } : {}),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -117,30 +126,83 @@ async function tokensFrom(data: TokenResponse, action: string): Promise<Provider
   };
 }
 
+/**
+ * Estado de la orden → estado normalizado. `processed` cubre `accredited` y `partially_refunded`
+ * (lo reembolsado se lee de `transactions.refunds`). Lo que espera al comprador o al banco es
+ * `pending`; `canceled` (también por vencida) no mueve dinero.
+ */
 const STATUS: Record<string, NormalizedPaymentStatus> = {
-  approved: "approved",
-  authorized: "approved",
-  pending: "pending",
-  in_process: "pending",
-  in_mediation: "pending",
-  rejected: "rejected",
-  cancelled: "cancelled",
+  processed: "approved",
+  created: "pending",
+  processing: "pending",
+  action_required: "pending",
   refunded: "refunded",
   charged_back: "charged_back",
+  canceled: "cancelled",
+  cancelled: "cancelled",
+  expired: "cancelled",
+  failed: "rejected",
 };
 
-const toCents = (value: unknown) => Math.round(Number(value ?? 0) * 100);
+const toCents = (value: unknown) => {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? Math.round(number * 100) : 0;
+};
 
-type MpPayment = {
-  id?: number | string;
+/** Pesos como los pide la API de Orders: texto con dos decimales. */
+const toAmount = (cents: number) => (cents / 100).toFixed(2);
+
+/** Duración ISO 8601 desde ahora hasta `expiresAt` (`PT48H`), al menos una hora. */
+function isoDuration(expiresAt: number, now: number): string {
+  return `PT${Math.max(1, Math.ceil((expiresAt - now) / 3_600_000))}H`;
+}
+
+type MpOrder = {
+  id?: string;
   status?: string;
+  status_detail?: string;
   external_reference?: string | null;
-  transaction_amount?: number;
-  transaction_amount_refunded?: number;
-  collector_id?: number | string;
-  payment_type_id?: string;
-  date_approved?: string | null;
+  total_amount?: string | number;
+  total_paid_amount?: string | number;
+  user_id?: string | number;
+  last_updated_date?: string | null;
+  checkout_url?: string;
+  transactions?: {
+    payments?: Array<{
+      id?: string;
+      amount?: string | number;
+      paid_amount?: string | number;
+      status?: string;
+      payment_method?: { id?: string; type?: string } | null;
+    }>;
+    refunds?: Array<{ id?: string; amount?: string | number; status?: string }>;
+  } | null;
 };
+
+/** La orden como la ve el resto del sistema (D-18.2). Exportada para sus pruebas. */
+export function normalizeOrder(data: MpOrder, fallbackId: string): NormalizedPayment {
+  const payments = data.transactions?.payments ?? [];
+  const status = STATUS[data.status ?? ""] ?? "pending";
+  const paid =
+    toCents(data.total_paid_amount) ||
+    payments.reduce((sum, payment) => sum + toCents(payment.paid_amount), 0);
+  const refunded = (data.transactions?.refunds ?? [])
+    .filter((refund) => refund.status !== "failed" && refund.status !== "rejected")
+    .reduce((sum, refund) => sum + toCents(refund.amount), 0);
+  const method = payments[0]?.payment_method;
+  return {
+    externalPaymentId: String(data.id ?? fallbackId),
+    externalReference: data.external_reference ?? "",
+    collectorId: String(data.user_id ?? ""),
+    // Lo que se pagó; mientras no hay pago, lo que se pidió (no mueve dinero).
+    amountCents: paid || toCents(data.total_amount),
+    refundedCents: refunded,
+    status,
+    method: method?.type ?? method?.id ?? null,
+    approvedAt:
+      status === "approved" && data.last_updated_date ? Date.parse(data.last_updated_date) : null,
+  };
+}
 
 export const mercadoPagoProvider: PaymentProvider = {
   id: "mercadopago",
@@ -200,57 +262,48 @@ export const mercadoPagoProvider: PaymentProvider = {
   },
 
   async createCheckout(tokens, input) {
-    const data = await call<{ id?: string; init_point?: string; sandbox_init_point?: string }>(
-      "/checkout/preferences",
-      {
-        method: "POST",
-        token: tokens.accessToken,
-        action: "crear el cobro",
-        body: {
-          items: [
-            {
-              id: input.externalReference,
-              title: input.title.slice(0, 250),
-              quantity: 1,
-              currency_id: "MXN",
-              unit_price: input.amountCents / 100,
-            },
-          ],
-          external_reference: input.externalReference,
-          notification_url: input.notificationUrl,
-          back_urls: { success: input.backUrl, pending: input.backUrl, failure: input.backUrl },
-          auto_return: "approved",
-          expires: true,
-          expiration_date_to: new Date(input.expiresAt).toISOString(),
-          ...(input.payerEmail ? { payer: { email: input.payerEmail } } : {}),
+    const amount = toAmount(input.amountCents);
+    const data = await call<MpOrder>("/v1/orders", {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "crear el cobro",
+      // Un intento, una orden: si la red corta y se reintenta, Mercado Pago no duplica.
+      idempotencyKey: randomUUID(),
+      body: {
+        type: "online",
+        processing_mode: "manual",
+        total_amount: amount,
+        external_reference: input.externalReference,
+        description: input.title.slice(0, 250),
+        expiration_time: isoDuration(input.expiresAt, Date.now()),
+        items: [{ title: input.title.slice(0, 250), quantity: 1, unit_price: amount }],
+        ...(input.payerEmail ? { payer: { email: input.payerEmail } } : {}),
+        config: {
+          online: {
+            success_url: input.backUrl,
+            failure_url: input.backUrl,
+            pending_url: input.backUrl,
+            auto_return: "approved",
+          },
+          // Sin OXXO ni pagos en efectivo al confirmar: el enlace vence en 48 h (§6.3).
           ...(input.excludeDelayedMethods
-            ? { payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }] } }
+            ? { payment_method: { not_allowed_types: ["ticket", "atm"] } }
             : {}),
         },
       },
-    );
-    const url = tokens.liveMode ? data.init_point : (data.sandbox_init_point ?? data.init_point);
-    if (!data.id || !url) {
+    });
+    if (!data.id || !data.checkout_url) {
       throw new PaymentProviderError("Mercado Pago no devolvió el enlace de pago.", 502);
     }
-    return { checkoutId: data.id, url, expiresAt: input.expiresAt };
+    return { checkoutId: data.id, url: data.checkout_url, expiresAt: input.expiresAt };
   },
 
   async getPayment(tokens, externalPaymentId): Promise<NormalizedPayment> {
-    const data = await call<MpPayment>(`/v1/payments/${encodeURIComponent(externalPaymentId)}`, {
+    const data = await call<MpOrder>(`/v1/orders/${encodeURIComponent(externalPaymentId)}`, {
       token: tokens.accessToken,
       action: "consultar el pago",
     });
-    return {
-      externalPaymentId: String(data.id ?? externalPaymentId),
-      externalReference: data.external_reference ?? "",
-      collectorId: String(data.collector_id ?? ""),
-      amountCents: toCents(data.transaction_amount),
-      refundedCents: toCents(data.transaction_amount_refunded),
-      status: STATUS[data.status ?? ""] ?? "pending",
-      method: data.payment_type_id ?? null,
-      approvedAt: data.date_approved ? Date.parse(data.date_approved) : null,
-    };
+    return normalizeOrder(data, externalPaymentId);
   },
 
   /**
@@ -279,14 +332,14 @@ export const mercadoPagoProvider: PaymentProvider = {
     return given.length === wanted.length && timingSafeEqual(given, wanted);
   },
 
+  /** Evento "Order (Mercado Pago)": `{ type: "order", action: "order.…", data: { id: "ORD…" } }`. */
   parseWebhook(body, url) {
     const value = body as { type?: string; topic?: string; data?: { id?: unknown } } | null;
     const type = value?.type ?? value?.topic ?? url.searchParams.get("type");
     const topic = url.searchParams.get("topic");
-    if ((type && type !== "payment") || (topic && topic !== "payment")) return null;
+    if ((type && type !== "order") || (topic && topic !== "order")) return null;
     const id = value?.data?.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id");
-    if (typeof id !== "string" && typeof id !== "number") return null;
-    const text = String(id);
-    return /^\d{1,30}$/.test(text) ? { externalPaymentId: text } : null;
+    if (typeof id !== "string") return null;
+    return /^[A-Za-z0-9]{1,64}$/.test(id) ? { externalPaymentId: id } : null;
   },
 };

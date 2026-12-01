@@ -7,6 +7,7 @@ import {
   encryptToken,
   getPaymentProvider,
 } from "@/entities/payment/server";
+import { normalizeOrder } from "@/entities/payment/api/providers/mercadopago.server";
 
 /**
  * Fase 18 · adaptador de Mercado Pago (sin red: `fetch` simulado) y cifrado de tokens (D-18.3).
@@ -129,78 +130,152 @@ describe("pagos y webhook", () => {
     liveMode: true,
   };
 
-  it("normaliza el pago (centavos, reembolsado, estados)", async () => {
+  it("normaliza la orden (centavos, reembolsado, cobrador, estados)", async () => {
+    let path = "";
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        json({
-          id: 555,
-          status: "approved",
+      vi.fn(async (url: string) => {
+        path = url;
+        return json({
+          id: "ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D",
+          status: "processed",
+          status_detail: "partially_refunded",
           external_reference: "wid:intent",
-          transaction_amount: 123.45,
-          transaction_amount_refunded: 23.45,
-          collector_id: 999,
-          payment_type_id: "credit_card",
-          date_approved: "2026-12-01T10:00:00.000-06:00",
-        }),
-      ),
+          total_amount: "123.45",
+          total_paid_amount: "123.45",
+          user_id: "999",
+          last_updated_date: "2026-12-01T10:00:00.000-06:00",
+          transactions: {
+            payments: [
+              {
+                id: "PAY01",
+                amount: "123.45",
+                paid_amount: "123.45",
+                status: "processed",
+                payment_method: { id: "visa", type: "credit_card" },
+              },
+            ],
+            refunds: [
+              { id: "REF01", amount: "20.00", status: "processed" },
+              { id: "REF02", amount: "3.45", status: "processed" },
+              { id: "REF03", amount: "50.00", status: "failed" },
+            ],
+          },
+        });
+      }),
     );
-    expect(await mp.getPayment(tokens, "555")).toMatchObject({
-      externalPaymentId: "555",
+    expect(await mp.getPayment(tokens, "ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D")).toMatchObject({
+      externalPaymentId: "ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D",
       externalReference: "wid:intent",
       collectorId: "999",
       amountCents: 12_345,
       refundedCents: 2_345,
       status: "approved",
+      method: "credit_card",
     });
+    expect(path).toBe("https://api.mercadopago.com/v1/orders/ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D");
   });
 
-  it("la preferencia no lleva comisión de plataforma y usa la referencia", async () => {
+  it("estados de la orden: sin pago no hay dinero; reembolsada, contracargo y cancelada", () => {
+    const base = { id: "ORD1", external_reference: "w:i", total_amount: "50.00", user_id: 1 };
+    expect(normalizeOrder({ ...base, status: "created" }, "ORD1")).toMatchObject({
+      status: "pending",
+      amountCents: 5_000,
+    });
+    expect(normalizeOrder({ ...base, status: "action_required" }, "ORD1").status).toBe("pending");
+    expect(
+      normalizeOrder({ ...base, status: "refunded", total_paid_amount: "50.00" }, "ORD1").status,
+    ).toBe("refunded");
+    expect(normalizeOrder({ ...base, status: "charged_back" }, "ORD1").status).toBe("charged_back");
+    expect(normalizeOrder({ ...base, status: "canceled" }, "ORD1").status).toBe("cancelled");
+    expect(normalizeOrder({ ...base, status: "failed" }, "ORD1").status).toBe("rejected");
+    expect(normalizeOrder({ ...base, status: "algo_nuevo" }, "ORD1").status).toBe("pending");
+  });
+
+  it("la orden es Checkout Pro sin comisión de plataforma, con idempotencia y sin OXXO", async () => {
     let sent: Record<string, unknown> = {};
+    let headers: Record<string, string> = {};
+    let path = "";
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        path = url;
         sent = JSON.parse(String(init?.body));
-        return json({ id: "pref-1", init_point: "https://mp/pay" });
+        headers = init?.headers as Record<string, string>;
+        return json({ id: "ORD01", status: "created", checkout_url: "https://mp/redirect" });
       }),
     );
+    const expiresAt = Date.now() + 48 * 3_600_000;
     const result = await mp.createCheckout(tokens, {
       externalReference: "wid:intent",
       amountCents: 50_000,
       title: "Venta V-0001",
       notificationUrl: "https://stock.runaforge.app/api/payments/mercadopago/webhook?w=wid&l=main",
       backUrl: "https://stock.runaforge.app/cdr/pedido/t1",
-      expiresAt: Date.parse("2026-12-03T00:00:00Z"),
+      expiresAt,
       excludeDelayedMethods: true,
     });
-    expect(result).toEqual({
-      checkoutId: "pref-1",
-      url: "https://mp/pay",
-      expiresAt: Date.parse("2026-12-03T00:00:00Z"),
-    });
+    expect(result).toEqual({ checkoutId: "ORD01", url: "https://mp/redirect", expiresAt });
+    expect(path).toBe("https://api.mercadopago.com/v1/orders");
+    expect(headers["X-Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(sent).not.toHaveProperty("marketplace_fee");
-    expect(sent).toMatchObject({ external_reference: "wid:intent", expires: true });
-    expect((sent.items as Array<{ unit_price: number }>)[0]!.unit_price).toBe(500);
+    expect(sent).toMatchObject({
+      type: "online",
+      processing_mode: "manual",
+      total_amount: "500.00",
+      external_reference: "wid:intent",
+      expiration_time: "PT48H",
+      items: [{ title: "Venta V-0001", quantity: 1, unit_price: "500.00" }],
+      config: {
+        online: {
+          success_url: "https://stock.runaforge.app/cdr/pedido/t1",
+          auto_return: "approved",
+        },
+        payment_method: { not_allowed_types: ["ticket", "atm"] },
+      },
+    });
   });
 
-  it("lee el id del aviso (nuevo y viejo) e ignora otros temas", () => {
-    const url = new URL("https://x/webhook?w=a&l=b");
-    expect(mp.parseWebhook({ type: "payment", data: { id: "123" } }, url)).toEqual({
-      externalPaymentId: "123",
+  it("sin enlace en la respuesta, error legible", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ id: "ORD01" })),
+    );
+    await expect(
+      mp.createCheckout(tokens, {
+        externalReference: "wid:intent",
+        amountCents: 1_000,
+        title: "Venta",
+        notificationUrl: "https://x/webhook",
+        backUrl: "https://x/back",
+        expiresAt: Date.now() + 3_600_000,
+        excludeDelayedMethods: true,
+      }),
+    ).rejects.toThrow(/no devolvió el enlace/);
+  });
+
+  it("lee el id del aviso de órdenes e ignora otros temas", () => {
+    const url = new URL("https://x/webhook");
+    expect(
+      mp.parseWebhook(
+        { action: "order.processed", type: "order", data: { id: "ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D" } },
+        url,
+      ),
+    ).toEqual({ externalPaymentId: "ORD01JYH1Z1YJN4HZ8J3Q0RB3YP6D" });
+    expect(mp.parseWebhook(null, new URL("https://x/webhook?data.id=ORD02&type=order"))).toEqual({
+      externalPaymentId: "ORD02",
     });
-    expect(mp.parseWebhook(null, new URL("https://x/webhook?topic=payment&id=456"))).toEqual({
-      externalPaymentId: "456",
-    });
-    expect(mp.parseWebhook({ type: "merchant_order", data: { id: "1" } }, url)).toBeNull();
-    expect(mp.parseWebhook({ type: "payment", data: { id: "../x" } }, url)).toBeNull();
+    expect(mp.parseWebhook({ type: "payment", data: { id: "123" } }, url)).toBeNull();
+    expect(mp.parseWebhook({ type: "order", data: { id: "../x" } }, url)).toBeNull();
   });
 
   it("valida x-signature con el secreto", async () => {
     const ts = "1700000000";
-    const manifest = `id:123;request-id:req-1;ts:${ts};`;
+    // Los ids de orden van en minúsculas en el manifiesto.
+    const manifest = `id:ord01abc;request-id:req-1;ts:${ts};`;
     const v1 = createHmac("sha256", "secreto").update(manifest).digest("hex");
     const request = (signature: string) =>
-      new Request("https://x/webhook?data.id=123&type=payment", {
+      new Request("https://x/webhook?data.id=ORD01ABC&type=order", {
         method: "POST",
         headers: { "x-signature": signature, "x-request-id": "req-1" },
       });

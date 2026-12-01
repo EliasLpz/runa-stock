@@ -32,14 +32,17 @@ export type ProviderTokens = {
   liveMode: boolean;
 };
 
-/** Cobro que se pide al proveedor (una preferencia de Checkout Pro, en Mercado Pago). */
+/** Cobro que se pide al proveedor (una orden de Checkout Pro, en Mercado Pago). */
 export type CheckoutInput = {
   /** `{wid}:{intentId}`: lo único con lo que el webhook encuentra el intento. */
   externalReference: string;
   amountCents: number;
   /** "Venta V-0012 · Punto Mercado": lo que ve el cliente al pagar. */
   title: string;
-  /** Webhook con `w` y `l` para saber con qué token consultar. */
+  /**
+   * Webhook con `w` y `l` para saber con qué token consultar. Lo usa el simulado; Mercado Pago avisa
+   * al webhook de la aplicación y la ubicación sale del intento (`locateCheckout`).
+   */
   notificationUrl: string;
   /** Regreso al seguimiento del pedido en el dominio de la tienda. */
   backUrl: string;

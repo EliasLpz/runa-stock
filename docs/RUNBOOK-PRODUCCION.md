@@ -214,9 +214,10 @@ cuenta y Runa Stock no cobra comisión. Tú sólo registras **una** aplicación 
 se hace una vez.
 
 1. **Aplicación.** En [Mercado Pago Developers → Tus integraciones](https://www.mercadopago.com.mx/developers/panel/app)
-   con tu cuenta: "Crear aplicación" → producto **Checkout Pro** (pagos en línea) → modelo de
-   integración **Marketplace / con OAuth** (para cobrar a nombre de otros vendedores). Nombre:
-   "Runa Stock".
+   con tu cuenta: "Crear aplicación" → solución **Checkout Pro** → Tipo de API **API de Orders**
+   (no la de Preferences: Mercado Pago la marca como "será descontinuada pronto"). Nombre:
+   "Runa Stock". Si pregunta el modelo, **Marketplace / con OAuth** (cobrar a nombre de otros
+   vendedores).
 2. **OAuth.** En la aplicación → "Editar" (o "Configuración de OAuth"):
    - URL de redirección: `https://stock.runaforge.app/api/payments/mercadopago/callback` (exacta,
      sin `/` al final; es la única URL que Mercado Pago acepta para volver).
@@ -224,9 +225,11 @@ se hace una vez.
    - Permisos: lectura, escritura y **`offline_access`** (sin él no da refresh token y la conexión
      vence a los 180 días).
 3. **Webhooks.** En la aplicación → "Webhooks" → modo productivo → URL
-   `https://stock.runaforge.app/api/payments/mercadopago/webhook`, evento **Pagos**. Guarda y copia
-   la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). Cada cobro además manda su propia
-   `notification_url` con la bodega y la ubicación; las dos llegan al mismo lugar.
+   `https://stock.runaforge.app/api/payments/mercadopago/webhook`, evento **Order (Mercado Pago)**
+   (no "Pagos"). Guarda y copia la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). El
+   aviso sólo trae el id de la orden; Runa Stock busca de qué bodega y ubicación es y la consulta
+   con el token de esa cuenta. Con "Simular notificación" del panel el webhook contesta 200 y no
+   cambia nada (esa orden no es de nadie).
 4. **Credenciales.** "Credenciales de producción" → copia **Client ID** (`MP_CLIENT_ID`, texto) y
    **Client Secret** (`MP_CLIENT_SECRET`, secreto).
 5. **Llave para cifrar los tokens.** En tu terminal, una vez: `openssl rand -base64 32`. El
@@ -246,7 +249,9 @@ se hace una vez.
    **comprador** de prueba. Entra a Runa Stock con una ubicación de la bodega piloto, conecta la
    cuenta del vendedor de prueba (inicia sesión en Mercado Pago con ese usuario), cobra una venta y
    págala con el comprador de prueba y sus tarjetas de prueba. La cuenta conectada dice "Cuenta de
-   prueba" y los cobros no son dinero real.
+   prueba" y los cobros no son dinero real. La API de Orders pide **usuarios de prueba con las
+   credenciales de producción** de la aplicación (no las "credenciales de prueba"): por eso el
+   vendedor de prueba se conecta por OAuth como cualquier ubicación.
 
 **Local:** sin `MP_CLIENT_ID`/`MP_CLIENT_SECRET`, "Conectar Mercado Pago" usa el proveedor
 **simulado** (no sale a internet, sólo existe fuera de producción o con emuladores) y sin
