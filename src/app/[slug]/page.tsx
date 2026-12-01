@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
 import { StorefrontView } from "@/widgets/storefront";
 import { loadPublicStore } from "./_store/load-store";
 
-export const metadata: Metadata = { title: "Tienda" };
+// Sin título propio: el de la bodega (`[slug]/layout.tsx`), que es lo que sale al compartir.
 
 async function MainStore({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
