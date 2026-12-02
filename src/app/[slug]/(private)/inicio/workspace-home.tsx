@@ -18,20 +18,15 @@ import { isPending, useBranchRequests } from "@/entities/branch-request";
 import { isStockLocation, useRepairs, useStock } from "@/entities/inventory";
 import { useBalance, useBalances } from "@/entities/ledger";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
+import { useModuleAccess } from "@/entities/module-access";
 import { useProducts } from "@/entities/product";
 import { usePurchaseOrders } from "@/entities/purchase-order";
 import { useQuotations } from "@/entities/quotation";
 import { useReportSales, useSaleCosts, useSales } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
-import {
-  canSeeModule,
-  useLedgerAccess,
-  usePurchaseAccess,
-  useSaleAccess,
-  type AppModule,
-} from "@/entities/team";
+import { useLedgerAccess, usePurchaseAccess, useSaleAccess, type AppModule } from "@/entities/team";
 import { TERMINAL_TICKET_STATUSES, useTickets } from "@/entities/ticket";
-import { useWorkspace, useWorkspaceFeatureFlags } from "@/entities/workspace";
+import { useWorkspace } from "@/entities/workspace";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
 import { periodRange } from "@/shared/lib/periods";
@@ -58,22 +53,24 @@ export function WorkspaceHome() {
   const workspaceId = useCurrentWorkspaceId();
   const slug = useCurrentWorkspaceSlug();
   const { workspace } = useWorkspace(workspaceId);
-  const { flags } = useWorkspaceFeatureFlags(workspaceId);
-  const { locationId, role, name } = useActiveLocation();
+  // Fase 19: cada tarjeta con la misma decisión que el menú (bandera, cuenta y rol).
+  const access = useModuleAccess();
+  const { locationId, name } = useActiveLocation();
   const saleAccess = useSaleAccess();
   const ledger = useLedgerAccess();
   const purchase = usePurchaseAccess();
   const now = useNow();
-  const ready = now > 0 && locationId !== null;
+  const ready = now > 0 && locationId !== null && !access.isLoading;
   const atMain = locationId === MAIN_LOCATION_ID;
-  const can = (module: AppModule) => ready && canSeeModule(module, locationId, role);
+  const can = (module: AppModule) => ready && access.isOpen(module);
+  const enabled = (module: AppModule) => !access.isLoading && access.isEnabled(module);
 
   const month = periodRange("month", now);
   const todayFrom = new Date(now).setHours(0, 0, 0, 0);
 
   // Ventas: el admin de la principal ve todas; quien vende, las de su ubicación.
-  const allSales = ledger.seesCosts && flags.enableSales;
-  const ownSales = !allSales && saleAccess.canSell && flags.enableSales;
+  const allSales = ledger.seesCosts && enabled("sales");
+  const ownSales = !allSales && saleAccess.canSell && enabled("sales");
   const { sales: reportSales } = useReportSales(
     ready && allSales ? workspaceId : null,
     null,
@@ -88,29 +85,29 @@ export function WorkspaceHome() {
   const costs = useSaleCosts(ready && allSales ? workspaceId : null, month.from);
   const { repairs } = useRepairs(ready && allSales ? workspaceId : null, true);
 
-  const showQuotations = flags.enableQuotations && saleAccess.canSell && can("quotations");
+  const showQuotations = saleAccess.canSell && can("quotations");
   const { quotations } = useQuotations(showQuotations ? workspaceId : null, locationId);
 
-  const showTickets = flags.enableStorefronts && saleAccess.canSell && can("tickets");
+  const showTickets = saleAccess.canSell && can("tickets");
   // Cada ubicación ve sólo sus tickets, la principal también (1-dic-2026).
   const { tickets } = useTickets(showTickets ? workspaceId : null, locationId);
 
-  const showOrders = flags.enablePurchaseOrders && purchase.canReceive;
+  const showOrders = enabled("purchaseOrders") && purchase.canReceive;
   const { orders } = usePurchaseOrders(showOrders ? workspaceId : null, purchase.seesCosts);
 
   const showStock = atMain ? can("inventoryGlobal") : can("locationInventory");
   const { stock } = useStock(showStock ? workspaceId : null, atMain ? null : locationId);
   const { products } = useProducts(showStock || showOrders ? workspaceId : null);
 
-  const showBalances = flags.enableBranchLedger && ledger.canViewAll;
+  const showBalances = enabled("ledger") && ledger.canViewAll;
   const { balances } = useBalances(showBalances ? workspaceId : null);
   const ownBalance = useBalance(
-    flags.enableBranchLedger && ledger.ownBranchId ? workspaceId : null,
+    enabled("ledger") && ledger.ownBranchId ? workspaceId : null,
     ledger.ownBranchId ?? "",
   );
   const { branches } = useBranches(showBalances ? workspaceId : null);
 
-  const showRequests = flags.enableBranchRequests && atMain && can("requests");
+  const showRequests = atMain && can("requests");
   const { requests } = useBranchRequests(showRequests ? workspaceId : null, null);
 
   if (!ready) {

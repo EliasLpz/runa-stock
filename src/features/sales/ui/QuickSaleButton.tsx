@@ -4,9 +4,8 @@ import { ShoppingCart, Zap } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useCurrentWorkspaceId } from "@/entities/session";
+import { useModuleAccess } from "@/entities/module-access";
 import { useSaleAccess } from "@/entities/team";
-import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { QuickSaleDialog } from "./QuickSaleDialog";
 
 /** Pantallas que ya son una venta o una cotización: ahí el botón flotante tapaba "Registrar" en
@@ -24,10 +23,11 @@ const SPRING = { type: "spring", stiffness: 420, damping: 32 } as const;
  */
 export function QuickSaleButton() {
   const access = useSaleAccess();
-  const { flags } = useWorkspaceFeatureFlags(useCurrentWorkspaceId());
+  // Fase 19: Ventas apagado por bandera o para esta cuenta también quita el botón.
+  const modules = useModuleAccess();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  if (!access.canSell || !flags.enableSales || HIDDEN_ON.test(pathname)) return null;
+  if (!access.canSell || !modules.isOpen("sales") || HIDDEN_ON.test(pathname)) return null;
   return (
     <>
       <motion.button

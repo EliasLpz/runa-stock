@@ -1,4 +1,3 @@
-import type { FeatureFlagKey } from "@/entities/feature-flags";
 import {
   BookUser,
   ChartColumn,
@@ -52,10 +51,9 @@ export type NavItem = {
   path: string;
   absolute?: boolean;
   platformAdminOnly?: boolean;
-  /** Módulo de la matriz §9.2 que decide si se ve en la ubicación activa. */
+  /** Módulo que decide si se ve: bandera, cuenta y rol en la ubicación activa (Fase 19,
+   * `useModuleAccess`). La bandera de cada módulo vive en `MODULE_FLAG` (entities). */
   module?: AppModule;
-  /** Bandera global que apaga el módulo (Fase 15 suma los overrides por bodega). */
-  flag?: FeatureFlagKey;
   /** Sólo en un punto (en la principal lo cubre otro módulo). */
   branchOnly?: boolean;
   /** Sólo en la bodega principal (lo de toda la bodega, como la marca). */
@@ -68,7 +66,7 @@ export type NavItem = {
 
 /**
  * Navegación del panel. Cada fase agrega sus módulos aquí (catálogo en la 3, compras en la 4…),
- * con su bandera y su permiso por ubicación desde la Fase 2. El menú lateral los agrupa según
+ * con su módulo; la bandera y el permiso salen de él. El menú lateral los agrupa según
  * `NAV_GROUPS`; el inferior del teléfono toma los primeros de ESTA lista como pestañas, por eso
  * Ventas, Cotizaciones y Tickets siguen justo después de Inicio aunque su grupo vaya segundo.
  */
@@ -88,7 +86,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Receipt,
     path: "/ventas",
     module: "sales",
-    flag: "enableSales",
   },
   {
     key: "cotizaciones",
@@ -97,7 +94,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FileText,
     path: "/cotizaciones",
     module: "quotations",
-    flag: "enableQuotations",
   },
   {
     key: "tickets",
@@ -106,7 +102,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Ticket,
     path: "/tickets",
     module: "tickets",
-    flag: "enableStorefronts",
   },
   {
     key: "catalogo",
@@ -125,7 +120,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ClipboardList,
     path: "/compras",
     module: "purchaseOrders",
-    flag: "enablePurchaseOrders",
   },
   {
     key: "inventario",
@@ -142,7 +136,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Send,
     path: "/asignaciones",
     module: "assignments",
-    flag: "enableAssignments",
   },
   {
     key: "existencias",
@@ -159,7 +152,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Inbox,
     path: "/solicitudes",
     module: "requests",
-    flag: "enableBranchRequests",
   },
   {
     key: "cuentas",
@@ -168,7 +160,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Wallet,
     path: "/cuentas",
     module: "ledger",
-    flag: "enableBranchLedger",
   },
   {
     key: "reportes",

@@ -43,6 +43,14 @@ export const userProfileSchema = z.object({
   createdAt: z.number(),
   suspendedAt: z.number().nullable(),
   suspendedReason: z.string().nullable(),
+  /** Fase 19 (D-19.1): módulos que el super admin le apagó a esta cuenta, en todas sus bodegas.
+   * Sólo lo escribe `/api/admin/users/{uid}/modules`; las reglas no dejan que el dueño lo toque.
+   * Opcional para que el alta (`buildDefaultUserProfile`) no lo escriba. Se lee con
+   * `parseBlockedModules` (entities/module-access). */
+  blockedModules: z.array(z.string()).optional(),
+  /** Motivo que ve la cuenta en la pantalla del módulo apagado (D-19.2). */
+  blockedModulesNote: z.string().nullable().optional(),
+  blockedModulesUpdatedAt: z.number().nullable().optional(),
 });
 
 export type UserProfile = z.infer<typeof userProfileSchema>;

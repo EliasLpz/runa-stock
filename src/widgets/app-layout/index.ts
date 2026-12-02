@@ -1,3 +1,3 @@
 export { AppLayout } from "./AppLayout";
-export { ModuleGuard } from "./ModuleGuard";
+export { HomeGuard, ModuleGuard } from "./ModuleGuard";
 export { SettingsTabs, useSettingsTabs } from "./SettingsTabs";
