@@ -10,6 +10,7 @@ export async function GET(request: Request) {
   const workspaceId = new URL(request.url).searchParams.get("workspaceId");
   if (!workspaceId) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const guard = await guardInventory(request, workspaceId, [], {
+    module: "requests",
     flag: "enableBranchRequests",
     deniedMessage: "No tienes acceso a esta bodega",
     authorize: async (actor) =>

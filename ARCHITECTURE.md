@@ -186,7 +186,18 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   (lectura a la gente activa de la bodega, subida y borrado `canEditCatalog`, imagen PNG/JPEG/WEBP
   ≤ 2 MB, sin sobrescribir). Los permisos se leen de Firestore con `firestore.get`. Todo lo demás
   cerrado (`closed.test.ts`).
-- Matriz de visibilidad §9.2: `entities/team/model/permissions.ts` (`ModuleGuard`, navegación).
+- **Fase 19** (`identity.test.ts`, `module-blocks.test.ts`): `users/{uid}.blockedModules` (módulos
+  que el super admin le apaga a una cuenta, en todas sus bodegas) no lo escribe ningún cliente; lo
+  pone `/api/admin/users/{uid}/modules`. `moduleOpen(m)` (sin lecturas extra: reutiliza
+  `myUser()`) cierra las escrituras de cliente de su módulo (`products`, `productPricing`,
+  `locationPrices`, `customerLinks`, `people` de proveedor, `branches`, `pdfSettings`,
+  `pdfConditions`, `tickets`, `branchRequests`) y las lecturas de `tickets` y `branchRequests`.
+  Las lecturas que usan varios módulos (ventas, cuenta corriente, inventario, catálogo) no se
+  cierran (D-19.3). El super admin lee todo por su rol.
+- Matriz de visibilidad §9.2: `entities/team/model/permissions.ts`. Una sola decisión de módulo
+  (bandera global y de bodega, cuenta y rol) en `entities/module-access` (`resolveModuleBlock`,
+  `useModuleAccess`): la usan el menú, `ModuleGuard`, Ajustes, Inicio y, en servidor,
+  `guardInventory({ module })` y `assertModuleOpen` (403 con `code: "module-blocked"`).
 
 ### Identidad y alta de cuenta
 

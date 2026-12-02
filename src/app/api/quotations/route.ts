@@ -14,6 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message ?? "Petición inválida" }, { status: 400 });
   }
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "quotations",
     flag: "enableQuotations",
     deniedMessage: QUOTE_DENIED,
     authorize: canQuoteAt(body.data.quotation.locationId),

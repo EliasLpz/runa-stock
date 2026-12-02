@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { BRANCH_STATUS_ACTIONS, changeBranchStatus } from "@/entities/branch/server";
 import { isMainAdmin, loadWorkspaceActor } from "@/entities/member/server";
+import { assertModuleOpen } from "@/entities/module-access/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
@@ -28,6 +29,8 @@ export async function POST(
 
   const actor = await loadWorkspaceActor(db, workspaceId, auth.user);
   if (!actor) return NextResponse.json({ error: "La bodega no existe" }, { status: 404 });
+  const blocked = assertModuleOpen(actor, "branches");
+  if (blocked) return blocked;
   if (!isMainAdmin(actor)) {
     return NextResponse.json(
       { error: "Sólo el admin de la bodega maneja los puntos" },

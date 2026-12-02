@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   }
   const { workspaceId, locationId, details } = body.data;
   const guard = await guardInventory(request, workspaceId, [], {
+    module: "storefront",
     flag: "enablePaymentDetails",
     deniedMessage: "Sólo el admin de esta ubicación pone sus datos de pago",
     authorize: async (actor, db) =>

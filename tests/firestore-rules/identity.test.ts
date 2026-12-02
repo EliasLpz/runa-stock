@@ -146,6 +146,22 @@ describe("Fase 1 · users y usernames", () => {
       );
     });
 
+    it("Fase 19: nadie se devuelve sus módulos apagados desde el cliente", async () => {
+      await seedDoc(
+        env,
+        "users/charly",
+        userDoc("charly", { blockedModules: ["sales"], blockedModulesNote: "Mantenimiento" }),
+      );
+      await seedDoc(env, "users/elias", userDoc("elias", { roles: ["admin"] }));
+      const db = asUser(env, "charly");
+      await assertFails(updateDoc(doc(db, "users/charly"), { blockedModules: [] }));
+      await assertFails(updateDoc(doc(db, "users/charly"), { blockedModulesNote: null }));
+      // Tampoco el super admin desde el cliente: lo escribe /api/admin/users/{uid}/modules.
+      await assertFails(
+        updateDoc(doc(asUser(env, "elias"), "users/charly"), { blockedModules: [] }),
+      );
+    });
+
     it("una cuenta suspendida lee su perfil (para ver el aviso) pero no lo edita", async () => {
       await seedDoc(env, "users/charly", userDoc("charly", { status: "suspended" }));
       const db = asUser(env, "charly");

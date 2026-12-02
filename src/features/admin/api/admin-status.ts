@@ -25,3 +25,15 @@ export async function changeUserStatus(
     body: JSON.stringify({ action, reason }),
   });
 }
+
+/** Fase 19: módulos apagados a una cuenta (lista completa, reemplaza la anterior). */
+export async function saveUserBlockedModules(
+  uid: string,
+  blockedModules: string[],
+  note: string | null,
+): Promise<void> {
+  await authedFetch(`/api/admin/users/${encodeURIComponent(uid)}/modules`, {
+    method: "POST",
+    body: JSON.stringify({ blockedModules, note }),
+  });
+}

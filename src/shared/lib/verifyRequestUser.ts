@@ -17,6 +17,9 @@ export type RequestUser = {
   email: string | null;
   emailVerified: boolean;
   isPlatformAdmin: boolean;
+  /** Fase 19: módulos apagados a esta cuenta (`users/{uid}.blockedModules`), crudos. Salen de la
+   * misma lectura del perfil; las rutas de módulo los revisan con `assertModuleOpen`. */
+  blockedModules: string[];
 };
 
 export type AuthorizeOptions = {
@@ -89,6 +92,11 @@ export async function authorizeRequest(
       email: token.email ?? null,
       emailVerified: token.email_verified === true,
       isPlatformAdmin,
+      blockedModules: Array.isArray(profile.blockedModules)
+        ? (profile.blockedModules as unknown[]).filter(
+            (value): value is string => typeof value === "string",
+          )
+        : [],
     },
   };
 }

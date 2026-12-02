@@ -50,6 +50,10 @@ el debug token en `.env.local` para `npm run dev`.
       debajo; abajo nada lo tapa la barra de inicio (panel, Super admin, login, tienda, legales).
 - [ ] "Cámara" en Entrada de inventario (leer otra vez suma una pieza; un código desconocido queda
       en la búsqueda para darlo de alta), al clasificar series y al recibir una asignación.
+- [ ] El botón "Escanear" (ícono de cámara) está pegado a cada campo de escaneo o búsqueda, también en
+      Contar y revisar de una orden de compra; abierto dice "Cerrar".
+- [ ] "Cámara" en la búsqueda de Catálogo y de Existencias (deja el código en la búsqueda) y al
+      armar una cotización (agrega el producto; un código desconocido avisa).
 - [ ] Producto serializado pide serie; serie repetida se rechaza.
 - [ ] Prorratear la caja: la merma queda en $0 y el resumen cuadra con el total.
 - [ ] Operaciones recibe sin ver costos; sin conexión se deshabilita la recepción.
@@ -89,7 +93,7 @@ el debug token en `.env.local` para `npm run dev`.
 ## Fase 7 · Ventas
 
 - [ ] En la principal, botón "Vender": escanear un código suma piezas; escanear una serie la
-      agrega; "Usar cámara" funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
+      agrega; "Escanear" (cámara) funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
 - [ ] Bajar un precio por debajo del directo: avisa en pantalla y deja cobrar; bajo costo, el
       aviso llega al cobrar.
 - [ ] Venta normal con cliente, dos líneas y pago parcial: queda "Debe $…"; abonar el resto desde
@@ -1094,3 +1098,19 @@ simulador en local o con usuarios de prueba de Mercado Pago (runbook § 7.2).
 - [ ] Una cuenta conectada al simulador (Plaza de `seed-presentacion`) muestra "Esta conexión es del
       simulador de pruebas" y el botón "Conectar Mercado Pago": al conectar, conserva "¿Cuándo se
       cobra?" y OXXO.
+
+## Fase 19 · Módulos por cuenta (2-dic-2026)
+
+- [ ] Super admin → Cuentas → **Módulos** de la cuenta de `seed-presentacion`: apagar Cotizaciones
+      con un motivo. Con esa cuenta, Cotizaciones desaparece del menú (lateral, hamburguesa y barra
+      inferior) y de Inicio; abrir `/…/cotizaciones` a mano enseña "Cotizaciones está en
+      mantenimiento para tu cuenta" con el motivo. Otra cuenta de la misma bodega sigue igual.
+- [ ] Con Ventas apagado a la cuenta, desaparece el botón de venta rápida y "Registrar venta"
+      responde que está en mantenimiento; Reportes sigue mostrando las ventas.
+- [ ] Tickets apagado a la cuenta: no le llega el aviso push de pedido nuevo.
+- [ ] En tu cuenta de super admin, **Apagar todo** y guardar: al entrar vas directo a Super admin
+      y el menú sólo muestra Super admin. "Abrir todo" lo regresa.
+- [ ] Apagar Inicio a una cuenta: al iniciar sesión entra al primer módulo de su menú.
+- [ ] La tabla de Cuentas marca "N apagados" en quien tiene módulos apagados.
+- [ ] Bandera de bodega apagada (p. ej. Ventas en Super admin → Bodegas → Módulos): abrir
+      `/…/ventas` a mano ya no enseña la pantalla, dice "Ventas está apagado" (antes abría).

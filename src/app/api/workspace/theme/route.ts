@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { workspaceHasDomain } from "@/entities/domain/server";
 import { isMainAdmin, loadActorName, loadWorkspaceActor } from "@/entities/member/server";
+import { assertModuleOpen } from "@/entities/module-access/server";
 import { brandInputSchema, saveWorkspaceBrand } from "@/entities/workspace/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
 
   const actor = await loadWorkspaceActor(db, workspaceId, auth.user);
   if (!actor) return NextResponse.json({ error: "La bodega no existe" }, { status: 404 });
+  const blocked = assertModuleOpen(actor, "settings");
+  if (blocked) return blocked;
   if (!isMainAdmin(actor)) {
     return NextResponse.json(
       { error: "Sólo el admin de la bodega principal cambia la marca" },

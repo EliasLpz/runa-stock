@@ -14,6 +14,7 @@ import {
   syncMembershipCache,
   type WorkspaceActor,
 } from "@/entities/member/server";
+import { assertModuleOpen } from "@/entities/module-access/server";
 import {
   emailBaseUrl,
   sendWorkspaceEmail,
@@ -76,6 +77,8 @@ async function loadContext(request: Request, workspaceId: string | null): Promis
 
   const actor = await loadWorkspaceActor(db, workspaceId, auth.user);
   if (!actor) return fail(404, "La bodega no existe");
+  const blocked = assertModuleOpen(actor, "team");
+  if (blocked) return { ok: false, response: blocked };
   if (actor.workspace.status !== "active" && !actor.isPlatformAdmin) {
     return fail(409, "La bodega no está activa");
   }

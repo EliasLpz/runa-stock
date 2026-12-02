@@ -14,7 +14,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const guard = await guardInventory(request, body.data.workspaceId, ["admin"]);
+  const guard = await guardInventory(request, body.data.workspaceId, ["admin"], {
+    module: "purchaseOrders",
+  });
   if (!guard.ok) return guard.response;
   try {
     const result = await createPurchaseOrder(guard.context.db, {

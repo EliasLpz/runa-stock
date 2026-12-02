@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Escribe el motivo de la baja" }, { status: 400 });
   }
   const guard = await guardInventory(request, body.data.workspaceId, INVENTORY_ROLES, {
+    module: "inventoryGlobal",
     flag: null,
     deniedMessage: INVENTORY_DENIED,
   });

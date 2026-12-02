@@ -312,15 +312,6 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
           {busy > 0 && (
             <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Guardando" />
           )}
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "camera" ? "default" : "outline"}
-            onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
-          >
-            <Camera />
-            {mode === "camera" ? "Usar pistola" : "Usar cámara"}
-          </Button>
         </div>
       </div>
 
@@ -421,23 +412,39 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
             </p>
           </header>
 
-          {mode === "camera" && !disabled && (
-            <CameraScanner
-              onScan={handleScan}
-              onClose={() => changeMode("gun")}
-              onDenied={(message) => {
-                toast.error(message, { duration: 10_000 });
-                changeMode("gun");
-              }}
-            />
-          )}
-          <ScannerInput
-            ref={scannerRef}
-            onScan={handleScan}
-            disabled={disabled}
-            placeholder="Escanea para contar una pieza"
-            aria-label="Código de barras"
-          />
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <ScannerInput
+                ref={scannerRef}
+                className="flex-1"
+                onScan={handleScan}
+                disabled={disabled}
+                placeholder="Escanea para contar una pieza"
+                aria-label="Código de barras"
+              />
+              <Button
+                type="button"
+                variant={mode === "camera" ? "default" : "outline"}
+                className="h-12"
+                disabled={disabled}
+                onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
+                aria-label={mode === "camera" ? "Cerrar cámara" : "Escanear con la cámara"}
+              >
+                <Camera />
+                {mode === "camera" ? "Cerrar" : "Escanear"}
+              </Button>
+            </div>
+            {mode === "camera" && !disabled && (
+              <CameraScanner
+                onScan={handleScan}
+                onClose={() => changeMode("gun")}
+                onDenied={(message) => {
+                  toast.error(message, { duration: 10_000 });
+                  changeMode("gun");
+                }}
+              />
+            )}
+          </div>
 
           {line.kind === "bundle" && (
             <div className="flex flex-col gap-1.5">

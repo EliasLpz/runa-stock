@@ -16,6 +16,8 @@ export type WorkspaceActor = {
   uid: string;
   isOwner: boolean;
   isPlatformAdmin: boolean;
+  /** Fase 19: módulos que el super admin le apagó a esta cuenta (crudos, de `users/{uid}`). */
+  blockedModules: string[];
   /** Acceso efectivo por ubicación. El dueño y el super admin no lo usan: son admin en todo. */
   access: LocationAccess;
   suspendedLocations: string[];
@@ -38,7 +40,7 @@ export type WorkspaceActor = {
 export async function loadWorkspaceActor(
   db: Firestore,
   workspaceId: string,
-  user: { uid: string; isPlatformAdmin: boolean },
+  user: { uid: string; isPlatformAdmin: boolean; blockedModules?: string[] },
 ): Promise<WorkspaceActor | null> {
   const workspaceRef = db.collection("workspaces").doc(workspaceId);
   const workspaceSnapshot = await workspaceRef.get();
@@ -70,6 +72,7 @@ export async function loadWorkspaceActor(
     uid: user.uid,
     isOwner,
     isPlatformAdmin: user.isPlatformAdmin,
+    blockedModules: user.blockedModules ?? [],
     access,
     suspendedLocations,
     workspace,

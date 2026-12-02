@@ -44,6 +44,15 @@ service cloud.firestore {
       return isActiveUser() && 'admin' in myUser().roles;
     }
 
+    // Fase 19 (D-19.3): módulo que el super admin NO le apagó a esta cuenta. `myUser()` ya se leyó
+    // en `isActiveUser()` y Firestore cuenta una sola vez el mismo documento: no cuesta otra
+    // lectura. Va en las escrituras de cliente y en las lecturas de colecciones de un solo módulo;
+    // las que leen varios módulos (ventas, cuenta corriente, inventario, catálogo) no, para que
+    // apagar Ventas no rompa Reportes. El super admin no pasa por aquí (lee todo por su rol).
+    function moduleOpen(m) {
+      return !(m in myUser().get('blockedModules', []));
+    }
+
     // ------------------------------------------------------------------ helpers de bodega
 
     function workspacePath(wid) {
@@ -276,6 +285,7 @@ service cloud.firestore {
           || canAccessLocation(wid, branchId);
         allow list: if isPlatformAdmin() || canAccessLocation(wid, 'main');
         allow create: if isMainAdmin(wid)
+          && moduleOpen('branches')
           && request.resource.data.keys().hasOnly([
             'name', 'managerId', 'contactName', 'phone', 'status', 'defaultPaymentMode',
             'defaultMarkupPct', 'defaultDiscountPct', 'createdAt', 'updatedAt', 'archivedAt'])
@@ -284,6 +294,7 @@ service cloud.firestore {
           && request.resource.data.createdAt is int
           && request.resource.data.get('archivedAt', null) == null;
         allow update: if isMainAdmin(wid)
+          && moduleOpen('branches')
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['name', 'managerId', 'contactName', 'phone', 'defaultPaymentMode',
               'defaultMarkupPct', 'defaultDiscountPct', 'updatedAt'])
@@ -309,6 +320,7 @@ service cloud.firestore {
       match /pdfSettings/{docId} {
         allow create, update: if docId != 'main'
           && canUseWorkspace(wid)
+          && moduleOpen('settings')
           && !isOwner(wid)
           && exists(/databases/$(database)/documents/workspaces/$(wid)/branches/$(docId))
           && roleAt(wid, docId) == 'admin'
@@ -323,6 +335,7 @@ service cloud.firestore {
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
         allow write: if docId == 'main'
           && isMainAdmin(wid)
+          && moduleOpen('settings')
           && request.resource.data.keys().hasOnly([
             'businessName', 'phone', 'email', 'address', 'website', 'taxId', 'footer',
             'validDays', 'showLogo', 'taxPct', 'watermarkEnabled', 'watermarkText', 'updatedAt'])
@@ -379,10 +392,12 @@ service cloud.firestore {
       match /pdfConditions/{conditionId} {
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
         allow create: if isMainAdmin(wid)
+          && moduleOpen('settings')
           && isValidPdfCondition()
           && request.resource.data.createdAt is int
           && request.resource.data.get('archivedAt', null) == null;
         allow update: if isMainAdmin(wid)
+          && moduleOpen('settings')
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
           && isValidPdfCondition();
         allow delete: if false;
@@ -414,12 +429,14 @@ service cloud.firestore {
             && (roleAt(wid, 'main') == 'admin'
               || roleAt(wid, resource.data.locationId) in ['admin', 'ventas']));
         allow create: if canUseWorkspace(wid)
+          && moduleOpen('customers')
           && roleAt(wid, 'main') == 'admin'
           && linkId == request.resource.data.locationId + '__' + request.resource.data.personId
           && request.resource.data.createdAt is int
           && request.resource.data.get('createdBy', null) == request.auth.uid
           && isValidCustomerLink();
         allow update: if canUseWorkspace(wid)
+          && moduleOpen('customers')
           && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['personId', 'locationId', 'createdAt', 'createdBy'])
           && (roleAt(wid, 'main') == 'admin'
@@ -436,6 +453,7 @@ service cloud.firestore {
       match /products/{productId} {
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
         allow create: if canEditCatalog(wid)
+          && moduleOpen('catalog')
           && isValidProduct()
           && request.resource.data.barcodes == []
           && request.resource.data.createdAt is int
@@ -444,6 +462,7 @@ service cloud.firestore {
         // `hasStock` lo pone el servidor al recibir la primera pieza; desde ahí `serialized` ya no
         // cambia (las unidades o capas existentes dependen de él).
         allow update: if canEditCatalog(wid)
+          && moduleOpen('catalog')
           && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['barcodes', 'createdAt', 'createdBy', 'hasStock'])
           && (resource.data.get('hasStock', false) != true
@@ -456,6 +475,7 @@ service cloud.firestore {
       match /productPricing/{productId} {
         allow read: if isPlatformAdmin() || canPriceCatalog(wid);
         allow create, update: if canPriceCatalog(wid)
+          && moduleOpen('catalog')
           && request.resource.data.keys().hasOnly(['directPriceCents', 'updatedAt', 'updatedBy'])
           && (request.resource.data.directPriceCents == null
             || (request.resource.data.directPriceCents is int
@@ -474,6 +494,7 @@ service cloud.firestore {
           || canAccessLocation(wid, 'main')
           || canAccessLocation(wid, resource.data.locationId);
         allow create, update: if canUseWorkspace(wid)
+          && moduleOpen('locationInventory')
           && request.resource.data.keys().hasOnly(['locationId', 'productId', 'condition',
             'priceCents', 'updatedAt', 'updatedBy', 'updatedByName'])
           && request.resource.data.locationId is string
@@ -499,6 +520,7 @@ service cloud.firestore {
               && resource.data.get('condition', null)
                 == request.resource.data.get('condition', null)));
         allow delete: if canUseWorkspace(wid)
+          && moduleOpen('locationInventory')
           && roleAt(wid, resource.data.locationId) in ['admin', 'ventas'];
       }
 
@@ -627,9 +649,10 @@ service cloud.firestore {
       // mueven; la venta o cotización ligada la pone el servidor.
       match /tickets/{ticketId} {
         allow read: if isPlatformAdmin()
-          || canAccessLocation(wid, resource.data.locationId);
+          || (canAccessLocation(wid, resource.data.locationId) && moduleOpen('tickets'));
         allow create: if isValidNewTicket(wid, request.resource.data);
         allow update: if canSellAt(wid, resource.data.locationId)
+          && moduleOpen('tickets')
           && !(resource.data.status in ['delivered', 'cancelled'])
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'updatedAt', 'updatedByName', 'shippingTracking'])
@@ -656,9 +679,10 @@ service cloud.firestore {
       // (`fulfilled` + `transferId`) lo escribe el servidor al enviar la asignación (D-11.3).
       match /branchRequests/{requestId} {
         allow read: if isPlatformAdmin()
-          || canAccessLocation(wid, 'main')
-          || canAccessLocation(wid, resource.data.branchId);
+          || ((canAccessLocation(wid, 'main') || canAccessLocation(wid, resource.data.branchId))
+            && moduleOpen('requests'));
         allow create: if request.resource.data.branchId is string
+          && moduleOpen('requests')
           && request.resource.data.branchId != 'main'
           && canAccessLocation(wid, request.resource.data.branchId)
           && request.resource.data.keys().hasOnly(['branchId', 'branchName', 'type', 'lines',
@@ -684,6 +708,7 @@ service cloud.firestore {
           && isNullableString(request.resource.data.get('createdByName', null), 120)
           && request.resource.data.createdAt == request.time;
         allow update: if canUseWorkspace(wid)
+          && moduleOpen('requests')
           && roleAt(wid, 'main') in ['admin', 'ventas']
           && resource.data.status in ['open', 'answered']
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -875,6 +900,7 @@ service cloud.firestore {
       let data = request.resource.data;
       let mainRole = roleAt(wid, 'main');
       return canUseWorkspace(wid)
+        && (data.get('supplier', false) != true || moduleOpen('suppliers'))
         && data.createdAt is int
         && data.get('createdBy', null) == request.auth.uid
         && data.get('archivedAt', null) == null
@@ -892,6 +918,7 @@ service cloud.firestore {
       let common = ['name', 'phone', 'phoneKey', 'email', 'address', 'location', 'notes',
         'updatedAt', 'archivedAt'];
       return canUseWorkspace(wid)
+        && (before.get('supplier', false) != true || moduleOpen('suppliers'))
         && !changed.hasAny(['createdAt', 'createdBy'])
         && (mainRole == 'admin'
           || (before.get('supplier', false) == true

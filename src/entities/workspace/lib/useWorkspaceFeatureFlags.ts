@@ -7,6 +7,11 @@ import { useWorkspace } from "./useWorkspace";
  * globales. */
 export function useWorkspaceFeatureFlags(workspaceId: string | null) {
   const { flags, isLoading } = useFeatureFlags();
-  const { workspace } = useWorkspace(workspaceId);
-  return { flags: resolveFeatureFlags(flags, workspace), isLoading };
+  const { workspace, isLoading: workspaceLoading } = useWorkspace(workspaceId);
+  // Fase 19: también espera a la bodega. Con sólo la global, un módulo apagado en ESTA bodega
+  // asomaba en el menú mientras llegaba su documento.
+  return {
+    flags: resolveFeatureFlags(flags, workspace),
+    isLoading: isLoading || workspaceLoading,
+  };
 }

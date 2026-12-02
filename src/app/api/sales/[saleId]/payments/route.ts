@@ -21,6 +21,7 @@ export async function POST(
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "sales",
     flag: "enableSales",
     deniedMessage: "Sólo admin o ventas de esa ubicación cobran",
     authorize: canHandleSale(body.data.workspaceId, saleId, ["admin", "ventas"]),

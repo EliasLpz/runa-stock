@@ -113,7 +113,7 @@ export function BarcodeListField({
           aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
         >
           <Camera />
-          <span className="max-sm:sr-only">Cámara</span>
+          {cameraOpen ? "Cerrar" : "Escanear"}
         </Button>
       </div>
       {cameraOpen && (

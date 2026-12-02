@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   }
   const { locationId } = body.data.fulfillment;
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "storefront",
     flag: "enableOnlinePayments",
     deniedMessage: "Sólo admin o ventas de esta ubicación configuran su entrega",
     authorize: async (actor: WorkspaceActor) => {

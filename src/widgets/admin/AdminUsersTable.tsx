@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { DeleteUserDialog, DeleteWorkspaceDialog, UserStatusAction } from "@/features/admin";
+import {
+  DeleteUserDialog,
+  DeleteWorkspaceDialog,
+  UserModulesDialog,
+  UserStatusAction,
+} from "@/features/admin";
+import { parseBlockedModules } from "@/entities/module-access";
 import { useCurrentUserId } from "@/entities/session";
 import {
   isPlatformAdmin,
@@ -84,15 +90,24 @@ export function AdminUsersTable() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={profile.status === "suspended" ? "destructive" : "outline"}>
-                      {USER_STATUS_LABELS[profile.status]}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={profile.status === "suspended" ? "destructive" : "outline"}>
+                        {USER_STATUS_LABELS[profile.status]}
+                      </Badge>
+                      {/* Fase 19: que no se quede nadie con módulos apagados por olvido. */}
+                      {parseBlockedModules(profile.blockedModules).length > 0 && (
+                        <Badge variant="secondary">
+                          {parseBlockedModules(profile.blockedModules).length} apagados
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">
                     {dateFormatter.format(profile.createdAt)}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <UserModulesDialog profile={profile} />
                       <UserStatusAction profile={profile} currentUid={currentUid} />
                       {deleteAction(profile)}
                     </div>

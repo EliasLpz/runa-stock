@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const { locationId } = body.data.items;
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "storefront",
     flag: "enableStorefronts",
     deniedMessage: "Sólo admin o ventas de esta ubicación deciden qué sale en su tienda",
     authorize: async (actor: WorkspaceActor) => {

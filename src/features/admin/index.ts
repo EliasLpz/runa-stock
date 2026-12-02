@@ -1,4 +1,9 @@
-export { changeUserStatus, changeWorkspaceStatus } from "./api/admin-status";
+export {
+  changeUserStatus,
+  changeWorkspaceStatus,
+  saveUserBlockedModules,
+} from "./api/admin-status";
+export { UserModulesDialog } from "./ui/UserModulesDialog";
 export { UserStatusAction } from "./ui/UserStatusAction";
 export { WorkspaceStatusActions } from "./ui/WorkspaceStatusActions";
 export { DomainChecklist, DomainStatusActions } from "./ui/DomainActions";

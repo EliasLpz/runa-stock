@@ -1,6 +1,8 @@
 import "server-only";
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import { parseBlockedModules } from "@/entities/module-access/server";
+import type { AppModule } from "@/entities/team/model/permissions";
 import { getAdminMessaging } from "@/shared/api/firebase-admin";
 import { formatCents } from "@/shared/lib/format";
 import { logger } from "@/shared/lib/logger";
@@ -43,6 +45,18 @@ export function isFresh(value: unknown, now = Date.now()): boolean {
 
 type Payload = { title: string; body: string; path: string };
 
+/** Fase 19: de qué módulo es cada aviso. Quien lo tiene apagado en su cuenta no lo recibe (no
+ * podría abrir la pantalla a la que lleva). `null`: el cobro en línea puede ser de una venta o de
+ * una cotización y va igual. */
+const EVENT_MODULE: Record<PushEvent, AppModule | null> = {
+  ticket: "tickets",
+  request: "requests",
+  "request-answered": "requests",
+  "transfer-sent": "locationInventory",
+  "quotation-approved": "quotations",
+  "online-payment": null,
+};
+
 async function sendToWorkspace(
   db: Firestore,
   input: {
@@ -83,7 +97,11 @@ async function sendToWorkspace(
     if (recipients.length === 0) return 0;
 
     const users = await Promise.all(recipients.map((uid) => db.collection("users").doc(uid).get()));
+    const eventModule = EVENT_MODULE[input.event];
     const addressed = users.flatMap((user) => {
+      if (eventModule && parseBlockedModules(user.data()?.blockedModules).includes(eventModule)) {
+        return [];
+      }
       const tokens = user.data()?.pushTokens;
       return Array.isArray(tokens)
         ? tokens

@@ -20,6 +20,7 @@ export async function POST(
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const { workspaceId } = body.data;
   const guard = await guardInventory(request, workspaceId, [], {
+    module: "tickets",
     flag: "enableStorefronts",
     deniedMessage: "Sólo admin o ventas de la ubicación del ticket lo cancelan",
     authorize: async (actor, db) => {

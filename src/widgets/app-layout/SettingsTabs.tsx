@@ -3,10 +3,9 @@
 import { FileCog, HandCoins, Palette, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
-import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
-import { canSeeModule } from "@/entities/team";
-import { useWorkspaceFeatureFlags } from "@/entities/workspace";
+import { MAIN_LOCATION_ID } from "@/entities/location";
+import { useModuleAccess } from "@/entities/module-access";
+import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { cn } from "@/shared/lib/utils";
 
 type SettingsTab = {
@@ -23,14 +22,14 @@ type SettingsTab = {
  * de toda la bodega. Ventas sólo ve la tienda (Ajustes 4).
  */
 export function useSettingsTabs(): SettingsTab[] {
-  const workspaceId = useCurrentWorkspaceId();
-  const { locationId, role } = useActiveLocation();
-  const { flags } = useWorkspaceFeatureFlags(workspaceId);
-  if (locationId === null) return [];
+  // Fase 19: tienda y ajustes con la misma decisión que el menú (bandera, cuenta y rol).
+  const access = useModuleAccess();
+  const { locationId, flags } = access;
+  if (locationId === null || access.isLoading) return [];
   const atMain = locationId === MAIN_LOCATION_ID;
-  const settings = canSeeModule("settings", locationId, role);
+  const settings = access.isOpen("settings");
   const tabs: SettingsTab[] = [];
-  if (flags.enableStorefronts && canSeeModule("storefront", locationId, role)) {
+  if (access.isOpen("storefront")) {
     tabs.push({
       key: "tienda",
       label: "Tienda en línea",
