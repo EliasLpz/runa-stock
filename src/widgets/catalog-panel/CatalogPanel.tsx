@@ -1,11 +1,13 @@
 "use client";
 
-import { ImageOff, Package, Pencil, Plus, Search } from "lucide-react";
+import { Camera, ImageOff, Package, Pencil, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { productDisplayName, setProductArchived, type Product } from "@/entities/product";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { DuplicateProductAction, ProductFormDialog } from "@/features/products";
+import { CameraScanner } from "@/features/scanner";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
 import { ArchiveToggleButton } from "@/shared/ui/archive-toggle-button";
@@ -46,6 +48,7 @@ export function CatalogPanel() {
     categories,
   } = useCatalogData();
   const [search, setSearch] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [category, setCategory] = useState<string>(ALL);
   const [supplierId, setSupplierId] = useState<string>(ALL);
   const [tracking, setTracking] = useState<TrackingFilter>(ALL);
@@ -103,18 +106,29 @@ export function CatalogPanel() {
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
-        <div className="relative flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nombre, marca, modelo o código"
-            className="pl-8"
-            aria-label="Buscar en el catálogo"
-          />
+        <div className="flex flex-1 gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por nombre, marca, modelo o código"
+              className="pl-8"
+              aria-label="Buscar en el catálogo"
+            />
+          </div>
+          <Button
+            type="button"
+            variant={cameraOpen ? "default" : "outline"}
+            onClick={() => setCameraOpen((open) => !open)}
+            aria-label={cameraOpen ? "Cerrar cámara" : "Buscar con la cámara"}
+          >
+            <Camera />
+            <span className="max-sm:sr-only">Cámara</span>
+          </Button>
         </div>
         <div className="grid grid-cols-2 gap-2 md:flex">
           <FilterSelect
@@ -157,6 +171,19 @@ export function CatalogPanel() {
           </div>
         </div>
       </div>
+      {cameraOpen && (
+        <CameraScanner
+          onScan={(code) => {
+            setCameraOpen(false);
+            setSearch(code);
+          }}
+          onClose={() => setCameraOpen(false)}
+          onDenied={(message) => {
+            setCameraOpen(false);
+            toast.error(message, { duration: 10_000 });
+          }}
+        />
+      )}
 
       {isLoading && <Skeleton className="h-48 w-full" />}
       {error && <p className="text-sm text-destructive">No se pudo cargar el catálogo.</p>}

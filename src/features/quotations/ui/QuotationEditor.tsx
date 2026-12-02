@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Camera,
   ChevronDown,
   FileCheck2,
   Loader2,
@@ -32,8 +33,10 @@ import {
   usePdfSettings,
 } from "@/entities/pdf-settings";
 import type { Ticket } from "@/entities/ticket";
+import { normalizeBarcode } from "@/entities/product";
 import { CustomerPicker } from "@/features/customers";
 import { useSellData } from "@/features/sales";
+import { CameraScanner } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { centsToInput } from "@/shared/lib/money";
@@ -102,6 +105,7 @@ export function QuotationEditor({
         })),
   );
   const [customerId, setCustomerId] = useState<string | null>(quotation?.customerId ?? null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   // Ajustes 8: el descuento es un porcentaje (como en Runa Forge). Un borrador de antes, guardado
   // en pesos, se abre con el porcentaje equivalente.
   const [discount, setDiscount] = useState(() => {
@@ -232,6 +236,19 @@ export function QuotationEditor({
     ]);
   }
 
+  /** Cámara (2-dic-2026): el código leído agrega su producto, como elegirlo en la lista. */
+  function addByCode(raw: string) {
+    const code = normalizeBarcode(raw) ?? raw.trim();
+    const product = Object.values(context.productsById).find((item) =>
+      item?.barcodes.includes(code),
+    );
+    if (!product) {
+      toast.error(`Ningún producto del catálogo tiene el código ${code}`);
+      return;
+    }
+    addProduct(product.id);
+  }
+
   function input(): QuotationInput | null {
     if (!ready || !payloadLines || !customerId || !access.locationId) return null;
     return {
@@ -302,6 +319,15 @@ export function QuotationEditor({
           />
           <Button
             type="button"
+            variant={cameraOpen ? "default" : "outline"}
+            onClick={() => setCameraOpen((open) => !open)}
+            aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
+          >
+            <Camera />
+            <span className="max-sm:sr-only">Cámara</span>
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             onClick={() =>
               setLines((current) => [
@@ -314,6 +340,19 @@ export function QuotationEditor({
             Concepto libre
           </Button>
         </div>
+        {cameraOpen && (
+          <CameraScanner
+            onScan={(code) => {
+              setCameraOpen(false);
+              addByCode(code);
+            }}
+            onClose={() => setCameraOpen(false)}
+            onDenied={(message) => {
+              setCameraOpen(false);
+              toast.error(message, { duration: 10_000 });
+            }}
+          />
+        )}
 
         {lines.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

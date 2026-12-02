@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, Loader2, PackageOpen, Search, Truck, X } from "lucide-react";
+import { Camera, Globe, Loader2, PackageOpen, Search, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import {
   type StorefrontCondition,
 } from "@/entities/storefront";
 import { LocationPriceEditor } from "@/features/inventory";
+import { CameraScanner } from "@/features/scanner";
 import { StoreItemSwitch } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
@@ -78,6 +79,7 @@ export function LocationInventoryPanel() {
   const { costs } = useProductCostMap(atMain && role === "admin" ? wid : null);
   const showCost = atBranch || role === "admin";
   const [search, setSearch] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState<boolean | null>(null);
 
@@ -214,19 +216,43 @@ export function LocationInventoryPanel() {
         </TabsList>
 
         <TabsContent value="stock" className="flex flex-col gap-3">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar producto, código o serie"
-              className="pl-9"
-              aria-label="Buscar"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar producto, código o serie"
+                className="pl-9"
+                aria-label="Buscar"
+              />
+            </div>
+            <Button
+              type="button"
+              variant={cameraOpen ? "default" : "outline"}
+              onClick={() => setCameraOpen((open) => !open)}
+              aria-label={cameraOpen ? "Cerrar cámara" : "Buscar con la cámara"}
+            >
+              <Camera />
+              <span className="max-sm:sr-only">Cámara</span>
+            </Button>
           </div>
+          {cameraOpen && (
+            <CameraScanner
+              onScan={(code) => {
+                setCameraOpen(false);
+                setSearch(code);
+              }}
+              onClose={() => setCameraOpen(false)}
+              onDenied={(message) => {
+                setCameraOpen(false);
+                toast.error(message, { duration: 10_000 });
+              }}
+            />
+          )}
           {error && (
             <p className="text-sm text-destructive">No se pudieron cargar las existencias.</p>
           )}

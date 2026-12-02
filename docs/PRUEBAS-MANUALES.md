@@ -50,6 +50,8 @@ el debug token en `.env.local` para `npm run dev`.
       debajo; abajo nada lo tapa la barra de inicio (panel, Super admin, login, tienda, legales).
 - [ ] "Cámara" en Entrada de inventario (leer otra vez suma una pieza; un código desconocido queda
       en la búsqueda para darlo de alta), al clasificar series y al recibir una asignación.
+- [ ] "Cámara" en la búsqueda de Catálogo y de Existencias (deja el código en la búsqueda) y al
+      armar una cotización (agrega el producto; un código desconocido avisa).
 - [ ] Producto serializado pide serie; serie repetida se rechaza.
 - [ ] Prorratear la caja: la merma queda en $0 y el resumen cuadra con el total.
 - [ ] Operaciones recibe sin ver costos; sin conexión se deshabilita la recepción.
