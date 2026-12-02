@@ -80,7 +80,7 @@ export function LegalAcceptanceGate({ userId }: { userId: string }) {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/95 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/95 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
       <div className="flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
         <div className="flex items-center gap-2.5 border-b border-border px-6 py-4">
           <ScrollText className="size-4.5 shrink-0 text-primary-text" aria-hidden />

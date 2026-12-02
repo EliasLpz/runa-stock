@@ -1,10 +1,11 @@
 "use client";
 
-import { Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
+import { Camera, Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CONDITION_LABELS, RECEIVE_CONDITIONS, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
+import { CameraScanner } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { centsToInput } from "@/shared/lib/money";
@@ -83,6 +84,7 @@ export function InventoryEntryDialog({
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   // Nombre de lo recién dado de alta mientras el catálogo lo trae.
   const [createdNames, setCreatedNames] = useState<Record<string, string>>({});
 
@@ -107,6 +109,7 @@ export function InventoryEntryDialog({
       setSearch("");
       setNotes("");
     }
+    if (!next) setCameraOpen(false);
     setOpen(next);
   }
 
@@ -117,6 +120,34 @@ export function InventoryEntryDialog({
         : [...current, draftFor(product, avgCostCents[product.id])],
     );
     setSearch("");
+  }
+
+  /**
+   * Lo que lee la cámara: si el código es de un producto lo agrega (otra lectura del mismo producto
+   * por cantidad suma una pieza); si no, lo deja en la búsqueda para darlo de alta.
+   */
+  function handleCameraScan(code: string) {
+    const product = active.find((candidate) => candidate.barcodes.includes(code));
+    if (!product) {
+      setCameraOpen(false);
+      setSearch(code);
+      toast.info(`Ningún producto tiene el código ${code}`, {
+        description: onCreateProduct ? "Puedes darlo de alta desde la búsqueda." : undefined,
+      });
+      return;
+    }
+    setDrafts((current) => {
+      const existing = product.serialized
+        ? undefined
+        : current.find((draft) => draft.productId === product.id);
+      if (!existing) return [...current, draftFor(product, avgCostCents[product.id])];
+      return current.map((draft) =>
+        draft.key === existing.key
+          ? { ...draft, qty: String((Number(draft.qty) || 0) + 1) }
+          : draft,
+      );
+    });
+    toast.success(productDisplayName(product), { duration: 1500 });
   }
 
   function createProduct() {
@@ -164,57 +195,78 @@ export function InventoryEntryDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && matches[0]) {
-                  event.preventDefault();
-                  add(matches[0]);
-                }
-              }}
-              placeholder="Busca por nombre o escanea el código"
-              className="pl-9"
-              aria-label="Buscar producto"
-            />
-            {query && (matches.length > 0 || onCreateProduct) && (
-              <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
-                {matches.map((product) => (
-                  <li key={product.id}>
-                    <button
-                      type="button"
-                      onClick={() => add(product)}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
-                    >
-                      <span className="truncate text-foreground">
-                        {productDisplayName(product)}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {product.serialized ? "Por unidad" : "Cantidad"}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-                {onCreateProduct && (
-                  <li className="border-t border-border">
-                    <button
-                      type="button"
-                      onClick={createProduct}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-primary-text hover:bg-muted"
-                    >
-                      <Plus className="size-4" aria-hidden />
-                      <span className="truncate">Dar de alta “{query}” en el catálogo</span>
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && matches[0]) {
+                    event.preventDefault();
+                    add(matches[0]);
+                  }
+                }}
+                placeholder="Busca por nombre o escanea el código"
+                className="pl-9"
+                aria-label="Buscar producto"
+              />
+              {query && (matches.length > 0 || onCreateProduct) && (
+                <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
+                  {matches.map((product) => (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        onClick={() => add(product)}
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                      >
+                        <span className="truncate text-foreground">
+                          {productDisplayName(product)}
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {product.serialized ? "Por unidad" : "Cantidad"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {onCreateProduct && (
+                    <li className="border-t border-border">
+                      <button
+                        type="button"
+                        onClick={createProduct}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-primary-text hover:bg-muted"
+                      >
+                        <Plus className="size-4" aria-hidden />
+                        <span className="truncate">Dar de alta “{query}” en el catálogo</span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant={cameraOpen ? "default" : "outline"}
+              onClick={() => setCameraOpen((current) => !current)}
+              aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
+            >
+              <Camera />
+              <span className="max-sm:sr-only">Cámara</span>
+            </Button>
           </div>
+          {cameraOpen && (
+            <CameraScanner
+              onScan={handleCameraScan}
+              onClose={() => setCameraOpen(false)}
+              onDenied={(message) => {
+                toast.error(message, { duration: 10_000 });
+                setCameraOpen(false);
+              }}
+            />
+          )}
 
           {drafts.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

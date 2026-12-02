@@ -5,7 +5,7 @@ import { LegalNav } from "./_components/LegalNav";
 export default function LegalLayout({ children }: LayoutProps<"/legal">) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <Link href="/" className="flex items-center gap-2">
             <BrandMark className="size-6" />

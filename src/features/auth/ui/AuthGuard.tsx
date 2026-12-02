@@ -24,7 +24,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (account === "error") {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+      <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">
         <p className="max-w-sm text-sm text-muted-foreground">
           No pudimos preparar tu cuenta. Revisa tu conexión e inténtalo de nuevo.
         </p>
