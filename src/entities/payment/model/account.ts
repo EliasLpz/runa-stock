@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAIN_LOCATION_ID, type LocationRole } from "@/entities/location";
+import { MIN_ONLINE_CENTS } from "./intent";
 import { PAYMENT_PROVIDER_IDS } from "./provider";
 
 /**
@@ -37,6 +38,9 @@ export const COLLECT_AT_LABELS: Record<CollectAt, string> = {
   on_order: "Al pedir en la tienda",
 };
 
+/** Tope del pedido mínimo configurable ($100,000): evita un error de dedo que cierre la tienda. */
+export const MAX_MIN_ORDER_CENTS = 10_000_000;
+
 export const paymentAccountSchema = z.object({
   locationId: z.string(),
   provider: z.enum(PAYMENT_PROVIDER_IDS),
@@ -54,6 +58,18 @@ export const paymentAccountSchema = z.object({
   collectAt: z.enum(COLLECT_AT).default("on_confirm").catch("on_confirm"),
   /** OXXO y efectivo al pedir (D-P9): tardan hasta 3 días y no apartan existencia. */
   acceptDelayed: z.boolean().default(false).catch(false),
+  /**
+   * Pedido mínimo para pagar al pedir en la tienda, en centavos y sin contar el envío. `null` = el
+   * piso de Mercado Pago (`MIN_ONLINE_CENTS`, $10); nunca menos que ese piso.
+   */
+  minOrderCents: z
+    .number()
+    .int()
+    .min(MIN_ONLINE_CENTS)
+    .max(MAX_MIN_ORDER_CENTS)
+    .nullable()
+    .default(null)
+    .catch(null),
 });
 export type PaymentAccount = z.infer<typeof paymentAccountSchema>;
 
@@ -83,4 +99,9 @@ export function canManagePaymentAccount(input: {
 }): boolean {
   if (input.role !== "admin") return false;
   return input.locationId === MAIN_LOCATION_ID || !input.isOwner;
+}
+
+/** Lo mínimo (productos, sin envío) para pagar al pedir: lo que puso la ubicación o el piso. */
+export function orderMinimumCents(account: Pick<PaymentAccount, "minOrderCents"> | null): number {
+  return Math.max(MIN_ONLINE_CENTS, account?.minOrderCents ?? 0);
 }

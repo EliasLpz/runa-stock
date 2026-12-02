@@ -348,9 +348,11 @@ export async function savePaymentSettings(
     locationId: string;
     collectAt: CollectAt;
     acceptDelayed: boolean;
+    /** `undefined` = no se toca (llamadas viejas); `null` = el piso. */
+    minOrderCents?: number | null;
     actorName: string | null;
   },
-): Promise<{ collectAt: CollectAt; acceptDelayed: boolean }> {
+): Promise<{ collectAt: CollectAt; acceptDelayed: boolean; minOrderCents: number | null }> {
   const refs = paymentRefs(db, input.workspaceId, input.locationId);
   const account = parsePaymentAccount(input.locationId, (await refs.account.get()).data());
   if (!account || account.status === "disconnected") {
@@ -360,8 +362,13 @@ export async function savePaymentSettings(
   await refs.account.update({
     collectAt: input.collectAt,
     acceptDelayed: input.acceptDelayed,
+    ...(input.minOrderCents !== undefined ? { minOrderCents: input.minOrderCents } : {}),
     settingsUpdatedByName: input.actorName?.slice(0, 80) ?? null,
     updatedAt: now,
   });
-  return { collectAt: input.collectAt, acceptDelayed: input.acceptDelayed };
+  return {
+    collectAt: input.collectAt,
+    acceptDelayed: input.acceptDelayed,
+    minOrderCents: input.minOrderCents !== undefined ? input.minOrderCents : account.minOrderCents,
+  };
 }

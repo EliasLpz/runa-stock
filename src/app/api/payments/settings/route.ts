@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { COLLECT_AT } from "@/entities/payment/model/account";
+import { COLLECT_AT, MAX_MIN_ORDER_CENTS } from "@/entities/payment/model/account";
+import { MIN_ONLINE_CENTS } from "@/entities/payment/model/intent";
 import { canActorManagePayments, savePaymentSettings } from "@/entities/payment/server";
 import { guardInventory } from "../../inventory/_lib/guard";
 import { paymentErrorResponse } from "../_lib/guard";
@@ -10,6 +11,14 @@ const bodySchema = z.object({
   locationId: z.string().min(1).max(120),
   collectAt: z.enum(COLLECT_AT),
   acceptDelayed: z.boolean(),
+  /** Pedido mínimo al pedir (centavos, sin envío); `null` = el piso de $10. */
+  minOrderCents: z
+    .number()
+    .int()
+    .min(MIN_ONLINE_CENTS, "El pedido mínimo no puede ser menor a $10")
+    .max(MAX_MIN_ORDER_CENTS, "El pedido mínimo es demasiado alto")
+    .nullable()
+    .optional(),
 });
 
 /**
@@ -18,8 +27,13 @@ const bodySchema = z.object({
  */
 export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
-  const { workspaceId, locationId, collectAt, acceptDelayed } = body.data;
+  if (!body.success) {
+    return NextResponse.json(
+      { error: body.error.issues[0]?.message ?? "Petición inválida" },
+      { status: 400 },
+    );
+  }
+  const { workspaceId, locationId, collectAt, acceptDelayed, minOrderCents } = body.data;
   const guard = await guardInventory(request, workspaceId, [], {
     module: "storefront",
     flag: "enableOnlinePayments",
@@ -34,6 +48,7 @@ export async function POST(request: Request) {
         locationId,
         collectAt,
         acceptDelayed,
+        minOrderCents,
         actorName: guard.context.actorName,
       }),
     );

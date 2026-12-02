@@ -108,6 +108,7 @@ export async function POST(request: Request) {
       prepared,
       provider: collect.provider,
       acceptDelayed: collect.acceptDelayed,
+      minCents: collect.minCents,
       notificationUrl: (provider, location) => webhookUrl(provider, workspaceId, location),
       backUrl: (ticketId) => customerReturnUrl(db, { workspaceId, slug, ticketId }),
     });

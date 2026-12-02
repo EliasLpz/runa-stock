@@ -1,7 +1,7 @@
 "use client";
 
 import { CreditCard, Loader2, Send, Store, Truck } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { requestPushNotice } from "@/entities/push";
 import {
@@ -69,6 +69,7 @@ export function StoreCheckout({
   lines,
   fulfillment = null,
   payOnOrder = null,
+  children,
   onPlaced,
   onCheckout,
 }: {
@@ -77,7 +78,10 @@ export function StoreCheckout({
   storeTitle: string;
   lines: StoreCartLine[];
   fulfillment?: StoreFulfillment | null;
-  payOnOrder?: { acceptDelayed: boolean } | null;
+  /** `minCents`: pedido mínimo de la ubicación para pagar aquí (productos, sin envío). */
+  payOnOrder?: { acceptDelayed: boolean; minCents: number } | null;
+  /** Lo que va arriba del formulario (las líneas del pedido), dentro de la misma zona con scroll. */
+  children?: ReactNode;
   onPlaced: (ticketId: string) => void;
   onCheckout: (url: string) => void;
 }) {
@@ -111,8 +115,12 @@ export function StoreCheckout({
   const fee = delivering && fulfillment ? shippingFeeCents(fulfillment.delivery, subtotal) : null;
   const total = subtotal + (fee ?? 0);
   const viaServer = deliveryOn || payOnOrder !== null;
+  const belowMinimum = payOnOrder !== null && subtotal < payOnOrder.minCents;
   const ready =
-    parsed.success && lines.length > 0 && (!delivering || Boolean(parsedAddress?.success));
+    parsed.success &&
+    lines.length > 0 &&
+    !belowMinimum &&
+    (!delivering || Boolean(parsedAddress?.success));
 
   async function submit() {
     if (!parsed.success || !ready) return;
@@ -159,6 +167,7 @@ export function StoreCheckout({
         void submit();
       }}
     >
+      {children}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="store-name">Tu nombre</Label>
         <Input
@@ -203,7 +212,8 @@ export function StoreCheckout({
           <legend className="mb-1.5 text-sm font-medium text-foreground">Entrega</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["pickup", "delivery"] as const)
-              .filter((option) => option === "delivery" || pickupOn)
+              // Sólo lo que la tienda tiene encendido.
+              .filter((option) => (option === "delivery" ? deliveryOn : pickupOn))
               .map((option) => {
                 const Icon = option === "pickup" ? Store : Truck;
                 return (
@@ -279,31 +289,41 @@ export function StoreCheckout({
         />
       </div>
 
-      {delivering && (
-        <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Productos</dt>
-            <dd className="font-mono text-foreground">{formatCents(subtotal)}</dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Envío</dt>
-            <dd className="font-mono text-foreground">
-              {fee === null ? "Se arregla aparte" : fee === 0 ? "Gratis" : formatCents(fee)}
-            </dd>
-          </div>
-        </dl>
-      )}
+      {/* Total, aviso y botón fijos abajo del panel; lo demás se desplaza (Elias, 2-dic-2026). */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {delivering && (
+          <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Productos</dt>
+              <dd className="font-mono text-foreground">{formatCents(subtotal)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Envío</dt>
+              <dd className="font-mono text-foreground">
+                {fee === null ? "Se arregla aparte" : fee === 0 ? "Gratis" : formatCents(fee)}
+              </dd>
+            </div>
+          </dl>
+        )}
 
-      <p className="text-xs text-muted-foreground">
-        {payOnOrder
-          ? `Pagas en Mercado Pago con tarjeta o saldo${payOnOrder.acceptDelayed ? ", o en OXXO (tu pedido espera hasta 3 días a que pagues)" : ""}. El dinero llega directo a ${storeTitle}.${fee === null && delivering ? " El envío se arregla aparte con la tienda." : ""}`
-          : "No se cobra aquí: te confirmamos disponibilidad y precio final por WhatsApp."}
-      </p>
-      <Button type="submit" disabled={busy || isOffline || !ready}>
-        {busy ? <Loader2 className="animate-spin" /> : payOnOrder ? <CreditCard /> : <Send />}
-        {payOnOrder ? "Pagar" : "Mandar pedido"} ·{" "}
-        <span className="font-mono">{formatCents(total)}</span>
-      </Button>
+        <p className="text-xs text-muted-foreground">
+          {payOnOrder
+            ? `Pagas en Mercado Pago con tarjeta o saldo${payOnOrder.acceptDelayed ? ", o en OXXO (tu pedido espera hasta 3 días a que pagues)" : ""}. El dinero llega directo a ${storeTitle}.${fee === null && delivering ? " El envío se arregla aparte con la tienda." : ""}`
+            : "No se cobra aquí: te confirmamos disponibilidad y precio final por WhatsApp."}
+        </p>
+        {belowMinimum && payOnOrder && (
+          <p className="text-xs font-medium text-destructive">
+            El pedido mínimo para pagar en línea es de {formatCents(payOnOrder.minCents)} en
+            productos (sin contar el envío). Te faltan{" "}
+            <span className="font-mono">{formatCents(payOnOrder.minCents - subtotal)}</span>.
+          </p>
+        )}
+        <Button type="submit" disabled={busy || isOffline || !ready}>
+          {busy ? <Loader2 className="animate-spin" /> : payOnOrder ? <CreditCard /> : <Send />}
+          {payOnOrder ? "Pagar" : "Mandar pedido"} ·{" "}
+          <span className="font-mono">{formatCents(total)}</span>
+        </Button>
+      </div>
     </form>
   );
 }

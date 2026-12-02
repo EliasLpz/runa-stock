@@ -407,6 +407,31 @@ describe("pedido con cobro al pedir", () => {
     expect(pending?.retryUrl).toBe(result.checkoutUrl);
   });
 
+  it("pedido mínimo de la ubicación: nunca menos de $10, sin contar el envío", async () => {
+    const save = (minOrderCents: number | null) =>
+      saveSettings(
+        post("/api/payments/settings", "primo", {
+          locationId: "main",
+          collectAt: "on_order",
+          acceptDelayed: false,
+          minOrderCents,
+        }),
+      );
+    const low = await save(500);
+    expect(low.status).toBe(400);
+    expect(((await low.json()) as { error: string }).error).toMatch(/menor a \$10/);
+    expect((await save(1_000_000)).status).toBe(200);
+    expect(firestore.raw(`${W}/paymentAccounts/main`)).toMatchObject({ minOrderCents: 1_000_000 });
+    const response = await order(delivery);
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toMatch(/pedido mínimo/);
+    expect(tickets()).toHaveLength(0);
+    // Vacío vuelve al piso y el pedido pasa.
+    expect((await save(null)).status).toBe(200);
+    expect(firestore.raw(`${W}/paymentAccounts/main`)).toMatchObject({ minOrderCents: null });
+    expect((await checkout()).amountCents).toBe(33_900);
+  });
+
   it("pago aprobado: venta con línea de envío, abono en línea y ticket ligado; no duplica", async () => {
     const { ticketId, ref } = await checkout();
     const id = paid(ref, 33_900);

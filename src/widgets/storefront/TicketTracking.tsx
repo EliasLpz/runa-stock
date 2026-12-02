@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   BadgeCheck,
   CheckCircle2,
   Clock,
@@ -24,6 +25,7 @@ import {
 import { OrderShareActions } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
 import { PoweredBy } from "@/shared/ui/powered-by";
+import { OrderAutoRefresh } from "./OrderAutoRefresh";
 
 const STEPS: TicketStatus[] = ["new", "in_progress", "ready", "delivered"];
 
@@ -233,57 +235,98 @@ function AwaitingPayment({ url }: { url: string | null }) {
 }
 
 /**
- * El pedido que se pagó al pedir pero cuyo ticket todavía no llega (el aviso de Mercado Pago tarda
- * unos segundos): se recarga sola.
+ * El pedido que se paga al pedir pero cuyo ticket todavía no existe (Fase 18.5). Tres casos:
+ * - Mercado Pago dijo aprobado o en proceso: "confirmando", y se vuelve a preguntar 2 minutos.
+ * - Regresó sin resultado (cerró o le dio "volver" sin pagar; Mercado Pago manda `status=null`):
+ *   "no terminaste de pagar", con pagar ahora y volver a la tienda. No se recarga.
+ * - Rechazado o vencido: el aviso, reintentar si el enlace sigue vivo y volver a la tienda.
  */
 export function OrderProcessing({
   storeTitle,
   ticketId,
   result,
   retryUrl,
+  storeHref,
 }: {
   storeTitle: string;
   ticketId: string;
   result: TrackingPayReturn | null;
   retryUrl: string | null;
+  /** La tienda de donde salió el pedido (relativa a esta página). */
+  storeHref: string;
 }) {
   const failed = result === "rejected" || result === "expired";
+  const waiting = result === "approved" || result === "pending";
+  const unpaid = result === null;
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10">
-      {!failed && <meta httpEquiv="refresh" content="5" />}
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">{storeTitle}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Pedido <span className="font-mono">{ticketCode(ticketId)}</span>
         </h1>
       </div>
-      {failed ? (
-        <PayReturnNote result={result} />
-      ) : (
+      {failed && <PayReturnNote result={result} />}
+      {waiting && (
         <section
           role="status"
           className="flex items-start gap-3 rounded-xl border border-border bg-card p-4"
         >
           <Clock className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-1">
             <p className="font-medium text-foreground">Estamos confirmando tu pago</p>
             <p className="text-sm text-muted-foreground">
               En cuanto Mercado Pago lo confirme, aquí aparece tu pedido. Esta página se actualiza
               sola.
             </p>
+            <OrderAutoRefresh slowText="Está tardando más de lo normal. Si ya te cobraron, tu pedido aparece aquí en cuanto Mercado Pago avise; puedes volver más tarde a este mismo enlace." />
           </div>
         </section>
       )}
-      {failed && retryUrl && (
-        <a
-          href={retryUrl}
-          rel="noopener noreferrer"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+      {unpaid && (
+        <section
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-border bg-card p-4"
         >
-          <CreditCard className="size-5" aria-hidden />
-          Intentar de nuevo
-        </a>
+          <CreditCard className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-foreground">No terminaste de pagar</p>
+            <p className="text-sm text-muted-foreground">
+              Tu pedido se manda a la tienda hasta que se pague.{" "}
+              {retryUrl
+                ? "Puedes pagarlo ahora o volver a la tienda."
+                : "El enlace de pago ya no sirve: vuelve a la tienda para pedir otra vez."}
+            </p>
+          </div>
+        </section>
       )}
+      <div className="flex flex-col gap-2">
+        {(failed || unpaid) && retryUrl && (
+          <a
+            href={retryUrl}
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <CreditCard className="size-5" aria-hidden />
+            {unpaid ? "Pagar ahora" : "Intentar de nuevo"}
+          </a>
+        )}
+        <a
+          href={storeHref}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+          Volver a la tienda
+        </a>
+        {unpaid && retryUrl && (
+          <a
+            href={ticketId}
+            className="self-center text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Ya pagué: revisar otra vez
+          </a>
+        )}
+      </div>
       <PoweredBy className="pt-4" />
     </div>
   );

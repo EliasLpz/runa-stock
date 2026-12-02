@@ -6,6 +6,8 @@ export {
   COLLECT_AT_LABELS,
   DISCONNECT_REASON_LABELS,
   isAccountUsable,
+  MAX_MIN_ORDER_CENTS,
+  orderMinimumCents,
   PAYMENT_ACCOUNT_STATUS_LABELS,
   parsePaymentAccount,
 } from "./model/account";
