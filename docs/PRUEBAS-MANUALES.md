@@ -1114,3 +1114,19 @@ simulador en local o con usuarios de prueba de Mercado Pago (runbook § 7.2).
 - [ ] La tabla de Cuentas marca "N apagados" en quien tiene módulos apagados.
 - [ ] Bandera de bodega apagada (p. ej. Ventas en Super admin → Bodegas → Módulos): abrir
       `/…/ventas` a mano ya no enseña la pantalla, dice "Ventas está apagado" (antes abría).
+
+## 1.2.12 · Aviso para instalar la app (2-dic-2026)
+
+Para que vuelva a salir en un equipo donde ya lo descartaste: borra la llave
+`runa-stock:pwa-install` del almacenamiento local (o usa una ventana de incógnito en Android).
+
+- [ ] Android, Chrome, sin la app instalada: entra al panel; a los ~7 s sale "Instala Runa Stock"
+      arriba de la barra inferior y del botón de venta rápida. **Instalar** abre el diálogo de
+      Chrome y la app queda en la pantalla de inicio. Al abrirla desde ahí ya no sale el aviso.
+- [ ] **Ahora no**: no vuelve al recargar ni al día siguiente (vuelve en 14 días).
+- [ ] iPhone, Safari: sale con los pasos (Compartir → Agregar a inicio). Seguirlos instala la app;
+      **Ya la tengo** lo quita para siempre en Safari. Dentro de la app instalada no sale.
+- [ ] Dominio de una bodega con app propia (p. ej. stock.cdr-store.mx): el aviso dice el nombre de
+      su app y trae su ícono.
+- [ ] Computadora con Chrome: sale en la esquina inferior derecha, arriba de "Venta rápida".
+- [ ] La tienda en línea no enseña el aviso.
