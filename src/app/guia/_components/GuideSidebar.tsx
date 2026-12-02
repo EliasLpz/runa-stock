@@ -5,24 +5,24 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/shared/lib/utils";
-import { GUIDE_MODULES } from "@/shared/config/guide-content";
 
-const ITEMS = [
-  { href: "/guia", label: "Introducción", number: null },
-  ...GUIDE_MODULES.map((guide, index) => ({
-    href: `/guia/${guide.slug}`,
-    label: guide.title,
-    number: index + 1,
-  })),
-];
+export type GuideSidebarModule = { slug: string; title: string };
 
 /**
  * Selector de pasos de la guía (patrón de Runa Forge): todos los pasos a la vista, numerados desde
  * el 1, para saltar directo a cualquiera sin pasar por los demás. En escritorio es una columna fija
  * a un lado; en el teléfono, una tira que se desliza de lado y se centra en el paso abierto.
  */
-export function GuideSidebar() {
+export function GuideSidebar({ modules }: { modules: GuideSidebarModule[] }) {
   const pathname = usePathname();
+  const items = [
+    { href: "/guia", label: "Introducción", number: null as number | null },
+    ...modules.map((guide, index) => ({
+      href: `/guia/${guide.slug}`,
+      label: guide.title,
+      number: index + 1,
+    })),
+  ];
   const activeRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function GuideSidebar() {
   return (
     <nav aria-label="Pasos de la guía">
       <ol className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
-        {ITEMS.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.href;
           return (
             <li key={item.href} className="shrink-0">

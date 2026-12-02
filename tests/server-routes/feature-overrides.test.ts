@@ -37,6 +37,16 @@ function save(uid: string, overrides: Record<string, unknown>, wid = WID) {
   );
 }
 
+function savePilots(uid: string, pilots: Record<string, unknown>, overrides = {}) {
+  return saveOverrides(
+    authedRequest(`http://localhost/api/admin/workspaces/${WID}/features`, {
+      uid,
+      body: { overrides, pilots },
+    }),
+    params({ wid: WID }),
+  );
+}
+
 function getAvailability(uid = WID) {
   return availability(
     authedRequest(`http://localhost/api/inventory/availability?workspaceId=${WID}`, {
@@ -93,5 +103,30 @@ describe("las rutas respetan la bandera de la bodega", () => {
     expect((await getAvailability()).status).toBe(404);
     await save(ADMIN, { enableBranchRequests: true });
     expect((await getAvailability()).status).toBe(404);
+  });
+});
+
+describe("piloto por bodega (Fase 18, D-18.1)", () => {
+  it("sólo el super admin mete o saca a una bodega del piloto", async () => {
+    expect((await savePilots(WID, { enableOnlinePayments: true })).status).toBe(403);
+    expect(firestore.raw(`workspaces/${WID}`)?.featurePilots).toBeUndefined();
+
+    const added = await savePilots(ADMIN, { enableOnlinePayments: true });
+    expect(added.status).toBe(200);
+    expect(await added.json()).toMatchObject({ pilots: ["enableOnlinePayments"] });
+    expect(firestore.raw(`workspaces/${WID}`)?.featurePilots).toEqual(["enableOnlinePayments"]);
+
+    // Lo que ya tenía apagado se conserva al tocar sólo el piloto.
+    await save(ADMIN, { enableSales: false });
+    await savePilots(ADMIN, { enableOnlinePayments: false });
+    expect(firestore.raw(`workspaces/${WID}`)).toMatchObject({
+      featurePilots: [],
+      featureOverrides: { enableSales: false },
+    });
+  });
+
+  it("no acepta piloto en banderas que no lo admiten", async () => {
+    expect((await savePilots(ADMIN, { enableSales: true })).status).toBe(400);
+    expect((await savePilots(ADMIN, { enableOnlinePayments: "sí" })).status).toBe(400);
   });
 });

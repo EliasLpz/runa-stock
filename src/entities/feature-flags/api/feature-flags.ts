@@ -1,4 +1,5 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { authedFetch } from "@/shared/api/authed-fetch";
 import { firestore } from "@/shared/api/firebase";
 import { queryClient } from "@/shared/api/query-client";
 import { parseFeatureFlags, type FeatureFlags } from "../model/feature-flags";
@@ -19,4 +20,7 @@ export async function getFeatureFlags(): Promise<FeatureFlags> {
 export async function updateFeatureFlags(flags: FeatureFlags): Promise<void> {
   await setDoc(getFeatureFlagsDocRef(), flags, { merge: true });
   void queryClient.invalidateQueries({ queryKey: FEATURE_FLAGS_QUERY_KEY });
+  // Guía y landing leen las banderas en caché (Fase 18): que se pongan al día ya. Si falla, se
+  // ponen al día solas en un minuto.
+  void authedFetch("/api/admin/feature-flags", { method: "POST", body: "{}" }).catch(() => {});
 }

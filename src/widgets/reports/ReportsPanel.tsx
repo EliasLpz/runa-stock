@@ -123,6 +123,8 @@ export function ReportsPanel() {
   };
 
   const branchRows = branchProfit(sales);
+  // Fase 18.4: la columna de envíos sólo sale cuando algún punto cobró envíos.
+  const hasShipping = branchRows.some((row) => row.shippingCents > 0);
   const warehouse = admin ? warehouseProfit(sales, costs, repairs, range) : null;
   const sellerRows = salesBySeller(sales);
   const inventoryRows = inventoryByLocation(stock);
@@ -285,6 +287,15 @@ export function ReportsPanel() {
             <p className="text-xs text-muted-foreground">
               En un punto, el ingreso de la bodega es el precio a punto de lo que el punto vendió.
             </p>
+            {warehouse.shippingCents > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Ingreso por envíos de la principal:{" "}
+                <span className="font-mono text-foreground">
+                  {formatCents(warehouse.shippingCents)}
+                </span>
+                . Va aparte: no entra en los ingresos ni en la ganancia.
+              </p>
+            )}
             {warehouse.pendingCost && (
               <p className="flex items-center gap-1 text-xs text-destructive">
                 <AlertTriangle className="size-3.5" aria-hidden />
@@ -348,6 +359,7 @@ export function ReportsPanel() {
         <TabsContent value="branches" className="flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">
             Σ (precio final − precio a punto) de lo que se vendió en cada punto.
+            {hasShipping && " Los envíos van aparte (no son producto)."}
           </p>
           <CsvButton
             name="ganancia-puntos"
@@ -357,6 +369,7 @@ export function ReportsPanel() {
               vendido: pesos(row.revenueCents),
               precioAPunto: pesos(row.branchCostCents),
               ganancia: pesos(row.profitCents),
+              envios: pesos(row.shippingCents),
             }))}
             columns={[
               { key: "punto", label: "Punto" },
@@ -364,6 +377,7 @@ export function ReportsPanel() {
               { key: "vendido", label: "Vendido" },
               { key: "precioAPunto", label: "Precio a punto" },
               { key: "ganancia", label: "Ganancia del punto" },
+              ...(hasShipping ? [{ key: "envios" as const, label: "Ingreso por envíos" }] : []),
             ]}
           />
           {branchRows.length === 0 ? (
@@ -377,6 +391,7 @@ export function ReportsPanel() {
                   <TableHead className="text-right">Vendido</TableHead>
                   <TableHead className="text-right">Precio a punto</TableHead>
                   <TableHead className="text-right">Ganancia</TableHead>
+                  {hasShipping && <TableHead className="text-right">Envíos</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -395,6 +410,11 @@ export function ReportsPanel() {
                     <TableCell label="Ganancia" className="text-right font-mono text-foreground">
                       {formatCents(row.profitCents)}
                     </TableCell>
+                    {hasShipping && (
+                      <TableCell label="Envíos" className="text-right font-mono">
+                        {formatCents(row.shippingCents)}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

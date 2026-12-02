@@ -360,6 +360,21 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 18. Cuenta de cobro en línea conectada por ubicación (D-P3): la ve sólo el admin de
+      // ESA ubicación (el dueño en la principal); el dueño, sobre un punto, sólo ve el "cobra en
+      // línea" público de su tienda (D-P7). La escriben las rutas `/api/payments/*`.
+      match /paymentAccounts/{locationId} {
+        allow read: if canUseWorkspace(wid)
+          && roleAt(wid, locationId) == 'admin'
+          && (locationId == 'main' || !isOwner(wid));
+        allow write: if false;
+      }
+
+      // Bitácora e idempotencia del webhook (D-18.4): sólo el servidor.
+      match /paymentEvents/{eventId} {
+        allow read, write: if false;
+      }
+
       // Condiciones guardadas: se copian como texto a cada cotización; archivar, no borrar.
       match /pdfConditions/{conditionId} {
         allow read: if isPlatformAdmin() || canUseWorkspace(wid);
@@ -617,8 +632,10 @@ service cloud.firestore {
         allow update: if canSellAt(wid, resource.data.locationId)
           && !(resource.data.status in ['delivered', 'cancelled'])
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'updatedAt', 'updatedByName'])
+            .hasOnly(['status', 'updatedAt', 'updatedByName', 'shippingTracking'])
           && request.resource.data.status in ['new', 'in_progress', 'ready', 'delivered', 'cancelled']
+          // Paquetería y guía de un envío (Fase 18.4): texto corto o nada.
+          && isNullableString(request.resource.data.get('shippingTracking', null), 120)
           // Un solo camino por ticket: se entrega sólo con su venta ligada (la venta descuenta) y
           // no se cancela si la tiene. El que va con cotización se cancela por el servidor, que
           // la rechaza junto con él (/api/tickets/{id}/cancel).
@@ -980,9 +997,26 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'requireWorkspaceApproval', 'enablePurchaseOrders', 'enableAssignments', 'enableSales',
           'enableQuotations', 'enableBranchLedger', 'enableBranchRequests', 'enableStorefronts',
-          'enablePaymentDetails'])
+          'enablePaymentDetails', 'enableOnlinePayments', 'pilotEnableOnlinePayments'])
         && request.resource.data.values().hasOnly([true, false]);
       allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------ cobro en línea (Fase 18)
+
+    // Tokens cifrados, estados de OAuth (PKCE) e intentos de pago: sólo el servidor, nadie los lee
+    // ni los escribe desde un cliente (ni el super admin). Ya los cierra la regla de abajo; quedan
+    // explícitos para que nadie los abra por accidente.
+    match /paymentSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
+    match /oauthStates/{nonce} {
+      allow read, write: if false;
+    }
+
+    match /paymentIntents/{intentId} {
+      allow read, write: if false;
     }
 
     // ------------------------------------------------------------------ todo lo demás

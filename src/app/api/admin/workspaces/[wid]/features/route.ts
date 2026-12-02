@@ -2,18 +2,23 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   featureOverridesInputSchema,
+  featurePilotsInputSchema,
   setWorkspaceFeatureOverrides,
 } from "@/entities/workspace/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
 import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
 
-const bodySchema = z.object({ overrides: featureOverridesInputSchema });
+const bodySchema = z.object({
+  overrides: featureOverridesInputSchema.default({}),
+  pilots: featurePilotsInputSchema.optional(),
+});
 
 /**
  * Banderas propias de una bodega (Fase 15, D-15.2): sólo el super admin. `true`/`false` fija la
- * bandera para esa bodega y `null` la regresa a la global. `firestore.rules` no deja que ningún
- * cliente escriba `featureOverrides`.
+ * bandera para esa bodega y `null` la regresa a la global. `pilots` (Fase 18, D-18.1) mete o saca
+ * a la bodega del piloto de una bandera. `firestore.rules` no deja que ningún cliente escriba
+ * `featureOverrides` ni `featurePilots`.
  */
 export async function POST(
   request: Request,
@@ -30,13 +35,14 @@ export async function POST(
 
   const { wid } = await context.params;
   try {
-    const overrides = await setWorkspaceFeatureOverrides(db, {
+    const saved = await setWorkspaceFeatureOverrides(db, {
       workspaceId: wid,
       changes: parsed.data.overrides,
+      pilots: parsed.data.pilots,
       actorUid: auth.user.uid,
     });
-    if (!overrides) return NextResponse.json({ error: "La bodega no existe" }, { status: 404 });
-    return NextResponse.json({ overrides });
+    if (!saved) return NextResponse.json({ error: "La bodega no existe" }, { status: 404 });
+    return NextResponse.json(saved);
   } catch (error) {
     logger.serverError("POST /api/admin/workspaces/[wid]/features", error, { wid });
     return NextResponse.json({ error: "No se pudieron guardar las banderas" }, { status: 500 });

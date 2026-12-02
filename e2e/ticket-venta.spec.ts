@@ -33,7 +33,8 @@ test("ticket de la tienda → entregado → venta ligada", async ({ browser }) =
   const card = owner.getByRole("button").filter({ hasText: customer });
   await card.getByRole("combobox", { name: /^Mover/ }).click();
   await owner.getByRole("option", { name: "Entregado" }).click();
-  await owner.getByRole("button", { name: "Entregar y registrar venta" }).click();
+  // Un solo camino (30-nov-2026): se entrega sólo con su venta; "Vender y entregar" la registra.
+  await owner.getByRole("button", { name: "Vender y entregar" }).click();
   await expect(owner).toHaveURL(/\/ventas\/nueva\?ticket=/);
   // "Cargar" espera a tener las existencias de aquí (se habilita al llegar).
   await owner.getByRole("button", { name: "Cargar sus productos" }).click();

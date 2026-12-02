@@ -26,6 +26,7 @@ const SUBCOLLECTIONS = [
   "stockMovements",
   "pdfSettings",
   "pdfConditions",
+  "paymentAccounts",
 ] as const satisfies ReadonlyArray<keyof RawWorkspace>;
 
 /**

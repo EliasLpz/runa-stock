@@ -6,6 +6,7 @@ import { canEditPaymentDetails } from "./model/access";
 import {
   parsePaymentDetails,
   type LinkedCharge,
+  type LinkedCheckout,
   type PaymentDetails,
   type PaymentDetailsInput,
 } from "./model/schema";
@@ -66,7 +67,12 @@ export async function savePaymentDetails(
     updatedAt: now,
     updatedByName: input.actorName ? input.actorName.slice(0, 80) : null,
   });
-  batch.set(root.collection("paymentStatus").doc(input.locationId), { enabled, updatedAt: now });
+  // `merge`: el mismo espejo lleva el "cobra en línea" de la Fase 18, que no se toca aquí.
+  batch.set(
+    root.collection("paymentStatus").doc(input.locationId),
+    { enabled, updatedAt: now },
+    { merge: true },
+  );
   await batch.commit();
   return { enabled };
 }
@@ -87,6 +93,18 @@ function cents(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : 0;
 }
 
+/** Sólo lo que el cliente necesita del enlace de cobro (Fase 18); nada del intento. */
+function linkedCheckout(value: unknown): LinkedCheckout | null {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Record<string, unknown>;
+  if (typeof data.url !== "string" || !/^https?:\/\//.test(data.url)) return null;
+  const expiresAt = cents(data.expiresAt);
+  const amountCents = cents(data.amountCents);
+  if (!expiresAt || amountCents <= 0) return null;
+  const provider = typeof data.provider === "string" ? data.provider : "";
+  return { provider, url: data.url, amountCents, expiresAt };
+}
+
 /**
  * La venta o cotización ligada al ticket, para el seguimiento (D-17.4). Una cotización aprobada
  * ya tiene su venta: manda la venta (los abonos se asientan ahí).
@@ -98,9 +116,12 @@ export async function loadLinkedCharge(
 ): Promise<LinkedCharge | null> {
   const root = workspaceRef(db, workspaceId);
   let saleId = ticket.saleId ?? null;
+  // Aprobada, el enlace nuevo vive en la venta; si no hay, el que quedó en la cotización.
+  let quotationCheckout: LinkedCheckout | null = null;
   if (!saleId && ticket.quotationId) {
     const quotation = (await root.collection("quotations").doc(ticket.quotationId).get()).data();
     if (!quotation) return null;
+    quotationCheckout = linkedCheckout(quotation.onlineCheckout);
     if (typeof quotation.saleId === "string" && quotation.saleId) {
       saleId = quotation.saleId;
     } else {
@@ -112,6 +133,7 @@ export async function loadLinkedCharge(
         status,
         totalCents: cents(quotation.totalCents),
         paidCents: cents(quotation.paidCents),
+        checkout: quotationCheckout,
       };
     }
   }
@@ -123,5 +145,6 @@ export async function loadLinkedCharge(
     status: sale.status === "cancelled" ? "cancelled" : "completed",
     totalCents: cents(sale.totalCents),
     paidCents: cents(sale.paidCents),
+    checkout: linkedCheckout(sale.onlineCheckout) ?? quotationCheckout,
   };
 }

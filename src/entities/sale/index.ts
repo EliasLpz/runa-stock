@@ -18,6 +18,7 @@ export {
   methodTakesReference,
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
+  MANUAL_PAYMENT_METHODS,
   PAYMENT_REFERENCE_MAX,
   paymentReferenceInputSchema,
   SALE_ORIGIN_LABELS,
@@ -25,6 +26,8 @@ export {
   SALE_STATUS_LABELS,
   SALE_STATUSES,
   saleBalanceCents,
+  saleShippingCents,
+  SHIPPING_LINE_LABEL,
   saleCostSchema,
   saleInputSchema,
   saleMatchesSearch,
@@ -33,6 +36,7 @@ export {
   whatsAppNumber,
 } from "./model/schema";
 export type {
+  ManualPaymentMethod,
   PaymentMethod,
   Sale,
   SaleConsumption,
@@ -41,6 +45,8 @@ export type {
   SaleLine,
   SaleLineInput,
   SaleOrigin,
+  OnlineCheckout,
+  PaymentAlert,
   SalePayment,
   SaleStatus,
 } from "./model/schema";

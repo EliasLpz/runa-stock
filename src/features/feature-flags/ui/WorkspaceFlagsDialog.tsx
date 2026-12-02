@@ -5,6 +5,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   FEATURE_FLAG_META,
+  globalFlagState,
+  isPilotableFlag,
   overrideState,
   resolveFeatureFlags,
   useFeatureFlags,
@@ -29,26 +31,37 @@ import { saveWorkspaceOverrides } from "../api/workspace-overrides";
 
 const onOff = (value: boolean) => (value ? "encendido" : "apagado");
 
+const SOURCE_TOAST: Record<FlagSource, string> = {
+  inherited: "como la global",
+  pilot: "en piloto",
+  off: "apagado en esta bodega",
+};
+
 /**
  * Banderas de una bodega (Fase 15, D-15.4): cada módulo hereda la global o se apaga sólo para esta
- * bodega; el apagado global gana siempre. Se guarda al instante y el servidor lo respeta (`assertFeatureEnabled` con overrides).
+ * bodega; el apagado global gana siempre. Las que admiten piloto (D-18.1) suman "Piloto": la
+ * bodega la tiene mientras la global esté en "Sólo piloto". Se guarda al instante y el servidor lo
+ * respeta (`assertFeatureEnabled` con los ajustes de la bodega).
  */
 export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
   const { flags: global } = useFeatureFlags();
   const [saving, setSaving] = useState<WorkspaceFlagKey | null>(null);
   const overrides = workspace.featureOverrides;
-  const effective = resolveFeatureFlags(global, overrides);
-  const custom = WORKSPACE_FLAG_KEYS.filter((key) => overrides[key] !== undefined).length;
+  const pilots = workspace.featurePilots;
+  const effective = resolveFeatureFlags(global, workspace);
+  const custom = WORKSPACE_FLAG_KEYS.filter(
+    (key) => overrideState(overrides, key, pilots) !== "inherited",
+  ).length;
 
   async function change(key: WorkspaceFlagKey, next: FlagSource) {
     setSaving(key);
     try {
-      await saveWorkspaceOverrides(workspace.workspaceId, {
-        [key]: next === "inherited" ? null : false,
-      });
-      toast.success(
-        `${FEATURE_FLAG_META[key].label}: ${next === "inherited" ? "como la global" : "apagado en esta bodega"}`,
+      await saveWorkspaceOverrides(
+        workspace.workspaceId,
+        { [key]: next === "off" ? false : null },
+        isPilotableFlag(key) ? { [key]: next === "pilot" } : undefined,
       );
+      toast.success(`${FEATURE_FLAG_META[key].label}: ${SOURCE_TOAST[next]}`);
     } catch (error) {
       logger.actionError("WorkspaceFlagsDialog.change", error, { key });
       toast.error(error instanceof Error ? error.message : "No se pudo guardar la bandera");
@@ -77,7 +90,13 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
         <ul className="flex flex-col gap-2">
           {WORKSPACE_FLAG_KEYS.map((key) => {
             const meta = FEATURE_FLAG_META[key];
-            const state = overrideState(overrides, key);
+            const state = overrideState(overrides, key, pilots);
+            const pilotable = isPilotableFlag(key);
+            const globalLabel = pilotable
+              ? { off: "apagado", pilot: "sólo piloto", on: "encendido" }[
+                  globalFlagState(global, key)
+                ]
+              : onOff(global[key]);
             return (
               <li
                 key={key}
@@ -90,9 +109,7 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
                       {effective[key] ? "Encendido" : "Apagado"}
                     </Badge>
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    Global: {onOff(global[key])}
-                  </span>
+                  <span className="text-xs text-muted-foreground">Global: {globalLabel}</span>
                 </div>
                 <Select
                   value={state}
@@ -104,6 +121,7 @@ export function WorkspaceFlagsDialog({ workspace }: { workspace: Workspace }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="inherited">Como la global</SelectItem>
+                    {pilotable && <SelectItem value="pilot">Piloto</SelectItem>}
                     <SelectItem value="off">Apagado</SelectItem>
                   </SelectContent>
                 </Select>

@@ -57,8 +57,9 @@ export async function guardInventory(
       response: NextResponse.json({ error: "La bodega no existe" }, { status: 404 }),
     };
   }
-  // D-15.4: apagado en la global o en esta bodega = 404, como si la ruta no existiera.
-  const disabled = flag ? await assertFeatureEnabled(flag, actor.workspace.featureOverrides) : null;
+  // D-15.4: apagado en la global o en esta bodega = 404, como si la ruta no existiera. Una bandera
+  // en "Sólo piloto" (D-18.1) vale sólo para las bodegas piloto.
+  const disabled = flag ? await assertFeatureEnabled(flag, actor.workspace) : null;
   if (disabled) return { ok: false, response: disabled };
   const role = roleAtLocation(actor, "main");
   const allowed = options.authorize

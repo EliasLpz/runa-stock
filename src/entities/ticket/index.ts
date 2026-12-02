@@ -2,6 +2,7 @@ export {
   cancelTicketWithQuotation,
   createTicket,
   moveTicket,
+  setTicketTracking,
   parseTicket,
   subscribeNewTicketCount,
   subscribeTicket,
@@ -11,6 +12,7 @@ export {
 export { useNewTicketCount, useTicket, useTickets } from "./lib/useTickets";
 export {
   canMoveTicket,
+  isAwaitingOrderPayment,
   ticketCancelPath,
   ticketDeliverPath,
   MAX_TICKET_LINES,
@@ -19,6 +21,7 @@ export {
   TICKET_STATUS_LABELS,
   TICKET_STATUSES,
   ticketCode,
+  ticketPublicLabel,
   ticketLineKey,
   ticketLineName,
   ticketInputSchema,

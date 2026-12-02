@@ -5,7 +5,9 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import { logger } from "@/shared/lib/logger";
 import {
   parseFeatureOverrides,
+  parseFeaturePilots,
   type FeatureOverrides,
+  type PilotableFlagKey,
 } from "@/entities/feature-flags/model/feature-flags";
 import { parseTheme, type WorkspaceTheme } from "@/entities/workspace/model/theme";
 import {
@@ -24,9 +26,11 @@ import {
   type StorefrontInput,
   type StorefrontItemsInput,
 } from "./model/schema";
+import { DEFAULT_FULFILLMENT, type FulfillmentInput } from "./model/fulfillment";
 
 /** Punto de entrada **sólo de servidor** de la tienda (FIX-2018): Admin SDK, nunca el cliente. */
 export { storefrontInputSchema, storefrontItemsInputSchema } from "./model/schema";
+export { fulfillmentInputSchema } from "./model/fulfillment";
 
 type Data = DocumentData;
 
@@ -282,6 +286,8 @@ export type PublicStore = {
   theme: WorkspaceTheme;
   /** Banderas propias de la bodega (D-15.1), para apagar su tienda aunque la global siga. */
   featureOverrides: FeatureOverrides;
+  /** Pilotos de la bodega (D-18.1): la tienda pública resuelve igual que el panel. */
+  featurePilots: PilotableFlagKey[];
   /**
    * Ruta de la tienda principal en el dominio propio. Con ella la raíz del dominio ya es el login
    * del personal y las tiendas de la bodega no enseñan el botón de iniciar sesión.
@@ -333,6 +339,7 @@ export async function resolvePublicStore(
       items: {},
       listingsBuiltAt: null,
       listingsVersion: LISTINGS_VERSION,
+      fulfillment: DEFAULT_FULFILLMENT,
     };
   } else {
     const found = await r
@@ -366,6 +373,7 @@ export async function resolvePublicStore(
     locationName,
     theme: parseTheme(workspace.theme),
     featureOverrides: parseFeatureOverrides(workspace.featureOverrides),
+    featurePilots: parseFeaturePilots(workspace.featurePilots),
   };
 }
 
@@ -458,6 +466,8 @@ export async function saveStorefront(
     items: (previous?.items as Record<string, unknown> | undefined) ?? {},
     listingsBuiltAt: num(previous?.listingsBuiltAt) || null,
     listingsVersion: num(previous?.listingsVersion) || 1,
+    // La entrega se guarda en su pestaña (`saveFulfillment`): aquí se conserva.
+    ...(previous?.fulfillment ? { fulfillment: previous.fulfillment } : {}),
     updatedAt: now,
     updatedByName: input.actorName,
   };
@@ -539,4 +549,30 @@ export async function setStorefrontItems(
     await rebuildListings(db, parsed, productIds, parsed.listingsBuiltAt);
   }
   return { storefrontId: id, updated: productIds.length };
+}
+
+/**
+ * Entrega de la tienda de una ubicación (Fase 18.4, D-P10): recoger, envío y su costo. Sólo toca
+ * `fulfillment`; si la tienda nunca se guardó, nace cerrada con la entrega puesta.
+ */
+export async function saveFulfillment(
+  db: Firestore,
+  input: Actor & { workspaceId: string; fulfillment: FulfillmentInput },
+): Promise<{ storefrontId: string }> {
+  const { locationId, pickup, delivery } = input.fulfillment;
+  const { id, data } = await storefrontForItems(db, input.workspaceId, locationId);
+  const now = Date.now();
+  const fulfillment = {
+    pickup,
+    delivery: {
+      ...delivery,
+      feeCents: delivery.costMode === "separate" ? null : delivery.feeCents,
+      freeOverCents: delivery.costMode === "free_over" ? delivery.freeOverCents : null,
+    },
+    updatedAt: now,
+  };
+  await refs(db)
+    .storefront(id)
+    .set({ ...data, fulfillment, updatedAt: now, updatedByName: input.actorName });
+  return { storefrontId: id };
 }

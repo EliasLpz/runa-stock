@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { PAYMENT_METHODS, paymentReferenceInputSchema } from "@/entities/sale/model/schema";
+import { MANUAL_PAYMENT_METHODS, paymentReferenceInputSchema } from "@/entities/sale/model/schema";
 import { addSalePayment } from "@/entities/sale/server";
 import { guardInventory, inventoryErrorResponse } from "../../../inventory/_lib/guard";
 import { canHandleSale } from "../../_lib/access";
@@ -8,7 +8,7 @@ import { canHandleSale } from "../../_lib/access";
 const bodySchema = z.object({
   workspaceId: z.string().min(1),
   amountCents: z.number().int().min(1).max(10_000_000_000),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
   reference: paymentReferenceInputSchema,
 });
 

@@ -24,14 +24,24 @@ export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
   cancelled: "Cancelada",
 };
 
-export const PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+/**
+ * Métodos de un pago guardado. `online` (Fase 18) sólo lo escribe el servidor al confirmar un
+ * cobro en línea (webhook): lleva `reference` = id del pago en el proveedor y `byName` = el
+ * proveedor. Un reembolso o contracargo es un pago `online` negativo (D-P12).
+ */
+export const PAYMENT_METHODS = ["cash", "card", "transfer", "other", "online"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Los que alguien del equipo puede registrar a mano (formularios y rutas de abono). */
+export const MANUAL_PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Efectivo",
   card: "Tarjeta",
   transfer: "Transferencia",
   other: "Otro",
+  online: "En línea",
 };
 
 /**
@@ -83,14 +93,27 @@ export const saleLineSchema = z.object({
 });
 export type SaleLine = z.infer<typeof saleLineSchema>;
 
-/** Concepto libre (de una cotización): no mueve inventario ni tiene costo. */
+/**
+ * Concepto libre (de una cotización): no mueve inventario ni tiene costo. `kind: "shipping"` es el
+ * envío (Fase 18.4, D-P11): en reportes va como ingreso por envíos, fuera de la utilidad.
+ */
 export const saleExtraLineSchema = z.object({
   lineId: z.string(),
   description: z.string(),
   qty: z.number().int(),
   unitPriceCents: z.number().int(),
+  kind: z.enum(["shipping"]).nullable().default(null).catch(null),
 });
 export type SaleExtraLine = z.infer<typeof saleExtraLineSchema>;
+
+export const SHIPPING_LINE_LABEL = "Envío";
+
+/** Lo que una venta cobró de envío (sus líneas "Envío"). */
+export function saleShippingCents(sale: { extraLines?: SaleExtraLine[] | null }): number {
+  return (sale.extraLines ?? [])
+    .filter((line) => line.kind === "shipping")
+    .reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0);
+}
 
 export const salePaymentSchema = z.object({
   at: z.number(),
@@ -101,6 +124,40 @@ export const salePaymentSchema = z.object({
   reference: z.string().nullable().default(null),
 });
 export type SalePayment = z.infer<typeof salePaymentSchema>;
+
+/**
+ * Aviso del cobro en línea (Fase 18): lo deja el servidor cuando un pago necesita que el punto
+ * actúe en su cuenta del proveedor (pagaron de más, pagaron algo cancelado, reembolso,
+ * contracargo). Nunca cancela nada solo.
+ */
+export const PAYMENT_ALERT_KINDS = [
+  "overpaid",
+  "paid_while_closed",
+  "refunded",
+  "charged_back",
+] as const;
+export const paymentAlertSchema = z.object({
+  kind: z.enum(PAYMENT_ALERT_KINDS),
+  at: z.number(),
+  reference: z.string().nullable().default(null),
+  amountCents: z.number().int(),
+});
+export type PaymentAlert = z.infer<typeof paymentAlertSchema>;
+
+/**
+ * Enlace de cobro en línea vigente (Fase 18, D-P8): lo deja `/api/payments/checkout` y lo quita
+ * el pago o la cancelación. El intento completo vive cerrado en `paymentIntents`; esto es lo que el
+ * equipo necesita para copiar el enlace otra vez.
+ */
+export const onlineCheckoutSchema = z.object({
+  intentId: z.string(),
+  provider: z.string(),
+  url: z.string(),
+  amountCents: z.number().int(),
+  expiresAt: z.number(),
+  createdAt: z.number(),
+});
+export type OnlineCheckout = z.infer<typeof onlineCheckoutSchema>;
 
 export const saleSchema = z.object({
   id: z.string(),
@@ -121,6 +178,8 @@ export const saleSchema = z.object({
   totalCents: z.number().int(),
   paidCents: z.number().int(),
   payments: z.array(salePaymentSchema),
+  paymentAlert: paymentAlertSchema.nullable().default(null),
+  onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),
@@ -174,7 +233,7 @@ export const saleInputSchema = z.object({
     .int()
     .min(0)
     .max(MAX_SALE_PRICE_CENTS * MAX_SALE_LINES),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
   /** Referencia del cobro al vender (Fase 17); sólo cuenta si se cobró algo. */
   reference: paymentReferenceInputSchema,
   notes: optionalText(500),
@@ -182,6 +241,11 @@ export const saleInputSchema = z.object({
   ticketId: z.string().min(1).max(128).optional(),
   /** Con `ticketId`: además lo entrega (entregar un ticket exige su venta). */
   deliverTicket: z.boolean().optional(),
+  /**
+   * Con `ticketId` de un pedido con envío (Fase 18.4): el costo del envío, que entra como línea
+   * "Envío" aparte (D-P11). Lo propone el ticket y quien vende lo ajusta.
+   */
+  shippingCents: z.number().int().min(0).max(10_000_000).optional(),
 });
 export type SaleInput = z.infer<typeof saleInputSchema>;
 

@@ -27,3 +27,27 @@ export type {
   StorefrontInput,
   StorefrontItem,
 } from "./model/schema";
+export {
+  DEFAULT_FULFILLMENT,
+  deliveryAddressSchema,
+  formatAddress,
+  FULFILLMENT_METHOD_LABELS,
+  FULFILLMENT_METHODS,
+  fulfillmentChoiceSchema,
+  fulfillmentInputSchema,
+  parseFulfillment,
+  SHIPPING_COST_MODE_LABELS,
+  SHIPPING_COST_MODES,
+  SHIPPING_TRACKING_MAX,
+  shippingFeeCents,
+  ticketFulfillmentSchema,
+} from "./model/fulfillment";
+export type {
+  DeliveryAddress,
+  Fulfillment,
+  FulfillmentChoice,
+  FulfillmentInput,
+  FulfillmentMethod,
+  ShippingCostMode,
+  TicketFulfillment,
+} from "./model/fulfillment";

@@ -1,0 +1,345 @@
+import "server-only";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  PAYMENT_PROVIDER_LABELS,
+  PaymentProviderError,
+  type NormalizedPayment,
+  type NormalizedPaymentStatus,
+  type PaymentProvider,
+  type ProviderTokens,
+} from "../../model/provider";
+
+/**
+ * Adaptador de Mercado Pago (D-18.2, D-18.3): REST con `fetch`, sin SDK. OAuth con PKCE (S256) y
+ * `offline_access` para que cada ubicación conecte **su** cuenta; el cobro es Checkout Pro con la
+ * **API de Orders** (`/v1/orders`; la de Preferences va de salida, Elias 1-dic-2026), con el token
+ * de esa cuenta y sin `marketplace_fee` (comisión 0, D-P5). Una orden por intento: su id es el
+ * "pago" que ve el resto del sistema. Nada fuera de este archivo sabe de órdenes, transacciones ni
+ * de los estados propios de Mercado Pago.
+ *
+ * Variables (consola de App Hosting, nunca `apphosting.yaml`): `MP_CLIENT_ID` (texto),
+ * `MP_CLIENT_SECRET` y `MP_WEBHOOK_SECRET` (secretos).
+ */
+const AUTH_URL = "https://auth.mercadopago.com/authorization";
+const API = "https://api.mercadopago.com";
+const TIMEOUT_MS = 10_000;
+
+function credentials(): { clientId: string; clientSecret: string } {
+  const clientId = process.env.MP_CLIENT_ID?.trim();
+  const clientSecret = process.env.MP_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
+    throw new PaymentProviderError(
+      "Mercado Pago no está configurado en el servidor (faltan MP_CLIENT_ID o MP_CLIENT_SECRET)",
+      503,
+    );
+  }
+  return { clientId, clientSecret };
+}
+
+export function isMercadoPagoConfigured(): boolean {
+  return Boolean(process.env.MP_CLIENT_ID?.trim() && process.env.MP_CLIENT_SECRET?.trim());
+}
+
+/** Llamada a la API con plazo y errores legibles: el mensaje dice de quién es el problema. */
+async function call<T>(
+  path: string,
+  init: {
+    method?: string;
+    token?: string;
+    body?: unknown;
+    action: string;
+    idempotencyKey?: string;
+  },
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API}${path}`, {
+      method: init.method ?? "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+        ...(init.idempotencyKey ? { "X-Idempotency-Key": init.idempotencyKey } : {}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch (error) {
+    throw new PaymentProviderError(
+      `Mercado Pago no respondió al ${init.action}. Intenta de nuevo en un momento.`,
+      504,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+  const text = await response.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!response.ok) {
+    const detail = (data as { message?: string; error?: string } | null) ?? null;
+    const reason = detail?.message ?? detail?.error ?? `HTTP ${response.status}`;
+    const status = response.status === 401 || response.status === 403 ? 401 : 502;
+    throw new PaymentProviderError(
+      status === 401
+        ? `Mercado Pago rechazó la conexión al ${init.action}: vuelve a conectar la cuenta.`
+        : `Mercado Pago contestó con un error al ${init.action} (${reason}).`,
+      status,
+      reason,
+    );
+  }
+  return data as T;
+}
+
+type TokenResponse = {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  user_id?: number | string;
+  live_mode?: boolean;
+};
+
+async function tokensFrom(data: TokenResponse, action: string): Promise<ProviderTokens> {
+  if (!data.access_token || data.user_id === undefined) {
+    throw new PaymentProviderError(`Mercado Pago no devolvió el token al ${action}.`, 502);
+  }
+  let externalLabel: string | null = null;
+  try {
+    const me = await call<{ email?: string; nickname?: string }>("/users/me", {
+      token: data.access_token,
+      action: "leer la cuenta",
+    });
+    externalLabel = me.email ?? me.nickname ?? null;
+  } catch {
+    // El correo es sólo para mostrar: sin él la cuenta queda conectada igual.
+  }
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? null,
+    expiresAt: data.expires_in ? Date.now() + data.expires_in * 1000 : null,
+    externalUserId: String(data.user_id),
+    externalLabel,
+    liveMode: data.live_mode !== false,
+  };
+}
+
+/**
+ * Estado de la orden → estado normalizado. `processed` cubre `accredited` y `partially_refunded`
+ * (lo reembolsado se lee de `transactions.refunds`). Lo que espera al comprador o al banco es
+ * `pending`; `canceled` (también por vencida) no mueve dinero.
+ */
+const STATUS: Record<string, NormalizedPaymentStatus> = {
+  processed: "approved",
+  created: "pending",
+  processing: "pending",
+  action_required: "pending",
+  refunded: "refunded",
+  charged_back: "charged_back",
+  canceled: "cancelled",
+  cancelled: "cancelled",
+  expired: "cancelled",
+  failed: "rejected",
+};
+
+const toCents = (value: unknown) => {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? Math.round(number * 100) : 0;
+};
+
+/** Pesos como los pide la API de Orders: texto con dos decimales. */
+const toAmount = (cents: number) => (cents / 100).toFixed(2);
+
+/** Duración ISO 8601 desde ahora hasta `expiresAt` (`PT48H`), al menos una hora. */
+function isoDuration(expiresAt: number, now: number): string {
+  return `PT${Math.max(1, Math.ceil((expiresAt - now) / 3_600_000))}H`;
+}
+
+type MpOrder = {
+  id?: string;
+  status?: string;
+  status_detail?: string;
+  external_reference?: string | null;
+  total_amount?: string | number;
+  total_paid_amount?: string | number;
+  user_id?: string | number;
+  last_updated_date?: string | null;
+  checkout_url?: string;
+  transactions?: {
+    payments?: Array<{
+      id?: string;
+      amount?: string | number;
+      paid_amount?: string | number;
+      status?: string;
+      payment_method?: { id?: string; type?: string } | null;
+    }>;
+    refunds?: Array<{ id?: string; amount?: string | number; status?: string }>;
+  } | null;
+};
+
+/** La orden como la ve el resto del sistema (D-18.2). Exportada para sus pruebas. */
+export function normalizeOrder(data: MpOrder, fallbackId: string): NormalizedPayment {
+  const payments = data.transactions?.payments ?? [];
+  const status = STATUS[data.status ?? ""] ?? "pending";
+  const paid =
+    toCents(data.total_paid_amount) ||
+    payments.reduce((sum, payment) => sum + toCents(payment.paid_amount), 0);
+  const refunded = (data.transactions?.refunds ?? [])
+    .filter((refund) => refund.status !== "failed" && refund.status !== "rejected")
+    .reduce((sum, refund) => sum + toCents(refund.amount), 0);
+  const method = payments[0]?.payment_method;
+  return {
+    externalPaymentId: String(data.id ?? fallbackId),
+    externalReference: data.external_reference ?? "",
+    collectorId: String(data.user_id ?? ""),
+    // Lo que se pagó; mientras no hay pago, lo que se pidió (no mueve dinero).
+    amountCents: paid || toCents(data.total_amount),
+    refundedCents: refunded,
+    status,
+    method: method?.type ?? method?.id ?? null,
+    approvedAt:
+      status === "approved" && data.last_updated_date ? Date.parse(data.last_updated_date) : null,
+  };
+}
+
+export const mercadoPagoProvider: PaymentProvider = {
+  id: "mercadopago",
+  label: PAYMENT_PROVIDER_LABELS.mercadopago,
+
+  authorizeUrl({ state, codeChallenge, redirectUri }) {
+    const url = new URL(AUTH_URL);
+    url.searchParams.set("client_id", credentials().clientId);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("platform_id", "mp");
+    url.searchParams.set("state", state);
+    url.searchParams.set("redirect_uri", redirectUri);
+    url.searchParams.set("code_challenge", codeChallenge);
+    url.searchParams.set("code_challenge_method", "S256");
+    return url.toString();
+  },
+
+  async exchangeCode({ code, codeVerifier, redirectUri }) {
+    const { clientId, clientSecret } = credentials();
+    const data = await call<TokenResponse>("/oauth/token", {
+      method: "POST",
+      action: "conectar la cuenta",
+      body: {
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+      },
+    });
+    return tokensFrom(data, "conectar la cuenta");
+  },
+
+  async refresh(tokens) {
+    if (!tokens.refreshToken) {
+      throw new PaymentProviderError("La conexión venció: vuelve a conectar la cuenta.", 401);
+    }
+    const { clientId, clientSecret } = credentials();
+    const data = await call<TokenResponse>("/oauth/token", {
+      method: "POST",
+      action: "renovar la conexión",
+      body: {
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: tokens.refreshToken,
+      },
+    });
+    const next = await tokensFrom(data, "renovar la conexión");
+    // Si no rota el refresh, se conserva el anterior.
+    return {
+      ...next,
+      refreshToken: next.refreshToken ?? tokens.refreshToken,
+      externalLabel: next.externalLabel ?? tokens.externalLabel,
+    };
+  },
+
+  async createCheckout(tokens, input) {
+    const amount = toAmount(input.amountCents);
+    const data = await call<MpOrder>("/v1/orders", {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "crear el cobro",
+      // Un intento, una orden: si la red corta y se reintenta, Mercado Pago no duplica.
+      idempotencyKey: randomUUID(),
+      body: {
+        type: "online",
+        processing_mode: "manual",
+        total_amount: amount,
+        external_reference: input.externalReference,
+        description: input.title.slice(0, 250),
+        expiration_time: isoDuration(input.expiresAt, Date.now()),
+        items: [{ title: input.title.slice(0, 250), quantity: 1, unit_price: amount }],
+        ...(input.payerEmail ? { payer: { email: input.payerEmail } } : {}),
+        config: {
+          online: {
+            success_url: input.backUrl,
+            failure_url: input.backUrl,
+            pending_url: input.backUrl,
+            auto_return: "approved",
+          },
+          // Sin OXXO ni pagos en efectivo al confirmar: el enlace vence en 48 h (§6.3).
+          ...(input.excludeDelayedMethods
+            ? { payment_method: { not_allowed_types: ["ticket", "atm"] } }
+            : {}),
+        },
+      },
+    });
+    if (!data.id || !data.checkout_url) {
+      throw new PaymentProviderError("Mercado Pago no devolvió el enlace de pago.", 502);
+    }
+    return { checkoutId: data.id, url: data.checkout_url, expiresAt: input.expiresAt };
+  },
+
+  async getPayment(tokens, externalPaymentId): Promise<NormalizedPayment> {
+    const data = await call<MpOrder>(`/v1/orders/${encodeURIComponent(externalPaymentId)}`, {
+      token: tokens.accessToken,
+      action: "consultar el pago",
+    });
+    return normalizeOrder(data, externalPaymentId);
+  },
+
+  /**
+   * `x-signature: ts=…,v1=…` con HMAC-SHA256 de `id:{data.id};request-id:{x-request-id};ts:{ts};`.
+   * Sin secreto configurado no se valida (la seguridad real es consultar el pago, D-18.4).
+   */
+  async verifyWebhook(request, _rawBody, secret) {
+    if (!secret) return true;
+    const header = request.headers.get("x-signature") ?? "";
+    const parts = Object.fromEntries(
+      header.split(",").map((part) => {
+        const [key, ...rest] = part.trim().split("=");
+        return [key, rest.join("=")];
+      }),
+    ) as { ts?: string; v1?: string };
+    if (!parts.ts || !parts.v1) return false;
+    const url = new URL(request.url);
+    const rawId = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "";
+    const dataId = /^[a-z0-9]+$/i.test(rawId) ? rawId.toLowerCase() : rawId;
+    const requestId = request.headers.get("x-request-id");
+    const manifest =
+      `id:${dataId};` + (requestId ? `request-id:${requestId};` : "") + `ts:${parts.ts};`;
+    const expected = createHmac("sha256", secret).update(manifest).digest("hex");
+    const given = Buffer.from(parts.v1, "utf8");
+    const wanted = Buffer.from(expected, "utf8");
+    return given.length === wanted.length && timingSafeEqual(given, wanted);
+  },
+
+  /** Evento "Order (Mercado Pago)": `{ type: "order", action: "order.…", data: { id: "ORD…" } }`. */
+  parseWebhook(body, url) {
+    const value = body as { type?: string; topic?: string; data?: { id?: unknown } } | null;
+    const type = value?.type ?? value?.topic ?? url.searchParams.get("type");
+    const topic = url.searchParams.get("topic");
+    if ((type && type !== "order") || (topic && topic !== "order")) return null;
+    const id = value?.data?.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id");
+    if (typeof id !== "string") return null;
+    return /^[A-Za-z0-9]{1,64}$/.test(id) ? { externalPaymentId: id } : null;
+  },
+};

@@ -2,7 +2,8 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/shared/ui/button";
-import { GUIDE_MODULES } from "@/shared/config/guide-content";
+import { getPublicFeatureFlags } from "@/entities/feature-flags/server";
+import { publicGuideModules } from "@/shared/config/guide-content";
 
 export const metadata: Metadata = {
   title: "Guía de uso",
@@ -10,8 +11,9 @@ export const metadata: Metadata = {
 };
 
 /** Introducción de la guía: qué hay en cada paso. El selector de la izquierda salta a cualquiera. */
-export default function GuiaPage() {
-  const first = GUIDE_MODULES[0];
+export default async function GuiaPage() {
+  const modules = publicGuideModules(await getPublicFeatureFlags());
+  const first = modules[0];
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
@@ -19,9 +21,9 @@ export default function GuiaPage() {
           Guía de uso
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Cómo se trabaja en Runa Stock, de la compra a la venta, en {GUIDE_MODULES.length} pasos.
-          Sirve para cualquier mercancía: lo que cambia de un negocio a otro son tus productos, no
-          la forma de trabajar. Empieza por el 1 o salta directo al que necesites.
+          Cómo se trabaja en Runa Stock, de la compra a la venta, en {modules.length} pasos. Sirve
+          para cualquier mercancía: lo que cambia de un negocio a otro son tus productos, no la
+          forma de trabajar. Empieza por el 1 o salta directo al que necesites.
         </p>
         {first && (
           <Button asChild className="self-start">
@@ -33,7 +35,7 @@ export default function GuiaPage() {
         )}
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {GUIDE_MODULES.map((guide, index) => (
+        {modules.map((guide, index) => (
           <li key={guide.slug}>
             <Link
               href={`/guia/${guide.slug}`}

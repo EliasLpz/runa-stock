@@ -18,7 +18,7 @@ import { CustomerContactCard, useCustomerLink } from "@/entities/customer";
 import { ConditionBadge } from "@/entities/inventory";
 import { usePdfSettings } from "@/entities/pdf-settings";
 import { discountLabel, quotationExpired, useQuotation } from "@/entities/quotation";
-import { SettlementCard } from "@/entities/sale";
+import { SettlementCard, useSale } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
@@ -32,6 +32,11 @@ import {
   RejectQuotationDialog,
   ReopenQuotationDialog,
 } from "@/features/quotations";
+import {
+  OnlineChargeButton,
+  PaymentAlertNotice,
+  useOnlineChargeAvailable,
+} from "@/features/online-payments";
 import { useSellData } from "@/features/sales";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { useNow } from "@/shared/hooks/useNow";
@@ -73,6 +78,20 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
   );
   // El costo de hoy (la cotización no lo congela), sólo en su ubicación y para quien lo ve.
   const { context } = useSellData(ownLocation && !editing);
+  // Fase 18: cobro en línea. Aprobada, se cobra sobre su venta (ahí vive el enlace nuevo).
+  const canCharge =
+    quotation !== null &&
+    ownLocation &&
+    access.canSell &&
+    (quotation.status === "sent" || quotation.status === "approved");
+  const onlineAvailable = useOnlineChargeAvailable(
+    canCharge ? workspaceId : null,
+    quotation?.locationId ?? null,
+  );
+  const { sale: linkedSale } = useSale(
+    canCharge && onlineAvailable && quotation?.status === "approved" ? workspaceId : null,
+    quotation?.saleId ?? "",
+  );
 
   if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!quotation) {
@@ -193,6 +212,25 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
             </Button>
           )}
           <QuotationDocActions quotation={quotation} business={business} />
+          {canCharge && onlineAvailable && (
+            <OnlineChargeButton
+              workspaceId={workspaceId}
+              target={
+                quotation.status === "approved" && quotation.saleId
+                  ? { kind: "sale", id: quotation.saleId }
+                  : { kind: "quotation", id: quotation.id }
+              }
+              folio={quotation.folio}
+              business={business}
+              balanceCents={Math.max(0, quotation.totalCents - quotation.paidCents)}
+              checkout={
+                quotation.status === "approved"
+                  ? (linkedSale?.onlineCheckout ?? quotation.onlineCheckout)
+                  : quotation.onlineCheckout
+              }
+              customerPhone={customer?.phone ?? quotation.customerPhone}
+            />
+          )}
           {canAct && quotation.status === "sent" && (
             <Button variant="outline" onClick={() => open("reject")}>
               <XCircle />
@@ -223,6 +261,9 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          {(ownLocation || access.canSeeCost) && (
+            <PaymentAlertNotice alert={quotation.paymentAlert} />
+          )}
           <CustomerContactCard
             customer={customer}
             fallback={{ name: quotation.customerName, phone: quotation.customerPhone }}

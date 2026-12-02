@@ -10,8 +10,10 @@ import {
   type Branch,
 } from "@/entities/branch";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
+import { usePaymentStatuses, type PaymentStatus } from "@/entities/payment-details";
 import { useManagers, type Person } from "@/entities/person";
-import { useCurrentWorkspaceId } from "@/entities/session";
+import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { canWriteModule } from "@/entities/team";
 import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
@@ -29,8 +31,11 @@ function BranchCard({
   manager,
   workspaceId,
   canWrite,
+  payment,
 }: {
   branch: Branch;
+  /** "Sí/no" de cobro (D-P7), sólo para el dueño. */
+  payment?: { online: boolean; details: boolean } | null;
   /** Su ficha en el Directorio, cuando se puede leer. */
   manager?: Person;
   workspaceId: string;
@@ -50,6 +55,12 @@ function BranchCard({
           <span className="text-xs text-muted-foreground">
             {PAYMENT_MODE_LABELS[branch.defaultPaymentMode]}
           </span>
+          {payment && (payment.online || payment.details) && (
+            <span className="flex flex-wrap gap-1">
+              {payment.online && <Badge variant="secondary">Cobra en línea</Badge>}
+              {payment.details && <Badge variant="outline">Datos de pago</Badge>}
+            </span>
+          )}
         </div>
         <Badge
           variant={
@@ -120,6 +131,20 @@ export function BranchesPanel() {
   );
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  // D-P7: el dueño ve qué punto publica datos de pago o cobra en línea (sólo sí/no). Sólo él puede
+  // listar todos los "sí/no": la regla pide acceso a cada ubicación.
+  const isOwner = useCurrentUserId() === workspaceId;
+  const { flags } = useWorkspaceFeatureFlags(workspaceId);
+  const { statuses } = usePaymentStatuses(
+    isOwner && (flags.enablePaymentDetails || flags.enableOnlinePayments) ? workspaceId : null,
+  );
+  const paymentOf = (status: PaymentStatus | undefined) =>
+    status
+      ? {
+          online: flags.enableOnlinePayments && status.onlineEnabled,
+          details: flags.enablePaymentDetails && status.enabled,
+        }
+      : null;
 
   const archivedCount = branches.filter((branch) => branch.status === "archived").length;
   const filtered = branches.filter((branch) => {
@@ -219,6 +244,7 @@ export function BranchesPanel() {
             manager={branch.managerId ? managersById.get(branch.managerId) : undefined}
             workspaceId={workspaceId}
             canWrite={canWrite}
+            payment={paymentOf(statuses[branch.id])}
           />
         ))}
       </ul>

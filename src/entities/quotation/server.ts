@@ -411,6 +411,8 @@ export async function approveQuotation(
           description: line.description,
           qty: line.qty,
           unitPriceCents: line.unitPriceCents,
+          // El concepto "Envío" de una cotización es envío (Fase 18.4, D-P11): ingreso aparte.
+          kind: isShippingConcept(line.description) ? ("shipping" as const) : null,
         })),
       discountCents: num(data.discountCents),
       discountReason: text(data.discountReason),
@@ -458,5 +460,16 @@ export async function approveQuotation(
         }
       },
     },
+  );
+}
+
+/** "Envío", "envio", "ENVÍO ": el concepto libre que la cotización usa para el envío. */
+function isShippingConcept(description: string): boolean {
+  return (
+    description
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") === "envio"
   );
 }

@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { LedgerPaymentMethod } from "@/entities/ledger";
-import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from "@/entities/sale";
+import { MANUAL_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/entities/sale";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
@@ -98,7 +98,7 @@ export function BranchPaymentDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PAYMENT_METHODS.map((value) => (
+                {MANUAL_PAYMENT_METHODS.map((value) => (
                   <SelectItem key={value} value={value}>
                     {PAYMENT_METHOD_LABELS[value]}
                   </SelectItem>

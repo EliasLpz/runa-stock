@@ -18,6 +18,11 @@ import {
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
+import {
+  OnlineChargeButton,
+  PaymentAlertNotice,
+  useOnlineChargeAvailable,
+} from "@/features/online-payments";
 import { priceSummary } from "@/features/quotations";
 import { addSalePayment, CancelSaleDialog, SaleNoteActions } from "@/features/sales";
 import { formatCents } from "@/shared/lib/format";
@@ -68,6 +73,11 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
   const mainCost = useSaleCost(
     access.canSeeCost && sale?.locationId === "main" ? workspaceId : null,
     saleId,
+  );
+  // Fase 18: cobro en línea con la cuenta de la ubicación de la venta.
+  const onlineAvailable = useOnlineChargeAvailable(
+    sale && ownLocation && access.canSell ? workspaceId : null,
+    sale?.locationId ?? null,
   );
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
@@ -147,6 +157,17 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
         </div>
         <div className="flex flex-wrap gap-2">
           <SaleNoteActions sale={sale} business={business} />
+          {canRecord && onlineAvailable && (
+            <OnlineChargeButton
+              workspaceId={workspaceId}
+              target={{ kind: "sale", id: sale.id }}
+              folio={sale.folio}
+              business={business}
+              balanceCents={balance}
+              checkout={sale.onlineCheckout}
+              customerPhone={customer?.phone ?? sale.customerPhone}
+            />
+          )}
           {sale.status === "completed" && access.canCancel && ownLocation && (
             <Button
               variant="outline"
@@ -164,6 +185,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          {(ownLocation || access.canSeeCost) && <PaymentAlertNotice alert={sale.paymentAlert} />}
           <CustomerContactCard
             customer={customer}
             fallback={{ name: sale.customerName, phone: sale.customerPhone }}

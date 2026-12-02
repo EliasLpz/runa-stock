@@ -1,7 +1,18 @@
-import { BadgeCheck, CheckCircle2, HandCoins, PartyPopper } from "lucide-react";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  HandCoins,
+  PartyPopper,
+  Store,
+  Truck,
+  XCircle,
+} from "lucide-react";
 import type { PaymentDetails } from "@/entities/payment-details/model/schema";
 import { PaymentDetailsView } from "@/entities/payment-details/ui/PaymentDetailsView";
 import type { PdfBrand } from "@/entities/pdf-settings";
+import { formatAddress, type TicketFulfillment } from "@/entities/storefront/model/fulfillment";
 import {
   TICKET_PUBLIC_LABELS,
   ticketCode,
@@ -78,6 +89,206 @@ function HowToPay({
   );
 }
 
+export type TrackingOnline = { url: string; amountCents: number };
+export type TrackingPayReturn = "approved" | "pending" | "rejected" | "expired";
+
+const PAY_RETURN: Record<TrackingPayReturn, { title: string; text: string }> = {
+  approved: {
+    title: "Recibimos tu pago",
+    text: "Mercado Pago lo está confirmando; en unos momentos aquí cambia a “Pagado”.",
+  },
+  pending: {
+    title: "Tu pago está en proceso",
+    text: "Cuando Mercado Pago lo acredite, aquí cambia a “Pagado”.",
+  },
+  rejected: {
+    title: "El pago no pasó",
+    text: "No se cobró nada. Puedes intentar de nuevo con otra tarjeta.",
+  },
+  expired: {
+    title: "La ficha de pago venció",
+    text: "No se cobró nada y el pedido se canceló. Puedes volver a pedir en la tienda.",
+  },
+};
+
+/** Aviso al volver de pagar (sólo orienta: lo que vale es lo que confirma el proveedor). */
+function PayReturnNote({ result }: { result: TrackingPayReturn }) {
+  const Icon = result === "approved" ? CheckCircle2 : result === "pending" ? Clock : XCircle;
+  // (expired y rejected comparten ícono)
+  const copy = PAY_RETURN[result];
+  return (
+    <section
+      role="status"
+      className={
+        result === "rejected" || result === "expired"
+          ? "flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4"
+          : "flex items-start gap-3 rounded-xl border border-border bg-card p-4"
+      }
+    >
+      <Icon
+        className={
+          result === "rejected" || result === "expired"
+            ? "mt-0.5 size-5 shrink-0 text-destructive"
+            : "mt-0.5 size-5 shrink-0 text-primary-text"
+        }
+        aria-hidden
+      />
+      <div className="flex flex-col">
+        <p className="font-medium text-foreground">{copy.title}</p>
+        <p className="text-sm text-muted-foreground">{copy.text}</p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * "Pagar $X en línea" (Fase 18): el enlace que generó el punto con su cuenta de Mercado Pago. El
+ * dinero llega directo a la tienda; Runa Stock no lo recibe.
+ */
+function PayOnline({ online, storeTitle }: { online: TrackingOnline; storeTitle: string }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <a
+        href={online.url}
+        rel="noopener noreferrer"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+      >
+        <CreditCard className="size-5" aria-hidden />
+        Pagar <span className="font-mono">{formatCents(online.amountCents)}</span> en línea
+      </a>
+      <p className="text-xs text-muted-foreground">
+        Pagas en Mercado Pago con tarjeta o saldo y el dinero llega directo a {storeTitle}. Aquí
+        cambia a “Pagado” en cuanto se acredite.
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Entrega (Fase 18.4): recoger o envío con la dirección que dejó, y la paquetería y guía cuando el
+ * punto la anota.
+ */
+function DeliveryInfo({
+  fulfillment,
+  tracking,
+  storeTitle,
+}: {
+  fulfillment: TicketFulfillment;
+  tracking: string | null;
+  storeTitle: string;
+}) {
+  const delivery = fulfillment.method === "delivery";
+  return (
+    <section className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+      {delivery ? (
+        <Truck className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+      ) : (
+        <Store className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+      )}
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="font-medium text-foreground">{delivery ? "Envío a domicilio" : "Recoger"}</p>
+        {delivery && fulfillment.address && (
+          <p className="text-muted-foreground">
+            {fulfillment.address.recipient} · {formatAddress(fulfillment.address)}
+          </p>
+        )}
+        {delivery && fulfillment.costMode === "separate" && (
+          <p className="text-muted-foreground">
+            El costo del envío lo arreglas con {storeTitle}; no va en este total.
+          </p>
+        )}
+        {tracking && (
+          <p className="text-foreground">
+            Paquetería y guía: <span className="font-mono">{tracking}</span>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Pedido cobrado al pedir con OXXO o efectivo: espera el pago (hasta 3 días). */
+function AwaitingPayment({ url }: { url: string | null }) {
+  return (
+    <section className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+      <Clock className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+      <div className="flex flex-col gap-1">
+        <p className="font-medium text-foreground">Esperando tu pago</p>
+        <p className="text-muted-foreground">
+          Paga con tu ficha de OXXO o efectivo. Cuando Mercado Pago lo acredite, preparamos tu
+          pedido. Si la ficha vence sin pagarse, el pedido se cancela solo.
+        </p>
+        {url && (
+          <a
+            href={url}
+            rel="noopener noreferrer"
+            className="text-primary-text underline-offset-4 hover:underline"
+          >
+            Ver mi ficha de pago
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * El pedido que se pagó al pedir pero cuyo ticket todavía no llega (el aviso de Mercado Pago tarda
+ * unos segundos): se recarga sola.
+ */
+export function OrderProcessing({
+  storeTitle,
+  ticketId,
+  result,
+  retryUrl,
+}: {
+  storeTitle: string;
+  ticketId: string;
+  result: TrackingPayReturn | null;
+  retryUrl: string | null;
+}) {
+  const failed = result === "rejected" || result === "expired";
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10">
+      {!failed && <meta httpEquiv="refresh" content="5" />}
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">{storeTitle}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Pedido <span className="font-mono">{ticketCode(ticketId)}</span>
+        </h1>
+      </div>
+      {failed ? (
+        <PayReturnNote result={result} />
+      ) : (
+        <section
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-border bg-card p-4"
+        >
+          <Clock className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+          <div className="flex flex-col">
+            <p className="font-medium text-foreground">Estamos confirmando tu pago</p>
+            <p className="text-sm text-muted-foreground">
+              En cuanto Mercado Pago lo confirme, aquí aparece tu pedido. Esta página se actualiza
+              sola.
+            </p>
+          </div>
+        </section>
+      )}
+      {failed && retryUrl && (
+        <a
+          href={retryUrl}
+          rel="noopener noreferrer"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          <CreditCard className="size-5" aria-hidden />
+          Intentar de nuevo
+        </a>
+      )}
+      <PoweredBy className="pt-4" />
+    </div>
+  );
+}
+
 /**
  * Seguimiento público de un ticket: en qué va y qué se pidió (sin notas internas). Desde Ajustes 9
  * trae el PDF del pedido y el enlace para mandárselo por WhatsApp: quien cerraba esta pantalla ya
@@ -95,6 +306,12 @@ export function TicketTracking({
   brand,
   justPlaced = false,
   payment = null,
+  online = null,
+  payReturn = null,
+  fulfillment = null,
+  shippingTracking = null,
+  awaitingPayment = null,
+  paidOnOrder = false,
 }: {
   ticketId: string;
   status: TicketStatus;
@@ -108,7 +325,20 @@ export function TicketTracking({
   justPlaced?: boolean;
   /** Fase 17: datos de pago o "Pagado"; `null` si no aplica (D-17.4). */
   payment?: TrackingPayment | null;
+  /** Fase 18: enlace vigente para pagar en línea. */
+  online?: TrackingOnline | null;
+  /** Fase 18: al volver de pagar, qué dijo el proveedor (sólo orienta). */
+  payReturn?: TrackingPayReturn | null;
+  /** Fase 18.4: recoger o envío. */
+  fulfillment?: TicketFulfillment | null;
+  shippingTracking?: string | null;
+  /** Fase 18.5: pedido con OXXO esperando su pago (con la liga a la ficha, si sigue viva). */
+  awaitingPayment?: { url: string | null } | null;
+  /** Fase 18.5: se cobró al pedir (el total ya es el final, no "estimado"). */
+  paidOnOrder?: boolean;
 }) {
+  const delivery = fulfillment?.method === "delivery";
+  const shippingCents = delivery ? (fulfillment?.feeCents ?? null) : null;
   const reached = STEPS.indexOf(status);
   const code = ticketCode(ticketId);
   return (
@@ -130,7 +360,13 @@ export function TicketTracking({
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Pedido <span className="font-mono">{code}</span>
         </h1>
-        <p className="text-foreground">{TICKET_PUBLIC_LABELS[status]}</p>
+        <p className="text-foreground">
+          {awaitingPayment
+            ? "Esperando tu pago"
+            : status === "ready" && delivery
+              ? "En camino"
+              : TICKET_PUBLIC_LABELS[status]}
+        </p>
       </div>
       {status !== "cancelled" && (
         <ol className="flex flex-col gap-2">
@@ -143,11 +379,16 @@ export function TicketTracking({
                 className={`size-4 ${index <= reached ? "text-primary-text" : "text-muted-foreground"}`}
                 aria-hidden
               />
-              {TICKET_PUBLIC_LABELS[step]}
+              {step === "ready" && delivery ? "En camino" : TICKET_PUBLIC_LABELS[step]}
             </li>
           ))}
         </ol>
       )}
+      {awaitingPayment && status !== "cancelled" && <AwaitingPayment url={awaitingPayment.url} />}
+      {payReturn && payment?.show !== "paid" && !awaitingPayment && (
+        <PayReturnNote result={payReturn} />
+      )}
+      {online && payment?.show !== "paid" && <PayOnline online={online} storeTitle={storeTitle} />}
       {payment && <HowToPay payment={payment} code={code} storeTitle={storeTitle} />}
       <ul className="flex flex-col gap-2">
         {lines.map((line) => (
@@ -164,14 +405,31 @@ export function TicketTracking({
           </li>
         ))}
       </ul>
+      {shippingCents !== null && (
+        <p className="flex justify-between gap-2 px-3 text-sm text-muted-foreground">
+          <span>Envío</span>
+          <span className="font-mono">
+            {shippingCents > 0 ? formatCents(shippingCents) : "Gratis"}
+          </span>
+        </p>
+      )}
       <p className="text-right text-sm text-muted-foreground">
-        Total estimado{" "}
+        {paidOnOrder ? "Total" : "Total estimado"}{" "}
         <span className="font-mono text-lg text-foreground">{formatCents(totalCents)}</span>
       </p>
-      <p className="text-xs text-muted-foreground">
-        Es el total con los precios de la tienda al pedir, antes de cualquier cambio. {storeTitle}{" "}
-        se pondrá en contacto contigo para confirmar el precio final y la entrega.
-      </p>
+      {!paidOnOrder && (
+        <p className="text-xs text-muted-foreground">
+          Es el total con los precios de la tienda al pedir, antes de cualquier cambio. {storeTitle}{" "}
+          se pondrá en contacto contigo para confirmar el precio final y la entrega.
+        </p>
+      )}
+      {fulfillment && (
+        <DeliveryInfo
+          fulfillment={fulfillment}
+          tracking={shippingTracking}
+          storeTitle={storeTitle}
+        />
+      )}
       <OrderShareActions
         order={{
           code,

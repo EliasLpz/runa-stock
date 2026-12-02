@@ -244,6 +244,8 @@ export function sampleQuotation(input: {
     notes: null,
     paidCents: 0,
     payments: [],
+    paymentAlert: null,
+    onlineCheckout: null,
     saleId: null,
     saleFolio: null,
     ticketId: null,

@@ -95,7 +95,14 @@ export async function resetSeedWorkspace(db: Firestore, workspaceId: string, pro
       `La bodega "${workspaceId}" existe y no es del perfil ${profile}: no se toca. Abortado.`,
     );
   }
-  for (const collection of ["storefronts", "publicListings"]) {
+  for (const collection of [
+    "storefronts",
+    "publicListings",
+    // Fase 18: credenciales cifradas, intentos de cobro y conexiones a medias (fuera de la bodega).
+    "paymentSecrets",
+    "paymentIntents",
+    "oauthStates",
+  ]) {
     const docs = await db.collection(collection).where("workspaceId", "==", workspaceId).get();
     await Promise.all(docs.docs.map((document) => document.ref.delete()));
   }

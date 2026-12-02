@@ -1,4 +1,4 @@
-export { saveStorefront } from "./api/storefront";
+export { placeStoreOrder, saveFulfillment, saveStorefront } from "./api/storefront";
 export { useStoreCart } from "./lib/useStoreCart";
 export {
   addToCart,
@@ -9,8 +9,9 @@ export {
   toTicketLines,
   type StoreCartLine,
 } from "./model/cart";
-export { StoreCheckout } from "./ui/StoreCheckout";
+export { StoreCheckout, type StoreFulfillment } from "./ui/StoreCheckout";
 export { StoreItemSwitch } from "./ui/StoreItemSwitch";
 export { StorefrontSettingsForm } from "./ui/StorefrontSettingsForm";
+export { FulfillmentForm } from "./ui/FulfillmentForm";
 export { OrderShareActions } from "./ui/OrderShareActions";
 export type { OrderPdfInput } from "./lib/order-pdf";

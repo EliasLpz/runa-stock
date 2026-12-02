@@ -35,6 +35,7 @@ import {
 import {
   formatSaleFolio,
   saleTotalCents,
+  SHIPPING_LINE_LABEL,
   type PaymentMethod,
   type SaleConsumption,
   type SaleExtraLine,
@@ -99,7 +100,12 @@ export type CreateSaleInput = Actor & { workspaceId: string; sale: SaleInput };
  * alcanza el stock por cantidad, avisa y deja el inventario en negativo (D-8.3).
  */
 export type SaleFromQuotation = {
-  quotationId: string;
+  /** `null` en el pedido cobrado al pedir (Fase 18.5), que usa el mismo camino. */
+  quotationId: string | null;
+  /** El pedido de la tienda cobrado al pedir: la venta queda `origin: ticket` de ese ticket. */
+  fromTicket?: string;
+  /** Sin cliente del directorio: el nombre y teléfono que dejó en la tienda. */
+  customer?: { name: string; phone: string | null };
   extraLines: SaleExtraLine[];
   discountCents: number;
   discountReason: string | null;
@@ -110,7 +116,10 @@ export type SaleFromQuotation = {
    */
   strictStock?: boolean;
   read: (transaction: Transaction) => Promise<void>;
-  write: (transaction: Transaction, sale: { saleId: string; folio: string; now: number }) => void;
+  write: (
+    transaction: Transaction,
+    sale: { saleId: string; folio: string; now: number; warnings: string[] },
+  ) => void;
 };
 
 export const shortageWarning = (name: string, missing: number) =>
@@ -148,7 +157,22 @@ export async function createSale(
   if (new Set(allUnitIds).size !== allUnitIds.length) {
     throw new InventoryError(400, "Una serie aparece en dos líneas");
   }
-  const extraLines = quotation?.extraLines ?? [];
+  if (sale.shippingCents && !sale.ticketId) {
+    throw new InventoryError(400, "El envío sólo va en la venta de un pedido de la tienda");
+  }
+  const extraLines: SaleExtraLine[] = quotation
+    ? quotation.extraLines
+    : sale.shippingCents
+      ? [
+          {
+            lineId: `x0${shortId().slice(0, 8)}`,
+            description: SHIPPING_LINE_LABEL,
+            qty: 1,
+            unitPriceCents: sale.shippingCents,
+            kind: "shipping",
+          },
+        ]
+      : [];
   const discountCents = quotation?.discountCents ?? 0;
   const totalCents = saleTotalCents([...sale.lines, ...extraLines]) - discountCents;
   const payments: SalePayment[] = quotation
@@ -513,12 +537,21 @@ export async function createSale(
       folio,
       locationId,
       locationName,
-      origin: quotation ? "quotation" : ticket ? "ticket" : sale.origin,
-      originId: quotation?.quotationId ?? (ticket ? sale.ticketId : null) ?? null,
+      origin: quotation?.fromTicket
+        ? "ticket"
+        : quotation
+          ? "quotation"
+          : ticket
+            ? "ticket"
+            : sale.origin,
+      originId:
+        quotation?.fromTicket ?? quotation?.quotationId ?? (ticket ? sale.ticketId : null) ?? null,
       status: "completed",
       customerId: sale.customerId,
-      customerName: customer ? (text(customer.name) ?? null) : null,
-      customerPhone: customer ? (text(customer.phone) ?? null) : null,
+      customerName: customer ? (text(customer.name) ?? null) : (quotation?.customer?.name ?? null),
+      customerPhone: customer
+        ? (text(customer.phone) ?? null)
+        : (quotation?.customer?.phone ?? null),
       lines,
       extraLines,
       discountCents,
@@ -536,7 +569,8 @@ export async function createSale(
       cancelReason: null,
       updatedAt: now,
     });
-    quotation?.write(transaction, { saleId, folio, now });
+    const uniqueWarnings = [...new Set(warnings)];
+    quotation?.write(transaction, { saleId, folio, now, warnings: uniqueWarnings });
     if (ticket) {
       linkTicket(
         transaction,
@@ -546,7 +580,7 @@ export async function createSale(
         sale.deliverTicket ? { now, byName: input.actorName } : null,
       );
     }
-    return { saleId, folio, warnings: [...new Set(warnings)] };
+    return { saleId, folio, warnings: uniqueWarnings };
   });
 }
 

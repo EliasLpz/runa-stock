@@ -1,7 +1,11 @@
 "use client";
 
 import { useSubscription } from "@/shared/hooks/useSubscription";
-import { subscribePaymentDetails, subscribePaymentStatus } from "../api/payment-details";
+import {
+  subscribePaymentDetails,
+  subscribePaymentStatus,
+  subscribePaymentStatuses,
+} from "../api/payment-details";
 import type { PaymentDetails, PaymentStatus } from "../model/schema";
 
 /**
@@ -32,4 +36,17 @@ export function usePaymentStatus(workspaceId: string | null, locationId: string 
     "usePaymentStatus",
   );
   return { status: data, isLoading };
+}
+
+const NO_STATUSES: Record<string, PaymentStatus> = {};
+
+/** Los "sí/no" de todas las ubicaciones. Pasa `null` si quien mira no es el dueño. */
+export function usePaymentStatuses(workspaceId: string | null) {
+  const { data, isLoading } = useSubscription<Record<string, PaymentStatus>>(
+    workspaceId ? `workspaces/${workspaceId}/paymentStatus` : null,
+    (onChange, onError) => subscribePaymentStatuses(workspaceId ?? "", onChange, onError),
+    NO_STATUSES,
+    "usePaymentStatuses",
+  );
+  return { statuses: data, isLoading };
 }

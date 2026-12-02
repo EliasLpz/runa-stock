@@ -38,6 +38,12 @@ export async function readLinkableTicket(
     throw new InventoryError(400, "El ticket es de otra ubicación");
   }
   if (ticket.status === "cancelled") throw new InventoryError(409, "El ticket está cancelado");
+  // Cobrado al pedir y con el pago en camino (OXXO, Fase 18.5): la venta la hace el servidor
+  // al aprobarse; si el equipo la hiciera, se descontaría dos veces.
+  const payment = ticket.payment as DocumentData | null | undefined;
+  if (typeof ticket.orderIntentId === "string" && !ticket.saleId && payment?.status === "pending") {
+    throw new InventoryError(409, "Este pedido espera su pago en línea: se vende solo al pagarse");
+  }
   if (ticket[field]) {
     throw new InventoryError(
       409,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { accountsToCutFor, writeDisconnect } from "@/entities/payment/server";
 import { z } from "zod";
 import { LOCATION_ROLES, type LocationAccess } from "@/entities/location";
 import {
@@ -285,13 +286,27 @@ export async function PATCH(request: Request) {
   const next: LocationAccess = isMainAdmin(actor) ? access : { ...untouched, ...access };
   const nextLocations = Object.keys(next);
 
-  await memberRef.update({
+  // D-P14: si conectó la cuenta de cobro de una ubicación donde ya no queda como admin, se corta
+  // en el mismo lote (la cuenta es de la persona, no del punto).
+  const toCut = await accountsToCutFor(
+    db,
+    workspaceId,
+    memberId,
+    (location) => next[location] === "admin" && !cut.includes(location),
+  );
+  const now = Date.now();
+  const batch = db.batch();
+  batch.update(memberRef, {
     access: next,
     locationIds: nextLocations,
     suspendedLocations: nextLocations.filter((location) => cut.includes(location)),
-    updatedAt: Date.now(),
+    updatedAt: now,
   });
-  return NextResponse.json({ ok: true });
+  for (const locationId of toCut) {
+    writeDisconnect(batch, db, { workspaceId, locationId, reason: "admin_left", now });
+  }
+  await batch.commit();
+  return NextResponse.json({ ok: true, paymentAccountsCut: toCut.length });
 }
 
 /** Quitar a alguien (`memberId`) o cancelar una invitación (`inviteId`). Un admin de punto sólo
@@ -349,22 +364,42 @@ export async function DELETE(request: Request) {
       );
     }
 
+    // D-P14: las cuentas de cobro que conectó donde deja de ser admin se cortan en el mismo lote.
+    const suspended = (member.suspendedLocations as string[]) ?? [];
+    const toCut = await accountsToCutFor(
+      db,
+      workspaceId!,
+      memberId,
+      (location) => remaining[location] === "admin" && !suspended.includes(location),
+    );
+    const now = Date.now();
+    const batch = db.batch();
+    for (const locationId of toCut) {
+      writeDisconnect(batch, db, {
+        workspaceId: workspaceId!,
+        locationId,
+        reason: "admin_left",
+        now,
+      });
+    }
     if (Object.keys(remaining).length === 0) {
-      const batch = db.batch();
       batch.delete(memberRef);
       await batch.commit();
       await syncMembershipCache(db, memberId, workspaceId!, null);
     } else {
-      await memberRef.update({
+      batch.update(memberRef, {
         access: remaining,
         locationIds: Object.keys(remaining),
-        suspendedLocations: ((member.suspendedLocations as string[]) ?? []).filter(
-          (location) => location in remaining,
-        ),
-        updatedAt: Date.now(),
+        suspendedLocations: suspended.filter((location) => location in remaining),
+        updatedAt: now,
       });
+      await batch.commit();
     }
-    return NextResponse.json({ ok: true, removed: Object.keys(remaining).length === 0 });
+    return NextResponse.json({
+      ok: true,
+      removed: Object.keys(remaining).length === 0,
+      paymentAccountsCut: toCut.length,
+    });
   } catch (error) {
     logger.serverError("DELETE /api/workspace/members", error, { workspaceId });
     return NextResponse.json({ error: "No se pudo quitar" }, { status: 500 });

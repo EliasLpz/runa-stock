@@ -125,6 +125,13 @@ describe("Fase 1 · workspaces y appConfig", () => {
           updatedAt: 4,
         }),
       );
+      // Ni se mete solo a un piloto (Fase 18, D-18.1).
+      await assertFails(
+        updateDoc(doc(db, "workspaces/charly"), {
+          featurePilots: ["enableOnlinePayments"],
+          updatedAt: 5,
+        }),
+      );
     });
 
     it("el dueño de una bodega suspendida la ve pero no la reactiva", async () => {
@@ -157,6 +164,9 @@ describe("Fase 1 · workspaces y appConfig", () => {
       await assertFails(
         updateDoc(doc(admin, "workspaces/hector"), { featureOverrides: { enableSales: false } }),
       );
+      await assertFails(
+        updateDoc(doc(admin, "workspaces/hector"), { featurePilots: ["enableOnlinePayments"] }),
+      );
     });
   });
 
@@ -178,6 +188,16 @@ describe("Fase 1 · workspaces y appConfig", () => {
       // Fase 17: la bandera de datos de pago también es conocida.
       await assertSucceeds(
         setDoc(doc(admin, "appConfig/featureFlags"), { enablePaymentDetails: false }),
+      );
+      // Fase 18: cobro en línea y su piloto (D-18.1), también sólo booleanos.
+      await assertSucceeds(
+        setDoc(doc(admin, "appConfig/featureFlags"), {
+          enableOnlinePayments: false,
+          pilotEnableOnlinePayments: true,
+        }),
+      );
+      await assertFails(
+        setDoc(doc(admin, "appConfig/featureFlags"), { pilotEnableOnlinePayments: ["charly"] }),
       );
       await assertFails(setDoc(doc(admin, "appConfig/featureFlags"), { enableSales: "si" }));
       await assertFails(setDoc(doc(admin, "appConfig/featureFlags"), { otraCosa: true }));

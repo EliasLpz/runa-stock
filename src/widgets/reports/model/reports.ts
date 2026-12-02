@@ -1,6 +1,6 @@
 import type { Repair, StockEntry, StockMovement, MovementCost } from "@/entities/inventory";
 import { CONDITIONS, type Condition } from "@/entities/inventory/model/schema";
-import type { Sale, SaleCost } from "@/entities/sale";
+import { saleShippingCents, type Sale, type SaleCost } from "@/entities/sale";
 
 /**
  * Reportes del §5 calculados al vuelo por periodo (D-9.4). Funciones puras: reciben lo leído y
@@ -29,6 +29,8 @@ export type BranchProfitRow = {
   revenueCents: number;
   branchCostCents: number;
   profitCents: number;
+  /** Ingreso por envíos (Fase 18.4, D-P11): aparte, fuera de lo vendido y de la ganancia. */
+  shippingCents: number;
 };
 
 /** Ganancia del punto: Σ (precio final − precio a punto) de lo que vendió. */
@@ -43,6 +45,7 @@ export function branchProfit(sales: Sale[]): BranchProfitRow[] {
       revenueCents: 0,
       branchCostCents: 0,
       profitCents: 0,
+      shippingCents: 0,
     };
     // Sólo lo que se pudo atar a una asignación tiene precio a punto.
     const tracked = sale.lines.reduce(
@@ -51,8 +54,10 @@ export function branchProfit(sales: Sale[]): BranchProfitRow[] {
       0,
     );
     const cost = branchCostOf(sale);
+    const shipping = saleShippingCents(sale);
     row.sales += 1;
-    row.revenueCents += sale.totalCents;
+    row.revenueCents += sale.totalCents - shipping;
+    row.shippingCents += shipping;
     row.branchCostCents += cost;
     row.profitCents += tracked - cost;
     rows.set(sale.locationId, row);
@@ -78,6 +83,8 @@ export type WarehouseProfit = {
   profitCents: number;
   /** Alguna venta salió de un lote sin prorratear: su costo es provisional. */
   pendingCost: boolean;
+  /** Envíos que cobró la principal (D-P11): ingreso aparte, no entra en la ganancia. */
+  shippingCents: number;
 };
 
 /** Ganancia de la bodega: ingresos − costo de lo vendido − reparaciones del periodo. */
@@ -90,6 +97,7 @@ export function warehouseProfit(
   const costById = new Map(costs.map((cost) => [cost.id, cost]));
   const rows = new Map<string, WarehouseProfitRow>();
   let pendingCost = false;
+  let shippingCents = 0;
   for (const sale of completed(sales)) {
     const row = rows.get(sale.locationId) ?? {
       locationId: sale.locationId,
@@ -101,7 +109,10 @@ export function warehouseProfit(
     };
     const cost = costById.get(sale.id);
     if (cost?.pending) pendingCost = true;
-    const revenue = sale.locationId === MAIN ? sale.totalCents : branchCostOf(sale);
+    // El envío no es producto (D-P11): fuera del ingreso; en un punto es del punto.
+    const shipping = sale.locationId === MAIN ? saleShippingCents(sale) : 0;
+    shippingCents += shipping;
+    const revenue = sale.locationId === MAIN ? sale.totalCents - shipping : branchCostOf(sale);
     row.sales += 1;
     row.revenueCents += revenue;
     row.costCents += cost?.totalCostCents ?? 0;
@@ -128,6 +139,7 @@ export function warehouseProfit(
     costCents,
     profitCents: revenueCents - costCents - repairsCents,
     pendingCost,
+    shippingCents,
   };
 }
 

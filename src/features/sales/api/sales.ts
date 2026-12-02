@@ -1,4 +1,4 @@
-import type { PaymentMethod, SaleInput } from "@/entities/sale";
+import type { ManualPaymentMethod, SaleInput } from "@/entities/sale";
 import { authedFetch } from "@/shared/api/authed-fetch";
 
 function post<T>(path: string, body: Record<string, unknown>) {
@@ -23,7 +23,7 @@ export function addSalePayment(
   workspaceId: string,
   saleId: string,
   amountCents: number,
-  method: PaymentMethod,
+  method: ManualPaymentMethod,
   reference: string | null = null,
 ) {
   return post<{ paidCents: number }>(`/api/sales/${encodeURIComponent(saleId)}/payments`, {

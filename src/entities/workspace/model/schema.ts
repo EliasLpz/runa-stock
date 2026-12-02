@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { parseFeatureOverrides } from "@/entities/feature-flags/model/feature-flags";
+import {
+  parseFeatureOverrides,
+  parseFeaturePilots,
+} from "@/entities/feature-flags/model/feature-flags";
 import { workspaceThemeSchema } from "./theme";
 
 /**
@@ -34,6 +37,12 @@ export const workspaceSchema = z.object({
     .unknown()
     .optional()
     .transform((value) => parseFeatureOverrides(value)),
+  /** Banderas en las que la bodega es piloto (Fase 18, D-18.1). Sólo las escribe el super admin
+   * por la misma ruta; el dueño no puede agregarse solo. */
+  featurePilots: z
+    .unknown()
+    .optional()
+    .transform((value) => parseFeaturePilots(value)),
   /**
    * Cambios de nombre y enlace ya usados (Ajustes 5). Sólo lo escribe el servidor; el super admin
    * puede renombrar sin gastarlo o reponerlo.
@@ -90,7 +99,10 @@ export function buildNewWorkspace(input: {
   name: string;
   status: WorkspaceStatus;
   now?: number;
-}): Omit<Workspace, "featureOverrides" | "identityChangeCount" | "identityChangedAt"> {
+}): Omit<
+  Workspace,
+  "featureOverrides" | "featurePilots" | "identityChangeCount" | "identityChangedAt"
+> {
   return {
     workspaceId: input.uid,
     ownerId: input.uid,

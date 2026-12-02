@@ -108,6 +108,43 @@ beforeEach(() => {
     actorName: "Primo",
     at: Date.UTC(2026, 10, 2, 17),
   });
+  // Fase 18: la cuenta de cobro en línea del punto (sus tokens viven aparte y nunca salen).
+  firestore.seed(`${W}/paymentAccounts/tia`, {
+    provider: "mercadopago",
+    externalUserId: "mp-998877",
+    externalLabel: "tia@correo.mx",
+    status: "active",
+    collectAt: "on_order",
+    acceptDelayed: true,
+    connectedBy: "tiaadmin",
+    connectedByName: "Tía",
+    connectedAt: Date.UTC(2026, 11, 1, 18),
+    tokenExpiresAt: 1,
+  });
+  firestore.seed(`paymentSecrets/${WID}__tia`, { accessTokenEnc: "SECRETO-CIFRADO" });
+  firestore.seed(`${W}/tickets/tk-1`, {
+    locationId: "tia",
+    status: "ready",
+    customerName: "Lupita",
+    lines: [],
+    totalCents: 10_000,
+    fulfillment: {
+      method: "delivery",
+      feeCents: 9_900,
+      costMode: "fixed",
+      address: {
+        recipient: "Lupita",
+        phone: "5512345678",
+        street: "Juárez 10",
+        neighborhood: "Centro",
+        postalCode: "06000",
+        city: "Cuauhtémoc",
+        state: "CDMX",
+        references: null,
+      },
+    },
+    shippingTracking: "Estafeta 123",
+  });
 });
 
 describe("exportar la bodega", () => {
@@ -141,6 +178,26 @@ describe("exportar la bodega", () => {
       lineas: [{ producto: "Cable USB-C", calidad: "Bueno", piezas: 2, precio: 150.5 }],
     });
     expect(data.movimientosDeInventario[0]).toMatchObject({ de: "En camino", a: "Punto Tía" });
+    expect(data.cobroEnLinea).toEqual([
+      {
+        lugar: "Punto Tía",
+        proveedor: "Mercado Pago",
+        cuenta: "tia@correo.mx",
+        estado: "Activa",
+        cuandoSeCobra: "Al pedir en la tienda",
+        aceptaOxxo: true,
+        conectadaPor: "Tía",
+        conectada: "2026-12-01 12:00",
+      },
+    ]);
+    expect(data.pedidosDeLaTienda[0]).toMatchObject({
+      entrega: {
+        forma: "Envío",
+        envio: 99,
+        direccion: "Juárez 10, Centro, C.P. 06000, Cuauhtémoc, CDMX",
+      },
+      paqueteriaYGuia: "Estafeta 123",
+    });
   });
 
   it("no deja ids internos, uids ni campos técnicos", async () => {
@@ -161,6 +218,9 @@ describe("exportar la bodega", () => {
       'soldBy"',
       '"primo"',
       '"vendedor"',
+      "SECRETO",
+      "token",
+      "998877",
     ]) {
       expect(body, leak).not.toContain(leak);
     }

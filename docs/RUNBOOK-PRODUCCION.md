@@ -25,11 +25,17 @@
 | `RESEND_API_KEY`                           | llave de Resend                                | RUNTIME         | secreto |
 | `EMAIL_FROM_ADDRESS` (opcional)            | sin ella, `stock@runaforge.app`                | RUNTIME         | texto   |
 | `EMAIL_DAILY_LIMIT_PER_WORKSPACE` (opc.)   | sin ella, sin tope                             | RUNTIME         | texto   |
+| `MP_CLIENT_ID`                             | Client ID de la aplicación de Mercado Pago     | RUNTIME         | texto   |
+| `MP_CLIENT_SECRET`                         | Client Secret de esa aplicación                | RUNTIME         | secreto |
+| `MP_WEBHOOK_SECRET`                        | clave secreta de Webhooks de la aplicación     | RUNTIME         | secreto |
+| `PAYMENTS_TOKEN_KEY`                       | 32 bytes al azar en base64 (§7.2)              | RUNTIME         | secreto |
 
 No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
-identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` ni
-`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` ni `NEXT_PUBLIC_DEV_DOMAINS` (son de local; la última,
-además, se ignora en un build de producción).
+identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`,
+`NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN`, `NEXT_PUBLIC_DEV_DOMAINS`, `GUIDE_DEMO_EMAIL`,
+`GUIDE_DEMO_SLUG` ni `CHROMIUM_PATH` (son de local; `NEXT_PUBLIC_DEV_DOMAINS`, además, se ignora
+en un build de producción). `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` es opcional y hoy no se usa.
+`.env.example` sigue este mismo orden: producción (texto y luego secretos) y después lo local.
 
 ### 1.1 Dar de alta un secreto (p. ej. `RESEND_API_KEY`)
 
@@ -201,6 +207,102 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
 (número, en la consola de App Hosting). La cuenta diaria de cada bodega está en
 `workspaces/{wid}/emailUsage/{día}`.
 
+## 7.2 Cobro en línea con Mercado Pago (Fase 18)
+
+> **Estado (2-dic-2026): el código está completo en `develop`; falta Mercado Pago.** "Editar
+> aplicación" → Configuración avanzada regresa a la tabla y no deja guardar la Redirect URL ni PKCE
+> (paso 2). Soporte lo confirmó como falla de su plataforma, ticket **WCS-60772**; no conviene
+> recrear la aplicación. El webhook (paso 3) ya quedó creado.
+
+**Lista final (cuando Mercado Pago arregle WCS-60772).** Nada de esto cambia código:
+
+- [ ] **Release** de `develop` a `main` con toda la Fase 18 (18.1 a 18.6) y, en tu terminal,
+      `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y guía del
+      envío en tickets).
+- [ ] **Redirect URL y PKCE** (paso 2): `https://stock.runaforge.app/api/payments/mercadopago/callback`
+      exacta, PKCE activado y permiso `offline_access`.
+- [ ] **Webhook** (paso 3): ya existe con el evento "Order (Mercado Pago)"; sólo confirma que la
+      clave secreta es la que pusiste en `MP_WEBHOOK_SECRET`.
+- [ ] **Variables** en App Hosting (pasos 4 a 6): `MP_CLIENT_ID` (texto), `MP_CLIENT_SECRET`,
+      `MP_WEBHOOK_SECRET` y `PAYMENTS_TOKEN_KEY` (secretos, con `grantaccess` de §1.1). Rollout.
+- [ ] **Piloto** (paso 8): `/admin` → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y tu
+      bodega en "Bodegas en piloto".
+- [ ] **Bodega de prueba lista:** después del release, `npm run seed:presentacion -- --yes` deja
+      Punto Plaza con Entrega (recoger y envío gratis desde $1,500), "Al pedir" con OXXO y en el
+      piloto. Entra como Mónica (Plaza) → Ajustes → Cobro: dice "simulador de pruebas" y tiene el
+      botón **Conectar Mercado Pago**; conéctalo con el **vendedor** de prueba (se conserva "Al
+      pedir" y OXXO). Desde ahí Plaza cobra con Mercado Pago de prueba.
+- [ ] **Prueba con usuarios de prueba** (paso 9), en Plaza de `seed-presentacion` o en una
+      ubicación de tu bodega:
+  1. Ajustes → Cobro → "Conectar Mercado Pago" con el **vendedor** de prueba: dice "Cuenta de
+     prueba".
+  2. Al confirmar: una venta con saldo → "Cobrar en línea" → paga con el **comprador** de prueba →
+     el abono "En línea" aparece solo y el seguimiento dice "Pagado".
+  3. Al pedir: Ajustes → Cobro → "Al pedir"; Ajustes → Entrega → envío con costo fijo. En la tienda,
+     pide con envío y paga: el ticket nace pagado, con su venta, la línea "Envío" y la dirección.
+     Anota la guía en el ticket y el seguimiento dice "En camino".
+  4. Reembolsa la mitad desde la cuenta del vendedor de prueba: abono negativo y aviso; la venta
+     no se cancela sola.
+- [ ] Todo bien: **Encendido** en `/admin`. La guía (`/guia/cobro-en-linea`) y la sección de la
+      landing aparecen solas en un minuto.
+
+Cada ubicación conecta **su propia** cuenta de Mercado Pago (OAuth); el dinero va directo a esa
+cuenta y Runa Stock no cobra comisión. Tú sólo registras **una** aplicación de plataforma. Todo esto
+se hace una vez.
+
+1. **Aplicación.** En [Mercado Pago Developers → Tus integraciones](https://www.mercadopago.com.mx/developers/panel/app)
+   con tu cuenta: "Crear aplicación" → solución **Checkout Pro** → Tipo de API **API de Orders**
+   (no la de Preferences: Mercado Pago la marca como "será descontinuada pronto"). Nombre:
+   "Runa Stock". Si pregunta el modelo, **Marketplace / con OAuth** (cobrar a nombre de otros
+   vendedores).
+2. **OAuth.** En la aplicación → **"Editar aplicación"** → sección **"Configuración avanzada"**
+   (ahí también está "API integrada": debe decir Orders):
+   - URL de redirección: `https://stock.runaforge.app/api/payments/mercadopago/callback` (exacta,
+     sin `/` al final; es la única URL que Mercado Pago acepta para volver).
+   - Activa **PKCE**.
+   - Permisos: lectura, escritura y **`offline_access`** (sin él no da refresh token y la conexión
+     vence a los 180 días).
+3. **Webhooks.** En la aplicación → "Webhooks" → modo productivo → URL
+   `https://stock.runaforge.app/api/payments/mercadopago/webhook`, evento **Order (Mercado Pago)**
+   (en "Otros eventos"; no "Pagos (legacy)" ni los demás: el webhook ignora cualquier otro aviso).
+   Guarda y copia la **clave secreta** que muestra (va en `MP_WEBHOOK_SECRET`). El
+   aviso sólo trae el id de la orden; Runa Stock busca de qué bodega y ubicación es y la consulta
+   con el token de esa cuenta. Con "Simular notificación" del panel el webhook contesta 200 y no
+   cambia nada (esa orden no es de nadie).
+4. **Credenciales.** "Credenciales de producción" → copia **Client ID** (`MP_CLIENT_ID`, texto) y
+   **Client Secret** (`MP_CLIENT_SECRET`, secreto).
+5. **Llave para cifrar los tokens.** En tu terminal, una vez: `openssl rand -base64 32`. El
+   resultado (44 caracteres) va en `PAYMENTS_TOKEN_KEY`, secreto. Guárdala en tu gestor: si se
+   pierde, todas las ubicaciones tienen que volver a conectar su cuenta (no se pierde dinero ni
+   pagos registrados).
+6. **Variables en App Hosting** (nunca en `apphosting.yaml`): `MP_CLIENT_ID` como texto y los tres
+   secretos (`MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY`) con §1.1 (Secret Manager,
+   referencia `latest` en RUNTIME y `grantaccess` al backend). Rollout.
+7. **Reglas.** `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y
+   colecciones cerradas de la Fase 18).
+8. **Piloto.** `/admin` → Módulos → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y, en
+   "Bodegas en piloto", agrega la tuya. `seed-presentacion` ya entra sola al sembrarla (§8). Apagado
+   gana siempre: es el interruptor de incidentes. Cuando el piloto salga bien, **Encendido** (sin
+   deploy). La bandera nace apagada: hasta este paso nadie ve nada.
+9. **Sandbox (antes de cobrar en serio).** En "Cuentas de prueba" crea un **vendedor** y un
+   **comprador** de prueba. Entra a Runa Stock con una ubicación de la bodega piloto, conecta la
+   cuenta del vendedor de prueba (inicia sesión en Mercado Pago con ese usuario), cobra una venta y
+   págala con el comprador de prueba y sus tarjetas de prueba. La cuenta conectada dice "Cuenta de
+   prueba" y los cobros no son dinero real. La API de Orders pide **usuarios de prueba con las
+   credenciales de producción** de la aplicación (no las "credenciales de prueba"): por eso el
+   vendedor de prueba se conecta por OAuth como cualquier ubicación.
+
+**Local:** sin `MP_CLIENT_ID`/`MP_CLIENT_SECRET`, "Conectar Mercado Pago" usa el proveedor
+**simulado** (no sale a internet, sólo existe fuera de producción o con emuladores) y sin
+`PAYMENTS_TOKEN_KEY` cifra con una llave fija de desarrollo. La caja simulada también tiene "Pagar
+en OXXO (queda pendiente)" y, después, "Simular que pagó" o "Simular que venció". Para probar el Mercado Pago real en
+local hace falta un túnel https (la URL de redirección tiene que ser la registrada).
+
+**Si algo falla:** el mensaje dice de quién es el problema. "Mercado Pago no está configurado en el
+servidor" = faltan `MP_CLIENT_ID`/`MP_CLIENT_SECRET`. "El servidor no tiene la llave…" = falta
+`PAYMENTS_TOKEN_KEY` (o no tiene 32 bytes). Una cuenta en "Reconectar" = Mercado Pago ya no acepta
+su token (cambió contraseña o retiró el permiso): la ubicación vuelve a conectar.
+
 ## 8. Datos de prueba y e2e
 
 - `npm run seed:demo` siembra "Bodega Demo" (`/seed-demo`), `npm run seed:e2e` "Bodega E2E"
@@ -208,6 +310,18 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
   el sistema) en el proyecto de `.env.local`, con `SEED_PASSWORD` como contraseña de sus cuentas
   `@example.com`. Contra el proyecto real piden `-- --yes`; sin él sólo dicen qué harían. Volver a
   correrlo rehace sólo esa bodega; nunca toca una bodega real.
+- Fase 18: `seed:presentacion` deja la bodega en el piloto de "Cobro en línea", Punto Plaza
+  conectado al proveedor **simulado** y cuatro casos (enlace abierto de Sofía Luna, pagado en línea
+  de Mario Gil, reembolso parcial y pagado de más con su aviso). El simulado sólo cobra corriendo la
+  app en local; en producción esas ventas se ven igual, pero "Cobrar en línea" en Plaza dice que el
+  proveedor no está disponible. La principal queda sin conectar para probar ahí tu Mercado Pago de
+  prueba (§7.2 paso 9). Desde 18.4 y 18.5, Plaza también hace envíos y cobra al pedir (con OXXO):
+  Valeria Cruz (envío pagado, "En camino" con guía), Jorge Peña (OXXO esperando pago) y Ana Soto
+  (pago por confirmar).
+- `seed:e2e` deja la tienda de "Punto E2E" con envío y cobro al pedir con el simulador (fundas
+  pagadas por adelantado, su cuenta corriente en cero) para `e2e/cobro-al-pedir.spec.ts`. Contra
+  los emuladores también pone la bandera global en "Sólo piloto"; contra el proyecto real no toca
+  las banderas y, sin la bandera, ese spec se salta solo.
 - `npm run seed:borrar -- presentacion --yes` (o `demo`, `e2e`) borra esa bodega por completo y no
   la vuelve a crear: datos, archivos en Storage y sus cuentas `@example.com` en Auth. A una persona
   real que se haya invitado a la bodega de prueba sólo le quita esa bodega de su lista.

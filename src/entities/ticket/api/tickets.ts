@@ -152,6 +152,20 @@ export function moveTicket(
   });
 }
 
+/** "Paquetería y guía" de un envío (Fase 18.4): la anota quien vende; vacío la borra. */
+export function setTicketTracking(
+  workspaceId: string,
+  ticketId: string,
+  tracking: string | null,
+  byName: string | null,
+): Promise<void> {
+  return updateDoc(doc(ticketsRef(workspaceId), ticketId), {
+    shippingTracking: tracking?.trim() ? tracking.trim().slice(0, 120) : null,
+    updatedAt: serverTimestamp(),
+    updatedByName: byName,
+  });
+}
+
 /**
  * Cancela por el servidor un ticket que va con cotización: la rechaza en la misma transacción
  * (las reglas no dejan cancelarlo desde el tablero).

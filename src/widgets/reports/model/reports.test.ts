@@ -34,6 +34,8 @@ function sale(
     totalCents: lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0),
     paidCents: 0,
     payments: [],
+    paymentAlert: null,
+    onlineCheckout: null,
     notes: null,
     soldBy: "u1",
     soldByName: "Mamá",
@@ -79,6 +81,35 @@ const sales = [
 ];
 
 describe("reportes", () => {
+  it("el envío va aparte: ni ingreso de producto ni ganancia (Fase 18.4, D-P11)", () => {
+    const shipping = {
+      lineId: "xs",
+      description: "Envío",
+      qty: 1,
+      unitPriceCents: 9900,
+      kind: "shipping" as const,
+    };
+    const withShipping = [
+      sale("e1", "main", [line(1, 15000)], { extraLines: [shipping], totalCents: 24900 }),
+      sale("e2", "tia", [line(1, 35000, [[1, 28000]])], {
+        extraLines: [shipping],
+        totalCents: 44900,
+      }),
+    ];
+    const warehouse = warehouseProfit(withShipping, [], [], { from: 0, to: 100 });
+    expect(warehouse.revenueCents).toBe(15000 + 28000);
+    expect(warehouse.shippingCents).toBe(9900);
+    expect(warehouse.profitCents).toBe(15000 + 28000);
+    expect(branchProfit(withShipping)).toEqual([
+      expect.objectContaining({
+        locationId: "tia",
+        revenueCents: 35000,
+        profitCents: 7000,
+        shippingCents: 9900,
+      }),
+    ]);
+  });
+
   it("ganancia del punto: precio final − precio a punto", () => {
     expect(branchProfit(sales)).toEqual([
       expect.objectContaining({

@@ -2,10 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { parseFeatureOverrides } from "@/entities/feature-flags/model/feature-flags";
+import {
+  parseFeatureOverrides,
+  parseFeaturePilots,
+} from "@/entities/feature-flags/model/feature-flags";
 import { getFeatureFlagsOnServer } from "@/entities/feature-flags/server";
-import { paymentVisibility } from "@/entities/payment-details/model/schema";
+import { onlinePayVisibility, paymentVisibility } from "@/entities/payment-details/model/schema";
 import { loadLinkedCharge, loadPaymentDetails } from "@/entities/payment-details/server";
+import { findPendingOrder, getPaymentProvider } from "@/entities/payment/server";
+import { intentDocId } from "@/entities/payment/model/intent";
 import {
   DEFAULT_TAX_PCT,
   parsePdfSettings,
@@ -21,14 +26,41 @@ import { parseTheme } from "@/entities/workspace/model/theme";
 import { BrandFrame } from "@/entities/workspace/ui/BrandFrame";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { FullScreenLoader } from "@/shared/ui/full-screen-loader";
-import { TicketTracking } from "@/widgets/storefront";
+import { OrderProcessing, TicketTracking } from "@/widgets/storefront";
+import type { TrackingPayReturn } from "@/widgets/storefront/TicketTracking";
 
 export const metadata: Metadata = { title: "Tu pedido", robots: { index: false } };
 
 function millis(value: unknown): number | null {
+  // El pedido del servidor (Fase 18) guarda milisegundos; el alta anónima, un Timestamp.
+  if (typeof value === "number") return value;
   return value && typeof (value as { toMillis?: unknown }).toMillis === "function"
     ? (value as { toMillis: () => number }).toMillis()
     : null;
+}
+
+function first(value: string | string[] | undefined): string | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
+/**
+ * Al volver de pagar (Fase 18): el simulado deja `pago=pagado|rechazado` y Mercado Pago
+ * `status`/`collection_status`. Sólo es un aviso: lo que vale es lo que asienta el webhook.
+ */
+function payReturn(query: {
+  pago?: string | string[];
+  status?: string | string[];
+  collection_status?: string | string[];
+}): TrackingPayReturn | null {
+  const pago = first(query.pago);
+  if (pago === "pagado") return "approved";
+  if (pago === "rechazado") return "rejected";
+  if (pago === "vencido") return "expired";
+  const status = first(query.collection_status) ?? first(query.status);
+  if (status === "approved") return "approved";
+  if (status === "pending" || status === "in_process") return "pending";
+  if (status === "rejected") return "rejected";
+  return null;
 }
 
 async function Tracking({
@@ -36,10 +68,16 @@ async function Tracking({
   searchParams,
 }: {
   params: Promise<{ slug: string; ticketId: string }>;
-  searchParams: Promise<{ nuevo?: string | string[] }>;
+  searchParams: Promise<{
+    nuevo?: string | string[];
+    pago?: string | string[];
+    status?: string | string[];
+    collection_status?: string | string[];
+  }>;
 }) {
   const { slug, ticketId } = await params;
-  const { nuevo } = await searchParams;
+  const query = await searchParams;
+  const { nuevo } = query;
   await connection();
   const db = getAdminFirestore();
   if (!db) notFound();
@@ -55,6 +93,27 @@ async function Tracking({
         updatedAt: null,
       })
     : null;
+  if (!raw) {
+    // Cobro al pedir (18.5): el ticket nace cuando el proveedor confirma; mientras, "confirmando".
+    const pending = await findPendingOrder(db, owner, ticketId);
+    if (!pending) notFound();
+    const workspace = (await db.collection("workspaces").doc(owner).get()).data();
+    const sfId = storefrontId(owner, pending.locationId);
+    const title = (await db.collection("storefronts").doc(sfId).get()).data()?.title;
+    const result = payReturn(query);
+    return (
+      <BrandFrame theme={parseTheme(workspace?.theme)}>
+        <OrderProcessing
+          storeTitle={typeof title === "string" ? title : "Tienda"}
+          ticketId={ticketId}
+          result={
+            pending.status === "expired" ? "expired" : result === "rejected" ? "rejected" : result
+          }
+          retryUrl={pending.retryUrl}
+        />
+      </BrandFrame>
+    );
+  }
   if (!ticket?.success) notFound();
   const sfId = storefrontId(owner, ticket.data.locationId);
   const storefront = storefrontSchema.safeParse({
@@ -74,23 +133,59 @@ async function Tracking({
   // Fase 17 (D-17.4): "Cómo pagar" sólo con la bandera, la bodega activa, el ticket vivo, una
   // venta o cotización ligada con saldo y los datos de pago encendidos.
   const [flags, details, charge] = await Promise.all([
-    getFeatureFlagsOnServer(parseFeatureOverrides(workspace?.featureOverrides)),
+    getFeatureFlagsOnServer({
+      featureOverrides: parseFeatureOverrides(workspace?.featureOverrides),
+      featurePilots: parseFeaturePilots(workspace?.featurePilots),
+    }),
     loadPaymentDetails(db, owner, locationId),
     loadLinkedCharge(db, owner, ticket.data),
   ]);
+  // Con sólo el cobro en línea encendido se ve el "Pagado", pero nunca los datos de pago.
+  const detailsFlag = Boolean(flags?.enablePaymentDetails && flags.enableStorefronts);
+  const onlineFlag = Boolean(flags?.enableOnlinePayments && flags.enableStorefronts);
   const payment = paymentVisibility({
-    flagEnabled: Boolean(flags?.enablePaymentDetails && flags.enableStorefronts),
+    flagEnabled: detailsFlag || onlineFlag,
     workspaceActive: workspace?.status === "active",
     ticketCancelled: ticket.data.status === "cancelled",
-    details,
+    details: detailsFlag ? details : null,
     charge,
   });
+  // Fase 18: "Pagar $X en línea" con el enlace vigente que generó el punto (el del simulador no
+  // se ofrece donde el simulador no existe, p. ej. la siembra en producción).
+  const visible = onlinePayVisibility({
+    flagEnabled: onlineFlag,
+    workspaceActive: workspace?.status === "active",
+    ticketCancelled: ticket.data.status === "cancelled",
+    charge,
+  });
+  const online = visible && getPaymentProvider(visible.provider) ? visible : null;
   const contact = parsePdfLocationContact(contactSnapshot?.data());
   const settings =
     settingsSnapshot.exists || contact
       ? withLocationContact(parsePdfSettings(settingsSnapshot.data()), contact)
       : null;
   const storeTitle = storefront.success ? storefront.data.title : "Tienda";
+  // Pedido con OXXO esperando su pago (18.5): la ficha sigue en el intento mientras no venza.
+  const orderIntent = ticket.data.orderIntentId
+    ? (
+        await db
+          .collection("paymentIntents")
+          .doc(intentDocId(owner, ticket.data.orderIntentId))
+          .get()
+      ).data()
+    : undefined;
+  const awaiting =
+    ticket.data.orderIntentId &&
+    !ticket.data.saleId &&
+    ticket.data.status !== "cancelled" &&
+    ticket.data.payment?.status === "pending"
+      ? {
+          url:
+            orderIntent?.status === "open" && typeof orderIntent.checkoutUrl === "string"
+              ? orderIntent.checkoutUrl
+              : null,
+        }
+      : null;
   return (
     <BrandFrame theme={theme}>
       <TicketTracking
@@ -103,6 +198,12 @@ async function Tracking({
         customerName={ticket.data.customerName}
         createdAt={millis(raw?.createdAt)}
         justPlaced={nuevo === "1"}
+        online={online ? { url: online.url, amountCents: online.amountCents } : null}
+        payReturn={onlineFlag ? payReturn(query) : null}
+        fulfillment={ticket.data.fulfillment}
+        shippingTracking={ticket.data.shippingTracking}
+        awaitingPayment={awaiting}
+        paidOnOrder={Boolean(ticket.data.orderIntentId && ticket.data.saleId)}
         payment={
           payment.show === "details"
             ? {
