@@ -127,7 +127,7 @@ export function CatalogPanel() {
             aria-label={cameraOpen ? "Cerrar cámara" : "Buscar con la cámara"}
           >
             <Camera />
-            <span className="max-sm:sr-only">Cámara</span>
+            {cameraOpen ? "Cerrar" : "Escanear"}
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-2 md:flex">
