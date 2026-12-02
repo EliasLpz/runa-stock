@@ -324,7 +324,7 @@ export function QuotationEditor({
             aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
           >
             <Camera />
-            <span className="max-sm:sr-only">Cámara</span>
+            {cameraOpen ? "Cerrar" : "Escanear"}
           </Button>
           <Button
             type="button"

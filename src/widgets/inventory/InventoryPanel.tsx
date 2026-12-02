@@ -297,11 +297,10 @@ export function InventoryPanel() {
             variant={mode === "camera" ? "default" : "outline"}
             className="h-12"
             onClick={() => changeMode(mode === "camera" ? "gun" : "camera")}
+            aria-label={mode === "camera" ? "Cerrar cámara" : "Escanear con la cámara"}
           >
             <Camera />
-            <span className="max-sm:sr-only">
-              {mode === "camera" ? "Usar pistola" : "Usar cámara"}
-            </span>
+            {mode === "camera" ? "Cerrar" : "Escanear"}
           </Button>
         </div>
         {mode === "camera" && (

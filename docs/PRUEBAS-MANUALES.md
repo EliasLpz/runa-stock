@@ -50,6 +50,8 @@ el debug token en `.env.local` para `npm run dev`.
       debajo; abajo nada lo tapa la barra de inicio (panel, Super admin, login, tienda, legales).
 - [ ] "Cámara" en Entrada de inventario (leer otra vez suma una pieza; un código desconocido queda
       en la búsqueda para darlo de alta), al clasificar series y al recibir una asignación.
+- [ ] El botón "Escanear" (ícono de cámara) está pegado a cada campo de escaneo o búsqueda, también en
+      Contar y revisar de una orden de compra; abierto dice "Cerrar".
 - [ ] "Cámara" en la búsqueda de Catálogo y de Existencias (deja el código en la búsqueda) y al
       armar una cotización (agrega el producto; un código desconocido avisa).
 - [ ] Producto serializado pide serie; serie repetida se rechaza.
@@ -91,7 +93,7 @@ el debug token en `.env.local` para `npm run dev`.
 ## Fase 7 · Ventas
 
 - [ ] En la principal, botón "Vender": escanear un código suma piezas; escanear una serie la
-      agrega; "Usar cámara" funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
+      agrega; "Escanear" (cámara) funciona; "Paga con" da el cambio; cobrar descuenta el inventario.
 - [ ] Bajar un precio por debajo del directo: avisa en pantalla y deja cobrar; bajo costo, el
       aviso llega al cobrar.
 - [ ] Venta normal con cliente, dos líneas y pago parcial: queda "Debe $…"; abonar el resto desde
