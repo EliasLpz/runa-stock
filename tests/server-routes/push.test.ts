@@ -86,6 +86,21 @@ describe("POST /api/push/notify", () => {
     expect(state.sent[0].data.body).toContain("Punto Tía");
   });
 
+  it("Fase 19: quien tiene Tickets apagado en su cuenta no recibe el aviso", async () => {
+    firestore.seed("users/vende", { pushTokens: ["token-vende"], blockedModules: ["tickets"] });
+    firestore.seed(`${W}/tickets/t2`, {
+      locationId: "tia",
+      status: "new",
+      customerName: "Ana",
+      lines: [{ qty: 1 }],
+      totalCents: 100,
+      createdAt: Date.now(),
+    });
+    await call({ workspaceId: WID, event: "ticket", id: "t2" });
+    expect(state.sent).toHaveLength(1);
+    expect(state.sent[0].tokens).toEqual(["token-dueno"]);
+  });
+
   it("no despierta un pedido viejo", async () => {
     firestore.seed(`${W}/tickets/viejo`, {
       locationId: "tia",

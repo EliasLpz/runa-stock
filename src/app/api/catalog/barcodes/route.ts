@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { loadWorkspaceActor, roleAtLocation } from "@/entities/member/server";
+import { assertModuleOpen } from "@/entities/module-access/server";
 import { changeBarcode } from "@/entities/product/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
 
   const actor = await loadWorkspaceActor(db, workspaceId, auth.user);
   if (!actor) return NextResponse.json({ error: "La bodega no existe" }, { status: 404 });
+  const blocked = assertModuleOpen(actor, "catalog");
+  if (blocked) return blocked;
   const role = roleAtLocation(actor, "main");
   if (role !== "admin" && role !== "operaciones") {
     return NextResponse.json(

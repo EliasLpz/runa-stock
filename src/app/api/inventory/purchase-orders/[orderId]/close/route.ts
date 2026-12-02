@@ -13,7 +13,9 @@ export async function POST(
   const { orderId } = await context.params;
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
-  const guard = await guardInventory(request, body.data.workspaceId, ["admin"]);
+  const guard = await guardInventory(request, body.data.workspaceId, ["admin"], {
+    module: "purchaseOrders",
+  });
   if (!guard.ok) return guard.response;
   try {
     const result = await closePurchaseOrder(guard.context.db, {

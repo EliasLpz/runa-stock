@@ -17,6 +17,18 @@ vi.mock("@/shared/api/firebase-admin", () => ({
 }));
 
 const { POST } = await import("@/app/api/admin/users/[uid]/modules/route");
+const { GET: availability } = await import("@/app/api/inventory/availability/route");
+
+const MIEMBRO = "ana";
+
+function getAvailability(uid: string) {
+  return availability(
+    authedRequest(`http://localhost/api/inventory/availability?workspaceId=${DUENO}`, {
+      uid,
+      method: "GET",
+    }),
+  );
+}
 
 let firestore: FakeAdminFirestore;
 const params = (uid: string) => ({ params: Promise.resolve({ uid }) }) as never;
@@ -27,6 +39,13 @@ beforeEach(() => {
   state.firestore = firestore;
   firestore.seed(`users/${ADMIN}`, { roles: ["admin"], status: "active" });
   firestore.seed(`users/${DUENO}`, { roles: [], status: "active" });
+  firestore.seed(`users/${MIEMBRO}`, { roles: [], status: "active" });
+  firestore.seed(`workspaces/${DUENO}`, { status: "active", name: "Charly", ownerId: DUENO });
+  firestore.seed(`workspaces/${DUENO}/members/${MIEMBRO}`, {
+    status: "active",
+    access: { main: "ventas" },
+    suspendedLocations: [],
+  });
 });
 
 describe("POST /api/admin/users/{uid}/modules", () => {
@@ -111,5 +130,28 @@ describe("POST /api/admin/users/{uid}/modules", () => {
       params("nadie"),
     );
     expect(response.status).toBe(404);
+  });
+});
+
+describe("las rutas respetan los módulos apagados a la cuenta (19.3)", () => {
+  it("403 para esa cuenta; las demás de la misma bodega siguen igual", async () => {
+    expect((await getAvailability(DUENO)).status).toBe(200);
+    expect((await getAvailability(MIEMBRO)).status).toBe(200);
+    firestore.seed(`users/${DUENO}`, { roles: [], status: "active", blockedModules: ["requests"] });
+    const blocked = await getAvailability(DUENO);
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toMatchObject({ code: "module-blocked" });
+    expect((await getAvailability(MIEMBRO)).status).toBe(200);
+  });
+
+  it("apagar otro módulo no estorba", async () => {
+    firestore.seed(`users/${DUENO}`, { roles: [], status: "active", blockedModules: ["sales"] });
+    expect((await getAvailability(DUENO)).status).toBe(200);
+  });
+
+  it("la bandera manda primero: apagada responde 404 aunque la cuenta también lo tenga apagado", async () => {
+    firestore.seed("appConfig/featureFlags", { enableBranchRequests: false });
+    firestore.seed(`users/${DUENO}`, { roles: [], status: "active", blockedModules: ["requests"] });
+    expect((await getAvailability(DUENO)).status).toBe(404);
   });
 });

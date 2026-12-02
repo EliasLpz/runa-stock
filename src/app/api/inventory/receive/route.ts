@@ -21,7 +21,9 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
-  const guard = await guardInventory(request, body.data.workspaceId, ["admin", "operaciones"]);
+  const guard = await guardInventory(request, body.data.workspaceId, ["admin", "operaciones"], {
+    module: "purchaseOrders",
+  });
   if (!guard.ok) return guard.response;
   try {
     const result = await receiveIntoOrder(guard.context.db, {

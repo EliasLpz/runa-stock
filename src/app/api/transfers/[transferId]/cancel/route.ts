@@ -15,6 +15,7 @@ export async function POST(
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const guard = await guardInventory(request, body.data.workspaceId, ASSIGN_ROLES, {
+    module: "assignments",
     flag: "enableAssignments",
     deniedMessage: ASSIGN_DENIED,
   });

@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "reports",
     flag: null,
     deniedMessage: "Sólo el admin de la bodega principal ve la rentabilidad",
     authorize: async (actor) => isMainAdmin(actor),

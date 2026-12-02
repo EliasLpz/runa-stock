@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const { workspaceId, locationId, personId, input } = body.data;
   const guard = await guardInventory(request, workspaceId, [], {
+    module: "customers",
     flag: null,
     deniedMessage: personId ? "Sólo el admin de la bodega principal usa el Directorio" : DENIED,
     // El admin de la principal da de alta en cualquier ubicación, como desde el Directorio.

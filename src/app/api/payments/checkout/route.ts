@@ -29,6 +29,7 @@ export async function POST(request: Request) {
   const { workspaceId, target, amountCents } = body.data;
   let charge: ChargeTarget | null = null;
   const guard = await guardInventory(request, workspaceId, [], {
+    module: target.kind === "sale" ? "sales" : "quotations",
     flag: "enableOnlinePayments",
     deniedMessage: "Sólo admin o ventas de esta ubicación cobran aquí",
     authorize: async (actor, db) => {

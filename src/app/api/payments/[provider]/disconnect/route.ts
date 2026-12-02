@@ -24,6 +24,7 @@ export async function POST(
   if (!body.success) return NextResponse.json({ error: "Petición inválida" }, { status: 400 });
   const { workspaceId, locationId } = body.data;
   const guard = await guardInventory(request, workspaceId, [], {
+    module: "storefront",
     flag: null,
     deniedMessage: "Sólo el admin de esta ubicación desconecta su cuenta de cobro",
     authorize: async (actor) => canActorManagePayments(actor, locationId),

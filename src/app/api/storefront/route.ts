@@ -17,6 +17,7 @@ export async function POST(request: Request) {
   }
   const { locationId } = body.data.storefront;
   const guard = await guardInventory(request, body.data.workspaceId, [], {
+    module: "storefront",
     flag: "enableStorefronts",
     deniedMessage: "Sólo admin o ventas de esta ubicación configuran su tienda",
     authorize: async (actor: WorkspaceActor) => {

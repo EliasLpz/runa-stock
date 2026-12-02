@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     );
   }
   const guard = await guardInventory(request, body.data.workspaceId, ["admin"], {
+    module: "inventoryGlobal",
     flag: null,
     deniedMessage: "Sólo el admin de la bodega principal da entradas de inventario",
   });

@@ -57,6 +57,7 @@ export function quotationAction<Body extends { workspaceId: string }, Result>(op
       return NextResponse.json({ error: message ?? "Petición inválida" }, { status: 400 });
     }
     const guard = await guardInventory(request, body.data.workspaceId, [], {
+      module: "quotations",
       flag: "enableQuotations",
       deniedMessage: options.deniedMessage,
       authorize: canHandleQuotation(body.data.workspaceId, quotationId, options.roles),

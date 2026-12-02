@@ -18,7 +18,9 @@ export async function PATCH(
       { status: 400 },
     );
   }
-  const guard = await guardInventory(request, body.data.workspaceId, ["admin"]);
+  const guard = await guardInventory(request, body.data.workspaceId, ["admin"], {
+    module: "purchaseOrders",
+  });
   if (!guard.ok) return guard.response;
   try {
     const result = await updatePurchaseOrder(guard.context.db, {

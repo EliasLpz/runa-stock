@@ -9,6 +9,8 @@ import {
   type WorkspaceActor,
 } from "@/entities/member/server";
 import { InventoryError } from "@/entities/inventory/server";
+import { assertModuleOpen } from "@/entities/module-access/server";
+import type { AppModule } from "@/entities/team/model/permissions";
 import type { LocationRole } from "@/entities/location";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -26,19 +28,24 @@ export type InventoryContext = {
 /**
  * Guardia común de las rutas de compras, inventario y asignaciones: sesión válida, bandera (por
  * omisión `enablePurchaseOrders`; `null` para el inventario, que no se apaga) resuelta con los
- * overrides de la bodega (Fase 15), bodega activa y rol en la bodega principal dentro de `roles`
- * (o lo que diga `authorize`).
+ * overrides de la bodega (Fase 15), módulo abierto para la cuenta (Fase 19), bodega activa y rol
+ * en la bodega principal dentro de `roles` (o lo que diga `authorize`).
+ *
+ * `module` es obligatorio a propósito: cada ruta declara de qué módulo es, y una nueva no puede
+ * olvidarlo. `null` sólo para lo que usan varios módulos (p. ej. la disponibilidad).
  */
 export async function guardInventory(
   request: Request,
   workspaceId: string,
   roles: LocationRole[],
   options: {
+    /** Módulo de la ruta (Fase 19): con él apagado a la cuenta responde 403. */
+    module: AppModule | null;
     flag?: FeatureFlagKey | null;
     deniedMessage?: string;
     /** Reemplaza la revisión de rol en la principal (p. ej. el punto destino de una asignación). */
     authorize?: (actor: WorkspaceActor, db: Firestore) => Promise<boolean>;
-  } = {},
+  },
 ): Promise<{ ok: true; context: InventoryContext } | { ok: false; response: NextResponse }> {
   const auth = await authorizeRequest(request);
   if (!auth.ok) return auth;
@@ -61,6 +68,8 @@ export async function guardInventory(
   // en "Sólo piloto" (D-18.1) vale sólo para las bodegas piloto.
   const disabled = flag ? await assertFeatureEnabled(flag, actor.workspace) : null;
   if (disabled) return { ok: false, response: disabled };
+  const blocked = options.module ? assertModuleOpen(actor, options.module) : null;
+  if (blocked) return { ok: false, response: blocked };
   const role = roleAtLocation(actor, "main");
   const allowed = options.authorize
     ? await options.authorize(actor, db)
