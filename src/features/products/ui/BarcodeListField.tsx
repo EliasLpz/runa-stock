@@ -1,9 +1,9 @@
 "use client";
 
-import { Barcode, Loader2, X } from "lucide-react";
+import { Barcode, Camera, Loader2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { MAX_BARCODES_PER_PRODUCT, normalizeBarcode } from "@/entities/product";
-import { useKeyboardWedge } from "@/features/scanner";
+import { CameraScanner, useKeyboardWedge } from "@/features/scanner";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { lookupProductByCode } from "../api/barcodes";
@@ -21,6 +21,9 @@ type BarcodeListFieldProps = {
  * listo para el siguiente. No hace falta darle clic: con el foco fuera de los campos de texto (en el
  * switch, en un botón), lo que teclee la pistola cae aquí (`useKeyboardWedge`). Antes de agregarlo pregunta al servidor si ya es de otro producto; la
  * asignación real (con unicidad transaccional) pasa al guardar.
+ *
+ * En el teléfono, "Cámara" abre el escáner (D-3): el código leído se agrega igual que uno tecleado
+ * y la cámara se cierra.
  */
 export function BarcodeListField({
   workspaceId,
@@ -32,14 +35,15 @@ export function BarcodeListField({
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   useKeyboardWedge(() => inputRef.current, {
     enabled: true,
     onChar: (char) => setDraft((current) => current + char),
   });
 
-  async function add() {
-    const code = normalizeBarcode(draft);
+  async function add(raw: string = draft) {
+    const code = normalizeBarcode(raw);
     if (!code) {
       setError("Código inválido: sin espacios ni “/”, máximo 64 caracteres.");
       return;
@@ -102,7 +106,29 @@ export function BarcodeListField({
           {checking && <Loader2 className="animate-spin" />}
           Agregar
         </Button>
+        <Button
+          type="button"
+          variant={cameraOpen ? "default" : "outline"}
+          onClick={() => setCameraOpen((open) => !open)}
+          aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
+        >
+          <Camera />
+          <span className="max-sm:sr-only">Cámara</span>
+        </Button>
       </div>
+      {cameraOpen && (
+        <CameraScanner
+          onScan={(code) => {
+            setCameraOpen(false);
+            void add(code);
+          }}
+          onClose={() => setCameraOpen(false)}
+          onDenied={(message) => {
+            setCameraOpen(false);
+            setError(message);
+          }}
+        />
+      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
