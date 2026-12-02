@@ -183,6 +183,13 @@ export function OnlinePaymentsCard({
               account={account}
             />
           )}
+          {account.provider === "fake" && (
+            <p className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
+              Esta conexión es del simulador de pruebas: sólo cobra corriendo la app en local. Para
+              cobrar con Mercado Pago (también con usuarios de prueba), conecta tu cuenta: lo que
+              elegiste en «¿Cuándo se cobra?» se conserva.
+            </p>
+          )}
           {account.status === "needs_reconnect" && (
             <p className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">
               Mercado Pago ya no acepta esta conexión (la cuenta cambió su contraseña o retiró el
@@ -190,14 +197,14 @@ export function OnlinePaymentsCard({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {account.status === "needs_reconnect" && (
+            {(account.status === "needs_reconnect" || account.provider === "fake") && (
               <Button
                 size="sm"
                 onClick={() => void connect()}
                 disabled={busy !== null || isOffline}
               >
                 {busy === "connect" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                Reconectar
+                {account.provider === "fake" ? "Conectar Mercado Pago" : "Reconectar"}
               </Button>
             )}
             <AlertDialog>

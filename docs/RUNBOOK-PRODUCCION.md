@@ -227,7 +227,13 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
       `MP_WEBHOOK_SECRET` y `PAYMENTS_TOKEN_KEY` (secretos, con `grantaccess` de §1.1). Rollout.
 - [ ] **Piloto** (paso 8): `/admin` → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y tu
       bodega en "Bodegas en piloto".
-- [ ] **Prueba con usuarios de prueba** (paso 9), en una ubicación de tu bodega:
+- [ ] **Bodega de prueba lista:** después del release, `npm run seed:presentacion -- --yes` deja
+      Punto Plaza con Entrega (recoger y envío gratis desde $1,500), "Al pedir" con OXXO y en el
+      piloto. Entra como Mónica (Plaza) → Ajustes → Cobro: dice "simulador de pruebas" y tiene el
+      botón **Conectar Mercado Pago**; conéctalo con el **vendedor** de prueba (se conserva "Al
+      pedir" y OXXO). Desde ahí Plaza cobra con Mercado Pago de prueba.
+- [ ] **Prueba con usuarios de prueba** (paso 9), en Plaza de `seed-presentacion` o en una
+      ubicación de tu bodega:
   1. Ajustes → Cobro → "Conectar Mercado Pago" con el **vendedor** de prueba: dice "Cuenta de
      prueba".
   2. Al confirmar: una venta con saldo → "Cobrar en línea" → paga con el **comprador** de prueba →

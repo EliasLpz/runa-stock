@@ -1083,3 +1083,6 @@ simulador en local o con usuarios de prueba de Mercado Pago (runbook § 7.2).
       pedir, "Listo" con guía Estafeta), Jorge Peña ("Esperando pago (OXXO)") y el seguimiento de
       Ana Soto ("Confirmando tu pago"; sin ticket todavía). Ajustes → Entrega y Cobro de Plaza ya
       configurados.
+- [ ] Una cuenta conectada al simulador (Plaza de `seed-presentacion`) muestra "Esta conexión es del
+      simulador de pruebas" y el botón "Conectar Mercado Pago": al conectar, conserva "¿Cuándo se
+      cobra?" y OXXO.
