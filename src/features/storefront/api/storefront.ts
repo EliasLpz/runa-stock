@@ -4,7 +4,6 @@ import type {
   StorefrontCondition,
   StorefrontInput,
 } from "@/entities/storefront";
-import type { TicketInput } from "@/entities/ticket";
 import { authedFetch } from "@/shared/api/authed-fetch";
 
 export function saveStorefront(workspaceId: string, storefront: StorefrontInput) {
@@ -25,7 +24,8 @@ export function saveFulfillment(workspaceId: string, fulfillment: FulfillmentInp
 export type StoreOrderInput = {
   workspaceId: string;
   locationId: string;
-  customer: TicketInput;
+  /** Lo que escribió el cliente, sin transformar (el servidor lo valida con `ticketInputSchema`). */
+  customer: { customerName: string; customerPhone: string; customerEmail: string; note: string };
   lines: Array<{ productId: string; condition: StorefrontCondition; qty: number }>;
   fulfillment: FulfillmentChoice;
 };

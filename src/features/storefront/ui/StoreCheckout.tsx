@@ -127,7 +127,8 @@ export function StoreCheckout({
       const result = await placeStoreOrder({
         workspaceId,
         locationId,
-        customer: parsed.data,
+        // Lo que escribió el cliente (el servidor lo vuelve a validar con el mismo esquema).
+        customer: { customerName: name, customerPhone: phone, customerEmail: email, note },
         lines: lines.map((line) => ({
           productId: line.productId,
           condition: line.condition,

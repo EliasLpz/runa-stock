@@ -23,6 +23,13 @@ type FakeFilter = { field: string; op: string; value: unknown };
 type FakeWriteOp =
   { kind: "set" | "update"; path: string; data: FakeDocData } | { kind: "delete"; path: string };
 
+/** Como el Admin SDK: un `update` sin campos falla (la siembra de la Fase 18 lo encontró). */
+function assertNotEmpty(data: FakeDocData): void {
+  if (Object.keys(data).length === 0) {
+    throw new Error("FakeAdminFirestore: update() sin campos (Firestore lo rechaza)");
+  }
+}
+
 function pathOf(segments: string[]): string {
   return segments.join("/");
 }
@@ -320,6 +327,7 @@ export class FakeDocRef {
   }
 
   async update(data: FakeDocData): Promise<void> {
+    assertNotEmpty(data);
     this.db.applyWrite({ kind: "update", path: this.path, data });
   }
 }
@@ -346,6 +354,7 @@ export class FakeTransaction {
   }
 
   update(ref: FakeDocRef, data: FakeDocData): void {
+    assertNotEmpty(data);
     this.ops.push({ kind: "update", path: ref.path, data });
   }
 
@@ -371,6 +380,7 @@ class FakeWriteBatch {
   }
 
   update(ref: FakeDocRef, data: FakeDocData): void {
+    assertNotEmpty(data);
     this.ops.push({ kind: "update", path: ref.path, data });
   }
 

@@ -1051,3 +1051,35 @@ Piloto (§ 9.7 del análisis):
     "pagaron de más".
   - La principal no está conectada: ahí se prueba conectar tu Mercado Pago (o el simulador en
     local).
+
+## Fase 18.4 a 18.6 · Envíos, cobro al pedir y guía (2-dic-2026)
+
+Todo va con la bandera de cobro en línea (en piloto, sólo las bodegas piloto). Se prueba con el
+simulador en local o con usuarios de prueba de Mercado Pago (runbook § 7.2).
+
+- [ ] Ajustes → **Entrega** (admin o ventas de la ubicación): recoger y envío con costo fijo,
+      gratis desde un monto o "se cobra aparte"; no deja guardar sin ninguna forma ni sin costo.
+- [ ] Tienda con envío: el carrito pide recoger o envío y la dirección; muestra productos, envío
+      y total. Si alguien cambia el precio en el navegador, el ticket sale con el de la vitrina.
+- [ ] Tablero: el pedido con envío muestra costo, dirección y "Paquetería y guía"; al guardar la
+      guía, el seguimiento del cliente la muestra y, en "Listo", dice "En camino".
+- [ ] Registrar la venta de un ticket con envío: la línea "Envío" viene llena con su costo; en
+      Reportes el envío sale aparte y no suma a la utilidad por producto.
+- [ ] Ajustes → Cobro → **¿Cuándo se cobra?** (sólo admin): "Al pedir" cambia el botón de la tienda
+      a "Pagar $X" y lleva a Mercado Pago (o a la caja simulada).
+- [ ] Pagado al pedir: al volver, "Confirmando tu pago" y luego el pedido pagado; en el tablero
+      nace con su venta ("Tienda en línea"), el abono "En línea" y el aviso push; llega el correo
+      al cliente si dejó.
+- [ ] Con "Aceptar OXXO y efectivo": pagar en OXXO deja el ticket "Esperando pago (OXXO)" (no se
+      puede ligar a mano a una venta); pagado, se vende solo; vencido, se cancela solo con aviso.
+- [ ] Sin existencia al aprobarse: la venta se hace igual con el aviso en la venta y el ticket.
+- [ ] Guía: con la bandera en piloto, `/guia` no lista "Cobro en línea con Mercado Pago" y
+      `/guia/cobro-en-linea` da 404; en el panel, "Cómo funciona" (Cobro) y la ayuda de Cobro y
+      Entrega sí la muestran. En **Encendido**, aparece en la guía y en la landing (sección y
+      renglón) en un minuto.
+- [ ] Exportar la bodega: sale "cobroEnLinea" por ubicación (sin tokens) y la entrega de pedidos y
+      tiendas.
+- [ ] `npm run seed:presentacion -- --yes`, como Mónica (Plaza): Valeria Cruz (envío pagado al
+      pedir, "Listo" con guía Estafeta), Jorge Peña ("Esperando pago (OXXO)") y el seguimiento de
+      Ana Soto ("Confirmando tu pago"; sin ticket todavía). Ajustes → Entrega y Cobro de Plaza ya
+      configurados.

@@ -356,6 +356,13 @@ describe("pedido sin cobro al pedir", () => {
     expect((await order()).status).toBe(409);
   });
 
+  it("acepta el cliente ya validado (vacíos como null)", async () => {
+    const response = await order({
+      customer: { ...CUSTOMER, customerEmail: null, note: null },
+    });
+    expect(response.status).toBe(200);
+  });
+
   it("el precio que manda el cliente se ignora", async () => {
     const body = (await (
       await order({

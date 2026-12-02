@@ -26,11 +26,16 @@ import { externalReference } from "@/entities/payment/model/intent";
 import {
   applyPayment,
   createCheckout,
+  createOrderCheckout,
   FAKE_COLLECTOR_ID,
   getPaymentProvider,
   loadChargeTarget,
+  prepareOrder,
   saveConnection,
+  savePaymentSettings,
+  type OrderRequest,
 } from "@/entities/payment/server";
+import { fulfillmentInputSchema, saveFulfillment } from "@/entities/storefront/server";
 import { addSalePayment } from "@/entities/sale/server";
 import { saveWorkspaceBrand } from "@/entities/workspace/server";
 import { setServerClock } from "@/shared/lib/server-clock";
@@ -1911,4 +1916,166 @@ async function seedOnlinePayments(input: {
     });
     await settle(checkout, "SIM-1000003");
   }
+
+  await seedStoreOrders({ ctx, branchCtx, stock, settle });
+}
+
+/**
+ * Fase 18.4 y 18.5 en Punto Plaza: entrega (recoger o envío, gratis desde $1,500) y cobro al pedir
+ * con OXXO. Tres pedidos que entran por el mismo camino que la tienda (`prepareOrder` y
+ * `createOrderCheckout`) y se asientan como lo haría el webhook:
+ *
+ * - Valeria Cruz · envío pagado al pedir: venta con su línea "Envío", abono en línea y "En camino"
+ *   con la guía.
+ * - Jorge Peña · OXXO pendiente: el ticket "Esperando pago (OXXO)" con su ficha.
+ * - Ana Soto · recoger, el enlace abierto: su seguimiento dice "Confirmando tu pago".
+ */
+async function seedStoreOrders(input: {
+  ctx: SeedContext;
+  branchCtx: SeedContext;
+  stock: Ledger;
+  settle: (
+    checkout: { intentId: string; amountCents: number },
+    paymentId: string,
+    extra?: { amountCents?: number },
+  ) => Promise<unknown>;
+}) {
+  const { ctx, branchCtx, stock } = input;
+  const { db, workspaceId } = ctx;
+  await saveFulfillment(db, {
+    workspaceId,
+    fulfillment: fulfillmentInputSchema.parse({
+      locationId: "plaza",
+      pickup: { enabled: true, note: "Lunes a sábado de 10 a 7, en el local 14." },
+      delivery: {
+        enabled: true,
+        coverageNote: "Zona metropolitana",
+        costMode: "free_over",
+        feeCents: 9_900,
+        freeOverCents: 150_000,
+        note: "Sale al día siguiente por paquetería.",
+      },
+    }),
+    actorUid: branchCtx.actorUid,
+    actorName: branchCtx.actorName,
+  });
+  await savePaymentSettings(db, {
+    workspaceId,
+    locationId: "plaza",
+    collectAt: "on_order",
+    acceptDelayed: true,
+    actorName: branchCtx.actorName,
+  });
+  const provider = getPaymentProvider("fake")!;
+
+  // Lo que la vitrina de Plaza ofrece con precio y existencia (lo mismo que ve el cliente).
+  const listings = (
+    await db
+      .collection("publicListings")
+      .where("workspaceId", "==", workspaceId)
+      .where("locationId", "==", "plaza")
+      .get()
+  ).docs
+    .map((doc) => doc.data())
+    .filter(
+      (row) =>
+        row.published === true &&
+        row.condition === "good" &&
+        typeof row.priceCents === "number" &&
+        row.priceCents >= 1_000 &&
+        stock.get("plaza", String(row.productId), "good") >= 1,
+    );
+  const take = () => {
+    const row = listings.shift();
+    if (!row) return null;
+    stock.take("plaza", String(row.productId), "good", 1);
+    return { productId: String(row.productId), condition: "good" as const, qty: 1 };
+  };
+
+  const place = async (
+    customer: { customerName: string; customerPhone: string },
+    fulfillment: OrderRequest["fulfillment"],
+  ) => {
+    const line = take();
+    if (!line) {
+      console.log("  (sin vitrina en Plaza: un pedido de cobro al pedir se omite)");
+      return null;
+    }
+    const request: OrderRequest = {
+      workspaceId,
+      locationId: "plaza",
+      customer: { ...customer, customerEmail: null, note: null },
+      lines: [line],
+      fulfillment,
+    };
+    const prepared = await prepareOrder(db, request, { deliveryAllowed: true });
+    const checkout = await createOrderCheckout(db, {
+      request,
+      prepared,
+      provider,
+      acceptDelayed: true,
+      notificationUrl: (id, locationId) =>
+        `${LOCAL_APP_URL}/api/payments/${id}/webhook?w=${workspaceId}&l=${locationId}`,
+      backUrl: async (ticketId) => `${LOCAL_APP_URL}/${workspaceId}/pedido/${ticketId}`,
+    });
+    const ref = new URL(checkout.url).searchParams.get("ref") ?? "";
+    return { ...checkout, intentId: ref.split(":")[1] ?? "" };
+  };
+  const status = (
+    checkout: { intentId: string; amountCents: number },
+    paymentId: string,
+    value: "approved" | "pending",
+  ) =>
+    applyPayment(db, {
+      workspaceId,
+      provider: "fake",
+      payment: {
+        externalPaymentId: paymentId,
+        externalReference: externalReference(workspaceId, checkout.intentId),
+        collectorId: FAKE_COLLECTOR_ID,
+        amountCents: checkout.amountCents,
+        refundedCents: 0,
+        status: value,
+        method: value === "pending" ? "ticket" : "credit_card",
+        approvedAt: value === "approved" ? Date.now() : null,
+      },
+    });
+
+  const address = {
+    recipient: "Valeria Cruz",
+    phone: "5500000041",
+    street: "Av. Reforma 222, int. 5",
+    neighborhood: "Juárez",
+    postalCode: "06600",
+    city: "Cuauhtémoc",
+    state: "Ciudad de México",
+    references: "Edificio gris, timbre 5",
+  };
+  const shipped = await place(
+    { customerName: "Valeria Cruz", customerPhone: "5500000041" },
+    { method: "delivery", address },
+  );
+  if (shipped) {
+    await status(shipped, "SIM-2000001", "approved");
+    await db
+      .collection("workspaces")
+      .doc(workspaceId)
+      .collection("tickets")
+      .doc(shipped.ticketId)
+      .update({
+        status: "ready",
+        shippingTracking: "Estafeta 8034 5521 9910",
+        updatedAt: Date.now(),
+        updatedByName: branchCtx.actorName,
+      });
+  }
+
+  const oxxo = await place(
+    { customerName: "Jorge Peña", customerPhone: "5500000042" },
+    { method: "pickup" },
+  );
+  if (oxxo) await status(oxxo, "SIM-2000002", "pending");
+
+  // Sin aviso todavía: el pedido aún no es ticket (el seguimiento dice "Confirmando tu pago").
+  await place({ customerName: "Ana Soto", customerPhone: "5500000043" }, { method: "pickup" });
 }

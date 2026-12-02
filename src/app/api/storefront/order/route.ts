@@ -30,7 +30,19 @@ const ID = z
 const bodySchema = z.object({
   workspaceId: ID,
   locationId: ID,
-  customer: ticketInputSchema,
+  // Acepta también los vacíos ya convertidos a `null` (la salida del mismo esquema).
+  customer: z.preprocess(
+    (value) =>
+      value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>).map(([key, field]) => [
+              key,
+              field ?? "",
+            ]),
+          )
+        : value,
+    ticketInputSchema,
+  ),
   lines: z
     .array(
       z.object({

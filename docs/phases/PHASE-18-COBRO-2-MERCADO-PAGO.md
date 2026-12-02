@@ -4,11 +4,12 @@
 > bodega y `seed-presentacion`) · Depende de: Fase 17 y Fase 15 ·
 > Rama: `develop` · Análisis: `docs/ANALISIS-PASARELA-PAGOS.md` (§5 a §9, decisiones D-P1 a D-P14)
 >
-> **En pausa (1-dic-2026).** 18.1 a 18.3 están en `develop`. El panel de Mercado Pago falla al
-> "Editar aplicación" (Configuración avanzada) y no deja registrar la Redirect URL ni activar PKCE;
-> soporte lo confirmó como falla de su plataforma, sin alternativa (ticket **WCS-60772**). Cuando lo
-> arreglen: registrar `https://stock.runaforge.app/api/payments/mercadopago/callback` con PKCE y
-> probar en sandbox; el código no cambia. 18.4 a 18.6 esperan a que Elias avise.
+> **Código completo (2-dic-2026).** 18.1 a 18.6 están en `develop`, probadas con el proveedor
+> simulado (pruebas de servidor, `seed:presentacion` y `e2e/cobro-al-pedir.spec.ts`). Falta sólo lo
+> de Mercado Pago: el panel falla al "Editar aplicación" (Configuración avanzada) y no deja
+> registrar la Redirect URL ni activar PKCE; soporte lo confirmó como falla de su plataforma (ticket
+> **WCS-60772**). Cuando lo arreglen, la lista final del runbook (§7.2) lo deja andando sin cambiar
+> código.
 
 ## Por qué
 
@@ -49,6 +50,23 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
   ya es el espejo que el dueño puede leer de cada punto (D-17.3) y `/api/storefront` reescribe el
   documento de la tienda entero al guardar, así que un campo ajeno ahí se perdería. La tienda
   pública lo lee con Admin SDK de `paymentAccounts`.
+- **D-18.9 · Envíos y cobro al pedir van con la bandera de cobro en línea** (2-dic-2026). La
+  pestaña Entrega, el envío en la tienda y "¿Cuándo se cobra?" se ven sólo con
+  `enableOnlinePayments` resuelta para la bodega (piloto incluido). Por qué: son parte del mismo
+  piloto y no conviene estrenar envíos en todas las bodegas antes de probarlos.
+- **D-18.10 · El pedido con envío o cobro al pedir nace en el servidor** (`/api/storefront/order`).
+  La tienda sólo de recoger y sin cobro al pedir sigue con el alta anónima de siempre (Fase 12).
+  Por qué: el costo del envío y el total los calcula el servidor con la entrega de la tienda y el
+  precio de la vitrina; las rutas `/api` no pasan por App Check, así que la ruta no confía en nada.
+- **D-18.11 · Cobro al pedir: el ticket nace cuando se aprueba el pago.** El intento guarda el
+  pedido (`orderDraft`, con el id del ticket apartado); el pago aprobado crea venta (vendedor
+  "Tienda en línea"), abono y ticket en una transacción. Si se acabó la existencia, la pieza con
+  serie que falta entra como concepto y lo demás deja existencia negativa, con aviso en la venta y
+  el ticket ("avisa y no bloquea"). OXXO pendiente crea el ticket "Esperando pago"; vencido, lo
+  cancela. Mientras no hay ticket, el seguimiento dice "Confirmando tu pago".
+- **D-18.12 · Guía y landing con banderas en caché.** `getPublicFeatureFlags` en `"use cache"`
+  (`cacheLife("minutes")`, `cacheTag("feature-flags")`); `/api/admin/feature-flags` la marca vieja al
+  guardar en `/admin`. Las páginas siguen prerenderizadas.
 - **D-18.8 · Checkout Pro con la API de Orders** (Elias, 1-dic-2026). Al crear la aplicación,
   Mercado Pago marca la API de Preferences como "será descontinuada pronto". Una orden
   (`POST /v1/orders`, `type: online`, `processing_mode: manual`, `X-Idempotency-Key`) por intento;
@@ -150,45 +168,52 @@ Las de producto ya están tomadas en el análisis (D-P1 a D-P14). Las de impleme
 
 ## Bloque 18.4 · Envíos (pestaña Entrega)
 
-- [ ] `storefronts.fulfillment` (recoger y envío; `costMode` fijo, gratis desde, aparte) escrito por
+- [x] (2-dic-2026) `storefronts.fulfillment` (recoger y envío; `costMode` fijo, gratis desde, aparte) escrito por
       `/api/storefront`; pestaña **Entrega** propia (D-P10).
-- [ ] Carrito: elegir recoger o envío, dirección, costo calculado en el servidor.
-- [ ] Ticket con `fulfillment`; "En camino" en el seguimiento cuando es envío; campo "Paquetería y
+- [x] (2-dic-2026) Carrito: elegir recoger o envío, dirección, costo calculado en el servidor.
+- [x] (2-dic-2026) Ticket con `fulfillment`; "En camino" en el seguimiento cuando es envío; campo "Paquetería y
       guía".
-- [ ] Venta: línea "Envío" en `extraLines` (abierta a ventas de ticket); reportes: **ingreso por
+- [x] (2-dic-2026) Venta: línea "Envío" en `extraLines` (abierta a ventas de ticket); reportes: **ingreso por
       envíos** aparte, fuera de la utilidad por producto (D-P11).
-- [ ] Aviso de privacidad: dirección de entrega.
-- [ ] Pruebas: costo alterado desde el cliente no se respeta; utilidad sin el envío.
-- [ ] Commit `feat(fase-18.4): envios por ubicacion`.
+- [x] (2-dic-2026) Aviso de privacidad: dirección de entrega.
+- [x] (2-dic-2026) Pruebas: costo alterado desde el cliente no se respeta; utilidad sin el envío.
+- [x] (2-dic-2026) Commit `feat(fase-18.4-18.5)` (14fa5e3, junto con 18.5). La tienda calcula el
+      envío para enseñarlo; el servidor lo vuelve a calcular. Entrega va en su propia pestaña con
+      la bandera de cobro en línea (D-18.9).
 
 ## Bloque 18.5 · Cobro al pedir en la tienda
 
-- [ ] Pestaña Cobro: "¿Cuándo se cobra?" (al confirmar / al pedir) y casilla "Aceptar OXXO y
+- [x] (2-dic-2026) Pestaña Cobro: "¿Cuándo se cobra?" (al confirmar / al pedir) y casilla "Aceptar OXXO y
       efectivo" (D-P9).
-- [ ] `POST /api/storefront/order`: total en servidor con `publicListings` y envío, intento con
+- [x] (2-dic-2026) `POST /api/storefront/order`: total en servidor con `publicListings` y envío, intento con
       `orderDraft`, vence a 30 min (o 3 días con OXXO).
-- [ ] `applyPayment` para pedidos: al aprobarse, en una transacción crea la venta (misma lógica que
+- [x] (2-dic-2026) `applyPayment` para pedidos: al aprobarse, en una transacción crea la venta (misma lógica que
       `/api/sales`, asignaciones del punto), el abono y el ticket ligado; aviso si dejó existencia
       negativa; `pending` con OXXO crea el ticket "Esperando pago"; vencido lo cancela.
-- [ ] Correos al admin y a ventas de la ubicación + push; correo al cliente si dejó.
-- [ ] Pruebas: carrito alterado, pago aprobado dos veces, existencia insuficiente avisa y no
+- [x] (2-dic-2026) Correos al admin y a ventas de la ubicación + push; correo al cliente si dejó.
+- [x] (2-dic-2026) Pruebas: carrito alterado, pago aprobado dos veces, existencia insuficiente avisa y no
       bloquea, OXXO pendiente → aprobado y → vencido.
-- [ ] Commit `feat(fase-18.5): cobro al pedir en la tienda`.
+- [x] (2-dic-2026) Mismo commit que 18.4 (14fa5e3). Caja simulada con "Pagar en OXXO" para probar
+      pendiente → pagado o vencido sin Mercado Pago.
 
 ## Bloque 18.6 · Guía pública, landing y cierre
 
-- [ ] Guía: módulo "Cobro en línea con Mercado Pago" con todo lo sensible (§9.6 del análisis:
+- [x] (2-dic-2026) Guía: módulo "Cobro en línea con Mercado Pago" con todo lo sensible (§9.6 del análisis:
       responsabilidades, quién conecta, comisiones, al confirmar vs al pedir, anticipos, OXXO,
       reembolsos paso a paso, contracargos, envíos, conexión vencida, preguntas frecuentes).
-- [ ] Guía y landing gobernadas por la bandera **global** (`"use cache"` + `cacheTag` invalidado al
+- [x] (2-dic-2026) Guía y landing gobernadas por la bandera **global** (`"use cache"` + `cacheTag` invalidado al
       guardar banderas); apagada, el módulo no se lista y su URL da 404.
-- [ ] Landing: sección "Cobra en línea con Mercado Pago" y renglón en funciones.
-- [ ] Exportar bodega: qué ubicaciones cobran en línea y abonos "En línea"; nunca secretos.
+- [x] (2-dic-2026) Landing: sección "Cobra en línea con Mercado Pago" y renglón en funciones.
+- [x] (2-dic-2026) Exportar bodega: qué ubicaciones cobran en línea y abonos "En línea"; nunca secretos.
 - [x] (1-dic-2026) Eliminar bodega o cuenta desde `/admin` borra secretos e intentos (y
       `seed:borrar`/`seed:*` también).
-- [ ] `ARCHITECTURE.md`, `CLAUDE.md`, runbook (§1 variables y pasos de la aplicación de Mercado
+- [x] (2-dic-2026) `ARCHITECTURE.md`, `CLAUDE.md`, runbook (§1 variables y pasos de la aplicación de Mercado
       Pago).
-- [ ] Commit `feat(fase-18.6): guia y landing de cobro en linea`.
+- [x] (2-dic-2026) Commit `feat(fase-18.6)` (a18ad42). El piloto lee la misma página en el panel
+      ("Cómo funciona" de Cobro y la ayuda de Cobro y Entrega).
+- [x] (2-dic-2026) `seed:presentacion`: Plaza con entrega, cobro al pedir y OXXO, un envío pagado
+      con guía, un OXXO esperando pago y un pedido confirmando pago. `seed:e2e` y
+      `e2e/cobro-al-pedir.spec.ts`: pedido con envío → caja simulada → pagado → venta ligada y guía.
 
 ## Cierre de cada bloque
 

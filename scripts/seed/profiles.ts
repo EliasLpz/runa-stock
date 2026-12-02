@@ -1,5 +1,12 @@
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
+import {
+  FAKE_COLLECTOR_ID,
+  getPaymentProvider,
+  saveConnection,
+  savePaymentSettings,
+} from "@/entities/payment/server";
+import { fulfillmentInputSchema, saveFulfillment } from "@/entities/storefront/server";
 import { writeWorkspace, type SeedWorkspace } from "./accounts";
 import {
   assign,
@@ -348,6 +355,9 @@ export const E2E = {
   customer: "Cliente Frecuente E2E",
 };
 
+/** La tienda del punto con cobro al pedir (Fase 18). */
+export const E2E_ONLINE = { storeTitle: "Tienda Punto E2E" };
+
 /**
  * Lo mínimo para los specs: una orden de compra **sin recibir** (el spec la recibe), fundas ya en
  * la principal y la tienda de la principal abierta (para el ticket).
@@ -379,5 +389,95 @@ export async function seedE2e(options: SeedOptions) {
   });
   await receive(ctx, { orderId: stock.orderId, lineId: stock.lineIds[0], qty: 10 });
   await openStore(ctx, { locationId: "main", title: "Tienda E2E" });
+  await seedE2eOnlineStore(ctx);
   return { workspace: E2E.workspace };
+}
+
+/**
+ * Fase 18 (`e2e/cobro-al-pedir.spec.ts`): la tienda del punto cobra al pedir con el simulador y
+ * hace envíos. Las fundas le llegan pagadas por adelantado (su cuenta corriente queda en cero, como
+ * la espera `flujo-punto.spec.ts`). La principal sigue sin cobro en línea (`ticket-venta.spec.ts`).
+ *
+ * La bandera global la pone Elias en `/admin`; sólo contra los emuladores la siembra la deja en
+ * "Sólo piloto". Sin ella, el spec se salta solo.
+ */
+async function seedE2eOnlineStore(ctx: SeedContext) {
+  const { db, workspaceId } = ctx;
+  const branchId = E2E.workspace.branches[0].id;
+  await assign(ctx, {
+    branchId,
+    paymentMode: "prepaid",
+    lines: [{ productId: "funda-e2e", qty: 3, branchPriceCents: peso(100) }],
+    receiveAtBranch: true,
+  });
+  await db
+    .collection("workspaces")
+    .doc(workspaceId)
+    .collection("locationPrices")
+    .doc(`${branchId}__funda-e2e`)
+    .set({
+      locationId: branchId,
+      productId: "funda-e2e",
+      priceCents: peso(150),
+      updatedAt: Date.now(),
+      updatedBy: ctx.actorUid,
+      updatedByName: ctx.actorName,
+    });
+  await openStore(ctx, {
+    locationId: branchId,
+    title: E2E_ONLINE.storeTitle,
+    branchSlug: branchId,
+  });
+  await db
+    .collection("workspaces")
+    .doc(workspaceId)
+    .update({
+      featurePilots: ["enableOnlinePayments"],
+    });
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    await db
+      .collection("appConfig")
+      .doc("featureFlags")
+      .set({ pilotEnableOnlinePayments: true }, { merge: true });
+  }
+  await saveFulfillment(db, {
+    workspaceId,
+    fulfillment: fulfillmentInputSchema.parse({
+      locationId: branchId,
+      pickup: { enabled: true, note: null },
+      delivery: {
+        enabled: true,
+        coverageNote: null,
+        costMode: "fixed",
+        feeCents: peso(99),
+        freeOverCents: null,
+        note: null,
+      },
+    }),
+    actorUid: ctx.actorUid,
+    actorName: ctx.actorName,
+  });
+  if (!getPaymentProvider("fake")) return;
+  await saveConnection(db, {
+    provider: "fake",
+    workspaceId,
+    locationId: branchId,
+    tokens: {
+      accessToken: "fake-access-e2e",
+      refreshToken: "fake-refresh-e2e",
+      expiresAt: Date.now() + 180 * 24 * 60 * 60 * 1000,
+      externalUserId: FAKE_COLLECTOR_ID,
+      externalLabel: "punto.e2e@example.com",
+      liveMode: false,
+    },
+    connectedBy: E2E.workspace.members[0].uid,
+    connectedByName: E2E.workspace.members[0].displayName,
+  });
+  await savePaymentSettings(db, {
+    workspaceId,
+    locationId: branchId,
+    collectAt: "on_order",
+    acceptDelayed: true,
+    actorName: E2E.workspace.members[0].displayName,
+  });
 }

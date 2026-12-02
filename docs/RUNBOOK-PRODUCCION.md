@@ -209,10 +209,36 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
 
 ## 7.2 Cobro en línea con Mercado Pago (Fase 18)
 
-> **Estado (1-dic-2026): bloqueado por Mercado Pago.** "Editar aplicación" → Configuración
-> avanzada regresa a la tabla y no deja guardar la Redirect URL ni PKCE (paso 2). Soporte lo
-> confirmó como falla de su plataforma, ticket **WCS-60772**; no conviene recrear la aplicación.
-> El webhook (paso 3) ya quedó creado. Al arreglarse, se sigue desde el paso 2 sin cambiar código.
+> **Estado (2-dic-2026): el código está completo en `develop`; falta Mercado Pago.** "Editar
+> aplicación" → Configuración avanzada regresa a la tabla y no deja guardar la Redirect URL ni PKCE
+> (paso 2). Soporte lo confirmó como falla de su plataforma, ticket **WCS-60772**; no conviene
+> recrear la aplicación. El webhook (paso 3) ya quedó creado.
+
+**Lista final (cuando Mercado Pago arregle WCS-60772).** Nada de esto cambia código:
+
+- [ ] **Release** de `develop` a `main` con toda la Fase 18 (18.1 a 18.6) y, en tu terminal,
+      `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y guía del
+      envío en tickets).
+- [ ] **Redirect URL y PKCE** (paso 2): `https://stock.runaforge.app/api/payments/mercadopago/callback`
+      exacta, PKCE activado y permiso `offline_access`.
+- [ ] **Webhook** (paso 3): ya existe con el evento "Order (Mercado Pago)"; sólo confirma que la
+      clave secreta es la que pusiste en `MP_WEBHOOK_SECRET`.
+- [ ] **Variables** en App Hosting (pasos 4 a 6): `MP_CLIENT_ID` (texto), `MP_CLIENT_SECRET`,
+      `MP_WEBHOOK_SECRET` y `PAYMENTS_TOKEN_KEY` (secretos, con `grantaccess` de §1.1). Rollout.
+- [ ] **Piloto** (paso 8): `/admin` → "Cobro en línea (Mercado Pago)" en **Sólo piloto** y tu
+      bodega en "Bodegas en piloto".
+- [ ] **Prueba con usuarios de prueba** (paso 9), en una ubicación de tu bodega:
+  1. Ajustes → Cobro → "Conectar Mercado Pago" con el **vendedor** de prueba: dice "Cuenta de
+     prueba".
+  2. Al confirmar: una venta con saldo → "Cobrar en línea" → paga con el **comprador** de prueba →
+     el abono "En línea" aparece solo y el seguimiento dice "Pagado".
+  3. Al pedir: Ajustes → Cobro → "Al pedir"; Ajustes → Entrega → envío con costo fijo. En la tienda,
+     pide con envío y paga: el ticket nace pagado, con su venta, la línea "Envío" y la dirección.
+     Anota la guía en el ticket y el seguimiento dice "En camino".
+  4. Reembolsa la mitad desde la cuenta del vendedor de prueba: abono negativo y aviso; la venta
+     no se cancela sola.
+- [ ] Todo bien: **Encendido** en `/admin`. La guía (`/guia/cobro-en-linea`) y la sección de la
+      landing aparecen solas en un minuto.
 
 Cada ubicación conecta **su propia** cuenta de Mercado Pago (OAuth); el dinero va directo a esa
 cuenta y Runa Stock no cobra comisión. Tú sólo registras **una** aplicación de plataforma. Todo esto
@@ -262,7 +288,8 @@ se hace una vez.
 
 **Local:** sin `MP_CLIENT_ID`/`MP_CLIENT_SECRET`, "Conectar Mercado Pago" usa el proveedor
 **simulado** (no sale a internet, sólo existe fuera de producción o con emuladores) y sin
-`PAYMENTS_TOKEN_KEY` cifra con una llave fija de desarrollo. Para probar el Mercado Pago real en
+`PAYMENTS_TOKEN_KEY` cifra con una llave fija de desarrollo. La caja simulada también tiene "Pagar
+en OXXO (queda pendiente)" y, después, "Simular que pagó" o "Simular que venció". Para probar el Mercado Pago real en
 local hace falta un túnel https (la URL de redirección tiene que ser la registrada).
 
 **Si algo falla:** el mensaje dice de quién es el problema. "Mercado Pago no está configurado en el
@@ -282,7 +309,13 @@ su token (cambió contraseña o retiró el permiso): la ubicación vuelve a cone
   de Mario Gil, reembolso parcial y pagado de más con su aviso). El simulado sólo cobra corriendo la
   app en local; en producción esas ventas se ven igual, pero "Cobrar en línea" en Plaza dice que el
   proveedor no está disponible. La principal queda sin conectar para probar ahí tu Mercado Pago de
-  prueba (§7.2 paso 9).
+  prueba (§7.2 paso 9). Desde 18.4 y 18.5, Plaza también hace envíos y cobra al pedir (con OXXO):
+  Valeria Cruz (envío pagado, "En camino" con guía), Jorge Peña (OXXO esperando pago) y Ana Soto
+  (pago por confirmar).
+- `seed:e2e` deja la tienda de "Punto E2E" con envío y cobro al pedir con el simulador (fundas
+  pagadas por adelantado, su cuenta corriente en cero) para `e2e/cobro-al-pedir.spec.ts`. Contra
+  los emuladores también pone la bandera global en "Sólo piloto"; contra el proyecto real no toca
+  las banderas y, sin la bandera, ese spec se salta solo.
 - `npm run seed:borrar -- presentacion --yes` (o `demo`, `e2e`) borra esa bodega por completo y no
   la vuelve a crear: datos, archivos en Storage y sus cuentas `@example.com` en Auth. A una persona
   real que se haya invitado a la bodega de prueba sólo le quita esa bodega de su lista.

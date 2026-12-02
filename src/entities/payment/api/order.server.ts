@@ -757,7 +757,7 @@ async function sellOrder(
             .doc(workspaceId)
             .collection("sales")
             .doc(sale.saleId);
-          transaction.update(saleRef, {
+          const saleExtra = {
             ...(warnings.length > 0
               ? {
                   notes: [`Pedido en línea ${ticketCode(draft.ticketId)}`, ...warnings].join(" · "),
@@ -773,7 +773,9 @@ async function sellOrder(
                   },
                 }
               : {}),
-          });
+          };
+          // Firestore rechaza un `update` vacío: sólo si hay aviso o nota.
+          if (Object.keys(saleExtra).length > 0) transaction.update(saleRef, saleExtra);
           const ticketPayment = {
             status: ticketPaymentStatus(paidCents, totalCents),
             intentId: context.intentId,

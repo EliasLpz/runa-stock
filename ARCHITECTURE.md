@@ -145,7 +145,10 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   (1-dic-2026): la principal no ve ni mueve los de los puntos; el dueño sí, por ser admin en todas.
   Un solo camino por ticket: `delivered` sólo con `saleId` (la venta descuenta) y `cancelled` sólo
   sin `saleId` ni `quotationId`; el que va con cotización se cancela por
-  `/api/tickets/{id}/cancel`, que la rechaza en la misma transacción.
+  `/api/tickets/{id}/cancel`, que la rechaza en la misma transacción. Fase 18.4: además del
+  estado, quien vende ahí escribe `shippingTracking` (paquetería y guía, texto ≤ 120 o nada); el
+  alta anónima no puede traer `fulfillment`, `orderIntentId`, `payment` ni `shippingTracking` (los
+  pedidos con envío o cobro al pedir los crea `/api/storefront/order` con Admin SDK).
 - **Fase 13** (`tests/firestore-rules/workspaces.test.ts`): `workspaces/{wid}.theme` no lo escribe
   ningún cliente; lo pone `/api/workspace/theme` (dueño o admin de la principal), que también
   fusiona `settings.labels`. La tienda pública lo lee de la bodega con el Admin SDK.
