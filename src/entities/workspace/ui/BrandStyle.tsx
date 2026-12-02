@@ -15,6 +15,15 @@ import { themeCss, type WorkspaceTheme } from "../model/theme";
  */
 export function BrandStyle({ theme }: { theme: WorkspaceTheme | null | undefined }) {
   const css = theme ? themeCss(theme) : null;
+  const scheme = theme?.colorScheme ?? "system";
+  // El esquema que eligió la bodega también para lo que se monta en `body` (el cajón "Tu pedido",
+  // diálogos, avisos): sin esto, con el teléfono en oscuro la tienda clara abría el pedido en
+  // oscuro (Elias, 2-dic-2026). Se quita al salir, igual que la marca.
+  useLayoutEffect(() => {
+    if (scheme === "system") return;
+    document.body.classList.add(scheme);
+    return () => document.body.classList.remove(scheme);
+  }, [scheme]);
   useLayoutEffect(() => {
     if (!css) return;
     const style = document.createElement("style");
