@@ -2,6 +2,7 @@
 
 import { LegalAcceptanceGate } from "@/features/legal-acceptance";
 import { PushNotificationsSync } from "@/features/push-notifications";
+import { PwaInstallPrompt } from "@/features/pwa-install";
 import { QuickSaleButton } from "@/features/sales";
 import { useCurrentUserId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { BottomNav } from "./BottomNav";
@@ -28,6 +29,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </main>
           <BottomNav slug={slug} />
           <QuickSaleButton />
+          <PwaInstallPrompt />
         </div>
       </div>
     </LocationProvider>
