@@ -34,6 +34,7 @@ import {
   type StoreFulfillment,
   useStoreCart,
 } from "@/features/storefront";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { TABLE_PAGE_SIZE, usePagination } from "@/shared/hooks/usePagination";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
@@ -45,6 +46,13 @@ import { Input } from "@/shared/ui/input";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
 import { PoweredBy } from "@/shared/ui/powered-by";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/shared/ui/drawer";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
 export type PublicStoreProps = {
@@ -67,7 +75,7 @@ export type PublicStoreProps = {
    */
   fulfillment: StoreFulfillment | null;
   /** Cobro al pedir (Fase 18.5): se paga en línea al mandar el pedido. */
-  payOnOrder: { acceptDelayed: boolean } | null;
+  payOnOrder: { acceptDelayed: boolean; minCents: number } | null;
 };
 
 /** Cómo se llama cada calidad en la tienda; lo bueno también, para poder filtrarlo. */
@@ -116,6 +124,7 @@ export function StorefrontView({
   const [sort, setSort] = useState<Sort>("name");
   const [zoom, setZoom] = useState<Listing | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const isDesktop = useMediaQuery("(min-width: 768px)");
   const listTop = useRef<HTMLDivElement>(null);
   const number = whatsAppNumber(store.whatsapp);
   // Sólo las calidades que hay en la vitrina: un filtro con opciones vacías estorba.
@@ -133,6 +142,78 @@ export function StorefrontView({
   // 10 por página, como las tablas del panel; buscar, filtrar u ordenar regresa a la primera.
   const pagination = usePagination(visible, TABLE_PAGE_SIZE, `${search}|${quality}|${sort}`);
   const count = cartCount(lines);
+
+  // Las líneas van dentro del formulario para que el total y el botón queden fijos abajo.
+  const cartLines = (
+    <ul className="flex flex-col gap-2">
+      {lines.map((line) => (
+        <li
+          key={line.key}
+          className="flex items-center justify-between gap-2 rounded-lg border border-border p-2"
+        >
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm text-foreground">
+              {line.name}
+              {publicConditionLabel(line.condition) && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {publicConditionLabel(line.condition)}
+                </span>
+              )}
+            </span>
+            <span className="font-mono text-xs text-muted-foreground">
+              {line.priceCents !== null ? formatCents(line.priceCents) : "Precio por confirmar"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon"
+              variant="outline"
+              type="button"
+              aria-label="Una menos"
+              onClick={() => update(setQty(lines, line.key, line.qty - 1))}
+            >
+              <Minus />
+            </Button>
+            <span className="w-8 text-center font-mono">{line.qty}</span>
+            <Button
+              size="icon"
+              variant="outline"
+              type="button"
+              aria-label="Una más"
+              disabled={line.qty >= line.max}
+              onClick={() => update(setQty(lines, line.key, line.qty + 1))}
+            >
+              <Plus />
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+  const cartBody =
+    lines.length > 0 ? (
+      <StoreCheckout
+        workspaceId={store.workspaceId}
+        locationId={store.locationId}
+        storeTitle={store.title}
+        lines={lines}
+        fulfillment={store.fulfillment}
+        payOnOrder={store.payOnOrder}
+        onCheckout={(url) => {
+          clear();
+          window.location.assign(url);
+        }}
+        onPlaced={(ticketId) => {
+          clear();
+          router.push(`/${store.slug}/pedido/${ticketId}?nuevo=1`);
+        }}
+      >
+        {cartLines}
+      </StoreCheckout>
+    ) : (
+      cartLines
+    );
 
   return (
     <BrandFrame theme={store.theme}>
@@ -351,77 +432,29 @@ export function StorefrontView({
           <PoweredBy />
         </footer>
 
-        <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-          <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto p-4 sm:max-w-md">
-            <SheetHeader className="p-0">
-              <SheetTitle>Tu pedido</SheetTitle>
-              <SheetDescription>{store.title}</SheetDescription>
-            </SheetHeader>
-            <ul className="flex flex-col gap-2">
-              {lines.map((line) => (
-                <li
-                  key={line.key}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border p-2"
-                >
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm text-foreground">
-                      {line.name}
-                      {publicConditionLabel(line.condition) && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {publicConditionLabel(line.condition)}
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {line.priceCents !== null
-                        ? formatCents(line.priceCents)
-                        : "Precio por confirmar"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      aria-label="Una menos"
-                      onClick={() => update(setQty(lines, line.key, line.qty - 1))}
-                    >
-                      <Minus />
-                    </Button>
-                    <span className="w-8 text-center font-mono">{line.qty}</span>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      aria-label="Una más"
-                      disabled={line.qty >= line.max}
-                      onClick={() => update(setQty(lines, line.key, line.qty + 1))}
-                    >
-                      <Plus />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {lines.length > 0 && (
-              <StoreCheckout
-                workspaceId={store.workspaceId}
-                locationId={store.locationId}
-                storeTitle={store.title}
-                lines={lines}
-                fulfillment={store.fulfillment}
-                payOnOrder={store.payOnOrder}
-                onCheckout={(url) => {
-                  clear();
-                  window.location.assign(url);
-                }}
-                onPlaced={(ticketId) => {
-                  clear();
-                  router.push(`/${store.slug}/pedido/${ticketId}?nuevo=1`);
-                }}
-              />
-            )}
-          </SheetContent>
-        </Sheet>
+        {isDesktop ? (
+          <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+            <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto p-4 pb-0 sm:max-w-md">
+              <SheetHeader className="p-0">
+                <SheetTitle>Tu pedido</SheetTitle>
+                <SheetDescription>{store.title}</SheetDescription>
+              </SheetHeader>
+              {cartBody}
+            </SheetContent>
+          </Sheet>
+        ) : (
+          // En el teléfono, cajón desde abajo como el resto de la app (Elias, 2-dic-2026). Sin
+          // `repositionInputs`: el cajón crece con la dirección de entrega (FIX-1110 de Forge).
+          <Drawer open={cartOpen} onOpenChange={setCartOpen} repositionInputs={false}>
+            <DrawerContent>
+              <DrawerHeader>
+                <DrawerTitle>Tu pedido</DrawerTitle>
+                <DrawerDescription>{store.title}</DrawerDescription>
+              </DrawerHeader>
+              <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4">{cartBody}</div>
+            </DrawerContent>
+          </Drawer>
+        )}
       </div>
     </BrandFrame>
   );

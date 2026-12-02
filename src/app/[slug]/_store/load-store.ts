@@ -61,7 +61,9 @@ export async function loadPublicStore(
       fulfillment: showsFulfillment
         ? { pickup: storefront.fulfillment.pickup, delivery: storefront.fulfillment.delivery }
         : null,
-      payOnOrder: collect ? { acceptDelayed: collect.acceptDelayed } : null,
+      payOnOrder: collect
+        ? { acceptDelayed: collect.acceptDelayed, minCents: collect.minCents }
+        : null,
     },
     listings: listings.map((listing) => ({
       id: listing.id,

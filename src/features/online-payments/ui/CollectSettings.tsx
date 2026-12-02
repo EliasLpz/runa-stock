@@ -6,13 +6,18 @@ import { toast } from "sonner";
 import {
   COLLECT_AT,
   COLLECT_AT_LABELS,
+  MAX_MIN_ORDER_CENTS,
+  MIN_ONLINE_CENTS,
   type CollectAt,
   type PaymentAccount,
 } from "@/entities/payment";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
+import { formatCents } from "@/shared/lib/format";
+import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { savePaymentSettings } from "../api/online-payments";
 
@@ -39,13 +44,37 @@ export function CollectSettings({
   const { isOffline } = useNetworkStatus();
   const [collectAt, setCollectAt] = useState<CollectAt>(account.collectAt);
   const [acceptDelayed, setAcceptDelayed] = useState(account.acceptDelayed);
+  const [minText, setMinText] = useState(centsToInput(account.minOrderCents));
   const [busy, setBusy] = useState(false);
-  const dirty = collectAt !== account.collectAt || acceptDelayed !== account.acceptDelayed;
+  // Vacío = el piso de Mercado Pago ($10).
+  const minInput = parsePesosInput(minText);
+  const minError =
+    minInput === null
+      ? null
+      : Number.isNaN(minInput)
+        ? "Escribe una cantidad, por ejemplo 100"
+        : minInput < MIN_ONLINE_CENTS
+          ? `No puede ser menor a ${formatCents(MIN_ONLINE_CENTS)} (lo mínimo de Mercado Pago)`
+          : minInput > MAX_MIN_ORDER_CENTS
+            ? "Es demasiado alto"
+            : null;
+  const minOrderCents = minError || minInput === null ? null : minInput;
+  const dirty =
+    collectAt !== account.collectAt ||
+    acceptDelayed !== account.acceptDelayed ||
+    minOrderCents !== account.minOrderCents;
 
   async function save() {
+    if (minError) return;
     setBusy(true);
     try {
-      await savePaymentSettings({ workspaceId, locationId, collectAt, acceptDelayed });
+      await savePaymentSettings({
+        workspaceId,
+        locationId,
+        collectAt,
+        acceptDelayed,
+        minOrderCents,
+      });
       toast.success("Cobro guardado");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar");
@@ -75,6 +104,24 @@ export function CollectSettings({
         ))}
       </div>
       {collectAt === "on_order" && (
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <Label htmlFor="min-order">Pedido mínimo para pagar en línea</Label>
+          <Input
+            id="min-order"
+            inputMode="decimal"
+            className="font-mono"
+            placeholder={centsToInput(MIN_ONLINE_CENTS)}
+            aria-invalid={Boolean(minError)}
+            value={minText}
+            onChange={(event) => setMinText(event.target.value)}
+          />
+          <p className={minError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+            {minError ??
+              `En productos, sin contar el envío. Vacío = ${formatCents(MIN_ONLINE_CENTS)}, lo mínimo que cobra Mercado Pago. Un pedido más chico no se puede pagar en la tienda.`}
+          </p>
+        </div>
+      )}
+      {collectAt === "on_order" && (
         <div className="flex items-start gap-2">
           <Checkbox
             id="accept-delayed"
@@ -94,7 +141,7 @@ export function CollectSettings({
         size="sm"
         className="self-start"
         onClick={() => void save()}
-        disabled={!dirty || busy || isOffline}
+        disabled={!dirty || busy || isOffline || Boolean(minError)}
       >
         {busy ? <Loader2 className="animate-spin" /> : <Save />}
         Guardar

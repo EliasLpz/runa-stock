@@ -99,7 +99,9 @@ async function Tracking({
     if (!pending) notFound();
     const workspace = (await db.collection("workspaces").doc(owner).get()).data();
     const sfId = storefrontId(owner, pending.locationId);
-    const title = (await db.collection("storefronts").doc(sfId).get()).data()?.title;
+    const sf = (await db.collection("storefronts").doc(sfId).get()).data();
+    const title = sf?.title;
+    const branchSlug = typeof sf?.branchSlug === "string" ? sf.branchSlug : null;
     const result = payReturn(query);
     return (
       <BrandFrame theme={parseTheme(workspace?.theme)}>
@@ -110,6 +112,12 @@ async function Tracking({
             pending.status === "expired" ? "expired" : result === "rejected" ? "rejected" : result
           }
           retryUrl={pending.retryUrl}
+          // Relativa a `/{slug}/pedido/{id}`: sirve igual en la plataforma y en un dominio propio.
+          storeHref={
+            pending.locationId !== "main" && branchSlug
+              ? `../p/${encodeURIComponent(branchSlug)}`
+              : "../"
+          }
         />
       </BrandFrame>
     );

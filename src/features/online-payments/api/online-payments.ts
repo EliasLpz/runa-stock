@@ -59,8 +59,13 @@ export function savePaymentSettings(input: {
   locationId: string;
   collectAt: CollectAt;
   acceptDelayed: boolean;
+  minOrderCents: number | null;
 }) {
-  return authedFetch<{ collectAt: CollectAt; acceptDelayed: boolean }>("/api/payments/settings", {
+  return authedFetch<{
+    collectAt: CollectAt;
+    acceptDelayed: boolean;
+    minOrderCents: number | null;
+  }>("/api/payments/settings", {
     method: "POST",
     body: JSON.stringify(input),
   });

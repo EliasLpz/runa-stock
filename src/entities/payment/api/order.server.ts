@@ -17,6 +17,7 @@ import {
 } from "@/entities/storefront/model/fulfillment";
 import { listingId, storefrontSchema, type Storefront } from "@/entities/storefront/model/schema";
 import { MAX_TICKET_LINES, ticketCode, type TicketInput } from "@/entities/ticket/model/schema";
+import { formatCents } from "@/shared/lib/format";
 import { serverNow } from "@/shared/lib/server-clock";
 import { nextIntentStatus, paymentAlert, paymentEffect, ticketPaymentStatus } from "../model/apply";
 import {
@@ -41,7 +42,7 @@ import {
   type PaymentProvider,
   type PaymentProviderId,
 } from "../model/provider";
-import { isAccountUsable } from "../model/account";
+import { isAccountUsable, orderMinimumCents } from "../model/account";
 import { loadFreshTokens, loadPaymentAccount } from "./accounts.server";
 import type { ApplyPaymentResult } from "./apply-payment.server";
 
@@ -236,11 +237,13 @@ export async function collectsOnOrder(
   workspaceId: string,
   locationId: string,
   resolveProvider: (id: string) => PaymentProvider | null,
-): Promise<{ provider: PaymentProvider; acceptDelayed: boolean } | null> {
+): Promise<{ provider: PaymentProvider; acceptDelayed: boolean; minCents: number } | null> {
   const account = await loadPaymentAccount(db, workspaceId, locationId);
   if (!account || !isAccountUsable(account) || account.collectAt !== "on_order") return null;
   const provider = resolveProvider(account.provider);
-  return provider ? { provider, acceptDelayed: account.acceptDelayed } : null;
+  return provider
+    ? { provider, acceptDelayed: account.acceptDelayed, minCents: orderMinimumCents(account) }
+    : null;
 }
 
 /**
@@ -255,6 +258,8 @@ export async function createOrderCheckout(
     prepared: PreparedOrder;
     provider: PaymentProvider;
     acceptDelayed: boolean;
+    /** Pedido mínimo de la ubicación (productos, sin envío); nunca menos de `MIN_ONLINE_CENTS`. */
+    minCents?: number;
     notificationUrl: (provider: string, locationId: string) => string;
     backUrl: (ticketId: string) => Promise<string>;
   },
@@ -269,8 +274,12 @@ export async function createOrderCheckout(
     );
   }
   const amountCents = prepared.totalCents;
-  if (amountCents < MIN_ONLINE_CENTS) {
-    throw new InventoryError(400, "El pago en línea es de $10 o más");
+  const minCents = Math.max(MIN_ONLINE_CENTS, input.minCents ?? 0);
+  if (prepared.subtotalCents < minCents || amountCents < MIN_ONLINE_CENTS) {
+    throw new InventoryError(
+      400,
+      `El pedido mínimo para pagar en línea es de ${formatCents(minCents)} (sin contar el envío)`,
+    );
   }
   const { tokens } = await loadFreshTokens(db, provider, { workspaceId, locationId });
   const now = serverNow();
