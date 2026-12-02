@@ -1,7 +1,11 @@
 # Módulos por cuenta: apagar secciones a un usuario desde Super admin
 
-> **Estado (1-dic-2026):** análisis, sin código. Sobre `develop` 1.2.9 (`f02a351`). Si Elias da el
-> visto bueno, se vuelve la Fase 19 en `docs/phases/`.
+> **Estado (2-dic-2026):** implementado como la Fase 19
+> (`docs/phases/PHASE-19-MODULOS-POR-CUENTA.md`), con D-19.1 a D-19.4 como se recomiendan abajo.
+> Diferencias con este análisis: `guardInventory` conserva su parámetro `flag` (algunas rutas
+> usan banderas que no son de módulo, como `enablePaymentDetails`) y suma `module` obligatorio; en
+> reglas, las lecturas que se cierran son sólo `tickets` y `branchRequests` (cotizaciones, órdenes
+> y reparaciones las leen también Tickets, Inventario y Reportes).
 
 ## Qué pide Elias
 
