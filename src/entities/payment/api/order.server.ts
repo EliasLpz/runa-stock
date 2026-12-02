@@ -275,7 +275,8 @@ export async function createOrderCheckout(
   const { tokens } = await loadFreshTokens(db, provider, { workspaceId, locationId });
   const now = serverNow();
   const ticketId = ticketsOf(db, workspaceId).doc().id;
-  const intentId = randomBytes(12).toString("base64url");
+  // Hexadecimal: va en el `external_reference` de Mercado Pago (sólo letras, números, - y _).
+  const intentId = randomBytes(12).toString("hex");
   const expiresAt = now + (input.acceptDelayed ? ORDER_DELAYED_TTL_MS : ORDER_TTL_MS);
   const draft: OrderDraft = {
     ticketId,

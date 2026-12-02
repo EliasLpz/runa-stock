@@ -71,16 +71,23 @@ export function intentDocId(workspaceId: string, intentId: string): string {
   return `${workspaceId}__${intentId}`;
 }
 
-/** `external_reference` del cobro: `{wid}:{intentId}`. */
+/**
+ * `external_reference` del cobro: `{wid}_{intentId}`. La API de Orders de Mercado Pago sólo acepta
+ * letras, números, `-` y `_` (máximo 64): con `:` contesta 400. El intento es hexadecimal de 24
+ * (`newIntentId` en el servidor), así que se separa por el último `_`.
+ */
 export function externalReference(workspaceId: string, intentId: string): string {
-  return `${workspaceId}:${intentId}`;
+  return `${workspaceId}_${intentId}`;
 }
 
+/** Lee `{wid}_{intento hex}` y también el formato viejo `{wid}:{intento}` (cobros ya creados). */
 export function parseExternalReference(
   value: string,
 ): { workspaceId: string; intentId: string } | null {
-  const match = /^([A-Za-z0-9_-]{1,128}):([A-Za-z0-9_-]{1,128})$/.exec(value);
-  return match ? { workspaceId: match[1]!, intentId: match[2]! } : null;
+  const current = /^([A-Za-z0-9_-]{1,128})_([a-f0-9]{24})$/.exec(value);
+  if (current) return { workspaceId: current[1]!, intentId: current[2]! };
+  const legacy = /^([A-Za-z0-9_-]{1,128}):([A-Za-z0-9_-]{1,128})$/.exec(value);
+  return legacy ? { workspaceId: legacy[1]!, intentId: legacy[2]! } : null;
 }
 
 /**

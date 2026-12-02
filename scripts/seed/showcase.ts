@@ -22,7 +22,7 @@ import {
   saveQuotation,
 } from "@/entities/quotation/server";
 import { quotationInputSchema } from "@/entities/quotation/model/schema";
-import { externalReference } from "@/entities/payment/model/intent";
+import { externalReference, parseExternalReference } from "@/entities/payment/model/intent";
 import {
   applyPayment,
   createCheckout,
@@ -2019,7 +2019,7 @@ async function seedStoreOrders(input: {
       backUrl: async (ticketId) => `${LOCAL_APP_URL}/${workspaceId}/pedido/${ticketId}`,
     });
     const ref = new URL(checkout.url).searchParams.get("ref") ?? "";
-    return { ...checkout, intentId: ref.split(":")[1] ?? "" };
+    return { ...checkout, intentId: parseExternalReference(ref)?.intentId ?? "" };
   };
   const status = (
     checkout: { intentId: string; amountCents: number },

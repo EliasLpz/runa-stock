@@ -165,7 +165,8 @@ export async function createCheckout(
           .get()
       ).data()
     : undefined;
-  const intentId = randomBytes(12).toString("base64url");
+  // Hexadecimal: va en el `external_reference` de Mercado Pago (sólo letras, números, - y _).
+  const intentId = randomBytes(12).toString("hex");
   const expiresAt = now + CHECKOUT_TTL_MS;
   const checkout = await provider.createCheckout(tokens, {
     externalReference: externalReference(workspaceId, intentId),

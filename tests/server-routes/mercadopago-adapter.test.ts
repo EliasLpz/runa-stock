@@ -7,7 +7,8 @@ import {
   encryptToken,
   getPaymentProvider,
 } from "@/entities/payment/server";
-import { normalizeOrder } from "@/entities/payment/api/providers/mercadopago.server";
+import { errorReason, normalizeOrder } from "@/entities/payment/api/providers/mercadopago.server";
+import { PaymentProviderError } from "@/entities/payment/model/provider";
 
 /**
  * Fase 18 · adaptador de Mercado Pago (sin red: `fetch` simulado) y cifrado de tokens (D-18.3).
@@ -234,6 +235,48 @@ describe("pagos y webhook", () => {
         payment_method: { not_allowed_types: ["ticket", "atm"] },
       },
     });
+  });
+
+  it("un 400 de la API de Orders dice el código y guarda la respuesta para el registro", async () => {
+    const body = {
+      errors: [
+        {
+          code: "property_value",
+          message: "property external_reference has an invalid value",
+          details: ["external_reference must match the pattern"],
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(body, 400)),
+    );
+    const error = await mp
+      .createCheckout(tokens, {
+        externalReference: "wid_0123456789abcdef01234567",
+        amountCents: 1_000,
+        title: "Venta",
+        notificationUrl: "https://x/webhook",
+        backUrl: "https://x/back",
+        expiresAt: Date.now() + 3_600_000,
+        excludeDelayedMethods: false,
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(PaymentProviderError);
+    const failure = error as PaymentProviderError;
+    expect(failure.message).toContain("property_value");
+    expect(failure.message).toContain("external_reference must match the pattern");
+    expect(failure.detail).toContain("HTTP 400 POST /v1/orders");
+    expect(failure.detail).toContain('"code":"property_value"');
+  });
+
+  it("errorReason lee también el formato viejo y no inventa", () => {
+    expect(errorReason({ message: "invalid_grant", cause: [{ code: 1, description: "x" }] })).toBe(
+      "1: x",
+    );
+    expect(errorReason({ message: "invalid_grant" })).toBe("invalid_grant");
+    expect(errorReason(null)).toBeNull();
+    expect(errorReason("texto")).toBeNull();
   });
 
   it("sin enlace en la respuesta, error legible", async () => {
