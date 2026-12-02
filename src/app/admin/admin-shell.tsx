@@ -34,7 +34,7 @@ function AdminGate({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-30 box-content flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:px-6">
         <div className="flex items-center gap-2">
           <BrandMark />
           <span className="font-mono text-sm font-semibold tracking-tight text-foreground">

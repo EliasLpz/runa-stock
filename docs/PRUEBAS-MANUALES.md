@@ -46,6 +46,10 @@ el debug token en `.env.local` para `npm run dev`.
       y lee un EAN; con el permiso negado explica dónde darlo.
 - [ ] En el alta de producto (Catálogo), el botón "Cámara" junto a "Agregar" lee el código y lo
       agrega a la lista.
+- [ ] iPhone con la app instalada (1.2.10): la barra de arriba queda bajo la hora y la batería, no
+      debajo; abajo nada lo tapa la barra de inicio (panel, Super admin, login, tienda, legales).
+- [ ] "Cámara" en Entrada de inventario (leer otra vez suma una pieza; un código desconocido queda
+      en la búsqueda para darlo de alta), al clasificar series y al recibir una asignación.
 - [ ] Producto serializado pide serie; serie repetida se rechaza.
 - [ ] Prorratear la caja: la merma queda en $0 y el resumen cuadra con el total.
 - [ ] Operaciones recibe sin ver costos; sin conexión se deshabilita la recepción.

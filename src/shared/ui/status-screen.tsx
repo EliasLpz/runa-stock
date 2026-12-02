@@ -18,7 +18,7 @@ export function StatusScreen({
   children,
 }: StatusScreenProps) {
   return (
-    <main className="flex min-h-svh flex-1 flex-col items-center justify-center bg-background px-4 py-16">
+    <main className="flex min-h-svh flex-1 flex-col items-center justify-center bg-background px-4 pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
       <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-2xl border border-border bg-card p-8 text-center">
         <span
           aria-hidden

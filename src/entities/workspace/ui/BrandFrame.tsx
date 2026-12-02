@@ -26,7 +26,7 @@ export function BrandFrame({
   return (
     <div
       data-brand={key ?? undefined}
-      className={`runa-brand ${scheme === "system" ? "" : scheme} flex min-h-svh flex-1 flex-col bg-background text-foreground`}
+      className={`runa-brand ${scheme === "system" ? "" : scheme} flex min-h-svh flex-1 flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground`}
     >
       {css && <style>{css}</style>}
       <BrandStyle theme={theme} />

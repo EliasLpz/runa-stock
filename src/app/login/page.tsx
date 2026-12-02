@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="relative flex min-h-svh flex-col items-center justify-center gap-8 bg-background p-4">
+    <div className="relative flex min-h-svh flex-col items-center justify-center gap-8 bg-background p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <Button asChild variant="ghost" size="sm" className="absolute top-4 left-4">
         <Link href="/">
           <ArrowLeft className="size-4" />

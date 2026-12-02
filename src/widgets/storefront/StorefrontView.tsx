@@ -317,7 +317,7 @@ export function StorefrontView({
         )}
 
         {store.isOpen && count > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background p-4">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground">
                 <span className="font-mono text-foreground">{count}</span> pieza

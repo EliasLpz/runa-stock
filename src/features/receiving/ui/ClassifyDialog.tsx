@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Camera, Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -10,6 +10,7 @@ import {
   type ReceiveCondition,
 } from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
+import { CameraScanner } from "@/features/scanner";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import {
@@ -62,6 +63,7 @@ export function ClassifyDialog({
   }));
   const [rows, setRows] = useState<UnitRow[]>([{ key: 0, serial: "", condition: "good" }]);
   const [busy, setBusy] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const serialized = product.serialized;
   const assigned = serialized
@@ -78,6 +80,29 @@ export function ClassifyDialog({
     const key = Math.max(...rows.map((row) => row.key)) + 1;
     setRows((current) => [...current, { key, serial: "", condition: after?.condition ?? "good" }]);
     focusSerial(key);
+  }
+
+  /** La cámara llena la primera serie vacía; si no hay, agrega otra pieza con lo leído. */
+  function handleCameraScan(code: string) {
+    if (rows.some((row) => row.serial.trim() === code)) {
+      toast.info(`La serie ${code} ya está en la lista`);
+      return;
+    }
+    const empty = rows.find((row) => !row.serial.trim());
+    if (empty) {
+      setRows((current) =>
+        current.map((row) => (row.key === empty.key ? { ...row, serial: code } : row)),
+      );
+      return;
+    }
+    if (rows.length >= pending) {
+      toast.info(`Ya están las ${pending} piezas por revisar`);
+      setCameraOpen(false);
+      return;
+    }
+    const key = Math.max(...rows.map((row) => row.key)) + 1;
+    const condition = rows.at(-1)?.condition ?? "good";
+    setRows((current) => [...current, { key, serial: code, condition }]);
   }
 
   async function submit() {
@@ -196,17 +221,39 @@ export function ClassifyDialog({
                   </li>
                 ))}
               </ul>
-              {rows.length < pending && (
+              <div className="flex flex-wrap gap-2">
+                {rows.length < pending && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    onClick={() => addRow(rows.at(-1))}
+                  >
+                    <Plus />
+                    Otra pieza
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={cameraOpen ? "default" : "outline"}
                   size="sm"
                   className="w-fit"
-                  onClick={() => addRow(rows.at(-1))}
+                  onClick={() => setCameraOpen((current) => !current)}
                 >
-                  <Plus />
-                  Otra pieza
+                  <Camera />
+                  {cameraOpen ? "Cerrar cámara" : "Escanear series con la cámara"}
                 </Button>
+              </div>
+              {cameraOpen && (
+                <CameraScanner
+                  onScan={handleCameraScan}
+                  onClose={() => setCameraOpen(false)}
+                  onDenied={(message) => {
+                    toast.error(message, { duration: 10_000 });
+                    setCameraOpen(false);
+                  }}
+                />
               )}
             </>
           ) : (

@@ -1,10 +1,13 @@
 "use client";
 
-import { ScanLine } from "lucide-react";
+import { Camera, ScanLine } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { toast } from "sonner";
 import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { prefersPhysicalKeyboard, useKeyboardWedge } from "../model/keyboard-wedge";
+import { CameraScanner } from "./CameraScanner";
 
 type ScannerInputProps = {
   onScan: (code: string) => void;
@@ -14,6 +17,11 @@ type ScannerInputProps = {
   /** Enfocarse solo al aparecer (sólo en computadora; en el teléfono abriría el teclado). */
   autoFocus?: boolean;
   "aria-label"?: string;
+  /**
+   * Agrega el botón "Cámara" junto al campo (D-3) para quien no trae pistola. Lo leído llega a
+   * `onScan` igual que lo tecleado y la cámara sigue abierta para la siguiente lectura.
+   */
+  camera?: boolean;
 };
 
 /**
@@ -32,12 +40,14 @@ export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(func
     disabled,
     className,
     autoFocus = true,
+    camera = false,
     ...rest
   },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, []);
 
   useKeyboardWedge(() => inputRef.current, {
@@ -56,8 +66,8 @@ export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(func
     inputRef.current?.focus({ preventScroll: true });
   }, [autoFocus, disabled]);
 
-  return (
-    <div className={cn("relative", className)}>
+  const field = (
+    <div className={cn("relative", camera ? "flex-1" : className)}>
       <ScanLine
         className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
         aria-hidden
@@ -83,6 +93,36 @@ export const ScannerInput = forwardRef<HTMLInputElement, ScannerInputProps>(func
         className="h-12 pl-10 font-mono text-base"
         aria-label={rest["aria-label"] ?? "Código"}
       />
+    </div>
+  );
+
+  if (!camera) return field;
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <div className="flex gap-2">
+        {field}
+        <Button
+          type="button"
+          variant={cameraOpen ? "default" : "outline"}
+          className="h-12"
+          disabled={disabled}
+          onClick={() => setCameraOpen((open) => !open)}
+          aria-label={cameraOpen ? "Cerrar cámara" : "Escanear con la cámara"}
+        >
+          <Camera />
+          <span className="max-sm:sr-only">Cámara</span>
+        </Button>
+      </div>
+      {cameraOpen && !disabled && (
+        <CameraScanner
+          onScan={onScan}
+          onClose={() => setCameraOpen(false)}
+          onDenied={(message) => {
+            toast.error(message, { duration: 10_000 });
+            setCameraOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 });

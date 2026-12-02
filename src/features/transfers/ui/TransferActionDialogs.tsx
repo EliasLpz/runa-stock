@@ -98,7 +98,7 @@ export function ReceiveTransferDialog({
             no venía.
           </DialogDescription>
         </DialogHeader>
-        <ScannerInput onScan={handleScan} placeholder="Escanea código o serie" />
+        <ScannerInput camera onScan={handleScan} placeholder="Escanea código o serie" />
         <ul className="flex flex-col gap-2">
           {lines.map(({ line, qty, serials }) => {
             const count = scanned[line.lineId] ?? 0;
