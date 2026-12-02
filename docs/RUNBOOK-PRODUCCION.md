@@ -209,14 +209,13 @@ Forge. Sin tope por bodega; si una manda demasiados, definir `EMAIL_DAILY_LIMIT_
 
 ## 7.2 Cobro en línea con Mercado Pago (Fase 18)
 
-> **Estado (2-dic-2026): el código está completo en `develop`; falta Mercado Pago.** "Editar
-> aplicación" → Configuración avanzada regresa a la tabla y no deja guardar la Redirect URL ni PKCE
-> (paso 2). Soporte lo confirmó como falla de su plataforma, ticket **WCS-60772**; no conviene
-> recrear la aplicación. El webhook (paso 3) ya quedó creado.
+> **Estado (2-dic-2026): la Fase 18 ya está en producción, apagada (release 1.2.8).** Mercado Pago
+> ya deja guardar la Configuración avanzada (ticket WCS-60772 resuelto). El webhook (paso 3) ya
+> quedó creado. Falta lo de abajo desde la Redirect URL.
 
 **Lista final (cuando Mercado Pago arregle WCS-60772).** Nada de esto cambia código:
 
-- [ ] **Release** de `develop` a `main` con toda la Fase 18 (18.1 a 18.6) y, en tu terminal,
+- [x] **Release** (1.2.8, 2-dic-2026) de `develop` a `main` con toda la Fase 18 (18.1 a 18.6) y, en tu terminal,
       `firebase deploy --only firestore:rules --project runa-stock` (cuentas de cobro y guía del
       envío en tickets).
 - [ ] **Redirect URL y PKCE** (paso 2): `https://stock.runaforge.app/api/payments/mercadopago/callback`
