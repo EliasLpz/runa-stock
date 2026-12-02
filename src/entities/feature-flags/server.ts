@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import {
@@ -41,4 +42,26 @@ export async function getFeatureFlagsOnServer(
   if (!adminFirestore) return null;
   const snapshot = await adminFirestore.collection("appConfig").doc("featureFlags").get();
   return resolveFeatureFlags(parseFeatureFlags(snapshot.data()), settings);
+}
+
+/** Etiqueta de la caché de banderas públicas; la invalida `/api/admin/feature-flags`. */
+export const PUBLIC_FLAGS_TAG = "feature-flags";
+
+/**
+ * Banderas **globales** para lo público y estático (guía y landing, Fase 18 §9.5): no saben de qué
+ * bodega es quien las lee, así que una bandera en "Sólo piloto" vale apagada. Va en `"use cache"`
+ * para que esas páginas sigan prerenderizadas: se refresca cada minuto y al guardar las banderas
+ * en `/admin`. Sin credenciales (p. ej. al compilar sin Admin SDK) o si falla la lectura, todo lo
+ * gobernado se lee apagado.
+ */
+export async function getPublicFeatureFlags(): Promise<{ enableOnlinePayments: boolean }> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(PUBLIC_FLAGS_TAG);
+  try {
+    const flags = await getFeatureFlagsOnServer();
+    return { enableOnlinePayments: Boolean(flags?.enableOnlinePayments) };
+  } catch {
+    return { enableOnlinePayments: false };
+  }
 }

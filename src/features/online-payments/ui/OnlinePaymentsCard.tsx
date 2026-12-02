@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronDown, CreditCard, Link2, Loader2, PlugZap, RefreshCw, Unplug } from "lucide-react";
+import {
+  ChevronDown,
+  CreditCard,
+  Lightbulb,
+  Loader2,
+  PlugZap,
+  RefreshCw,
+  Unplug,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -10,6 +18,7 @@ import {
   usePaymentAccount,
   type PaymentAccount,
 } from "@/entities/payment";
+import { ONLINE_PAYMENTS_GUIDE_SLUG, guideModule } from "@/shared/config/guide-content";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -245,9 +254,14 @@ export function OnlinePaymentsCard({
   );
 }
 
-/** "Cómo funciona" para el piloto (§9.5); la guía completa llega en el bloque 18.6. */
+/**
+ * "Cómo funciona" (§9.5): la misma página de la guía, montada dentro del panel para que el piloto
+ * la lea aunque la guía pública todavía no la muestre.
+ */
 function HowItWorks() {
   const [open, setOpen] = useState(false);
+  const guide = guideModule(ONLINE_PAYMENTS_GUIDE_SLUG);
+  if (!guide) return null;
   return (
     <div className="border-t border-border pt-3">
       <button
@@ -263,26 +277,29 @@ function HowItWorks() {
         />
       </button>
       {open && (
-        <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4 text-xs text-muted-foreground">
-          <li>
-            Conecta la cuenta de Mercado Pago de quien cobra en esta ubicación. Si esa persona deja
-            de ser admin aquí, la conexión se corta sola.
-          </li>
-          <li>
-            Al vender o cotizar un pedido, usa <Link2 className="inline size-3" aria-hidden />{" "}
-            &quot;Cobrar en línea&quot; para generar el enlace y mándalo por WhatsApp. El cliente
-            también lo ve en el seguimiento de su pedido.
-          </li>
-          <li>Cuando paga, el abono aparece solo en la venta como &quot;En línea&quot;.</li>
-          <li>
-            Reembolsos y contracargos se hacen en tu cuenta de Mercado Pago; aquí se reflejan solos
-            como abono negativo y te avisamos. La venta no se cancela sola.
-          </li>
-          <li>
-            Runa Stock no es parte de la compraventa: la factura, las aclaraciones y las
-            devoluciones son entre tú y tu cliente.
-          </li>
-        </ul>
+        <div className="mt-3 flex flex-col gap-3">
+          <ol className="flex flex-col gap-3">
+            {guide.steps.map((step, index) => (
+              <li key={step.title} className="flex gap-2.5">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted font-mono text-[10px] text-foreground">
+                  {index + 1}
+                </span>
+                <div className="flex flex-col gap-0.5">
+                  <p className="text-xs font-medium text-foreground">{step.title}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <ul className="flex flex-col gap-1.5 rounded-lg bg-muted p-3">
+            {guide.tips.map((tip) => (
+              <li key={tip} className="flex items-start gap-2 text-xs text-foreground">
+                <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                {tip}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

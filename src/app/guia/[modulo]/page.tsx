@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
-import { GUIDE_MODULES, guideModule } from "@/shared/config/guide-content";
+import { getPublicFeatureFlags } from "@/entities/feature-flags/server";
+import { GUIDE_MODULES, guideModule, publicGuideModules } from "@/shared/config/guide-content";
 import { ModuleAccessTable, RolesAccessTable } from "@/widgets/guide";
 
 export function generateStaticParams() {
@@ -13,7 +14,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/guia/[modulo]">): Promise<Metadata> {
   const guide = guideModule((await params).modulo);
-  return guide ? { title: `${guide.title} · Guía`, description: guide.summary } : {};
+  const visible = guide && publicGuideModules(await getPublicFeatureFlags()).includes(guide);
+  return visible ? { title: `${guide.title} · Guía`, description: guide.summary } : {};
 }
 
 /**
@@ -30,17 +32,19 @@ export default function GuiaModuloPage({ params }: PageProps<"/guia/[modulo]">) 
 
 async function GuideStepContent({ params }: { params: PageProps<"/guia/[modulo]">["params"] }) {
   const { modulo } = await params;
-  const guide = guideModule(modulo);
+  // Con la bandera global apagada o en piloto, la página de cobro en línea no existe (§9.5).
+  const modules = publicGuideModules(await getPublicFeatureFlags());
+  const guide = modules.find((entry) => entry.slug === modulo);
   if (!guide) notFound();
-  const index = GUIDE_MODULES.indexOf(guide);
-  const previous = GUIDE_MODULES[index - 1] ?? null;
-  const next = GUIDE_MODULES[index + 1] ?? null;
+  const index = modules.indexOf(guide);
+  const previous = modules[index - 1] ?? null;
+  const next = modules[index + 1] ?? null;
 
   return (
     <article className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <span className="font-mono text-xs text-muted-foreground">
-          Paso {index + 1} de {GUIDE_MODULES.length}
+          Paso {index + 1} de {modules.length}
         </span>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{guide.title}</h1>
         <p className="text-xs text-muted-foreground">{guide.who}</p>

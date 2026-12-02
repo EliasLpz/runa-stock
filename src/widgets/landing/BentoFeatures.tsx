@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import {
   Boxes,
   ChartColumn,
+  CreditCard,
   FileText,
   Inbox,
   Palette,
@@ -99,7 +100,19 @@ const FEATURES = [
   },
 ];
 
-export function BentoFeatures() {
+/** Renglón de cobro en línea (Fase 18): sólo con la bandera global encendida (§9.5). */
+const ONLINE_PAYMENTS_FEATURE = {
+  icon: CreditCard,
+  title: "Cobra en línea con Mercado Pago",
+  description:
+    "Cada tienda conecta su cuenta: el cliente paga con tarjeta, saldo u OXXO y el abono aparece solo en la venta. Sin comisión de Runa Stock.",
+  span: "",
+};
+
+export function BentoFeatures({ onlinePayments = false }: { onlinePayments?: boolean }) {
+  const features = onlinePayments
+    ? [...FEATURES.slice(0, 9), ONLINE_PAYMENTS_FEATURE, ...FEATURES.slice(9)]
+    : FEATURES;
   return (
     <section id="funciones" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
       <div className="mx-auto mb-10 max-w-xl text-center">
@@ -113,7 +126,7 @@ export function BentoFeatures() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        {FEATURES.map((feature, index) => (
+        {features.map((feature, index) => (
           <motion.div
             key={feature.title}
             initial={{ opacity: 0, y: 16 }}

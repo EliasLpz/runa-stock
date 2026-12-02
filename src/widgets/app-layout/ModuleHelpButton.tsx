@@ -4,6 +4,8 @@ import { BookOpen, CircleHelp, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useCurrentWorkspaceId } from "@/entities/session";
+import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { guideForScreen } from "@/shared/config/guide-content";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
 import { ModuleAccessTable } from "@/widgets/guide";
@@ -26,8 +28,9 @@ import {
 export function ModuleHelpButton({ slug }: { slug: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { flags } = useWorkspaceFeatureFlags(useCurrentWorkspaceId());
   const screen = pathname.startsWith(`/${slug}/`) ? pathname.split("/")[2] : undefined;
-  const guide = guideForScreen(screen);
+  const guide = guideForScreen(screen, flags);
   // La guía ya no está en el menú lateral (Ajustes 9): este ícono es la puerta, así que en una
   // pantalla sin página propia lleva al índice en vez de desaparecer.
   if (!guide) {
@@ -97,12 +100,15 @@ export function ModuleHelpButton({ slug }: { slug: string }) {
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="w-fit">
-              <Link href={`/guia/${guide.slug}`} onClick={() => setOpen(false)}>
-                <BookOpen />
-                Abrir en la guía
-              </Link>
-            </Button>
+            {/* Una página con bandera puede no ser pública todavía (piloto): aquí ya se ve entera. */}
+            {!guide.flag && (
+              <Button asChild variant="outline" className="w-fit">
+                <Link href={`/guia/${guide.slug}`} onClick={() => setOpen(false)}>
+                  <BookOpen />
+                  Abrir en la guía
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="ghost" className="w-fit">
               <Link href="/guia" onClick={() => setOpen(false)}>
                 Ver toda la guía

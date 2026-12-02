@@ -23,7 +23,18 @@ export type GuideModule = {
   access?: string[];
   /** Página que, además de sus pasos, enseña la tabla completa de roles y accesos. */
   rolesTable?: boolean;
+  /**
+   * Bandera global que la gobierna (Fase 18, §9.5 del análisis de pagos). Con la bandera apagada o
+   * en "Sólo piloto", la guía pública no la lista y su URL da 404; el piloto la lee dentro del
+   * panel. Va como texto porque `shared` no importa entidades.
+   */
+  flag?: "enableOnlinePayments";
 };
+
+/** Banderas globales que deciden qué páginas de la guía y de la landing son públicas. */
+export type PublicGuideFlags = { enableOnlinePayments: boolean };
+
+export const ONLINE_PAYMENTS_GUIDE_SLUG = "cobro-en-linea";
 
 export const GUIDE_MODULES: GuideModule[] = [
   {
@@ -582,6 +593,63 @@ export const GUIDE_MODULES: GuideModule[] = [
     access: ["storefront", "tickets"],
   },
   {
+    slug: ONLINE_PAYMENTS_GUIDE_SLUG,
+    title: "Cobro en línea con Mercado Pago",
+    who: "Admin de cada ubicación (conecta su cuenta) y ventas (manda los enlaces)",
+    summary:
+      "Tus clientes pagan con tarjeta, saldo o en OXXO y el dinero llega directo a tu cuenta de Mercado Pago. Runa Stock no lo recibe, no lo retiene y no cobra comisión.",
+    steps: [
+      {
+        title: "Quién es responsable de qué",
+        body: "El dinero cae directo en la cuenta de Mercado Pago de cada ubicación. Runa Stock sólo da la conexión: no recibe el dinero, no lo retiene, no lo ve y no cobra comisión. Reembolsos, contracargos, garantías, facturas (CFDI) e impuestos son de quien vende, como en mostrador.",
+      },
+      {
+        title: "Quién conecta y qué necesitas",
+        body: "Sólo el admin de cada ubicación conecta, en Ajustes → Cobro, su propia cuenta de Mercado Pago (verificada). El dueño de la bodega no ve ni toca las cuentas de los puntos: sólo ve qué ubicaciones cobran en línea. Si quien conectó deja de ser admin ahí, la conexión se corta sola. Las cuentas nuevas pueden recibir el dinero a 7 días al principio: eso lo decide Mercado Pago.",
+      },
+      {
+        title: "Comisiones",
+        body: "Las cobra Mercado Pago a tu cuenta según el plazo que tengas configurado ahí (al instante, a 7, 14 o 30 días) y el medio de pago; los meses sin intereses llevan sobretasa. Runa Stock cobra 0 por venta. Puedes usar la misma cuenta de tu terminal.",
+      },
+      {
+        title: "Al confirmar o al pedir",
+        body: "En Ajustes → Cobro eliges cuándo se cobra. «Al confirmar» (lo de siempre): el cliente manda su pedido, tú revisas, lo pasas a venta o cotización y con «Cobrar en línea» generas el enlace; el cliente también lo ve en el seguimiento de su pedido. «Al pedir»: el botón de la tienda dice «Pagar» y lleva a Mercado Pago; al aprobarse el pago, la venta, el abono y el ticket se crean solos y la existencia se descuenta en ese momento. Úsalo sólo si tu inventario es confiable: si vendiste algo que ya no tenías, se registra con aviso y te toca surtirlo o reembolsar.",
+      },
+      {
+        title: "Anticipos",
+        body: "«Cobrar en línea» propone el saldo de la venta o cotización. Puedes cobrar menos (un anticipo) y el resto después, pero nunca más que el saldo. Cada pago aprobado aparece solo en la venta como abono «En línea».",
+      },
+      {
+        title: "OXXO y efectivo",
+        body: "Con «Al pedir» puedes aceptar OXXO y pagos en efectivo. El pedido queda «Esperando pago» hasta 3 días; en ese tiempo la existencia no se aparta. Si el cliente paga, el pedido se vende solo; si vence, se cancela solo y el cliente recibe el aviso.",
+      },
+      {
+        title: "Envíos",
+        body: "En Ajustes → Entrega decides si entregas a domicilio y cuánto cuesta: fijo, gratis desde cierto monto o «se cobra aparte» (lo arreglas con el cliente). El costo lo calcula Runa Stock con tu configuración, nunca el que mande el navegador del cliente. El envío va como línea «Envío» en la venta y sale aparte en Reportes. En el ticket anotas paquetería y guía, y el cliente lo ve «En camino». La entrega es responsabilidad de quien vende.",
+      },
+      {
+        title: "Reembolsos",
+        body: "Se hacen en tu cuenta de Mercado Pago: busca el pago en tu actividad (app o sitio de Mercado Pago) y devuelve el dinero, total o parcial. Runa Stock registra solo un abono negativo y te avisa en la venta, pero no la cancela: si la mercancía regresó o no se entregó, cancela la venta en Runa Stock para que vuelva la existencia.",
+      },
+      {
+        title: "Contracargos",
+        body: "Un contracargo es cuando el cliente desconoce el cargo con su banco. Mercado Pago te avisa por correo y te pide evidencia (ticket, guía de envío, conversación) en el plazo que te indique; si lo pierdes, descuenta el monto de tu cuenta. Se responde desde tu cuenta de Mercado Pago; Runa Stock sólo lo marca en la venta.",
+      },
+      {
+        title: "Conexión vencida o desconectada",
+        body: "La conexión dura 180 días y se renueva sola al usarse. Si Mercado Pago la rechaza (cambiaste la contraseña o retiraste el permiso), Ajustes → Cobro dice «Hay que reconectar» y la tienda regresa a tus datos de pago o al trato por WhatsApp hasta que reconectes. Desconectar no borra ventas ni pagos ya registrados; los enlaces que ya mandaste dejan de registrarse solos.",
+      },
+    ],
+    tips: [
+      "¿Runa Stock puede ver mi saldo? No. Sólo recibe el aviso de cada pago para registrarlo en la venta.",
+      "¿Puedo usar la cuenta de mi terminal? Sí: es la misma cuenta de Mercado Pago.",
+      "¿Quién le factura al cliente? Tú, como en cualquier venta.",
+      "Si un pago no aparece en la venta, revisa en tu cuenta de Mercado Pago que esté aprobado: el registro llega solo en unos segundos.",
+    ],
+    access: ["storefront", "tickets"],
+    flag: "enableOnlinePayments",
+  },
+  {
     slug: "marca",
     title: "Marca y dominio propio",
     who: "Admin de la principal",
@@ -623,6 +691,11 @@ export function guideModule(slug: string): GuideModule | null {
   return GUIDE_MODULES.find((entry) => entry.slug === slug) ?? null;
 }
 
+/** Las páginas que la guía pública lista con estas banderas globales (§9.5). */
+export function publicGuideModules(flags: PublicGuideFlags): GuideModule[] {
+  return GUIDE_MODULES.filter((entry) => !entry.flag || flags[entry.flag]);
+}
+
 /**
  * Qué página de la guía explica cada pantalla del panel (primer segmento después de
  * `/{bodega}/`). Lo usa el botón de ayuda del encabezado; una pantalla sin entrada no lo muestra.
@@ -653,7 +726,22 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   marca: "marca",
 };
 
-export function guideForScreen(screen: string | undefined): GuideModule | null {
-  const slug = screen ? GUIDE_BY_SCREEN[screen] : undefined;
+/**
+ * Con cobro en línea encendido para la bodega (también en piloto), Cobro y Entrega explican
+ * Mercado Pago; si no, Cobro sigue en "Datos de pago" y Entrega no existe.
+ */
+const ONLINE_GUIDE_BY_SCREEN: Record<string, string> = {
+  cobro: ONLINE_PAYMENTS_GUIDE_SLUG,
+  entrega: ONLINE_PAYMENTS_GUIDE_SLUG,
+};
+
+export function guideForScreen(
+  screen: string | undefined,
+  flags: Partial<PublicGuideFlags> = {},
+): GuideModule | null {
+  const slug = screen
+    ? ((flags.enableOnlinePayments ? ONLINE_GUIDE_BY_SCREEN[screen] : undefined) ??
+      GUIDE_BY_SCREEN[screen])
+    : undefined;
   return slug ? guideModule(slug) : null;
 }

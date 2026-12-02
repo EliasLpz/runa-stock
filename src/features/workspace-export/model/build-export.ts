@@ -17,12 +17,18 @@ import {
   LINE_KIND_LABELS,
   PURCHASE_ORDER_STATUS_LABELS,
 } from "@/entities/purchase-order/model/schema";
+import { COLLECT_AT_LABELS, PAYMENT_ACCOUNT_STATUS_LABELS } from "@/entities/payment/model/account";
+import { PAYMENT_PROVIDER_LABELS } from "@/entities/payment/model/provider";
 import { QUOTATION_STATUS_LABELS } from "@/entities/quotation/model/schema";
 import {
   PAYMENT_METHOD_LABELS,
   SALE_ORIGIN_LABELS,
   SALE_STATUS_LABELS,
 } from "@/entities/sale/model/schema";
+import {
+  FULFILLMENT_METHOD_LABELS,
+  SHIPPING_COST_MODE_LABELS,
+} from "@/entities/storefront/model/fulfillment";
 import { PUBLISH_MODE_LABELS } from "@/entities/storefront/model/schema";
 import { TICKET_STATUS_LABELS } from "@/entities/ticket/model/schema";
 import { TRANSFER_STATUS_LABELS } from "@/entities/transfer/model/schema";
@@ -70,6 +76,9 @@ export type RawWorkspace = {
   stockMovements: Doc[];
   pdfSettings: Doc[];
   pdfConditions: Doc[];
+  /** Cuenta de cobro en línea de cada ubicación (Fase 18). Los tokens viven en `paymentSecrets`,
+   * que nunca se exporta. */
+  paymentAccounts: Doc[];
   storefronts: Doc[];
 };
 
@@ -204,6 +213,47 @@ function payments(value: unknown) {
       referencia: text(payment.reference),
     }),
   );
+}
+
+/** Entrega de un pedido (Fase 18.4): recoger o envío, con dirección y costo. */
+function delivery(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Data;
+  const address = (data.address ?? null) as Data | null;
+  return compact({
+    forma: label(FULFILLMENT_METHOD_LABELS, data.method),
+    envio: pesos(data.feeCents),
+    direccion: address
+      ? [
+          text(address.street),
+          text(address.neighborhood),
+          text(address.postalCode) && `C.P. ${String(address.postalCode)}`,
+          text(address.city),
+          text(address.state),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : null,
+    recibe: address ? text(address.recipient) : null,
+    telefonoDeQuienRecibe: address ? text(address.phone) : null,
+    referencias: address ? text(address.references) : null,
+  });
+}
+
+/** Cómo entrega una tienda (Fase 18.4). */
+function deliverySetup(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Data;
+  const pickup = (data.pickup ?? {}) as Data;
+  const shipping = (data.delivery ?? {}) as Data;
+  return compact({
+    recogerEnTienda: bool(pickup.enabled),
+    envio: bool(shipping.enabled),
+    costoDelEnvio: shipping.enabled ? label(SHIPPING_COST_MODE_LABELS, shipping.costMode) : null,
+    envioCuesta: shipping.enabled ? pesos(shipping.feeCents) : null,
+    gratisDesde: shipping.enabled ? pesos(shipping.freeOverCents) : null,
+    cobertura: text(shipping.coverageNote),
+  });
 }
 
 // ------------------------------------------------------------------------------ secciones
@@ -499,6 +549,8 @@ export function buildWorkspaceExport(raw: RawWorkspace, now: number) {
           }),
         ),
         total: pesos(doc.data.totalCents),
+        entrega: delivery(doc.data.fulfillment),
+        paqueteriaYGuia: text(doc.data.shippingTracking),
       }),
     ),
 
@@ -611,6 +663,23 @@ export function buildWorkspaceExport(raw: RawWorkspace, now: number) {
         mensaje: text(doc.data.message),
         publica: label(PUBLISH_MODE_LABELS, doc.data.publishMode),
         calidades: strings(doc.data.conditions).map((condition) => quality(condition)),
+        entrega: deliverySetup(doc.data.fulfillment),
+      }),
+    ),
+
+    // Qué ubicaciones cobran en línea y con qué cuenta; los abonos van en cada venta como
+    // "En línea". Nunca tokens ni secretos.
+    cobroEnLinea: raw.paymentAccounts.map((doc) =>
+      compact({
+        lugar: names.location(doc.id),
+        proveedor: label(PAYMENT_PROVIDER_LABELS, doc.data.provider),
+        cuenta: text(doc.data.externalLabel),
+        estado: label(PAYMENT_ACCOUNT_STATUS_LABELS, doc.data.status),
+        cuandoSeCobra: label(COLLECT_AT_LABELS, doc.data.collectAt),
+        aceptaOxxo: bool(doc.data.acceptDelayed),
+        conectadaPor: text(doc.data.connectedByName),
+        conectada: exportDate(doc.data.connectedAt),
+        desconectada: exportDate(doc.data.disconnectedAt),
       }),
     ),
   };
