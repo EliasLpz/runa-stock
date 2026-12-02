@@ -31,7 +31,9 @@ export async function loadPublicStore(
   const { storefront } = found;
   // Fase 18 (D-18.9): envío y cobro al pedir van con la bandera de cobro en línea de la bodega.
   const online = Boolean(flags?.enableOnlinePayments);
-  const offersDelivery = online && storefront.fulfillment.delivery.enabled;
+  // Con la bandera, la tienda muestra cómo se entrega aunque sólo sea "Recoger" (D-P10).
+  const showsFulfillment =
+    online && (storefront.fulfillment.pickup.enabled || storefront.fulfillment.delivery.enabled);
   const collect =
     online && storefront.isOpen
       ? await collectsOnOrder(db, storefront.workspaceId, storefront.locationId, getPaymentProvider)
@@ -56,7 +58,7 @@ export async function loadPublicStore(
       theme: found.theme,
       // Con ruta propia en el dominio, el personal entra por la raíz: el botón sobra (y confunde).
       showLogin: !found.domainPath,
-      fulfillment: offersDelivery
+      fulfillment: showsFulfillment
         ? { pickup: storefront.fulfillment.pickup, delivery: storefront.fulfillment.delivery }
         : null,
       payOnOrder: collect ? { acceptDelayed: collect.acceptDelayed } : null,

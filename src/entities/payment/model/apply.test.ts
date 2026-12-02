@@ -87,13 +87,27 @@ describe("estado del intento y avisos", () => {
 });
 
 describe("referencias", () => {
-  it("{wid}:{intentId} de ida y vuelta, y nada raro pasa", () => {
-    expect(parseExternalReference(externalReference("wid1", "abc"))).toEqual({
-      workspaceId: "wid1",
-      intentId: "abc",
+  it("{wid}_{intento} de ida y vuelta, sin `:` (Mercado Pago lo rechaza) y nada raro pasa", () => {
+    const intent = "0123456789abcdef01234567";
+    const reference = externalReference("seed-demo_x", intent);
+    expect(reference).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    expect(parseExternalReference(reference)).toEqual({
+      workspaceId: "seed-demo_x",
+      intentId: intent,
     });
+    expect(
+      parseExternalReference(externalReference("D0MUN7h7O1U5aT8THdLi0JWU5lT2", intent)),
+    ).toEqual({ workspaceId: "D0MUN7h7O1U5aT8THdLi0JWU5lT2", intentId: intent });
     expect(parseExternalReference("wid1/abc")).toBeNull();
+    expect(parseExternalReference("wid1_abc")).toBeNull();
     expect(parseExternalReference("a:b:c")).toBeNull();
+  });
+
+  it("sigue leyendo el formato viejo {wid}:{intentId}", () => {
+    expect(parseExternalReference("wid1:abc-_1")).toEqual({
+      workspaceId: "wid1",
+      intentId: "abc-_1",
+    });
   });
 
   it("la bitácora distingue estado y reembolsado, y limpia el id", () => {

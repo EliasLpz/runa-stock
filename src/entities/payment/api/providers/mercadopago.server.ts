@@ -80,18 +80,49 @@ async function call<T>(
     data = null;
   }
   if (!response.ok) {
-    const detail = (data as { message?: string; error?: string } | null) ?? null;
-    const reason = detail?.message ?? detail?.error ?? `HTTP ${response.status}`;
+    const reason = errorReason(data) ?? `HTTP ${response.status}`;
     const status = response.status === 401 || response.status === 403 ? 401 : 502;
     throw new PaymentProviderError(
       status === 401
         ? `Mercado Pago rechazó la conexión al ${init.action}: vuelve a conectar la cuenta.`
         : `Mercado Pago contestó con un error al ${init.action} (${reason}).`,
       status,
-      reason,
+      // Al registro va la respuesta completa (recortada): el código de Mercado Pago dice la causa.
+      `HTTP ${response.status} ${init.method ?? "GET"} ${path.split("?")[0]}: ${text.slice(0, 1500)}`,
     );
   }
   return data as T;
+}
+
+type MpErrorBody = {
+  message?: string;
+  error?: string;
+  errors?: Array<{ code?: string; message?: string; details?: unknown }>;
+  cause?: Array<{ code?: string | number; description?: string }>;
+};
+
+/**
+ * Causa legible del error. La API de Orders contesta `{ errors: [{ code, message, details }] }`;
+ * OAuth y las APIs viejas, `{ message, error, cause }`. Exportada para sus pruebas.
+ */
+export function errorReason(data: unknown): string | null {
+  const body = (data ?? null) as MpErrorBody | null;
+  if (!body || typeof body !== "object") return null;
+  const parts: string[] = [];
+  for (const item of body.errors ?? []) {
+    const details = Array.isArray(item.details) ? item.details.map(String).join("; ") : "";
+    const text = [item.code, item.message, details].filter(Boolean).join(": ");
+    if (text) parts.push(text);
+  }
+  for (const item of body.cause ?? []) {
+    const text = [item.code, item.description].filter(Boolean).join(": ");
+    if (text) parts.push(String(text));
+  }
+  if (parts.length === 0) {
+    const text = body.message ?? body.error;
+    if (text) parts.push(text);
+  }
+  return parts.length > 0 ? parts.join(" | ").slice(0, 300) : null;
 }
 
 type TokenResponse = {

@@ -198,7 +198,7 @@ export function StoreCheckout({
         </p>
       </div>
 
-      {deliveryOn && fulfillment && (
+      {fulfillment && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium text-foreground">Entrega</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -269,7 +269,11 @@ export function StoreCheckout({
           value={note}
           maxLength={500}
           placeholder={
-            deliveryOn ? "Color, horario para recibir…" : "Color, cuándo pasas, si quieres envío…"
+            deliveryOn
+              ? "Color, horario para recibir…"
+              : fulfillment
+                ? "Color, cuándo pasas…"
+                : "Color, cuándo pasas, si quieres envío…"
           }
           onChange={(event) => setNote(event.target.value)}
         />
