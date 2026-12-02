@@ -134,7 +134,7 @@ export function CartEditor({
           onScan={handleScan}
           onClose={() => changeMode("gun")}
           onDenied={(message) => {
-            toast.error(message);
+            toast.error(message, { duration: 10_000 });
             changeMode("gun");
           }}
         />

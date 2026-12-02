@@ -42,6 +42,8 @@ el debug token en `.env.local` para `npm run dev`.
       cuadra.
 - [ ] Recibir con pistola; código desconocido → alta rápida con el código precargado.
 - [ ] **Cámara en un iPhone y en un Android reales** (permiso, lectura, negar el permiso).
+- [ ] **Cámara en Chrome de Android** (FIX 2026-12-02): abre la trasera principal, enfoca de cerca
+      y lee un EAN; con el permiso negado explica dónde darlo.
 - [ ] Producto serializado pide serie; serie repetida se rechaza.
 - [ ] Prorratear la caja: la merma queda en $0 y el resumen cuadra con el total.
 - [ ] Operaciones recibe sin ver costos; sin conexión se deshabilita la recepción.
