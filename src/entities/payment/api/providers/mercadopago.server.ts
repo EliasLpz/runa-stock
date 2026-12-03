@@ -284,6 +284,28 @@ export function terminalError(error: unknown, action: "setup" | "charge"): unkno
   return error;
 }
 
+/** Errores del reembolso con su causa para la persona (Fase 22). Exportada para sus pruebas. */
+export function refundError(error: unknown): unknown {
+  if (!(error instanceof PaymentProviderError)) return error;
+  const detail = error.detail ?? "";
+  const known: Array<[string, string]> = [
+    ["order_already_refunded", "Ese pago ya se reembolsó completo en Mercado Pago."],
+    [
+      "order_refund_already_in_process",
+      "Ya hay un reembolso en proceso para ese pago: espera unos minutos y revisa la venta.",
+    ],
+    ["refund_amount_exceeds", "El monto pasa de lo que queda por reembolsar de ese pago."],
+    [
+      "cannot_refund_order",
+      "Mercado Pago no deja reembolsar este pago (por su antigüedad o su medio de pago). Revísalo en la app de Mercado Pago.",
+    ],
+  ];
+  for (const [code, message] of known) {
+    if (detail.includes(code)) return new PaymentProviderError(message, 409, detail);
+  }
+  return error;
+}
+
 type MpTerminal = {
   id?: string;
   pos_id?: string | number | null;
@@ -454,6 +476,40 @@ export const mercadoPagoProvider: PaymentProvider = {
     }
     if (!data.id) throw new PaymentProviderError("Mercado Pago no devolvió el cobro.", 502);
     return { orderId: data.id, providerStatus: data.status ?? null };
+  },
+
+  async refundPayment(tokens, orderId, input) {
+    const path = `/v1/orders/${encodeURIComponent(orderId)}`;
+    let body: unknown;
+    if (input.amountCents !== null) {
+      // Parcial: va con el id del pago de la orden (una transacción por reembolso).
+      const order = await call<MpOrder>(path, {
+        token: tokens.accessToken,
+        action: "consultar el pago",
+      });
+      const paymentId = order.transactions?.payments?.[0]?.id;
+      if (!paymentId) {
+        throw new PaymentProviderError("Mercado Pago no devolvió el pago a reembolsar.", 502);
+      }
+      body = { transactions: [{ id: paymentId, amount: toAmount(input.amountCents) }] };
+    }
+    try {
+      await call<MpOrder>(`${path}/refund`, {
+        method: "POST",
+        token: tokens.accessToken,
+        action: "reembolsar el pago",
+        idempotencyKey: input.idempotencyKey,
+        body,
+      });
+    } catch (error) {
+      // La misma petición ya entró (doble toque o reintento): basta con consultar cómo quedó.
+      const repeated =
+        error instanceof PaymentProviderError &&
+        (error.detail ?? "").includes("idempotency_key_already_used");
+      if (!repeated) throw refundError(error);
+    }
+    // La respuesta del reembolso no trae todo (referencia, cobrador): se consulta la orden.
+    return mercadoPagoProvider.getPayment(tokens, orderId);
   },
 
   async cancelTerminalCharge(tokens, orderId) {

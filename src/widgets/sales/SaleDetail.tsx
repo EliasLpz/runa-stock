@@ -21,6 +21,8 @@ import { useWorkspace } from "@/entities/workspace";
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  RefundButton,
+  RefundLogNote,
   TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
@@ -194,6 +196,15 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
               pointCharge={sale.pointCharge}
             />
           )}
+          {/* Fase 22: sólo el admin de la ubicación y sólo pagos de Mercado Pago. */}
+          {ownLocation && (
+            <RefundButton
+              workspaceId={workspaceId}
+              target={{ kind: "sale", id: sale.id }}
+              locationId={sale.locationId}
+              payments={sale.payments}
+            />
+          )}
           {sale.status === "completed" && access.canCancel && ownLocation && (
             <Button
               variant="outline"
@@ -225,6 +236,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {(ownLocation || access.canSeeCost) && <PaymentAlertNotice alert={sale.paymentAlert} />}
+          {(ownLocation || access.canSeeCost) && <RefundLogNote log={sale.refundLog} />}
           <CustomerContactCard
             customer={customer}
             fallback={{ name: sale.customerName, phone: sale.customerPhone }}

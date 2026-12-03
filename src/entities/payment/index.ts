@@ -14,6 +14,8 @@ export {
   terminalPaymentMethod,
 } from "./model/terminal";
 export type { PaymentTerminal } from "./model/terminal";
+export { refundablePayments } from "./model/refund";
+export type { RefundablePayment } from "./model/refund";
 export {
   canManagePaymentAccount,
   COLLECT_AT,

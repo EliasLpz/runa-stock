@@ -108,6 +108,16 @@ export type TerminalChargeInput = {
 
 export type TerminalChargeResult = { orderId: string; providerStatus: string | null };
 
+/** Reembolso pedido desde Runa (Fase 22, D-22.1). */
+export type RefundInput = {
+  /** `null` = todo lo que queda del pago. */
+  amountCents: number | null;
+  /** Lo que Runa ya tenía reembolsado de ese pago (el simulador no guarda estado). */
+  refundedCents: number;
+  /** Fija por pago, monto y lo ya reembolsado: un doble toque no devuelve dos veces. */
+  idempotencyKey: string;
+};
+
 /** Error con mensaje para la persona y de quién es el problema (lección de FIX-1944). */
 export class PaymentProviderError extends Error {
   constructor(
@@ -148,4 +158,10 @@ export interface PaymentProvider {
   ): Promise<TerminalChargeResult>;
   /** Cancela el cobro, también si ya está en la terminal. Devuelve el estado que quedó. */
   cancelTerminalCharge?(tokens: ProviderTokens, orderId: string): Promise<string | null>;
+  /** Reembolsa (Fase 22) y devuelve el pago como queda, ya consultado. */
+  refundPayment?(
+    tokens: ProviderTokens,
+    externalPaymentId: string,
+    input: RefundInput,
+  ): Promise<NormalizedPayment>;
 }

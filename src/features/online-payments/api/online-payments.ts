@@ -132,3 +132,17 @@ export function cancelTerminalCharge(input: TerminalTarget) {
     body: JSON.stringify(input),
   });
 }
+
+/** "Reembolsar en Mercado Pago" (Fase 22): todo o parte de un pago, con motivo. */
+export function refundProviderPayment(input: {
+  workspaceId: string;
+  target: { kind: "sale" | "quotation"; id: string };
+  reference: string;
+  amountCents: number | null;
+  reason: string;
+}) {
+  return authedFetch<{ refundedCents: number; outcome: string }>("/api/payments/refund", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}

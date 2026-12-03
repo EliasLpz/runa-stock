@@ -167,6 +167,25 @@ export const fakeProvider: PaymentProvider = {
     return "canceled";
   },
 
+  /** Sin estado: lo ya reembolsado lo dice quien llama. */
+  async refundPayment(tokens, externalPaymentId, input) {
+    const data = decodeFakePayment(externalPaymentId);
+    if (!data) throw new PaymentProviderError("Ese pago de prueba no existe", 404);
+    const already = Math.max(data.refundedCents, input.refundedCents);
+    const refunded = Math.min(
+      data.amountCents,
+      already + (input.amountCents ?? data.amountCents - already),
+    );
+    return fakeProvider.getPayment(
+      tokens,
+      encodeFakePayment({
+        ...data,
+        status: refunded >= data.amountCents ? "refunded" : "approved",
+        refundedCents: refunded,
+      }),
+    );
+  },
+
   async verifyWebhook() {
     return true;
   },

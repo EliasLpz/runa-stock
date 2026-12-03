@@ -190,6 +190,21 @@ export const pointChargeSchema = z.object({
 });
 export type PointCharge = z.infer<typeof pointChargeSchema>;
 
+/**
+ * Reembolso hecho desde Runa (Fase 22, D-22.3): quién, cuánto, de qué pago y por qué. El abono
+ * negativo lo asienta `applyPayment`; esto guarda el motivo. Los últimos 20.
+ */
+export const REFUND_LOG_MAX = 20;
+export const REFUND_REASON_MAX = 200;
+export const refundLogEntrySchema = z.object({
+  at: z.number(),
+  amountCents: z.number().int(),
+  reference: z.string(),
+  reason: z.string(),
+  byName: z.string().nullable().default(null),
+});
+export type RefundLogEntry = z.infer<typeof refundLogEntrySchema>;
+
 /** ¿Sigue esperando en la terminal? (vencido = ya no, aunque el aviso no haya llegado). */
 export function isPointChargePending(
   charge: Pick<PointCharge, "status" | "expiresAt"> | null | undefined,
@@ -224,6 +239,7 @@ export const saleSchema = z.object({
   paymentAlert: paymentAlertSchema.nullable().default(null),
   onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
   pointCharge: pointChargeSchema.nullable().default(null).catch(null),
+  refundLog: z.array(refundLogEntrySchema).default([]).catch([]),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),

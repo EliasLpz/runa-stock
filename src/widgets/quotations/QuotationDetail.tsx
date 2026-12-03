@@ -41,6 +41,8 @@ import {
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  RefundButton,
+  RefundLogNote,
   TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
@@ -219,6 +221,18 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
               </Button>
             </>
           )}
+          {ownLocation && (
+            <RefundButton
+              workspaceId={workspaceId}
+              target={
+                quotation.status === "approved" && quotation.saleId
+                  ? { kind: "sale", id: quotation.saleId }
+                  : { kind: "quotation", id: quotation.id }
+              }
+              locationId={quotation.locationId}
+              payments={quotation.payments}
+            />
+          )}
           {canAct && quotation.status === "sent" && (
             <Button onClick={() => open("approve")}>
               <CheckCircle2 />
@@ -307,7 +321,10 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {(ownLocation || access.canSeeCost) && (
-            <PaymentAlertNotice alert={quotation.paymentAlert} />
+            <>
+              <PaymentAlertNotice alert={quotation.paymentAlert} />
+              <RefundLogNote log={quotation.refundLog} />
+            </>
           )}
           <CustomerContactCard
             customer={customer}

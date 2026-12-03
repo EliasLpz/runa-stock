@@ -255,6 +255,7 @@ export function sampleQuotation(input: {
     paymentAlert: null,
     onlineCheckout: null,
     pointCharge: null,
+    refundLog: [],
     saleId: null,
     saleFolio: null,
     ticketId: null,

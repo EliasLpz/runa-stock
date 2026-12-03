@@ -488,3 +488,86 @@ describe("terminal Point Smart (Fase 21)", () => {
     });
   });
 });
+
+describe("reembolso (Fase 22)", () => {
+  const tokens = {
+    accessToken: "APP_USR-a",
+    refreshToken: null,
+    expiresAt: null,
+    externalUserId: "999",
+    externalLabel: null,
+    liveMode: true,
+  };
+  const order = {
+    id: "ORD9",
+    status: "processed",
+    external_reference: "w_i",
+    total_paid_amount: "300.00",
+    user_id: "999",
+    transactions: {
+      payments: [{ id: "PAY9", amount: "300.00", paid_amount: "300.00", status: "processed" }],
+      refunds: [{ id: "REF1", transaction_id: "PAY9", amount: "50.00", status: "processed" }],
+    },
+  };
+
+  it("parcial: va con el id del pago, idempotente, y regresa la orden consultada", async () => {
+    const calls: Array<{ url: string; method: string; body: unknown; key?: string }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const headers = init?.headers as Record<string, string>;
+        calls.push({
+          url,
+          method: String(init?.method),
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+          key: headers["X-Idempotency-Key"],
+        });
+        return json(order, url.endsWith("/refund") ? 201 : 200);
+      }),
+    );
+    const payment = await mp.refundPayment!(tokens, "ORD9", {
+      amountCents: 5_000,
+      refundedCents: 0,
+      idempotencyKey: "k1",
+    });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "GET https://api.mercadopago.com/v1/orders/ORD9",
+      "POST https://api.mercadopago.com/v1/orders/ORD9/refund",
+      "GET https://api.mercadopago.com/v1/orders/ORD9",
+    ]);
+    expect(calls[1]).toMatchObject({
+      key: "k1",
+      body: { transactions: [{ id: "PAY9", amount: "50.00" }] },
+    });
+    expect(payment).toMatchObject({ refundedCents: 5_000, amountCents: 30_000 });
+  });
+
+  it("total: cuerpo vacío; errores con su causa", async () => {
+    let refundBody: unknown = "sin llamar";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/refund")) refundBody = init?.body;
+        return json(order);
+      }),
+    );
+    await mp.refundPayment!(tokens, "ORD9", {
+      amountCents: null,
+      refundedCents: 0,
+      idempotencyKey: "k2",
+    });
+    expect(refundBody).toBeUndefined();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ errors: [{ code: "cannot_refund_order" }] }, 409)),
+    );
+    await expect(
+      mp.refundPayment!(tokens, "ORD9", {
+        amountCents: null,
+        refundedCents: 0,
+        idempotencyKey: "k",
+      }),
+    ).rejects.toThrow(/no deja reembolsar/);
+  });
+});

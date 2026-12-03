@@ -37,6 +37,7 @@ function sale(
     paymentAlert: null,
     onlineCheckout: null,
     pointCharge: null,
+    refundLog: [],
     notes: null,
     soldBy: "u1",
     soldByName: "Mamá",

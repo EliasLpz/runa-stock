@@ -41,6 +41,8 @@ export {
   unlinkTerminal,
 } from "./api/terminal.server";
 export type { CreatedTerminalCharge, ListedTerminal } from "./api/terminal.server";
+export { appendRefundLog, refundProviderPayment } from "./api/refund.server";
+export type { ProviderRefund } from "./api/refund.server";
 export {
   collectsOnOrder,
   createOrderCheckout,
