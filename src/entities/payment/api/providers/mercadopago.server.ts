@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { RELEASE_REPORT_COLUMNS } from "../../model/settlement";
 import {
   PAYMENT_PROVIDER_LABELS,
   PaymentProviderError,
@@ -50,6 +51,8 @@ async function call<T>(
     action: string;
     idempotencyKey?: string;
     headers?: Record<string, string>;
+    /** Regresa el texto tal cual (un CSV), sin leerlo como JSON. */
+    raw?: boolean;
   },
 ): Promise<T> {
   let response: Response;
@@ -75,6 +78,7 @@ async function call<T>(
     );
   }
   const text = await response.text();
+  if (init.raw && response.ok) return text as T;
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
@@ -306,6 +310,57 @@ export function refundError(error: unknown): unknown {
   return error;
 }
 
+type ReleaseConfig = { columns?: Array<{ key?: string }> } & Record<string, unknown>;
+
+/** Fecha como la pide el reporte: UTC sin milisegundos (`2026-12-01T00:00:00Z`). */
+const reportDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/**
+ * La configuración del reporte de liberaciones (D-22.4): si la cuenta no tiene, Runa pone la suya;
+ * si tiene, sólo le agrega las columnas que faltan y deja lo demás como está.
+ */
+async function ensureReleaseConfig(token: string): Promise<void> {
+  const path = "/v1/account/release_report/config";
+  let current: ReleaseConfig | null = null;
+  try {
+    current = await call<ReleaseConfig>(path, {
+      token,
+      action: "leer la configuración del reporte",
+    });
+  } catch (error) {
+    const missing = error instanceof PaymentProviderError && /^HTTP 404/.test(error.detail ?? "");
+    if (!missing) throw error;
+  }
+  if (!current) {
+    await call<unknown>(path, {
+      method: "POST",
+      token,
+      action: "configurar el reporte de liberaciones",
+      body: {
+        columns: RELEASE_REPORT_COLUMNS.map((key) => ({ key })),
+        file_name_prefix: "runa-stock-liberaciones",
+        frequency: { hour: 0, value: 1, type: "monthly" },
+        separator: ";",
+        display_timezone: "GMT-06",
+        report_translation: "en",
+        include_withdrawal_at_end: false,
+        scheduled: false,
+        execute_after_withdrawal: false,
+      },
+    });
+    return;
+  }
+  const keys = new Set((current.columns ?? []).map((column) => column.key));
+  const missing = RELEASE_REPORT_COLUMNS.filter((key) => !keys.has(key));
+  if (missing.length === 0) return;
+  await call<unknown>(path, {
+    method: "PUT",
+    token,
+    action: "configurar el reporte de liberaciones",
+    body: { ...current, columns: [...(current.columns ?? []), ...missing.map((key) => ({ key }))] },
+  });
+}
+
 type MpTerminal = {
   id?: string;
   pos_id?: string | number | null;
@@ -476,6 +531,40 @@ export const mercadoPagoProvider: PaymentProvider = {
     }
     if (!data.id) throw new PaymentProviderError("Mercado Pago no devolvió el cobro.", 502);
     return { orderId: data.id, providerStatus: data.status ?? null };
+  },
+
+  async requestReleaseReport(tokens, range) {
+    await ensureReleaseConfig(tokens.accessToken);
+    const data = await call<{ id?: number | string }>("/v1/account/release_report", {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "pedir el reporte de liberaciones",
+      body: { begin_date: reportDate(range.beginDate), end_date: reportDate(range.endDate) },
+    });
+    if (data?.id === undefined || data.id === null) {
+      throw new PaymentProviderError("Mercado Pago no devolvió el reporte pedido.", 502);
+    }
+    return { taskId: String(data.id) };
+  },
+
+  async getReleaseReportTask(tokens, taskId) {
+    const data = await call<{ status?: string; file_name?: string | null }>(
+      `/v1/account/release_report/task/${encodeURIComponent(taskId)}`,
+      { token: tokens.accessToken, action: "revisar el reporte de liberaciones" },
+    );
+    const status = String(data?.status ?? "").toLowerCase();
+    return {
+      fileName: data?.file_name || null,
+      failed: /error|fail|cancel/.test(status),
+    };
+  },
+
+  async downloadReleaseReport(tokens, fileName) {
+    return call<string>(`/v1/account/release_report/${encodeURIComponent(fileName)}`, {
+      token: tokens.accessToken,
+      action: "bajar el reporte de liberaciones",
+      raw: true,
+    });
   },
 
   async refundPayment(tokens, orderId, input) {

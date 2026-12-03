@@ -194,6 +194,12 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   cliente: lo ligan y olvidan `/api/payments/terminals` (admin de esa ubicación, como la cuenta de
   Mercado Pago). Desconectar la cuenta la borra. `pointCharge` (venta y cotización) y los intentos
   `channel: "point"` los escriben sólo `/api/payments/terminal*` y el webhook.
+- **Fase 22** (`tests/firestore-rules/payment-settlements.test.ts`): `paymentSettlementRuns/{locationId}`
+  (el último reporte de liberaciones pedido) y `paymentSettlements/{id}` (cada renglón liberado:
+  bruto, comisión, impuestos, neto, fecha de depósito y, si es de Runa, intento y folio) los lee
+  sólo el admin de esa ubicación (en un punto, ni el dueño), como la cuenta; la consulta filtra por
+  `locationId`. Los escribe `/api/payments/settlements`. `refundLog` (venta y cotización) lo
+  escribe sólo `/api/payments/refund`.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

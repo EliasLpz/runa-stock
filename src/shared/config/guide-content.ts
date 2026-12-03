@@ -649,6 +649,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "Las cobra Mercado Pago a tu cuenta según el plazo que tengas configurado ahí (al instante, a 7, 14 o 30 días) y el medio de pago; los meses sin intereses llevan sobretasa. Runa Stock cobra 0 por venta. Puedes usar la misma cuenta de tu terminal.",
       },
       {
+        title: "Depósitos y comisiones",
+        body: "En Ajustes → Cobro → Depósitos y comisiones, el admin elige 7, 30 o 90 días y toca «Pedir a Mercado Pago». Mercado Pago arma su reporte de dinero liberado en unos minutos; luego «Revisar» enseña lo cobrado, la comisión, los impuestos retenidos y el neto que cayó a tu cuenta, venta por venta con su folio. Lo que cobraste fuera de Runa sale aparte como «otros movimientos». Pedir el mismo periodo otra vez no duplica nada.",
+      },
+      {
         title: "Al confirmar o al pedir",
         body: "En Ajustes → Cobro eliges cuándo se cobra. «Al confirmar» (lo de siempre): el cliente manda su pedido, tú revisas, lo pasas a venta o cotización y con «Cobrar en línea» generas el enlace; el cliente también lo ve en el seguimiento de su pedido. «Al pedir»: el botón de la tienda dice «Pagar» y lleva a Mercado Pago; al aprobarse el pago, la venta, el abono y el ticket se crean solos y la existencia se descuenta en ese momento. Úsalo sólo si tu inventario es confiable: si vendiste algo que ya no tenías, se registra con aviso y te toca surtirlo o reembolsar.",
       },
@@ -666,7 +670,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Reembolsos",
-        body: "Se hacen en tu cuenta de Mercado Pago: busca el pago en tu actividad (app o sitio de Mercado Pago) y devuelve el dinero, total o parcial. Runa Stock registra solo un abono negativo y te avisa en la venta, pero no la cancela: si la mercancía regresó o no se entregó, cancela la venta en Runa Stock para que vuelva la existencia.",
+        body: "El admin de la ubicación, en la venta o la cotización pagada con Mercado Pago (en línea o con terminal), toca «Reembolsar», elige el pago, el monto (todo lo que queda de ese pago o menos) y escribe el motivo. El dinero regresa a la tarjeta o cuenta del cliente, la venta muestra el abono negativo y el motivo queda anotado con quién y cuándo. No se puede deshacer y no cancela la venta: si la mercancía regresó o no se entregó, cancélala aparte para que vuelva la existencia. Lo que reembolses desde la app de Mercado Pago también se registra solo.",
       },
       {
         title: "Contracargos",
@@ -682,7 +686,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [
-      "¿Runa Stock puede ver mi saldo? No. Sólo recibe el aviso de cada pago para registrarlo en la venta.",
+      "¿Runa Stock puede ver mi saldo? No. Recibe el aviso de cada pago para registrarlo en la venta y, sólo cuando tú lo pides, el reporte de dinero liberado para enseñarte comisiones y depósitos.",
       "¿Puedo usar la cuenta de mi terminal? Sí: es la misma cuenta de Mercado Pago.",
       "¿El cliente está enfrente y no tienes terminal? En «Enlace de pago», «Mostrar QR»: lo escanea con su cámara y paga desde su teléfono.",
       "Venta nueva con terminal: «Registrar y cobrar con terminal» registra la venta sin cobro y abre el cobro en la terminal.",

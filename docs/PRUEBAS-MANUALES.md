@@ -1215,3 +1215,30 @@ aplicación de Mercado Pago ya escucha el tema "Order": no hay que tocarlo.
       el enlace) sale el QR con el monto y el vencimiento, negro sobre blanco también en modo
       oscuro. Escanearlo con la cámara de otro teléfono abre el pago de Mercado Pago; al pagar, el
       abono "En línea" aparece solo en la venta.
+
+## Fase 22 · Reembolsar desde Runa y cuadrar con Mercado Pago (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (reglas e índice nuevos de
+`paymentSettlements`). Con la cuenta de Charly y la bandera de cobro en línea encendida.
+
+- [ ] Venta pagada en línea: **Reembolsar** (sólo el admin de esa ubicación lo ve; ventas y el
+      dueño en un punto no). Elegir el pago, devolver una parte con motivo: Mercado Pago lo
+      devuelve, aparece el abono negativo con el mismo método, el aviso "Se reembolsó…" y la nota
+      "Reembolsos en Mercado Pago" con el motivo y quién.
+- [ ] Devolver el resto del mismo pago: el monto propuesto es lo que queda; después el botón ya
+      no aparece para ese pago.
+- [ ] Reembolso de un cobro con terminal (Tarjeta, "Mercado Pago Point"), parcial y total.
+- [ ] Tocar dos veces "Reembolsar" rápido: sólo se devuelve una vez.
+- [ ] Sin motivo o con más de lo que queda: no deja.
+- [ ] La venta no se cancela sola; cancelarla aparte si regresó la mercancía.
+- [ ] Revisar en la app de Mercado Pago que el reembolso aparece igual.
+- [ ] **Ajustes → Cobro → Depósitos y comisiones**: elegir 30 días, "Pedir a Mercado Pago";
+      unos minutos después "Revisar" enseña cobrado, comisión, impuestos retenidos y neto
+      depositado, y la lista por folio (el folio abre la venta).
+- [ ] Los totales cuadran contra la app de Mercado Pago (dinero liberado del mismo periodo).
+- [ ] Ventas hechas fuera de Runa salen como "otros movimientos", no en la lista.
+- [ ] Pedir el mismo periodo otra vez y revisar: no se duplica nada.
+- [ ] Anotar qué trae `EXTERNAL_REFERENCE` en los renglones de órdenes (no está documentado): si
+      viene vacío, igual deben casar por la orden.
+- [ ] Si la cuenta ya tenía configurado el reporte de liberaciones, sigue con sus columnas (Runa
+      sólo agrega las que le faltan).

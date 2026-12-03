@@ -1,6 +1,6 @@
 # Fase 22 · Reembolsar desde Runa y cuadrar contra lo que deposita Mercado Pago
 
-> Estado: en curso (3-dic-2026) · Depende de: Fases 18 y 21 · Rama: `develop` · Análisis:
+> Estado: hecha en `develop` (3-dic-2026); falta la prueba con la cuenta de Charly · Depende de: Fases 18 y 21 · Rama: `develop` · Análisis:
 > `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` §3.4 · Versión sugerida: 1.6.0
 
 ## Por qué
@@ -28,13 +28,14 @@ quiere ver la ganancia después de comisiones. Esta fase hace las dos cosas sin 
   orden; sí en su **reporte de dinero liberado** (`/v1/account/release_report`). Ajustes → Cobro →
   "Depósitos y comisiones": el admin pide el reporte de un periodo (7, 30 o 90 días), Mercado Pago lo
   arma en unos minutos y "Revisar" lo baja, lo lee y lo guarda. La configuración del reporte la
-  pone Runa la primera vez (columnas, `;`, hora de México) sin tocar las que ya tenga la cuenta si
-  existen.
+  pone Runa la primera vez (columnas, `;`, hora de México). Si la cuenta ya tiene una, sólo le
+  agrega las columnas que falten y deja lo demás como está.
 - **D-22.5 · Qué se guarda.** Cada renglón liberado que es de Runa (su `EXTERNAL_REFERENCE` es
   `{wid}_{intento}` o su orden es una de Runa) va a `paymentSettlements/{id}` con ubicación,
   intento, documento y folio, tipo (pago, reembolso, contracargo), bruto, comisión (Mercado Pago +
   meses sin intereses), impuestos retenidos, neto y fecha de depósito. El id es el del renglón: correr
-  el mismo periodo dos veces no duplica. Lo que no es de Runa (ventas hechas fuera) se cuenta aparte
+  el mismo periodo dos veces no duplica (va con la ubicación adelante, por si dos ubicaciones
+  conectan la misma cuenta). Lo que no es de Runa (ventas hechas fuera) se cuenta aparte
   como "otros movimientos". Lo lee sólo el admin de esa ubicación (como la cuenta, D-P3); lo escribe
   el servidor.
 - **D-22.6 · Qué se enseña.** Totales del periodo (cobrado, comisión, impuestos retenidos, neto
@@ -47,6 +48,21 @@ quiere ver la ganancia después de comisiones. Esta fase hace las dos cosas sin 
   cuadre contra la app de Mercado Pago. Lo que el reporte trae en `EXTERNAL_REFERENCE` para órdenes
   no está documentado: se casa también por la orden (`ORDER_MP`/`SOURCE_ID`).
 
+## Notas de implementación
+
+- Modelo: `entities/payment/model/refund.ts` (`refundablePayments`) y `model/settlement.ts`
+  (columnas, lectura del CSV, id del renglón, esquemas, `settlementTotals`).
+- Adaptador: `refundPayment`, `requestReleaseReport`, `getReleaseReportTask`,
+  `downloadReleaseReport` (opcionales en `PaymentProvider`; el simulador reembolsa y entrega un
+  reporte vacío).
+- Servidor: `api/refund.server.ts` (busca el intento del pago, llave idempotente, `refundLog`) y
+  `api/settlement.server.ts` (pedir y revisar; casa por referencia y por orden).
+- Rutas: `POST /api/payments/refund` y `POST /api/payments/settlements` (`action: request | check`).
+- Datos: `paymentSettlementRuns/{locationId}` (el último reporte pedido) y
+  `paymentSettlements/{locationId}_{renglón}` con índice `locationId` + `releasedAt`.
+- UI: `RefundButton` y `RefundLogNote` en la venta y la cotización; `SettlementsCard` en Ajustes →
+  Cobro, bajo la terminal.
+
 ## Fuera de alcance
 
 - Reembolsar pagos registrados a mano (efectivo, transferencia): eso es fuera de Runa, como hoy.
@@ -57,18 +73,18 @@ quiere ver la ganancia después de comisiones. Esta fase hace las dos cosas sin 
 
 ### 22.1 · Reembolsar
 
-- [ ] Adaptador `refundPayment` (Mercado Pago y simulador) con pruebas.
-- [ ] `POST /api/payments/refund` con `refundLog`, pruebas de permiso, tope y doble toque.
-- [ ] Diálogo "Reembolsar en Mercado Pago" en la venta y la cotización.
+- [x] Adaptador `refundPayment` (Mercado Pago y simulador) con pruebas.
+- [x] `POST /api/payments/refund` con `refundLog`, pruebas de permiso, tope y doble toque.
+- [x] Diálogo "Reembolsar en Mercado Pago" en la venta y la cotización.
 
 ### 22.2 · Cuadre
 
-- [ ] Adaptador del reporte de liberaciones (configurar, pedir, revisar, bajar) y lectura del CSV.
-- [ ] `POST /api/payments/settlements` (pedir y revisar), `paymentSettlements` y su regla.
-- [ ] Tarjeta "Depósitos y comisiones" en Ajustes → Cobro.
+- [x] Adaptador del reporte de liberaciones (configurar, pedir, revisar, bajar) y lectura del CSV.
+- [x] `POST /api/payments/settlements` (pedir y revisar), `paymentSettlements` y su regla.
+- [x] Tarjeta "Depósitos y comisiones" en Ajustes → Cobro.
 
 ### 22.3 · Cierre
 
-- [ ] Guía, `ARCHITECTURE.md` §5, `docs/PRUEBAS-MANUALES.md`, `docs/NOVEDADES.md`.
+- [x] Guía, `ARCHITECTURE.md` §5, `docs/PRUEBAS-MANUALES.md`, `docs/NOVEDADES.md`.
 - [ ] Prueba con la cuenta de Charly (Elias).
 - [ ] Release y `firebase deploy --only firestore` (Elias).

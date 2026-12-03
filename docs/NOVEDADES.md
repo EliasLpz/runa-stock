@@ -3,6 +3,20 @@
 Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3-dic-2026: no hay
 "Novedades" dentro de la app). Va de la más nueva a la más vieja.
 
+## 1.6.0 · Reembolsa y ve tus comisiones sin salir de Runa
+
+```
+*Runa Stock 1.6* 💸
+
+Dos cosas de Mercado Pago, ya dentro de Runa:
+
+↩️ *Reembolsar*: en la venta o la cotización pagada con Mercado Pago (en línea o con terminal) tocas *Reembolsar*, eliges el pago, cuánto devolver y el motivo. El dinero regresa a la tarjeta o cuenta de tu cliente y la venta lo refleja sola. Queda anotado quién lo hizo y por qué.
+
+🏦 *Depósitos y comisiones*: en Ajustes → Cobro pides el reporte de 7, 30 o 90 días y ves cuánto cobraste, cuánto se quedó Mercado Pago de comisión, lo retenido de impuestos y lo que de verdad cayó a tu cuenta, venta por venta con su folio.
+
+Lo hace el admin de cada punto (el mismo que conectó la cuenta). Reembolsar no cancela la venta: si te regresaron la mercancía, la cancelas aparte como siempre.
+```
+
 ## 1.5.0 · Cobra con tu terminal Point Smart
 
 ```

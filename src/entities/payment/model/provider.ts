@@ -158,6 +158,17 @@ export interface PaymentProvider {
   ): Promise<TerminalChargeResult>;
   /** Cancela el cobro, también si ya está en la terminal. Devuelve el estado que quedó. */
   cancelTerminalCharge?(tokens: ProviderTokens, orderId: string): Promise<string | null>;
+  // Cuadre (Fase 22, D-22.4): reporte de dinero liberado, asíncrono.
+  requestReleaseReport?(
+    tokens: ProviderTokens,
+    range: { beginDate: number; endDate: number },
+  ): Promise<{ taskId: string }>;
+  /** `fileName` aparece cuando el reporte ya está listo; `failed` si el proveedor no lo hizo. */
+  getReleaseReportTask?(
+    tokens: ProviderTokens,
+    taskId: string,
+  ): Promise<{ fileName: string | null; failed: boolean }>;
+  downloadReleaseReport?(tokens: ProviderTokens, fileName: string): Promise<string>;
   /** Reembolsa (Fase 22) y devuelve el pago como queda, ya consultado. */
   refundPayment?(
     tokens: ProviderTokens,

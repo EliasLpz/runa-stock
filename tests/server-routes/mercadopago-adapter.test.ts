@@ -571,3 +571,81 @@ describe("reembolso (Fase 22)", () => {
     ).rejects.toThrow(/no deja reembolsar/);
   });
 });
+
+describe("reporte de liberaciones (Fase 22)", () => {
+  const tokens = {
+    accessToken: "APP_USR-a",
+    refreshToken: null,
+    expiresAt: null,
+    externalUserId: "999",
+    externalLabel: null,
+    liveMode: true,
+  };
+  const range = {
+    beginDate: Date.UTC(2026, 10, 3, 6, 0, 0),
+    endDate: Date.UTC(2026, 11, 3, 5, 59, 59),
+  };
+
+  function recorder(config: unknown) {
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = String(init?.method ?? "GET");
+        calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        if (url.endsWith("/config") && method === "GET") {
+          return config === null ? json({ message: "not found" }, 404) : json(config);
+        }
+        if (url.endsWith("/release_report")) return json({ id: 77 }, 202);
+        return json({});
+      }),
+    );
+    return calls;
+  }
+
+  it("sin configuración, Runa la crea con sus columnas y pide el periodo", async () => {
+    const calls = recorder(null);
+    expect(await mp.requestReleaseReport!(tokens, range)).toEqual({ taskId: "77" });
+    expect(calls.map((call) => `${call.method} ${call.url.split(".com")[1]}`)).toEqual([
+      "GET /v1/account/release_report/config",
+      "POST /v1/account/release_report/config",
+      "POST /v1/account/release_report",
+    ]);
+    const config = calls[1]!.body as { columns: Array<{ key: string }>; separator: string };
+    expect(config.separator).toBe(";");
+    expect(config.columns.map((column) => column.key)).toContain("EXTERNAL_REFERENCE");
+    expect(calls[2]!.body).toEqual({
+      begin_date: "2026-11-03T06:00:00Z",
+      end_date: "2026-12-03T05:59:59Z",
+    });
+  });
+
+  it("con configuración, sólo agrega las columnas que faltan (no quita las suyas)", async () => {
+    const calls = recorder({ columns: [{ key: "DATE" }, { key: "MI_COLUMNA" }], separator: "," });
+    await mp.requestReleaseReport!(tokens, range);
+    const put = calls.find((call) => call.method === "PUT")!;
+    const keys = (put.body as { columns: Array<{ key: string }> }).columns.map((c) => c.key);
+    expect(keys.slice(0, 2)).toEqual(["DATE", "MI_COLUMNA"]);
+    expect(keys).toContain("NET_CREDIT_AMOUNT");
+    expect(keys.filter((key) => key === "DATE")).toHaveLength(1);
+  });
+
+  it("revisa la tarea y baja el CSV tal cual", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/task/1")) return json({ status: "processing", file_name: null });
+        if (url.includes("/task/2")) return json({ status: "processed", file_name: "r.csv" });
+        if (url.includes("/task/3")) return json({ status: "error" });
+        return new Response("DATE;SOURCE_ID\n", { status: 200 });
+      }),
+    );
+    expect(await mp.getReleaseReportTask!(tokens, "1")).toEqual({ fileName: null, failed: false });
+    expect(await mp.getReleaseReportTask!(tokens, "2")).toEqual({
+      fileName: "r.csv",
+      failed: false,
+    });
+    expect(await mp.getReleaseReportTask!(tokens, "3")).toMatchObject({ failed: true });
+    expect(await mp.downloadReleaseReport!(tokens, "r.csv")).toBe("DATE;SOURCE_ID\n");
+  });
+});

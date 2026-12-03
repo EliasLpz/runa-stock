@@ -14,6 +14,15 @@ export {
   terminalPaymentMethod,
 } from "./model/terminal";
 export type { PaymentTerminal } from "./model/terminal";
+export { SETTLEMENT_ROWS_LIMIT } from "./api/settlements";
+export { useSettlementRun, useSettlements } from "./lib/useSettlements";
+export { SETTLEMENT_PERIODS, settlementKindLabel, settlementTotals } from "./model/settlement";
+export type {
+  PaymentSettlement,
+  SettlementPeriod,
+  SettlementRun,
+  SettlementTotals,
+} from "./model/settlement";
 export { refundablePayments } from "./model/refund";
 export type { RefundablePayment } from "./model/refund";
 export {

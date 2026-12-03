@@ -401,6 +401,23 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 22. Depósitos y comisiones de Mercado Pago (D-22.5): el último reporte pedido y sus
+      // renglones los ve sólo el admin de ESA ubicación, como la cuenta (D-P3). Los escribe
+      // `/api/payments/settlements`. La consulta debe filtrar por `locationId`.
+      match /paymentSettlementRuns/{locationId} {
+        allow read: if canUseWorkspace(wid)
+          && roleAt(wid, locationId) == 'admin'
+          && (locationId == 'main' || !isOwner(wid));
+        allow write: if false;
+      }
+
+      match /paymentSettlements/{rowId} {
+        allow read: if canUseWorkspace(wid)
+          && roleAt(wid, resource.data.locationId) == 'admin'
+          && (resource.data.locationId == 'main' || !isOwner(wid));
+        allow write: if false;
+      }
+
       // Bitácora e idempotencia del webhook (D-18.4): sólo el servidor.
       match /paymentEvents/{eventId} {
         allow read, write: if false;

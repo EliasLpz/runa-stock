@@ -8,6 +8,7 @@ import {
   type PaymentProvider,
   type ProviderTokens,
 } from "../../model/provider";
+import { RELEASE_REPORT_COLUMNS } from "../../model/settlement";
 
 /**
  * Proveedor simulado (D-18.6) para emuladores, e2e y `seed:presentacion`: implementa la misma
@@ -165,6 +166,19 @@ export const fakeProvider: PaymentProvider = {
 
   async cancelTerminalCharge() {
     return "canceled";
+  },
+
+  /** El simulador no tiene depósitos: su reporte llega listo y vacío (D-22.8). */
+  async requestReleaseReport(_tokens, range) {
+    return { taskId: `fake-task-${range.beginDate}` };
+  },
+
+  async getReleaseReportTask() {
+    return { fileName: "fake-liberaciones.csv", failed: false };
+  },
+
+  async downloadReleaseReport() {
+    return `${RELEASE_REPORT_COLUMNS.join(";")}\n`;
   },
 
   /** Sin estado: lo ya reembolsado lo dice quien llama. */

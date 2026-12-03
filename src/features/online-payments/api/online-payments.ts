@@ -146,3 +146,27 @@ export function refundProviderPayment(input: {
     body: JSON.stringify(input),
   });
 }
+
+/** "Pedir a Mercado Pago" el reporte de liberaciones de los últimos días (Fase 22, D-22.4). */
+export function requestSettlementReport(input: {
+  workspaceId: string;
+  locationId: string;
+  days: number;
+}) {
+  return authedFetch<{ taskId: string; beginDate: number; endDate: number }>(
+    "/api/payments/settlements",
+    { method: "POST", body: JSON.stringify({ ...input, action: "request" }) },
+  );
+}
+
+/** "Revisar": si ya está, lo baja y lo guarda (D-22.5). */
+export function checkSettlementReport(input: { workspaceId: string; locationId: string }) {
+  return authedFetch<{
+    status: "processing" | "ready" | "failed";
+    rows: number;
+    matchedRows: number;
+  }>("/api/payments/settlements", {
+    method: "POST",
+    body: JSON.stringify({ ...input, action: "check" }),
+  });
+}
