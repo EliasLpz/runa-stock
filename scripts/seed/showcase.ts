@@ -2004,7 +2004,7 @@ async function seedStoreOrders(input: {
     const request: OrderRequest = {
       workspaceId,
       locationId: "plaza",
-      customer: { ...customer, customerEmail: null, note: null },
+      customer: { ...customer, customerEmail: null, note: null, whatsappOptIn: false },
       lines: [line],
       fulfillment,
     };

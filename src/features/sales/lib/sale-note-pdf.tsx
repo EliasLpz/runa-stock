@@ -55,7 +55,8 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
           date={date(sale.createdAt)}
         />
         <Text>Cliente: {sale.customerName ?? "Mostrador"}</Text>
-        <Text style={styles.muted}>Atendió: {sale.soldByName ?? "—"}</Text>
+        {/* En el enlace público (Fase 20, D-20.3) no va quién atendió. */}
+        {sale.soldBy ? <Text style={styles.muted}>Atendió: {sale.soldByName ?? "—"}</Text> : null}
         {sale.status === "cancelled" ? <Text style={styles.head}>CANCELADA</Text> : null}
 
         <View style={styles.table}>
@@ -124,5 +125,10 @@ function SaleNoteDocument({ sale, brand }: { sale: Sale; brand: PdfBrand }) {
 /** La nota como `Blob` (vista previa, Ajustes 8). */
 export async function saleNoteBlob(sale: Sale, workspaceId: string): Promise<Blob> {
   const brand = await loadPdfBrand(workspaceId, sale.locationId);
+  return saleNoteBlobWithBrand(sale, brand);
+}
+
+/** Con la marca ya armada: la página pública (Fase 20) la recibe del servidor, sin sesión. */
+export function saleNoteBlobWithBrand(sale: Sale, brand: PdfBrand): Promise<Blob> {
   return pdf(<SaleNoteDocument sale={sale} brand={brand} />).toBlob();
 }

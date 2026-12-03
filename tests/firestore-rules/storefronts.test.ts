@@ -139,6 +139,13 @@ describe("Fase 12 · tiendas y tickets", () => {
     await assertFails(tracking("tia", "DHL", { orderIntentId: null }));
   });
 
+  it("el permiso de avisos por WhatsApp es opcional y sólo sí/no (Fase 20)", async () => {
+    const anon = asAnon(env);
+    await assertSucceeds(setDoc(doc(anon, `${W}/tickets/w1`), ticket({ whatsappOptIn: true })));
+    await assertSucceeds(setDoc(doc(anon, `${W}/tickets/w2`), ticket({ whatsappOptIn: false })));
+    await assertFails(setDoc(doc(anon, `${W}/tickets/w3`), ticket({ whatsappOptIn: "sí" })));
+  });
+
   it("el correo del cliente es opcional y, si viene, tiene forma de correo (fase 2)", async () => {
     const anon = asAnon(env);
     await assertSucceeds(

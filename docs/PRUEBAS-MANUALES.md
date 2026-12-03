@@ -1130,3 +1130,46 @@ Para que vuelva a salir en un equipo donde ya lo descartaste: borra la llave
       su app y trae su ícono.
 - [ ] Computadora con Chrome: sale en la esquina inferior derecha, arriba de "Venta rápida".
 - [ ] La tienda en línea no enseña el aviso.
+
+## Fase 20 · WhatsApp pulido (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (reglas nuevas de `messageSettings`,
+`sharedDocs` y `whatsappOptIn`).
+
+- [ ] Detalle de una venta con cliente y teléfono, en Android: **WhatsApp** abre el chat del
+      cliente con la nota escrita y el renglón "Aquí la ves y la descargas: …". El enlace abre una
+      página con la marca de la bodega, folio, fecha, artículos, total, IVA, pagos y "Por pagar" o
+      "Pagada", sin costos, sin notas y sin quién vendió. **Descargar PDF** baja la nota (sin logo
+      ni "Atendió").
+- [ ] Lo mismo en iPhone (Safari y la app instalada) y en la computadora (WhatsApp Web o de
+      escritorio). Un número guardado como `521 55…` abre el chat correcto.
+- [ ] Venta sin teléfono: WhatsApp pide elegir el contacto y el mensaje va igual.
+- [ ] Fila de la tabla de Ventas y de Cotizaciones (botón chico): el primer toque en una venta que
+      nunca se mandó abre WhatsApp (puede tardar un segundo) con el enlace; el navegador no lo
+      bloquea.
+- [ ] Cotización en borrador: no hay botón WhatsApp. Emitida: el mensaje trae la vigencia y el
+      enlace; la página dice "Vigente hasta…" y las condiciones. Vencida, la página lo avisa.
+- [ ] Bajo el encabezado del detalle sale "Último envío por WhatsApp: nota, 3 dic 2026 15:10 ·
+      Nombre" después de mandarla. **Copiar enlace** lo copia.
+- [ ] Como admin: **Revocar enlace** pide confirmar; después el enlace viejo da "no existe" y el
+      siguiente envío lleva uno nuevo. Ventas no ve "Revocar enlace".
+- [ ] El enlace de una bodega abierto con el `/enlace` de otra bodega da "no existe". Con la bodega
+      suspendida, tampoco abre.
+- [ ] En el dominio propio (stock.cdr-store.mx) el enlace sale con ese dominio y abre.
+- [ ] **Ajustes → Mensajes** (admin de la principal): seis textos, variables que se insertan donde
+      está el cursor, vista previa con datos de ejemplo, "Usar el texto de siempre" y Guardar.
+      Cambiar el de la nota y mandarla: llega el texto nuevo.
+- [ ] En un punto, su admin cambia sus mensajes; el dueño ve el aviso de que sólo los cambia el
+      admin del punto. Ventas no ve la pestaña.
+- [ ] Un texto propio con `{precio}` (no existe) se ve tal cual en la vista previa.
+- [ ] Enlace de pago (Mercado Pago) sin teléfono del cliente: "Mandar por WhatsApp" ya aparece y
+      deja elegir el contacto; con teléfono abre su chat. Usa el texto de "Enlace de pago".
+- [ ] Ticket: tocar el teléfono del cliente abre WhatsApp con el aviso de Mensajes y el enlace de
+      seguimiento. "Compartir datos de pago" usa el texto de "Datos de pago" con el nombre.
+- [ ] Ficha del cliente en una venta o cotización: **Contactar por WhatsApp** usa el "Saludo al
+      cliente" ("…por tu compra V-0012").
+- [ ] Vista previa del PDF en la computadora: sin botón Compartir y con el aviso "Desde aquí no se
+      puede adjuntar el PDF directo a WhatsApp…". En el teléfono, Compartir sigue y no hay aviso.
+- [ ] Tienda en línea: la casilla "Quiero recibir avisos de mi pedido por WhatsApp" viene sin
+      marcar. Marcada, el ticket guarda `whatsappOptIn: true` (con y sin cobro al pedir); sin
+      marcar, el ticket no lo trae.

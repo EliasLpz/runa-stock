@@ -179,6 +179,15 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `/api/payment-details` (admin de esa ubicación; en un punto por acceso propio, como
   `pdfSettings/{branchId}`), que revisa la CLABE con su dígito verificador. El seguimiento público
   los lee con el Admin SDK y sólo los muestra con saldo (D-17.4). Bandera `enablePaymentDetails`.
+- **Fase 20** (`tests/firestore-rules/messaging.test.ts`, `storefronts.test.ts`):
+  `messageSettings/{locationId}` (los textos de WhatsApp de la ubicación) lo lee quien tenga acceso
+  a la ubicación y no lo escribe ningún cliente: lo guarda `/api/message-settings` (admin de esa
+  ubicación; en un punto por acceso propio, como los datos de pago). `sharedDocs/{token}` (enlace
+  público a una nota o cotización: `workspaceId`, `kind`, `docId`, `locationId`, `revokedAt`) queda
+  cerrado (`if false`): lo crean y revocan `/api/shared-docs` y `/api/shared-docs/revoke`, y lo lee
+  la página `/{slug}/doc/{token}` con el Admin SDK. `shareToken` y `shareLog` (venta, cotización y
+  ticket) los escriben sólo esas rutas y `/api/share-log`. El alta anónima del ticket acepta
+  `whatsappOptIn` (sí/no, opcional). Borrar la bodega borra sus `sharedDocs`.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

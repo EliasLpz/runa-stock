@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { matchesSearch } from "@/shared/lib/text";
 import { CONDITIONS } from "@/entities/inventory/model/schema";
+import { shareLogSchema, shareTokenSchema } from "@/entities/shared-doc/model/schema";
 
 /**
  * Ventas (§4.6, D-7.1 a D-7.6). Una sola colección para todas las formas de vender; `origin` dice
@@ -187,6 +188,9 @@ export const saleSchema = z.object({
   cancelledAt: z.number().nullable(),
   cancelledByName: z.string().nullable(),
   cancelReason: z.string().nullable(),
+  /** Fase 20: enlace público vigente a la nota y los últimos envíos por WhatsApp. */
+  shareToken: shareTokenSchema,
+  shareLog: shareLogSchema,
 });
 export type Sale = z.infer<typeof saleSchema>;
 
@@ -267,12 +271,8 @@ export function changeCents(totalCents: number, paysWithCents: number): number |
   return paysWithCents >= totalCents ? paysWithCents - totalCents : null;
 }
 
-/** Teléfono para `wa.me`: sólo dígitos; 10 dígitos se toman como México (52). */
-export function whatsAppNumber(phone: string | null): string | null {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  if (digits.length === 10) return `52${digits}`;
-  return digits.length >= 11 && digits.length <= 15 ? digits : null;
-}
+/** Teléfono para `wa.me` (Fase 20: vive en `shared/lib/whatsapp`, se reexporta aquí). */
+export { whatsAppNumber } from "@/shared/lib/whatsapp";
 
 /** Búsqueda en la lista de ventas (Fase 17): folio, cliente y la referencia de cualquier pago. */
 export function saleMatchesSearch(

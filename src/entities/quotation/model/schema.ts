@@ -9,6 +9,7 @@ import {
   paymentReferenceInputSchema,
   salePaymentSchema,
 } from "@/entities/sale/model/schema";
+import { shareLogSchema, shareTokenSchema } from "@/entities/shared-doc/model/schema";
 
 /**
  * Cotizaciones grandes (§4.6, D-8.1 a D-8.5): borrador → emitida → aprobada | rechazada. Al emitir
@@ -96,6 +97,9 @@ export const quotationSchema = z.object({
   rejectedByName: z.string().nullable(),
   rejectReason: z.string().nullable(),
   updatedAt: z.number().nullable().optional(),
+  /** Fase 20: enlace público vigente (sólo emitida) y los últimos envíos por WhatsApp. */
+  shareToken: shareTokenSchema,
+  shareLog: shareLogSchema,
 });
 export type Quotation = z.infer<typeof quotationSchema>;
 

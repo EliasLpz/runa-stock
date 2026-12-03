@@ -27,6 +27,7 @@ import { Button } from "@/shared/ui/button";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
 import { SearchInput } from "@/shared/ui/search-input";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { whatsAppHref } from "@/shared/lib/whatsapp";
 
 const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
 
@@ -92,7 +93,7 @@ export function TeamPanel() {
 
   function shareInvite(email: string) {
     const message = `Te invité a ${workspace?.name ?? "mi bodega"} en Runa Stock. Entra con ${email} (con Google o con ese correo) en ${window.location.origin}/login`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    window.open(whatsAppHref(null, message), "_blank", "noopener");
   }
 
   return (

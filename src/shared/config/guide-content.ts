@@ -295,6 +295,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Cobros y cancelaciones",
         body: "Desde el detalle de la venta registras abonos o la cancelas; el inventario regresa solo.",
       },
+      {
+        title: "Manda la nota",
+        body: "El botón WhatsApp abre el chat del cliente con la nota escrita y un enlace donde la ve y baja el PDF (ver «Mensajes por WhatsApp»).",
+      },
     ],
     tips: [
       "Vender por debajo del costo avisa y no bloquea.",
@@ -322,7 +326,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Mándala",
-        body: "Descarga el PDF o compártela por WhatsApp.",
+        body: "Emítela y toca WhatsApp: le llega con un enlace donde la ve y baja el PDF. También puedes descargar el PDF o copiar el enlace (ver «Mensajes por WhatsApp»).",
       },
       {
         title: "Apruébala y conviértela",
@@ -367,6 +371,39 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "Las remisiones salen siempre con los datos de la bodega: es la bodega quien entrega al punto.",
       "Un documento que ya mandaste no cambia: los datos nuevos salen en lo que generes después.",
+    ],
+    access: ["settings"],
+  },
+  {
+    slug: "mensajes",
+    title: "Mensajes por WhatsApp",
+    who: "El admin de cada ubicación",
+    summary:
+      "Un toque en Runa y otro en WhatsApp: la nota, la cotización, el enlace de pago y los datos de pago salen con el mensaje listo y, en la nota y la cotización, con un enlace donde tu cliente las ve y baja el PDF. Sin costo y sin conectar nada.",
+    steps: [
+      {
+        title: "Manda desde el detalle",
+        body: "El botón WhatsApp de la nota o de la cotización abre el chat de tu cliente con el mensaje ya escrito; tú sólo le das enviar. Si el cliente no tiene teléfono, WhatsApp te deja elegir el contacto. Funciona igual en el teléfono, en iPhone y en la computadora.",
+      },
+      {
+        title: "El enlace ya trae el PDF",
+        body: "El mensaje lleva un enlace a una página con tu marca donde el cliente ve la nota o la cotización y la descarga en PDF. No enseña costos, notas internas ni quién cobró. Una cotización en borrador no se manda.",
+      },
+      {
+        title: "Cambia los textos",
+        body: "En Ajustes → Mensajes escribes cómo dice cada mensaje: nota, cotización, enlace de pago, datos de pago, aviso del pedido de la tienda y el saludo al cliente. Las palabras entre llaves, como {nombre} o {total}, se llenan solas; tócalas para ponerlas donde está el cursor. A la derecha ves cómo le llega. Vacío es el texto de siempre.",
+      },
+      {
+        title: "Sabe qué se mandó",
+        body: "El detalle dice «Último envío por WhatsApp» con cuándo y quién. Quiere decir que se abrió WhatsApp con el mensaje, no que el cliente ya lo leyó.",
+      },
+    ],
+    tips: [
+      "Cada punto tiene sus propios textos y los cambia su admin, desde su acceso.",
+      "Un renglón cuyas llaves vengan vacías no se manda: por ejemplo, «Por pagar» en una nota ya pagada.",
+      "¿Mandaste el enlace a quien no era? En el detalle, «Revocar enlace» (sólo admin) hace que deje de abrir; el siguiente envío lleva uno nuevo.",
+      "En la computadora, WhatsApp no deja adjuntar el PDF desde el navegador: descárgalo y arrástralo al chat, o manda el mensaje con el enlace, que ya lo trae.",
+      "La tienda pregunta al cliente si quiere avisos de su pedido por WhatsApp. Hoy sólo se guarda su respuesta: es el permiso para cuando los avisos sean automáticos.",
     ],
     access: ["settings"],
   },
@@ -542,7 +579,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Atiende los tickets",
-        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp.",
+        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp. Su teléfono en el ticket abre WhatsApp con el aviso de Ajustes → Mensajes.",
       },
       {
         title: "Vende o cotiza",
@@ -724,6 +761,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   cobro: "datos-de-pago",
   tickets: "tienda",
   marca: "marca",
+  mensajes: "mensajes",
 };
 
 /**

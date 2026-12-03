@@ -29,7 +29,7 @@ describe("ventas", () => {
 
   it("número de WhatsApp", () => {
     expect(whatsAppNumber("55 1234 5678")).toBe("525512345678");
-    expect(whatsAppNumber("+52 1 55 1234 5678")).toBe("5215512345678");
+    expect(whatsAppNumber("+52 1 55 1234 5678")).toBe("525512345678");
     expect(whatsAppNumber("123")).toBeNull();
     expect(whatsAppNumber(null)).toBeNull();
   });

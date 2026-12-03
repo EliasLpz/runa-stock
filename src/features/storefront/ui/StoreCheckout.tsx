@@ -15,6 +15,7 @@ import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
@@ -90,6 +91,7 @@ export function StoreCheckout({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const deliveryOn = Boolean(fulfillment?.delivery.enabled);
   const pickupOn = !deliveryOn || Boolean(fulfillment?.pickup.enabled);
   const [method, setMethod] = useState<FulfillmentMethod>(pickupOn ? "pickup" : "delivery");
@@ -100,6 +102,7 @@ export function StoreCheckout({
     customerPhone: phone,
     customerEmail: email,
     note,
+    whatsappOptIn,
   });
   const emailError =
     !parsed.success && email.trim()
@@ -136,7 +139,13 @@ export function StoreCheckout({
         workspaceId,
         locationId,
         // Lo que escribió el cliente (el servidor lo vuelve a validar con el mismo esquema).
-        customer: { customerName: name, customerPhone: phone, customerEmail: email, note },
+        customer: {
+          customerName: name,
+          customerPhone: phone,
+          customerEmail: email,
+          note,
+          whatsappOptIn,
+        },
         lines: lines.map((line) => ({
           productId: line.productId,
           condition: line.condition,
@@ -206,6 +215,15 @@ export function StoreCheckout({
           {emailError ?? "Si lo pones, te mandamos el registro de tu pedido."}
         </p>
       </div>
+      {/* Fase 20 (D-20.9): el permiso que pedirá Meta para avisos automáticos; sin marcar. */}
+      <label className="flex items-start gap-2 text-sm text-foreground">
+        <Checkbox
+          className="mt-0.5"
+          checked={whatsappOptIn}
+          onCheckedChange={(checked) => setWhatsappOptIn(checked === true)}
+        />
+        <span>Quiero recibir avisos de mi pedido por WhatsApp</span>
+      </label>
 
       {fulfillment && (
         <fieldset className="flex flex-col gap-2">

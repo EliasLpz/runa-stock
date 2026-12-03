@@ -25,7 +25,14 @@ export type StoreOrderInput = {
   workspaceId: string;
   locationId: string;
   /** Lo que escribió el cliente, sin transformar (el servidor lo valida con `ticketInputSchema`). */
-  customer: { customerName: string; customerPhone: string; customerEmail: string; note: string };
+  customer: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+    note: string;
+    /** Fase 20 (D-20.9). */
+    whatsappOptIn: boolean;
+  };
   lines: Array<{ productId: string; condition: StorefrontCondition; qty: number }>;
   fulfillment: FulfillmentChoice;
 };

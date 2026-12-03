@@ -43,6 +43,8 @@ function sale(
     cancelledAt: null,
     cancelledByName: null,
     cancelReason: null,
+    shareToken: null,
+    shareLog: [],
     ...extra,
   };
 }

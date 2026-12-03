@@ -73,8 +73,11 @@ export function platformSlugFromPath(pathname: string): string | null {
   }
 }
 
-/** Páginas públicas de una bodega bajo `/{enlace}`: tienda, su login, tiendas de punto y pedidos. */
-const PUBLIC_SLUG_PAGE = /^\/[^/]+(\/(acceso|p\/[^/]+|pedido\/[^/]+))?\/?$/;
+/**
+ * Páginas públicas de una bodega bajo `/{enlace}`: tienda, su login, tiendas de punto, pedidos y
+ * documentos compartidos (Fase 20).
+ */
+const PUBLIC_SLUG_PAGE = /^\/[^/]+(\/(acceso|p\/[^/]+|pedido\/[^/]+|doc\/[^/]+))?\/?$/;
 
 /** ¿Es una página pública de bodega en la plataforma (`/cdr`, `/cdr/acceso`, `/cdr/p/norte`)? */
 export function isPublicSlugPage(pathname: string): boolean {

@@ -65,6 +65,8 @@ export async function createTicket(
     customerPhone: input.customerPhone,
     // Sólo si lo dejó: las reglas aceptan el campo opcional y los tickets de antes no lo traen.
     ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
+    // Fase 20 (D-20.9): sólo si aceptó; los tickets de antes no lo traen.
+    ...(input.whatsappOptIn ? { whatsappOptIn: true } : {}),
     note: input.note,
     lines,
     totalCents: ticketTotalCents(lines),

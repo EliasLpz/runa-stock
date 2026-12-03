@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONDITION_LABELS } from "@/entities/inventory/model/schema";
 import { ticketFulfillmentSchema } from "@/entities/storefront/model/fulfillment";
+import { shareLogSchema } from "@/entities/shared-doc/model/schema";
 
 /**
  * Tickets de la tienda (§7, D-12.2, D-12.3): el cliente lo levanta sin cuenta (reglas validan el
@@ -99,6 +100,10 @@ export const ticketSchema = z.object({
    * pendiente (OXXO) el equipo no lo vende ni lo cotiza: lo hace el servidor al aprobarse.
    */
   orderIntentId: z.string().nullable().default(null).catch(null),
+  /** Fase 20: los últimos mensajes de WhatsApp que el equipo le abrió al cliente. */
+  shareLog: shareLogSchema,
+  /** Fase 20 (D-20.9): aceptó avisos de su pedido por WhatsApp. Hoy no dispara nada. */
+  whatsappOptIn: z.boolean().default(false).catch(false),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
 
@@ -144,6 +149,8 @@ export const ticketInputSchema = z.object({
     .trim()
     .max(500)
     .transform((value) => (value ? value : null)),
+  /** Fase 20 (D-20.9): casilla sin marcar por omisión; hoy sólo se guarda. */
+  whatsappOptIn: z.boolean().default(false).catch(false),
 });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
 

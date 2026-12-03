@@ -32,6 +32,8 @@ export const orderDraftSchema = z.object({
   customerPhone: z.string(),
   customerEmail: z.string().nullable().default(null),
   note: z.string().nullable().default(null),
+  /** Fase 20 (D-20.9): aceptó avisos por WhatsApp. */
+  whatsappOptIn: z.boolean().default(false),
   lines: z.array(orderLineSchema).min(1),
   subtotalCents: z.number().int().min(0),
   fulfillment: ticketFulfillmentSchema,

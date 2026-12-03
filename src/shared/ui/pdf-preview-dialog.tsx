@@ -1,7 +1,7 @@
 "use client";
 
-import { Download, ExternalLink, FileText, Loader2, Share2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Download, ExternalLink, FileText, Info, Loader2, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { logger } from "@/shared/lib/logger";
 import { Button } from "@/shared/ui/button";
@@ -25,6 +25,11 @@ type PdfPreviewDialogProps = {
   description?: string;
   /** Arma el PDF (react-pdf se carga dentro, con `import()`, sólo al abrir). */
   build: () => Promise<Blob>;
+  /**
+   * El documento también sale por WhatsApp con su enlace (Fase 20): el aviso de computadora lo
+   * recuerda como la salida más corta.
+   */
+  linkHint?: boolean;
 };
 
 /**
@@ -41,6 +46,7 @@ export function PdfPreviewDialog({
   fileName,
   description,
   build,
+  linkHint = false,
 }: PdfPreviewDialogProps) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ blob: Blob; url: string } | null>(null);
@@ -73,8 +79,20 @@ export function PdfPreviewDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se genera al abrir, no ante cada render de quien lo usa.
   }, [open]);
 
-  const canShare =
-    typeof navigator !== "undefined" && typeof navigator.share === "function" && result !== null;
+  // Fase 20 (D-20.7): "Compartir" sólo donde el navegador manda archivos (casi siempre el
+  // teléfono). Donde no, se avisa cómo hacerlo; nada se bloquea.
+  const canShare = useMemo(() => {
+    if (!result || typeof navigator === "undefined" || typeof navigator.share !== "function") {
+      return false;
+    }
+    if (typeof navigator.canShare !== "function") return true;
+    try {
+      const file = new File([result.blob], fileName, { type: "application/pdf" });
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
+  }, [result, fileName]);
 
   async function share() {
     if (!result) return;
@@ -119,6 +137,16 @@ export function PdfPreviewDialog({
               </span>
             )}
           </div>
+          {result && !canShare && (
+            <p className="mt-3 flex gap-2 text-xs text-muted-foreground">
+              <Info className="mt-0.5 size-3.5 shrink-0 text-primary-text" aria-hidden />
+              <span>
+                Desde aquí no se puede adjuntar el PDF directo a WhatsApp (pasa en computadora):
+                descárgalo y arrástralo al chat
+                {linkHint ? ", o manda el mensaje con el enlace, que ya trae el PDF" : ""}.
+              </span>
+            </p>
+          )}
         </DialogBody>
         <DialogFooter>
           {result && (

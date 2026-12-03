@@ -218,7 +218,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Settings,
     path: "/ajustes",
     module: "settings",
-    matchPaths: ["/tienda", "/cobro", "/entrega", "/marca", "/documentos"],
+    matchPaths: ["/tienda", "/cobro", "/entrega", "/marca", "/documentos", "/mensajes"],
   },
   {
     key: "admin",

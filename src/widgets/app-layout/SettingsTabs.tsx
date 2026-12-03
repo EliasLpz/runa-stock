@@ -1,6 +1,14 @@
 "use client";
 
-import { FileCog, HandCoins, Palette, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
+import {
+  FileCog,
+  HandCoins,
+  MessageCircle,
+  Palette,
+  ShoppingBag,
+  Truck,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MAIN_LOCATION_ID } from "@/entities/location";
@@ -17,9 +25,10 @@ type SettingsTab = {
 };
 
 /**
- * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Cobro (Fase 17), Marca y Documentos PDF en un solo lugar del
- * menú. En un punto hay tienda y, para su admin, sus datos de contacto en PDF (1.1.6); la marca es
- * de toda la bodega. Ventas sólo ve la tienda (Ajustes 4).
+ * Pestañas de Ajustes (Ajustes 3): Tienda en línea, Cobro (Fase 17), Marca, Documentos PDF y
+ * Mensajes (Fase 20) en un solo lugar del menú. En un punto hay tienda y, para su admin, sus datos
+ * de contacto en PDF (1.1.6) y sus mensajes; la marca es de toda la bodega. Ventas sólo ve la
+ * tienda (Ajustes 4).
  */
 export function useSettingsTabs(): SettingsTab[] {
   // Fase 19: tienda y ajustes con la misma decisión que el menú (bandera, cuenta y rol).
@@ -63,6 +72,16 @@ export function useSettingsTabs(): SettingsTab[] {
       short: atMain ? "PDF" : "Contacto",
       icon: FileCog,
       path: "/documentos",
+    });
+  }
+  // Fase 20: los textos de WhatsApp de la ubicación (los edita su admin).
+  if (settings) {
+    tabs.push({
+      key: "mensajes",
+      label: "Mensajes",
+      short: "Mensajes",
+      icon: MessageCircle,
+      path: "/mensajes",
     });
   }
   return tabs;

@@ -105,6 +105,7 @@ describe("ruteo por dominio propio", () => {
     expect(platformSlugFromPath("/manifest.webmanifest")).toBeNull();
     expect(isPublicSlugPage("/cdr")).toBe(true);
     expect(isPublicSlugPage("/cdr/pedido/abc")).toBe(true);
+    expect(isPublicSlugPage("/cdr/doc/abc")).toBe(true);
     expect(isPublicSlugPage("/cdr/inicio")).toBe(false);
     expect(isPublicSlugPage("/login")).toBe(false);
   });

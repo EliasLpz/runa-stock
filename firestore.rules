@@ -129,7 +129,8 @@ service cloud.firestore {
     // Fase 12. Alta anónima de un ticket: forma exacta, tienda abierta y bodega activa.
     function isValidNewTicket(wid, data) {
       return data.keys().hasOnly(['storefrontId', 'locationId', 'status', 'customerName',
-          'customerPhone', 'customerEmail', 'note', 'lines', 'totalCents', 'createdAt'])
+          'customerPhone', 'customerEmail', 'whatsappOptIn', 'note', 'lines', 'totalCents',
+          'createdAt'])
         && data.keys().hasAll(['storefrontId', 'locationId', 'status', 'customerName',
           'customerPhone', 'note', 'lines', 'totalCents', 'createdAt'])
         && data.status == 'new'
@@ -140,6 +141,8 @@ service cloud.firestore {
         && data.customerPhone is string && data.customerPhone.size() >= 7
         && data.customerPhone.size() <= 20
         && (data.note == null || (data.note is string && data.note.size() <= 500))
+        // Fase 20 (D-20.9): aceptó avisos de su pedido por WhatsApp (sólo se guarda).
+        && (!('whatsappOptIn' in data) || data.whatsappOptIn is bool)
         // Correo opcional (fase 2): para mandarle el registro de su pedido.
         && (!('customerEmail' in data) || (data.customerEmail is string
           && data.customerEmail.size() <= 120
@@ -369,6 +372,13 @@ service cloud.firestore {
       }
 
       match /paymentStatus/{locationId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, locationId);
+        allow write: if false;
+      }
+
+      // Fase 20. Textos de WhatsApp por ubicación (D-20.4): los lee quien tiene acceso a esa
+      // ubicación (son lo que se manda al cliente, nada sensible); los guarda `/api/message-settings`.
+      match /messageSettings/{locationId} {
         allow read: if isPlatformAdmin() || canAccessLocation(wid, locationId);
         allow write: if false;
       }
@@ -1043,6 +1053,12 @@ service cloud.firestore {
     }
 
     match /paymentIntents/{intentId} {
+      allow read, write: if false;
+    }
+
+    // Fase 20. Enlace público a una nota o cotización (D-20.2): el token es la llave. Sólo el
+    // servidor lo crea, lo revoca y lo lee (página `/{slug}/doc/{token}`).
+    match /sharedDocs/{token} {
       allow read, write: if false;
     }
 
