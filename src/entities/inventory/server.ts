@@ -26,7 +26,13 @@ export {
   type Data,
   type InventoryRefs,
 } from "./server/refs";
-export { StockBook, type StockKey } from "./server/stock";
+export { StockBook, type SellableChange, type StockKey } from "./server/stock";
+export {
+  checkLowStock,
+  lowStockAlertId,
+  sendLowStockDigests,
+  withLowStockCheck,
+} from "./server/low-stock";
 export {
   LOST_IN_REPAIR_REASON,
   returnFromRepair,

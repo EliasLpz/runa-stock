@@ -55,7 +55,11 @@ const EVENT_MODULE: Record<PushEvent, AppModule | null> = {
   "transfer-sent": "locationInventory",
   "quotation-approved": "quotations",
   "online-payment": null,
+  "low-stock": null,
 };
+
+/** Fase 24 (D-24.6): avisos que cada persona puede apagar en `users/{uid}.alertPrefs`. */
+const EVENT_PREF: Partial<Record<PushEvent, string>> = { "low-stock": "lowStockPush" };
 
 async function sendToWorkspace(
   db: Firestore,
@@ -98,10 +102,13 @@ async function sendToWorkspace(
 
     const users = await Promise.all(recipients.map((uid) => db.collection("users").doc(uid).get()));
     const eventModule = EVENT_MODULE[input.event];
+    const pref = EVENT_PREF[input.event];
     const addressed = users.flatMap((user) => {
       if (eventModule && parseBlockedModules(user.data()?.blockedModules).includes(eventModule)) {
         return [];
       }
+      const prefs = user.data()?.alertPrefs as Record<string, unknown> | undefined;
+      if (pref && prefs?.[pref] === false) return [];
       const tokens = user.data()?.pushTokens;
       return Array.isArray(tokens)
         ? tokens
@@ -351,3 +358,36 @@ export const notifyRequestAnswered = guarded("request-answered", notifyRequestAn
 export const notifyTransferSent = guarded("transfer-sent", notifyTransferSentUnsafe);
 export const notifyQuotationApproved = guarded("quotation-approved", notifyQuotationApprovedUnsafe);
 export const notifyOnlinePayment = guarded("online-payment", notifyOnlinePaymentUnsafe);
+
+/**
+ * Algo llegó a su mínimo en una ubicación (Fase 24, D-24.4): admin y ventas de ahí. Quien hizo la
+ * venta también se entera (puede ser quien surte). `eventId` lleva la hora del cruce: resurtir y
+ * volver a bajar avisa otra vez.
+ */
+export async function notifyLowStock(
+  db: Firestore,
+  workspaceId: string,
+  input: { locationId: string; productId: string; productName: string; qty: number; at: number },
+): Promise<number> {
+  try {
+    const where = await locationName(db, workspaceId, input.locationId);
+    return await sendToWorkspace(db, {
+      workspaceId,
+      event: "low-stock",
+      eventId: `${input.locationId}__${input.productId}__${input.at}`,
+      targets: [{ locationId: input.locationId, roles: ["admin", "ventas"] }],
+      actorUid: null,
+      build: (slug) => ({
+        title:
+          input.qty <= 0
+            ? `Se acabó: ${input.productName}`
+            : `Se está acabando: ${input.productName}`,
+        body: `${input.qty <= 0 ? "Ya no hay" : `Quedan ${input.qty}`} en ${where}.`,
+        path: `/${slug}/${input.locationId === MAIN_LOCATION_ID ? "inventario" : "existencias"}`,
+      }),
+    });
+  } catch (error) {
+    logger.ignored("push.notifyLowStock", error, "un aviso push nunca tumba la operación");
+    return 0;
+  }
+}

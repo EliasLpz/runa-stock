@@ -29,6 +29,7 @@
 | `MP_CLIENT_SECRET`                         | Client Secret de esa aplicación                | RUNTIME         | secreto |
 | `MP_WEBHOOK_SECRET`                        | clave secreta de Webhooks de la aplicación     | RUNTIME         | secreto |
 | `PAYMENTS_TOKEN_KEY`                       | 32 bytes al azar en base64 (§7.2)              | RUNTIME         | secreto |
+| `CRON_SECRET`                              | 32 bytes al azar en base64 (§7.3)              | RUNTIME         | secreto |
 
 No van en App Hosting: `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` (allá el Admin SDK usa la
 identidad del backend), `SEED_PASSWORD`, `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`,
@@ -301,6 +302,23 @@ local hace falta un túnel https (la URL de redirección tiene que ser la regist
 servidor" = faltan `MP_CLIENT_ID`/`MP_CLIENT_SECRET`. "El servidor no tiene la llave…" = falta
 `PAYMENTS_TOKEN_KEY` (o no tiene 32 bytes). Una cuenta en "Reconectar" = Mercado Pago ya no acepta
 su token (cambió contraseña o retiró el permiso): la ubicación vuelve a conectar.
+
+## 7.3 Tareas programadas con Cloud Scheduler (Fase 24)
+
+El correo diario de "se está acabando" lo dispara Cloud Scheduler de Google (D-R2) llamando a la
+app; no hay Cloud Functions.
+
+1. `openssl rand -base64 32` → secreto `CRON_SECRET` con §1.1 (Secret Manager, `grantaccess`,
+   referencia en la consola de App Hosting, RUNTIME). Rollout.
+2. Google Cloud → Cloud Scheduler → Crear trabajo (proyecto `runa-stock`, región la del backend):
+   - Nombre `runa-stock-existencia-baja`, frecuencia `0 8 * * *`, zona horaria
+     `America/Mexico_City`.
+   - Destino HTTP, `POST`, URL `https://stock.runaforge.app/api/cron/low-stock`.
+   - Encabezado `Authorization: Bearer <CRON_SECRET>`; cuerpo vacío.
+3. "Forzar ejecución" una vez: la respuesta trae `{ groups, emails, resolved }`. Sin alertas
+   pendientes es `{ "groups": 0, … }`.
+
+Si responde 503, falta `CRON_SECRET` en el backend; 401, la clave del trabajo no coincide.
 
 ## 8. Datos de prueba y e2e
 

@@ -245,6 +245,19 @@ describe("configurar y armar la vitrina", () => {
     expect((await summary("tiaadmin")).status).toBe(403);
   });
 
+  it("vender hasta el mínimo deja la alerta de existencia baja (Fase 24)", async () => {
+    await seedStock();
+    expect((await sell(1)).status).toBe(201);
+    expect(firestore.raw(`lowStockAlerts/${WID}__main__cable`)).toBeUndefined();
+    expect((await sell(1)).status).toBe(201);
+    expect(firestore.raw(`lowStockAlerts/${WID}__main__cable`)).toMatchObject({
+      productName: "Cable",
+      qty: 3,
+      min: 3,
+      emailedAt: null,
+    });
+  });
+
   it("la vitrina de antes (un artículo por producto) se rehace por calidad al abrir", async () => {
     await seedStock();
     await store("primo");

@@ -1266,3 +1266,35 @@ Sin reglas nuevas. Con la bodega de Charly (dominio `stock.cdr-store.mx`).
 - [ ] Google Merchant Center: verificar el dominio y agregar la fuente por URL; anotar si pide
       algo más (categoría de Google, envíos, devoluciones).
 - [ ] Cambiar un precio en Runa y volver a pedir el archivo a los 15 minutos: trae el nuevo.
+
+## Fase 24 · Alertas de existencia baja y reporte para tu contador (3-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore`). Antes: secreto `CRON_SECRET` y el trabajo de
+Cloud Scheduler (runbook §7.3).
+
+- [ ] **Existencias**: en la fila de buen estado sale «Mín. 3». Cambiarlo a 5 como admin o ventas
+      de esa ubicación; un ayudante sin precio no ve el botón. «0» lo deja «Sin aviso».
+- [ ] **Inicio → Se está acabando** usa los mínimos (renglón «N piezas · mín. M»). En la
+      principal, el mínimo de la principal.
+- [ ] Vender hasta quedar en el mínimo: llega el push «Se está acabando» a admin y ventas de esa
+      ubicación (y al dueño). Vender otra pieza: no vuelve a avisar. Recibir, bajar otra vez: avisa.
+- [ ] También avisa al asignar a un punto, devolver de un punto, dar de baja (merma), reclasificar y
+      mandar a reparar.
+- [ ] Apagar «Al momento (push)» en la tarjeta de Inicio: ya no llega el push. Apagar «Correo cada
+      mañana» (sólo admin): no llega el correo.
+- [ ] Correo de la mañana: correr el trabajo en Cloud Scheduler («Forzar ejecución»). Llega un
+      correo por ubicación al admin (en la principal, también al dueño) con la lista. Lo que se
+      resurtió antes no sale. Volver a correrlo: no repite.
+- [ ] `curl -X POST https://stock.runaforge.app/api/cron/low-stock` sin el encabezado: 401.
+- [ ] **Pedir surtido** (en un punto con solicitudes): abre la solicitud con lo que está en su
+      mínimo, pidiendo hasta el doble. Se puede ajustar antes de mandarla.
+- [ ] **Reportes → Para tu contador**: elegir el mes. «Bajar ventas» abre en Excel con acentos
+      bien, una fila por venta (canceladas marcadas), IVA desglosado con la tasa de Documentos PDF
+      (con tasa 0, en cero).
+- [ ] «Bajar pagos»: un abono de este mes a una venta del mes pasado sale; un reembolso de Mercado
+      Pago sale en negativo; un anticipo de una cotización sin venta sale como «Anticipo de
+      cotización».
+- [ ] Como admin de la ubicación con el cuadre de Mercado Pago pedido: los cobros en línea traen
+      comisión, impuestos, neto y fecha de depósito. Como ventas, esas columnas salen vacías.
+- [ ] En la principal, el admin elige «Todas las ubicaciones» o un punto; el nombre del archivo
+      lleva el mes y la ubicación.

@@ -66,3 +66,18 @@ export function setRepairCost(input: { workspaceId: string; repairId: string; co
     costCents: input.costCents,
   });
 }
+
+/** Mínimo de existencias de un producto en la ubicación (Fase 24); `null` = el de siempre. */
+export function saveLowStockMinimum(input: {
+  workspaceId: string;
+  locationId: string;
+  productId: string;
+  min: number | null;
+}) {
+  return post<{ ok: true }>("/api/inventory/minimums", input);
+}
+
+/** Qué avisos de existencia baja quiere quien está en sesión (Fase 24). */
+export function saveAlertPrefs(prefs: { lowStockPush?: boolean; lowStockEmail?: boolean }) {
+  return post<{ ok: true }>("/api/account/alert-prefs", prefs);
+}

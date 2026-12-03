@@ -16,12 +16,14 @@ import {
   queryLayerIds,
   readMany,
   shortId,
+  checkLowStock,
   StockBook,
   text,
   writeMovement,
   type Actor,
   type Data,
   type Portion,
+  type SellableChange,
   type StockKey,
 } from "@/entities/inventory/server";
 import { postLedgerEntry } from "@/entities/ledger/server";
@@ -211,7 +213,9 @@ export async function createSale(
     : [];
   const saleId = shortId();
 
-  return db.runTransaction(async (transaction) => {
+  let sellable: SellableChange[] = [];
+  const result = await db.runTransaction(async (transaction) => {
+    sellable = [];
     // --- lecturas
     const counter = await transaction.get(s.counter());
     if (quotation) await quotation.read(transaction);
@@ -491,6 +495,7 @@ export async function createSale(
       now,
     );
     book.flush(transaction, r);
+    sellable = stock.sellableChanges();
     stock.flush(transaction, r, now);
 
     const touchedTransfers = new Set(
@@ -582,6 +587,9 @@ export async function createSale(
     }
     return { saleId, folio, warnings: uniqueWarnings };
   });
+  // Fase 24: si algo cruzó su mínimo, se avisa (nunca tumba la venta).
+  await checkLowStock(db, input.workspaceId, sellable);
+  return result;
 }
 
 /** La cotización de la que salió una venta, si salió de una. */

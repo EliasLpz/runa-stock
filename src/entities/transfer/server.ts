@@ -18,6 +18,7 @@ import {
   shortId,
   StockBook,
   text,
+  withLowStockCheck,
   writeMovement,
   type Actor,
   type Data,
@@ -198,9 +199,18 @@ export type SaveTransferInput = Actor & {
  * adelantado, nace el cargo en la cuenta del punto (D-6.7). Avisa (no bloquea) si un precio a
  * punto queda por debajo del costo.
  */
-export async function saveTransfer(
+export function saveTransfer(
   db: Firestore,
   input: SaveTransferInput,
+): Promise<{ transferId: string; folio: string; status: TransferStatus; warnings: string[] }> {
+  // Fase 24: al terminar, revisa si algo cruzó su mínimo.
+  return withLowStockCheck(db, input.workspaceId, (track) => saveTransferTracked(db, input, track));
+}
+
+async function saveTransferTracked(
+  db: Firestore,
+  input: SaveTransferInput,
+  track: (stock: StockBook) => void,
 ): Promise<{ transferId: string; folio: string; status: TransferStatus; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const t = transferRefs(db, input.workspaceId);
@@ -386,6 +396,7 @@ export async function saveTransfer(
         ),
       );
       stock.flush(transaction, r, now);
+      track(stock);
       for (const line of lines) {
         transaction.set(t.branchPrice(branchPriceDocId(transfer.toLocationId, line.productId)), {
           branchId: transfer.toLocationId,
@@ -576,9 +587,20 @@ export type ReturnTransferInput = Actor & {
  * vuelven a la principal con su condición y, si la asignación generó cargo (crédito o pago por
  * adelantado), se revierte con un ajuste negativo por lo devuelto al precio congelado.
  */
-export async function returnTransfer(
+export function returnTransfer(
   db: Firestore,
   input: ReturnTransferInput,
+): Promise<{ amountCents: number; status: TransferStatus; warnings: string[] }> {
+  // Fase 24: al terminar, revisa si algo cruzó su mínimo.
+  return withLowStockCheck(db, input.workspaceId, (track) =>
+    returnTransferTracked(db, input, track),
+  );
+}
+
+async function returnTransferTracked(
+  db: Firestore,
+  input: ReturnTransferInput,
+  track: (stock: StockBook) => void,
 ): Promise<{ amountCents: number; status: TransferStatus; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const t = transferRefs(db, input.workspaceId);
@@ -683,6 +705,7 @@ export async function returnTransfer(
       now,
     );
     stock.flush(transaction, r, now);
+    track(stock);
 
     const amountCents = moves.reduce((sum, move) => sum + move.qty * move.line.branchPriceCents, 0);
     const nextLines = lines.map((line) => {

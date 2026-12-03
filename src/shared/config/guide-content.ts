@@ -261,11 +261,16 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: 'El interruptor "En línea" de cada fila (o varias con la selección) la publica en la tienda de ese lugar. Cada calidad sale como un artículo aparte, con su precio.',
       },
       {
+        title: "Pon el mínimo de cada producto",
+        body: "En la fila de buen estado, «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
+      },
+      {
         title: "Recibe lo que te mandan",
         body: "En un punto, la pestaña Asignaciones muestra lo que viene en camino: revísalo y recíbelo, o recházalo si no llegó.",
       },
     ],
     tips: [
+      "En Inicio, la tarjeta «Se está acabando» enseña lo que está en su mínimo, tiene los interruptores para apagar tus avisos y, en un punto, «Pedir surtido» arma la solicitud a la bodega con lo que falta para llegar al doble del mínimo.",
       "Apagar algo en la tienda de la bodega no lo quita de la tienda de sus puntos: cada lugar decide la suya.",
       "Ponerle precio a una calidad que tu tienda no ofrece por defecto y prenderla la publica igual.",
     ],
@@ -485,8 +490,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Por producto y proveedor",
         body: "Margen real de lo vendido y sugerencias de subir precio (sólo avisan, no cambian nada). Proveedores ordenados del que más deja al que menos.",
       },
+      {
+        title: "Para tu contador",
+        body: "Eliges el mes (y en la principal, la ubicación) y bajas dos archivos que abren en Excel: Ventas, una fila por venta con subtotal sin IVA, IVA, descuento, envío, total, lo cobrado por método y saldo (las canceladas marcadas); y Pagos, una fila por abono cobrado en el mes, con método, referencia y quién lo registró. Si eres admin de esa ubicación y ya pediste tu cuadre de Mercado Pago, los cobros en línea traen comisión, neto y fecha de depósito.",
+      },
     ],
-    tips: [],
+    tips: [
+      "El IVA se desglosa con la tasa de Ajustes → Documentos PDF: los precios ya lo incluyen.",
+    ],
     screenshot: { name: "rentabilidad", alt: "Rentabilidad por compra" },
     access: ["reports"],
   },

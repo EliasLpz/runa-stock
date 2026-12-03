@@ -24,6 +24,7 @@ import {
 } from "./operations";
 import { inventoryRefs, num, shortId, text, type Data, type InventoryRefs } from "./refs";
 import { StockBook, type StockKey } from "./stock";
+import { withLowStockCheck } from "./low-stock";
 import { serverNow } from "@/shared/lib/server-clock";
 
 /** Escribe la reparación y su espejo sin costo (operaciones la ve sin `costCents`). */
@@ -52,9 +53,18 @@ export type SendToRepairInput = Actor & {
  * `in_repair`. Las piezas por cantidad se llevan su capa de costo a una capa propia de la
  * reparación, congelada para el prorrateo; por eso su lote debe estar prorrateado antes.
  */
-export async function sendToRepair(
+export function sendToRepair(
   db: Firestore,
   input: SendToRepairInput,
+): Promise<{ repairId: string; folio: string; warnings: string[] }> {
+  // Fase 24: al terminar, revisa si algo cruzó su mínimo.
+  return withLowStockCheck(db, input.workspaceId, (track) => sendToRepairTracked(db, input, track));
+}
+
+async function sendToRepairTracked(
+  db: Firestore,
+  input: SendToRepairInput,
+  track: (stock: StockBook) => void,
 ): Promise<{ repairId: string; folio: string; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const repairId = shortId();
@@ -160,6 +170,7 @@ export async function sendToRepair(
       book.flush(transaction, r);
     }
     stock.flush(transaction, r, now);
+    track(stock);
 
     writeMovement(
       transaction,

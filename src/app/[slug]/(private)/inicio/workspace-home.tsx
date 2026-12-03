@@ -13,9 +13,17 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useBranches } from "@/entities/branch";
-import { isPending, useBranchRequests } from "@/entities/branch-request";
-import { isStockLocation, useRepairs, useStock } from "@/entities/inventory";
+import { isPending, MAX_REQUEST_LINES, useBranchRequests } from "@/entities/branch-request";
+import {
+  isStockLocation,
+  lowStockMinimum,
+  restockQty,
+  useRepairs,
+  useStock,
+  useStockAlertSettings,
+} from "@/entities/inventory";
 import { useBalance, useBalances } from "@/entities/ledger";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useModuleAccess } from "@/entities/module-access";
@@ -23,14 +31,22 @@ import { useProducts } from "@/entities/product";
 import { usePurchaseOrders } from "@/entities/purchase-order";
 import { useQuotations } from "@/entities/quotation";
 import { useReportSales, useSaleCosts, useSales } from "@/entities/sale";
-import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
+import {
+  useCurrentUserId,
+  useCurrentWorkspaceId,
+  useCurrentWorkspaceSlug,
+  useSessionStore,
+} from "@/entities/session";
 import { useLedgerAccess, usePurchaseAccess, useSaleAccess, type AppModule } from "@/entities/team";
 import { TERMINAL_TICKET_STATUSES, useTickets } from "@/entities/ticket";
 import { useWorkspace } from "@/entities/workspace";
+import { NewRequestDialog } from "@/features/branch-requests";
+import { LowStockAlertPrefs } from "@/features/inventory";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
 import { periodRange } from "@/shared/lib/periods";
 import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { warehouseProfit } from "@/widgets/reports";
 import {
@@ -55,7 +71,10 @@ export function WorkspaceHome() {
   const { workspace } = useWorkspace(workspaceId);
   // Fase 19: cada tarjeta con la misma decisión que el menú (bandera, cuenta y rol).
   const access = useModuleAccess();
-  const { locationId, name } = useActiveLocation();
+  const { locationId, name, role } = useActiveLocation();
+  const uid = useCurrentUserId();
+  const byName = useSessionStore((state) => state.user?.displayName ?? state.user?.email ?? null);
+  const [restockOpen, setRestockOpen] = useState(false);
   const saleAccess = useSaleAccess();
   const ledger = useLedgerAccess();
   const purchase = usePurchaseAccess();
@@ -98,6 +117,11 @@ export function WorkspaceHome() {
   const showStock = atMain ? can("inventoryGlobal") : can("locationInventory");
   const { stock } = useStock(showStock ? workspaceId : null, atMain ? null : locationId);
   const { products } = useProducts(showStock || showOrders ? workspaceId : null);
+  // Fase 24: el mínimo de cada producto en esta ubicación (en la principal, el de la principal).
+  const { settings: alertSettings } = useStockAlertSettings(
+    showStock ? workspaceId : null,
+    locationId,
+  );
 
   const showBalances = enabled("ledger") && ledger.canViewAll;
   const { balances } = useBalances(showBalances ? workspaceId : null);
@@ -135,9 +159,17 @@ export function WorkspaceHome() {
   const activeIds = new Set(
     products.filter((product) => product.archivedAt === null).map((product) => product.id),
   );
-  const low = lowStock(stock, isStockLocation, atMain ? null : [locationId]).filter((row) =>
-    activeIds.has(row.productId),
-  );
+  const low = lowStock(stock, isStockLocation, atMain ? null : [locationId], (productId) =>
+    lowStockMinimum(alertSettings, productId),
+  ).filter((row) => activeIds.has(row.productId));
+  // "Pedir surtido" (D-24.7): sólo en un punto, con lo que falta para el doble del mínimo.
+  const canRestock = !atMain && can("requests") && low.length > 0;
+  const restockLines = low.slice(0, MAX_REQUEST_LINES).map((row) => ({
+    productId: row.productId,
+    productName: productName(row.productId),
+    condition: "good" as const,
+    qty: restockQty(row.qty, row.min),
+  }));
   const openQuotations = pendingQuotations(quotations);
   const toReceive = ordersToReceive(orders);
   const openTickets = tickets.filter((ticket) => !TERMINAL_TICKET_STATUSES.includes(ticket.status));
@@ -205,6 +237,19 @@ export function WorkspaceHome() {
         </p>
       </div>
 
+      {restockOpen && uid && locationId && (
+        <NewRequestDialog
+          workspaceId={workspaceId}
+          branchId={locationId}
+          branchName={name ?? "Punto"}
+          uid={uid}
+          byName={byName}
+          open
+          onClose={() => setRestockOpen(false)}
+          initialLines={restockLines}
+        />
+      )}
+
       {kpis.length > 0 && (
         <div
           className={cn(
@@ -222,17 +267,39 @@ export function WorkspaceHome() {
         {showStock && (
           <Panel
             title="Se está acabando"
-            description={`Productos con ${LOW_STOCK_UNITS} piezas o menos para vender.`}
+            description={`En su mínimo o abajo. El mínimo de cada producto se pone en Existencias (sin él, ${LOW_STOCK_UNITS}).`}
             icon={PackageMinus}
             href={href(atMain ? "/inventario" : "/existencias")}
             count={low.length}
             empty="Nada por agotarse. Todo lo que has recibido tiene existencias."
+            footer={
+              <>
+                {canRestock && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-fit"
+                    onClick={() => setRestockOpen(true)}
+                  >
+                    <Inbox />
+                    Pedir surtido
+                  </Button>
+                )}
+                {(role === "admin" || role === "ventas") && (
+                  <LowStockAlertPrefs showEmail={role === "admin"} />
+                )}
+              </>
+            }
           >
             {low.slice(0, LIST_LIMIT).map((row) => (
               <Row
                 key={row.productId}
                 label={productName(row.productId)}
-                value={row.qty === 0 ? "Agotado" : plural(row.qty, "pieza", "piezas")}
+                value={
+                  row.qty === 0
+                    ? "Agotado"
+                    : `${plural(row.qty, "pieza", "piezas")} · mín. ${row.min}`
+                }
                 tone={row.qty === 0 ? "negative" : "warning"}
               />
             ))}
@@ -397,6 +464,7 @@ function Panel({
   count,
   empty,
   children,
+  footer,
 }: {
   title: string;
   description: string;
@@ -405,6 +473,8 @@ function Panel({
   count: number;
   empty: string;
   children: React.ReactNode;
+  /** Acciones bajo la lista (Fase 24: pedir surtido y avisos). */
+  footer?: React.ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -440,6 +510,7 @@ function Panel({
       ) : (
         <ul className="flex flex-col divide-y divide-border">{children}</ul>
       )}
+      {footer}
     </section>
   );
 }

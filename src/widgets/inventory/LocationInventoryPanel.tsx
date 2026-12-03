@@ -4,7 +4,13 @@ import { Camera, Globe, Loader2, PackageOpen, Search, Truck, X } from "lucide-re
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ConditionBadge, CONDITIONS, useStock, useUnitsAt } from "@/entities/inventory";
+import {
+  ConditionBadge,
+  CONDITIONS,
+  useStock,
+  useStockAlertSettings,
+  useUnitsAt,
+} from "@/entities/inventory";
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
 import {
@@ -27,7 +33,7 @@ import {
   useStorefront,
   type StorefrontCondition,
 } from "@/entities/storefront";
-import { LocationPriceEditor } from "@/features/inventory";
+import { LocationPriceEditor, LowStockMinimumEditor } from "@/features/inventory";
 import { CameraScanner } from "@/features/scanner";
 import { StoreItemSwitch } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
@@ -73,6 +79,7 @@ export function LocationInventoryPanel() {
   const { transfers } = useTransfers(atBranch ? wid : null, loc);
   const { prices } = useLocationPrices(wid, loc);
   const { storefront } = useStorefront(wid, loc);
+  const { settings: alertSettings } = useStockAlertSettings(wid, loc);
   // En la principal: el directo del catálogo es el respaldo y el costo promedio la referencia
   // (sólo su admin lo lee).
   const { pricing } = usePricingMap(atMain && canPrice ? wid : null);
@@ -397,8 +404,21 @@ export function LocationInventoryPanel() {
                                 )}
                               </div>
                             </TableCell>
-                            <TableCell label="Piezas" className="text-right font-mono">
-                              {entry.qty}
+                            <TableCell label="Piezas" className="text-right">
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span className="font-mono">{entry.qty}</span>
+                                {/* El mínimo es del producto (Fase 24): va en su renglón bueno. */}
+                                {isGood && (
+                                  <LowStockMinimumEditor
+                                    workspaceId={workspaceId}
+                                    locationId={loc}
+                                    productId={entry.productId}
+                                    productName={productName}
+                                    min={alertSettings.minimums[entry.productId]}
+                                    canEdit={canPrice}
+                                  />
+                                )}
+                              </div>
                             </TableCell>
                             {showCost && (
                               <TableCell

@@ -11,6 +11,7 @@ import {
 import { LayerBook, queryLayerIds } from "./layers";
 import { inventoryRefs, num, readMany, text, type Data, type InventoryRefs } from "./refs";
 import { StockBook, type StockKey } from "./stock";
+import { withLowStockCheck } from "./low-stock";
 import { serverNow } from "@/shared/lib/server-clock";
 
 /** Qué piezas se mueven: unidades serializadas por id o N piezas iguales de un producto. */
@@ -204,9 +205,20 @@ export type ReclassifyInput = Actor & {
  * Reclasificar (D-5.2): cambia la condición de piezas con un movimiento `reclassify`, nunca con
  * una edición. Las piezas por cantidad parten su capa de costo hacia la nueva condición.
  */
-export async function reclassifyPieces(
+export function reclassifyPieces(
   db: Firestore,
   input: ReclassifyInput,
+): Promise<{ moved: number; warnings: string[] }> {
+  // Fase 24: al terminar, revisa si algo cruzó su mínimo.
+  return withLowStockCheck(db, input.workspaceId, (track) =>
+    reclassifyPiecesTracked(db, input, track),
+  );
+}
+
+async function reclassifyPiecesTracked(
+  db: Firestore,
+  input: ReclassifyInput,
+  track: (stock: StockBook) => void,
 ): Promise<{ moved: number; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const { target, toCondition } = input;
@@ -237,6 +249,7 @@ export async function reclassifyPieces(
       stock.move(from, to, target.qty);
       book.flush(transaction, r);
       stock.flush(transaction, r, now);
+      track(stock);
       writeMovement(
         transaction,
         r,
@@ -283,6 +296,7 @@ export async function reclassifyPieces(
       transaction.update(r.unit(unit.id), { condition: toCondition, updatedAt: now });
     }
     stock.flush(transaction, r, now);
+    track(stock);
     for (const group of groupUnits(units)) {
       writeMovement(
         transaction,
@@ -319,9 +333,20 @@ export type WriteOffInput = Actor & {
  * unidad queda `written_off`; las piezas por cantidad consumen su capa como una venta. Lo que
  * costaban se guarda en `movementCosts` (sólo admin) para el reporte de merma.
  */
-export async function writeOffPieces(
+export function writeOffPieces(
   db: Firestore,
   input: WriteOffInput,
+): Promise<{ removed: number; warnings: string[] }> {
+  // Fase 24: al terminar, revisa si algo cruzó su mínimo.
+  return withLowStockCheck(db, input.workspaceId, (track) =>
+    writeOffPiecesTracked(db, input, track),
+  );
+}
+
+async function writeOffPiecesTracked(
+  db: Firestore,
+  input: WriteOffInput,
+  track: (stock: StockBook) => void,
 ): Promise<{ removed: number; warnings: string[] }> {
   const r = inventoryRefs(db, input.workspaceId);
   const { target } = input;
@@ -341,6 +366,7 @@ export async function writeOffPieces(
       stock.add(target, -target.qty);
       book.flush(transaction, r);
       stock.flush(transaction, r, now);
+      track(stock);
       const movementId = writeMovement(
         transaction,
         r,
@@ -406,6 +432,7 @@ export async function writeOffPieces(
       transaction.set(r.unitCost(unit.id), { writtenOffAt: now, updatedAt: now }, { merge: true });
     }
     stock.flush(transaction, r, now);
+    track(stock);
     for (const group of groupUnits(units)) {
       const movementId = writeMovement(
         transaction,

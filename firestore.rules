@@ -376,6 +376,13 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 24. Mínimos de existencia por producto en una ubicación (D-24.1): los lee quien tiene
+      // acceso a esa ubicación (Inicio y Existencias); los escribe `/api/inventory/minimums`.
+      match /stockAlertSettings/{locationId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, locationId);
+        allow write: if false;
+      }
+
       // Fase 21. Terminal Point Smart ligada a la ubicación (D-21.2): la lee quien tiene acceso a
       // esa ubicación (para enseñar "Cobrar con terminal"; no lleva secretos); la escribe
       // `/api/payments/terminals`.
@@ -1015,6 +1022,11 @@ service cloud.firestore {
             && canAccessLocation(storefrontId.split('__')[0], storefrontId.split('__')[1])
           : canAccessLocation(resource.data.workspaceId, resource.data.locationId));
       allow write: if false;
+    }
+
+    // Fase 24. Lo que cruzó su mínimo y espera el correo del día (D-24.5): sólo el servidor.
+    match /lowStockAlerts/{alertId} {
+      allow read, write: if false;
     }
 
     // Vitrina de la tienda pública: la arma y la lee sólo el servidor (Admin SDK, D-12.6).

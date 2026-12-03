@@ -204,6 +204,13 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `/{enlace}/p/{punto}/catalogo.xml`) lo arma el servidor con el Admin SDK desde `publicListings` y
   `products` (sólo marca, modelo y códigos GTIN válidos; nunca costos ni notas) y sólo responde en
   el dominio propio de esa bodega.
+- **Fase 24** (`tests/firestore-rules/stock-alerts.test.ts`): `stockAlertSettings/{locationId}`
+  (`minimums: { productId: n }`) lo lee quien puede entrar a esa ubicación y lo escribe sólo
+  `/api/inventory/minimums` (admin y ventas de la ubicación). `lowStockAlerts/{wid}__{loc}__{producto}`
+  (colección de primer nivel: cada cruce del mínimo pendiente de ir en el correo de la mañana) queda
+  cerrada; la escriben las rutas que bajan existencias y la lee `/api/cron/low-stock` (Cloud
+  Scheduler con `CRON_SECRET`). `users/{uid}.alertPrefs` lo escribe `/api/account/alert-prefs`. El
+  reporte para el contador no abre nada: sale de lo que Reportes ya lee.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

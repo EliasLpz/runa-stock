@@ -65,3 +65,14 @@ export {
 } from "./lib/useInventory";
 export { ConditionBadge, CONDITION_TONES } from "./ui/ConditionBadge";
 export { ConditionPicker } from "./ui/ConditionPicker";
+export { useStockAlertSettings } from "./lib/useStockAlertSettings";
+export {
+  DEFAULT_LOW_STOCK_MIN,
+  isLow,
+  lowStockMinimum,
+  MAX_LOW_STOCK_MIN,
+  parseAlertPrefs,
+  restockQty,
+  SELLABLE_CONDITIONS,
+} from "./model/low-stock";
+export type { AlertPrefs, StockAlertSettings } from "./model/low-stock";

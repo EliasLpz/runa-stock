@@ -3,6 +3,20 @@
 Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3-dic-2026: no hay
 "Novedades" dentro de la app). Va de la más nueva a la más vieja.
 
+## 1.8.0 · Te avisamos cuando algo se está acabando y reporte para tu contador
+
+```
+*Runa Stock 1.8* 🔔
+
+📉 *Avisos de lo que se está acabando*: en Existencias le pones a cada producto con cuántas piezas quieres que te avise (sin ponerle nada, con 3). Cuando una venta lo deja ahí, te llega un aviso al teléfono, y cada mañana a las 8 un correo con la lista de lo que hay que resurtir.
+
+📦 En un punto, desde Inicio tocas *Pedir surtido* y se arma solita la solicitud a la bodega con lo que falta. La revisas y la mandas.
+
+🔕 ¿Muchos avisos? En Inicio, en «Se está acabando», apagas el aviso al teléfono o el correo.
+
+🧾 *Reporte para tu contador*: en Reportes → Para tu contador eliges el mes y bajas dos archivos que abren en Excel: tus ventas con el IVA desglosado y lo cobrado por método, y tus pagos por fecha de cobro. Si cobras con Mercado Pago, también la comisión y cuándo te depositaron.
+```
+
 ## 1.7.0 · Tu catálogo en Facebook, Instagram, WhatsApp y Google
 
 ```
