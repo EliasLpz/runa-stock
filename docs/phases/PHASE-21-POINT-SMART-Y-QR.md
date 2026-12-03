@@ -1,6 +1,6 @@
 # Fase 21 · Cobro en mostrador con Point Smart y QR de cobro
 
-> Estado: en curso (3-dic-2026) · Depende de: Fases 17 y 18 (cuenta de Mercado Pago por
+> Estado: hecha en `develop` (3-dic-2026); falta la prueba con la terminal de Charly · Depende de: Fases 17 y 18 (cuenta de Mercado Pago por
 > ubicación, intentos, webhook) · Rama: `develop` · Análisis:
 > `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` (1.5) · Versión sugerida: 1.5.0
 
@@ -50,8 +50,9 @@ prefiere pagar desde su teléfono, el enlace de pago se enseña como **QR** en l
   su detalle.
 - **D-21.8 · QR de cobro.** "Mostrar QR" en el enlace de pago vigente: el cliente lo escanea con la
   cámara y paga en Mercado Pago desde su teléfono. Es el mismo enlace (no el QR fijo de caja de
-  Mercado Pago, que pide sucursal y caja). Necesita una librería para dibujar el QR: se propuso
-  `qrcode@1.5.4` + `@types/qrcode` y espera el OK de Elias (regla de cero dependencias).
+  Mercado Pago, que pide sucursal y caja). Se dibuja con `qrcode` 1.5.4 (+ `@types/qrcode` 1.5.6),
+  autorizada por Elias el 3-dic-2026 y cargada sólo al abrir el QR. Negro sobre blanco aunque la
+  app esté en modo oscuro.
 - **D-21.9 · Pruebas reales.** El simulador (D-18.6) también tiene terminal (`FAKE_POINT__0001`,
   aprueba al revisar). Antes de liberar: probar con la Point Smart 2 de Charly el modo PDV, un cobro,
   uno cancelado en la terminal, una tarjeta rechazada y si deja teclear otro monto. Mercado Pago
@@ -96,8 +97,8 @@ prefiere pagar desde su teléfono, el enlace de pago se enseña como **QR** en l
 
 ### 21.3 · QR de cobro
 
-- [ ] OK de Elias a la librería.
-- [ ] "Mostrar QR" en el enlace de pago vigente.
+- [x] OK de Elias a la librería (3-dic-2026).
+- [x] "Mostrar QR" en el enlace de pago vigente y al generarlo.
 
 ### 21.4 · Cierre
 

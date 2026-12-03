@@ -684,6 +684,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "¿Runa Stock puede ver mi saldo? No. Sólo recibe el aviso de cada pago para registrarlo en la venta.",
       "¿Puedo usar la cuenta de mi terminal? Sí: es la misma cuenta de Mercado Pago.",
+      "¿El cliente está enfrente y no tienes terminal? En «Enlace de pago», «Mostrar QR»: lo escanea con su cámara y paga desde su teléfono.",
       "Venta nueva con terminal: «Registrar y cobrar con terminal» registra la venta sin cobro y abre el cobro en la terminal.",
       "¿Quién le factura al cliente? Tú, como en cualquier venta.",
       "Si un pago no aparece en la venta, revisa en tu cuenta de Mercado Pago que esté aprobado: el registro llega solo en unos segundos.",

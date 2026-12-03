@@ -14,11 +14,13 @@ Si tienes terminal *Point Smart* de Mercado Pago, ya la puedes conectar a Runa:
 
 🧾 También en la venta nueva: *Registrar y cobrar con terminal*.
 
+📷 *QR de cobro*: si no tienes terminal, en el enlace de pago toca *Mostrar QR*. Tu cliente lo escanea con su cámara, paga desde su teléfono y se registra solo.
+
 ❌ Si la tarjeta no pasa o te equivocas, lo cancelas desde Runa o desde la terminal y no se registra nada.
 
 ⚙️ Se configura en Ajustes → Cobro → Terminal Point Smart (lo hace el admin de cada punto, con la cuenta de Mercado Pago que ya conectó).
 
-Ojo: sólo funciona con *Point Smart* (1 y 2). Point Air, Mini y Plus no se pueden conectar a ningún sistema.
+Ojo: la terminal sólo funciona con *Point Smart* (1 y 2). Point Air, Mini y Plus no se pueden conectar a ningún sistema. El QR funciona con cualquier cuenta de Mercado Pago conectada.
 ```
 
 ## 1.4.0 · WhatsApp más rápido

@@ -465,19 +465,19 @@ Lo que vi en `runa-stock` hoy y lo que la Fase 0 tiene que resolver:
 
 ## 13. Decisiones
 
-| #    | Decisión                                       | Estado                                                                                                                                  |
-| ---- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| D-0  | Nombre                                         | **Cerrada:** Runa Stock · Bodega · Punto                                                                                                |
-| D-1  | Serializado vs. cantidad                       | **Cerrada:** bandera `serialized`                                                                                                       |
-| D-2  | Prorrateo                                      | **Cerrada:** proporcional al precio público, solo dentro de cajas surtidas; merma a $0                                                  |
-| D-3  | Escaneo                                        | **Cerrada:** pistola por defecto + botón de cámara con librería autorizada                                                              |
-| D-4  | Offline                                        | **Cerrada:** requiere conexión                                                                                                          |
-| D-5  | Disponibilidad visible al punto                | **Cerrada:** cantidades sin precios                                                                                                     |
-| D-6  | Miembro en varias ubicaciones                  | **Cerrada:** sí, rol por ubicación + ubicación activa                                                                                   |
-| D-7  | Dinero                                         | **Cerrada:** centavos enteros en ventas, cotizaciones y cuenta corriente                                                                |
-| D-8  | Repo                                           | **Cerrada:** repo nuevo, copia por lista blanca                                                                                         |
-| D-9  | Bodega nueva: activa o pendiente de aprobación | **Cerrada:** nace `pending`; flag global `requireWorkspaceApproval`                                                                     |
-| D-10 | Dependencias de la Fase 0 (§12.1)              | **Cerrada:** autorizadas el 28-nov-2026. Escaneo: `@zxing/browser` 0.2.1 + `@zxing/library` 0.23.0, autorizadas el 29-nov-2026 (Fase 4) |
+| #    | Decisión                                       | Estado                                                                                                                                                                                                                            |
+| ---- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-0  | Nombre                                         | **Cerrada:** Runa Stock · Bodega · Punto                                                                                                                                                                                          |
+| D-1  | Serializado vs. cantidad                       | **Cerrada:** bandera `serialized`                                                                                                                                                                                                 |
+| D-2  | Prorrateo                                      | **Cerrada:** proporcional al precio público, solo dentro de cajas surtidas; merma a $0                                                                                                                                            |
+| D-3  | Escaneo                                        | **Cerrada:** pistola por defecto + botón de cámara con librería autorizada                                                                                                                                                        |
+| D-4  | Offline                                        | **Cerrada:** requiere conexión                                                                                                                                                                                                    |
+| D-5  | Disponibilidad visible al punto                | **Cerrada:** cantidades sin precios                                                                                                                                                                                               |
+| D-6  | Miembro en varias ubicaciones                  | **Cerrada:** sí, rol por ubicación + ubicación activa                                                                                                                                                                             |
+| D-7  | Dinero                                         | **Cerrada:** centavos enteros en ventas, cotizaciones y cuenta corriente                                                                                                                                                          |
+| D-8  | Repo                                           | **Cerrada:** repo nuevo, copia por lista blanca                                                                                                                                                                                   |
+| D-9  | Bodega nueva: activa o pendiente de aprobación | **Cerrada:** nace `pending`; flag global `requireWorkspaceApproval`                                                                                                                                                               |
+| D-10 | Dependencias de la Fase 0 (§12.1)              | **Cerrada:** autorizadas el 28-nov-2026. Escaneo: `@zxing/browser` 0.2.1 + `@zxing/library` 0.23.0, autorizadas el 29-nov-2026 (Fase 4). QR de cobro: `qrcode` 1.5.4 + `@types/qrcode` 1.5.6, autorizadas el 3-dic-2026 (Fase 21) |
 
 ---
 

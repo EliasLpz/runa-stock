@@ -1211,3 +1211,7 @@ aplicación de Mercado Pago ya escucha el tema "Order": no hay que tocarlo.
 - [ ] Volver la terminal a modo normal desde su menú y cobrar con ella sola.
 - [ ] Mercado Pago pide un pago real con terminal para su revisión de calidad: queda hecho con
       las pruebas de arriba.
+- [ ] **QR de cobro:** en "Enlace de pago" → **Mostrar QR** (y en "Cobrar en línea" al generar
+      el enlace) sale el QR con el monto y el vencimiento, negro sobre blanco también en modo
+      oscuro. Escanearlo con la cámara de otro teléfono abre el pago de Mercado Pago; al pagar, el
+      abono "En línea" aparece solo en la venta.

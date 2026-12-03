@@ -7,6 +7,7 @@ import {
   Link2,
   Loader2,
   MessageCircle,
+  QrCode,
   RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
@@ -43,6 +44,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/responsive-dialog";
 import { createOnlineCheckout } from "../api/online-payments";
+import { PaymentQr, PaymentQrDialog } from "./PaymentQrDialog";
 
 const expiry = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
 
@@ -124,6 +126,7 @@ export function OnlineChargeButton({
   const { isOffline } = useNetworkStatus();
   const [open, setOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
+  const [qrOpen, setQrOpen] = useState(false);
   const template = useMessageTemplate(workspaceId, locationId, "paymentLink");
   if (balanceCents < MIN_ONLINE_CENTS) return null;
 
@@ -176,6 +179,11 @@ export function OnlineChargeButton({
                 Mandar por WhatsApp
               </a>
             </DropdownMenuItem>
+            {/* Fase 21 (D-21.8): el cliente enfrente lo escanea y paga desde su teléfono. */}
+            <DropdownMenuItem onSelect={() => setQrOpen(true)}>
+              <QrCode />
+              Mostrar QR
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void copy(live.url, "Enlace copiado")}>
               <Copy />
               Copiar enlace
@@ -198,6 +206,16 @@ export function OnlineChargeButton({
           <CreditCard />
           Cobrar en línea
         </Button>
+      )}
+      {live && (
+        <PaymentQrDialog
+          open={qrOpen}
+          onClose={() => setQrOpen(false)}
+          url={live.url}
+          amountCents={live.amountCents}
+          expiresAt={live.expiresAt}
+          folio={folio}
+        />
       )}
       <ChargeDialog
         key={dialogKey}
@@ -241,7 +259,12 @@ function ChargeDialog({
 }) {
   const [raw, setRaw] = useState(centsToInput(balanceCents));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ url: string; amountCents: number } | null>(null);
+  const [result, setResult] = useState<{
+    url: string;
+    amountCents: number;
+    expiresAt: number;
+  } | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
   const parsed = parsePesosInput(raw);
   const error =
     parsed === null || Number.isNaN(parsed)
@@ -261,7 +284,11 @@ function ChargeDialog({
         target,
         amountCents: parsed === balanceCents ? null : parsed,
       });
-      setResult({ url: created.url, amountCents: created.amountCents });
+      setResult({
+        url: created.url,
+        amountCents: created.amountCents,
+        expiresAt: created.expiresAt,
+      });
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "No se pudo generar el enlace");
     } finally {
@@ -269,7 +296,15 @@ function ChargeDialog({
     }
   }
 
-  const message = result ? shareText(template, { business, folio, customerName, ...result }) : "";
+  const message = result
+    ? shareText(template, {
+        business,
+        folio,
+        customerName,
+        url: result.url,
+        amountCents: result.amountCents,
+      })
+    : "";
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -283,7 +318,13 @@ function ChargeDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          {result ? (
+          {result && qrOpen ? (
+            <PaymentQr
+              url={result.url}
+              amountCents={result.amountCents}
+              expiresAt={result.expiresAt}
+            />
+          ) : result ? (
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
               <span className="text-sm text-muted-foreground">
                 Enlace por{" "}
@@ -323,6 +364,10 @@ function ChargeDialog({
                   messageKind: "paymentLink",
                 }}
               />
+              <Button variant="outline" onClick={() => setQrOpen((value) => !value)}>
+                <QrCode />
+                {qrOpen ? "Ocultar QR" : "Mostrar QR"}
+              </Button>
               <Button variant="outline" onClick={() => void copy(result.url, "Enlace copiado")}>
                 <Copy />
                 Copiar enlace
