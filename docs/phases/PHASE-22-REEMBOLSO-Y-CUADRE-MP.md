@@ -1,7 +1,7 @@
 # Fase 22 · Reembolsar desde Runa y cuadrar contra lo que deposita Mercado Pago
 
 > Estado: hecha en `develop` (3-dic-2026); falta la prueba con la cuenta de Charly · Depende de: Fases 18 y 21 · Rama: `develop` · Análisis:
-> `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` §3.4 · Versión sugerida: 1.6.0
+> `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` §3.4 · Sale en la 1.9.0 (Fases 20 a 25 juntas)
 
 ## Por qué
 

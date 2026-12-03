@@ -2,7 +2,7 @@
 
 > Estado: hecha (3-dic-2026) · Depende de: Fases 7, 8, 12, 17 y 18 · Rama: `develop` ·
 > Análisis: `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` §3.1 (manda) y el anexo
-> `/mnt/project-files/whatsapp/ANALISIS-WHATSAPP.md` §11 · Versión sugerida: 1.4.0
+> `/mnt/project-files/whatsapp/ANALISIS-WHATSAPP.md` §11 · Sale en la 1.9.0 (Fases 20 a 25 juntas)
 
 ## Por qué
 
@@ -113,7 +113,7 @@ Meta y sin costo, y deja listo el hueco para conectar la API de Meta en 2027 sin
 ### 20.5 · Cierre
 
 - [x] Guía (ventas, cotizaciones, tienda, nueva sección Mensajes), `docs/PRUEBAS-MANUALES.md`,
-      `ARCHITECTURE.md` §5, `docs/NOVEDADES.md` (texto para WhatsApp de la 1.4.0).
+      `ARCHITECTURE.md` §5, `docs/NOVEDADES.md` (texto para WhatsApp de la 1.9.0).
 - [x] `npm run build` · `npm run lint` · `npm run format:check` · `npm run test` · `npm run test:rules`.
 - [x] Commit `feat(fase-20): …` y push a `develop`. Sin bump ni deploy.
 - [ ] Queda del titular: `firebase deploy --only firestore` en el release (reglas nuevas).

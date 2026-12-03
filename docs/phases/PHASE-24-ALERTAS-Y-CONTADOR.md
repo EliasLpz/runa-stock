@@ -2,7 +2,7 @@
 
 > Estado: hecha en `develop` (3-dic-2026); falta el secreto, Cloud Scheduler y reglas (Elias) · Depende de: Fases 5 (existencias), 9 (push), 11 (solicitudes),
 > 22 (cuadre) · Rama: `develop` · Análisis: `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md`
-> §5.1 y §5.2 · Versión sugerida: 1.8.0
+> §5.1 y §5.2 · Sale en la 1.9.0 (Fases 20 a 25 juntas)
 
 ## Por qué
 

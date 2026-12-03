@@ -2,7 +2,7 @@
 
 > Estado: hecha en `develop` (3-dic-2026); falta la prueba con la terminal de Charly · Depende de: Fases 17 y 18 (cuenta de Mercado Pago por
 > ubicación, intentos, webhook) · Rama: `develop` · Análisis:
-> `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` (1.5) · Versión sugerida: 1.5.0
+> `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md` (1.5) · Sale en la 1.9.0 (Fases 20 a 25 juntas)
 
 ## Por qué
 

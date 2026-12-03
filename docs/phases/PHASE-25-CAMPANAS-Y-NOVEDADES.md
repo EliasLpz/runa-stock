@@ -2,7 +2,7 @@
 
 > Estado: hecha en `develop` (3-dic-2026); falta el subdominio, el webhook y las variables (Elias) · Depende de: Fases 2 (correo con Resend), 12 (tienda), 15
 > (Super admin) · Rama: `develop` · Análisis: `/mnt/project-files/hoja-de-ruta/HOJA-DE-RUTA-IDEAS.md`
-> §2 y §5.3 · Decisión D-R3 (campañas con tope y remitente aparte) · Versión sugerida: 1.9.0
+> §2 y §5.3 · Decisión D-R3 (campañas con tope y remitente aparte) · Sale en la 1.9.0 (Fases 20 a 25 juntas)
 
 ## Por qué
 
