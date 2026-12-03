@@ -32,6 +32,8 @@ export type StoreOrderInput = {
     note: string;
     /** Fase 20 (D-20.9). */
     whatsappOptIn: boolean;
+    /** Fase 25 (D-25.3). */
+    marketingOptIn: boolean;
   };
   lines: Array<{ productId: string; condition: StorefrontCondition; qty: number }>;
   fulfillment: FulfillmentChoice;

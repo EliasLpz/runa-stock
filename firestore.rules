@@ -383,6 +383,20 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 25. Campañas a los clientes (D-25.9): las lee el admin de esa ubicación (la consulta
+      // filtra por `locationId`); las escribe `/api/campaigns`.
+      match /campaigns/{campaignId} {
+        allow read: if isPlatformAdmin()
+          || (canUseWorkspace(wid) && roleAt(wid, resource.data.locationId) == 'admin');
+        allow write: if false;
+      }
+
+      // Fase 25. Correos de campaña del mes contra el tope (D-25.5): un número, lo ve la bodega.
+      match /campaignUsage/{month} {
+        allow read: if isPlatformAdmin() || canUseWorkspace(wid);
+        allow write: if false;
+      }
+
       // Fase 21. Terminal Point Smart ligada a la ubicación (D-21.2): la lee quien tiene acceso a
       // esa ubicación (para enseñar "Cobrar con terminal"; no lleva secretos); la escribe
       // `/api/payments/terminals`.
@@ -476,11 +490,13 @@ service cloud.firestore {
           && linkId == request.resource.data.locationId + '__' + request.resource.data.personId
           && request.resource.data.createdAt is int
           && request.resource.data.get('createdBy', null) == request.auth.uid
+          && !('marketing' in request.resource.data)
           && isValidCustomerLink();
+        // `marketing` (promociones por correo, Fase 25) sólo lo escribe el servidor.
         allow update: if canUseWorkspace(wid)
           && moduleOpen('customers')
           && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['personId', 'locationId', 'createdAt', 'createdBy'])
+            .hasAny(['personId', 'locationId', 'createdAt', 'createdBy', 'marketing'])
           && (roleAt(wid, 'main') == 'admin'
             || (roleAt(wid, resource.data.locationId) in ['admin', 'ventas']
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -901,7 +917,8 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly([
           'personId', 'locationId', 'name', 'phone', 'email', 'address', 'location', 'notes',
-          'discountPct', 'discountReason', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt'])
+          'discountPct', 'discountReason', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt',
+          'marketing'])
         && data.keys().hasAll(['personId', 'locationId', 'name', 'createdAt'])
         && data.personId is string && data.personId.size() >= 1 && data.personId.size() <= 128
         && data.locationId is string && data.locationId.size() >= 1
@@ -1022,6 +1039,22 @@ service cloud.firestore {
             && canAccessLocation(storefrontId.split('__')[0], storefrontId.split('__')[1])
           : canAccessLocation(resource.data.workspaceId, resource.data.locationId));
       allow write: if false;
+    }
+
+    // Fase 25. Novedades de Runa Stock (D-25.2): sólo el super admin las lee; las escribe
+    // `/api/admin/announcements`.
+    match /platformAnnouncements/{announcementId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    // Fase 25. Fichas de baja y de quién es cada correo de campaña (D-25.7 y D-25.8): sólo el
+    // servidor.
+    match /marketingUnsubscribes/{token} {
+      allow read, write: if false;
+    }
+    match /campaignDeliveries/{emailId} {
+      allow read, write: if false;
     }
 
     // Fase 24. Lo que cruzó su mínimo y espera el correo del día (D-24.5): sólo el servidor.

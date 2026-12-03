@@ -435,10 +435,19 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Archiva, no borres",
         body: "Archivar quita la ficha de todas las listas; sus ventas, compras y reparaciones se conservan y la puedes recuperar con el interruptor Archivados.",
       },
+      {
+        title: "Promociones por correo",
+        body: "En Clientes, la columna Promociones dice quién aceptó recibirlas. Se prende sola cuando el cliente marca «Quiero recibir promociones por correo» al pedir en tu tienda, o con «Aceptó» si te lo pidió en persona (sólo si de verdad te lo pidió). Quien se da de baja desde un correo sólo vuelve si lo pide desde la tienda.",
+      },
+      {
+        title: "Escribe a tus clientes",
+        body: "Clientes → Escribir a mis clientes (el admin de cada ubicación): asunto, mensaje y, si quieres, un producto con su foto y un botón que lo abre en tu tienda. Eliges si va a todos los que aceptaron o a los que no compran hace 30, 60 o 90 días; antes de mandar ves cómo queda y a cuántos va. Sale con tu marca y cada correo trae su enlace para darse de baja.",
+      },
     ],
     tips: [
       "Clientes y Proveedores siguen ahí para el día a día: son las mismas fichas vistas por papel. Lo que das de alta en ellos aparece aquí solo.",
       "Si alguien ya está en el Directorio (como proveedor, socio o contacto), al dar de alta un cliente o un proveedor elígelo en «¿Ya está en el Directorio?»: se le suma el papel y no se duplica la ficha.",
+      "Las campañas tienen un tope de correos al mes que pone Runa Stock: si no te aparecen o se acabó el tope, pídelo.",
       "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal. Si un punto da de alta un teléfono que ya compra en otro lugar, se le suma esa misma ficha (con su nombre) y no se duplica.",
     ],
     screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },

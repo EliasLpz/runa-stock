@@ -3,6 +3,22 @@
 Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3-dic-2026: no hay
 "Novedades" dentro de la app). Va de la más nueva a la más vieja.
 
+## 1.9.0 · Escríbele a tus clientes por correo
+
+```
+*Runa Stock 1.9* 📣
+
+Ya le puedes mandar correos con tus promociones a tus clientes, con tu marca:
+
+✉️ En *Clientes → Escribir a mis clientes* escribes el asunto y el mensaje, y si quieres eliges un producto: sale su foto y un botón que lo abre en tu tienda.
+
+🎯 Lo mandas a todos los que aceptaron o sólo a los que no te compran hace 30, 60 o 90 días.
+
+✅ Sólo le llega a quien aceptó: en tu tienda hay una casilla para recibir promociones, y en Clientes marcas a quien te lo pidió en persona. Cada correo trae su enlace para darse de baja.
+
+Para activarlo pídemelo y te digo cuántos correos al mes trae tu cuenta.
+```
+
 ## 1.8.0 · Te avisamos cuando algo se está acabando y reporte para tu contador
 
 ```

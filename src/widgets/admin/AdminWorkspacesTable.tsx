@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DeleteWorkspaceDialog, WorkspaceStatusActions } from "@/features/admin";
+import { CampaignLimitEditor } from "@/features/campaigns";
 import { WorkspaceFlagsDialog } from "@/features/feature-flags";
 import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { AdminIdentityDialog } from "@/features/workspace-identity";
@@ -138,6 +139,10 @@ export function AdminWorkspacesTable() {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <AdminIdentityDialog workspace={workspace} />
                       <WorkspaceFlagsDialog workspace={workspace} />
+                      <CampaignLimitEditor
+                        workspaceId={workspace.workspaceId}
+                        limit={workspace.campaignMonthlyLimit}
+                      />
                       <ExportWorkspaceButton
                         workspaceId={workspace.workspaceId}
                         slug={workspace.username}

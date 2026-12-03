@@ -176,6 +176,90 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 }
 
+const RESEND_BATCH_ENDPOINT = "https://api.resend.com/emails/batch";
+/** Lo más que acepta `/emails/batch` de Resend en una llamada. */
+export const EMAIL_BATCH_SIZE = 100;
+
+export type BatchEmail = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Encabezados extra (`List-Unsubscribe` de las campañas, Fase 25). */
+  headers?: Record<string, string>;
+};
+
+export type BatchEmailResult = { to: string } & (
+  { status: "sent"; id: string } | { status: "failed"; error: string }
+);
+
+/**
+ * Envío en tandas de 100 (Fase 25, D-25.2 y D-25.6): una llamada a `/emails/batch` por tanda, con el
+ * mismo remitente para todos. Sin `RESEND_API_KEY` no manda nada y devuelve `null`. Nunca lanza: una
+ * tanda que falla deja sus correos como `failed` y sigue con la siguiente.
+ * https://resend.com/docs/api-reference/emails/send-batch-emails
+ */
+export async function sendEmailBatch(
+  emails: BatchEmail[],
+  options: { fromName?: string; fromAddress?: string; replyTo?: string | null; tag?: string } = {},
+): Promise<BatchEmailResult[] | null> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return null;
+  const address = options.fromAddress || process.env.EMAIL_FROM_ADDRESS || DEFAULT_FROM_ADDRESS;
+  const name = headerName(options.fromName ?? "Runa Stock") || "Runa Stock";
+  const results: BatchEmailResult[] = [];
+  for (let start = 0; start < emails.length; start += EMAIL_BATCH_SIZE) {
+    const chunk = emails.slice(start, start + EMAIL_BATCH_SIZE);
+    try {
+      const response = await fetch(RESEND_BATCH_ENDPOINT, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(30_000),
+        body: JSON.stringify(
+          chunk.map((email) => ({
+            from: `"${name}" <${address}>`,
+            to: [email.to],
+            subject: email.subject.replace(/[\r\n]+/g, " ").slice(0, 200),
+            html: email.html,
+            text: email.text,
+            ...(options.replyTo ? { reply_to: options.replyTo } : {}),
+            ...(email.headers ? { headers: email.headers } : {}),
+            ...(options.tag ? { tags: [{ name: "kind", value: tagValue(options.tag) }] } : {}),
+          })),
+        ),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        data?: Array<{ id?: unknown }>;
+        message?: unknown;
+      };
+      if (!response.ok || !Array.isArray(payload.data)) {
+        const error =
+          typeof payload.message === "string"
+            ? payload.message
+            : `Resend respondió ${response.status}`;
+        logger.serverError("sendEmailBatch", new Error(error), { status: response.status });
+        results.push(...chunk.map((email) => ({ to: email.to, status: "failed" as const, error })));
+        continue;
+      }
+      chunk.forEach((email, index) => {
+        const id = payload.data?.[index]?.id;
+        results.push(
+          typeof id === "string"
+            ? { to: email.to, status: "sent", id }
+            : { to: email.to, status: "failed", error: "Resend no devolvió id" },
+        );
+      });
+    } catch (error) {
+      logger.serverError("sendEmailBatch", error);
+      const message = error instanceof Error ? error.message : String(error);
+      results.push(
+        ...chunk.map((email) => ({ to: email.to, status: "failed" as const, error: message })),
+      );
+    }
+  }
+  return results;
+}
+
 /** Día calendario en la Ciudad de México (`2026-11-30`), que es como cuenta el tope diario. */
 export function mexicoDay(now: number): string {
   return new Intl.DateTimeFormat("en-CA", {

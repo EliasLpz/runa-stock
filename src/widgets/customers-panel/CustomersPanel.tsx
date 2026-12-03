@@ -6,6 +6,8 @@ import { customerDiscountLabel, setCustomerArchived, useCustomers } from "@/enti
 import { MAIN_LOCATION_ID, useActiveLocation } from "@/entities/location";
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { canWriteModule } from "@/entities/team";
+import { useWorkspace } from "@/entities/workspace";
+import { CampaignDialog, CustomerMarketingToggle } from "@/features/campaigns";
 import { CustomerFormDialog } from "@/features/customers";
 import { AddressLink } from "@/shared/ui/address-link";
 import { matchesSearch } from "@/shared/lib/text";
@@ -43,6 +45,9 @@ export function CustomersPanel() {
   const [filter, setFilter] = useState<string>(ALL);
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const { workspace } = useWorkspace(workspaceId);
+  // Fase 25 (D-25.4): las campañas las manda el admin de la ubicación a los clientes de ahí.
+  const canCampaign = locationId !== null && role === "admin";
 
   const scope = !locationId
     ? null
@@ -80,19 +85,28 @@ export function CustomersPanel() {
               : `Los clientes de ${name ?? "esta ubicación"}.`}
           </p>
         </div>
-        {canWrite && locationId && (
-          <CustomerFormDialog
-            workspaceId={workspaceId}
-            locationId={locationId}
-            locationName={name}
-            trigger={
-              <Button>
-                <Plus />
-                Nuevo cliente
-              </Button>
-            }
-          />
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canCampaign && locationId && (
+            <CampaignDialog
+              workspaceId={workspaceId}
+              locationId={locationId}
+              businessName={workspace?.name ?? name ?? "Tu negocio"}
+            />
+          )}
+          {canWrite && locationId && (
+            <CustomerFormDialog
+              workspaceId={workspaceId}
+              locationId={locationId}
+              locationName={name}
+              trigger={
+                <Button>
+                  <Plus />
+                  Nuevo cliente
+                </Button>
+              }
+            />
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -149,6 +163,7 @@ export function CustomersPanel() {
               <TableHead>Teléfono</TableHead>
               <TableHead>Correo</TableHead>
               <TableHead>Descuento</TableHead>
+              <TableHead>Promociones</TableHead>
               {isMainAdmin && <TableHead>Ubicación</TableHead>}
               {canWrite && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
@@ -182,6 +197,13 @@ export function CustomersPanel() {
                   ) : (
                     "—"
                   )}
+                </TableCell>
+                <TableCell label="Promociones" className="text-muted-foreground">
+                  <CustomerMarketingToggle
+                    workspaceId={workspaceId}
+                    customer={customer}
+                    canWrite={canWrite}
+                  />
                 </TableCell>
                 {isMainAdmin && (
                   <TableCell label="Ubicación" className="text-muted-foreground">

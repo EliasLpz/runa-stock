@@ -15,6 +15,7 @@ import {
 import { notifyTicketCreated } from "@/entities/push/server";
 import { fulfillmentChoiceSchema } from "@/entities/storefront/model/fulfillment";
 import { STOREFRONT_CONDITIONS } from "@/entities/storefront/model/schema";
+import { recordStoreMarketingConsent } from "@/entities/customer/server";
 import { sendTicketCustomerEmail } from "@/entities/ticket/server";
 import { MAX_TICKET_LINES, ticketInputSchema } from "@/entities/ticket/model/schema";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
@@ -86,6 +87,17 @@ export async function POST(request: Request) {
     });
     if (flags && !flags.enableStorefronts) {
       return NextResponse.json({ error: "La tienda no existe" }, { status: 404 });
+    }
+    // Fase 25 (D-25.3): promociones por correo, sólo con correo. Nunca tumba el pedido.
+    const customer = body.data.customer;
+    if (customer.marketingOptIn && customer.customerEmail) {
+      await recordStoreMarketingConsent(db, {
+        workspaceId,
+        locationId,
+        name: customer.customerName,
+        phone: customer.customerPhone,
+        email: customer.customerEmail,
+      });
     }
     const online = Boolean(flags?.enableOnlinePayments);
     const prepared = await prepareOrder(db, body.data, { deliveryAllowed: online });

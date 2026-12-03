@@ -92,6 +92,7 @@ export function StoreCheckout({
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const deliveryOn = Boolean(fulfillment?.delivery.enabled);
   const pickupOn = !deliveryOn || Boolean(fulfillment?.pickup.enabled);
   const [method, setMethod] = useState<FulfillmentMethod>(pickupOn ? "pickup" : "delivery");
@@ -103,6 +104,7 @@ export function StoreCheckout({
     customerEmail: email,
     note,
     whatsappOptIn,
+    marketingOptIn,
   });
   const emailError =
     !parsed.success && email.trim()
@@ -145,6 +147,7 @@ export function StoreCheckout({
           customerEmail: email,
           note,
           whatsappOptIn,
+          marketingOptIn: marketingOptIn && email.trim() !== "",
         },
         lines: lines.map((line) => ({
           productId: line.productId,
@@ -224,6 +227,21 @@ export function StoreCheckout({
         />
         <span>Quiero recibir avisos de mi pedido por WhatsApp</span>
       </label>
+      {email.trim() && (
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <Checkbox
+            className="mt-0.5"
+            checked={marketingOptIn}
+            onCheckedChange={(checked) => setMarketingOptIn(checked === true)}
+          />
+          <span>
+            Quiero recibir promociones por correo
+            <span className="block text-xs text-muted-foreground">
+              Te puedes dar de baja en cualquier correo.
+            </span>
+          </span>
+        </label>
+      )}
 
       {fulfillment && (
         <fieldset className="flex flex-col gap-2">

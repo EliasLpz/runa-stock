@@ -211,6 +211,14 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   cerrada; la escriben las rutas que bajan existencias y la lee `/api/cron/low-stock` (Cloud
   Scheduler con `CRON_SECRET`). `users/{uid}.alertPrefs` lo escribe `/api/account/alert-prefs`. El
   reporte para el contador no abre nada: sale de lo que Reportes ya lee.
+- **Fase 25** (`tests/firestore-rules/campaigns.test.ts`): `customerLinks.marketing` (permiso de
+  promociones por correo) no lo escribe ningún cliente (ni al crear ni al editar); lo escriben
+  `/api/customers/marketing`, el pedido de la tienda, `/api/unsubscribe/{token}` y el webhook de
+  Resend. `campaigns/{id}` lo lee el admin de esa ubicación (consulta por `locationId`) y
+  `campaignUsage/{AAAA-MM}` (correos del mes contra `workspaces/{wid}.campaignMonthlyLimit`, que
+  pone sólo el super admin) la gente de la bodega; los escribe `/api/campaigns`.
+  `platformAnnouncements` (novedades) lo lee sólo el super admin. `marketingUnsubscribes` y
+  `campaignDeliveries` (raíz) son sólo del servidor y se borran con la bodega.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

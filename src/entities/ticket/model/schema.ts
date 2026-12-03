@@ -151,6 +151,11 @@ export const ticketInputSchema = z.object({
     .transform((value) => (value ? value : null)),
   /** Fase 20 (D-20.9): casilla sin marcar por omisión; hoy sólo se guarda. */
   whatsappOptIn: z.boolean().default(false).catch(false),
+  /**
+   * Fase 25 (D-25.3): "Quiero recibir promociones por correo", sin marcar por omisión. Sólo cuenta
+   * con correo; el servidor lo guarda en el cliente de esa ubicación, no en el ticket.
+   */
+  marketingOptIn: z.boolean().default(false).catch(false),
 });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
 

@@ -1298,3 +1298,30 @@ Cloud Scheduler (runbook §7.3).
       comisión, impuestos, neto y fecha de depósito. Como ventas, esas columnas salen vacías.
 - [ ] En la principal, el admin elige «Todas las ubicaciones» o un punto; el nombre del archivo
       lleva el mes y la ubicación.
+
+## Fase 25 · Campañas de correo y novedades (3-dic-2026)
+
+Reglas e índice nuevos (`firebase deploy --only firestore`). Antes: subdominio en Resend,
+`CAMPAIGN_FROM_ADDRESS` y el webhook con `RESEND_WEBHOOK_SECRET` (runbook §7.4). Al entrar, todos
+vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
+
+- [ ] **Super admin → Novedades**: escribir título y puntos; la vista previa se actualiza. «Copiar
+      para WhatsApp» deja `*título*` y viñetas en el portapapeles.
+- [ ] «A quién» dice cuántos correos van (dueños de bodegas activas; dueños y admins). «Enviar por
+      correo» pide confirmar; llega con la marca de Runa Stock y queda en «Enviadas» con `N/N`.
+- [ ] **Super admin → Bodegas**: el megáfono dice «Off». Ponerle 50 a la bodega de prueba.
+- [ ] **Tienda**: escribir correo y aparece «Quiero recibir promociones por correo» (sin marcar).
+      Pedir con la casilla marcada: el cliente sale en Clientes de esa ubicación con «Acepta».
+- [ ] **Clientes**: «Aceptó» pide confirmar que el cliente lo pidió; sin correo no aparece. «Quitar»
+      lo apaga.
+- [ ] **Escribir a mis clientes** (admin de la ubicación; ventas no lo ve): dice a cuántos va y
+      cuánto queda del tope. Elegir un producto con foto: la vista previa enseña la foto y el botón.
+      «No compran hace 30 días» cuenta menos si alguien compró.
+- [ ] Mandar: llega desde el subdominio con el nombre de la bodega; responder llega al correo de
+      Documentos PDF. Gmail enseña «Cancelar suscripción» junto al remitente.
+- [ ] «Ya no quiero recibir estos correos» abre la página con «Darme de baja»; al tocarlo, en
+      Clientes sale «Se dio de baja» y «Aceptó» ya no aparece.
+- [ ] Tope: con 1 correo de tope y 2 clientes, «Mandar» queda apagado y el mensaje lo explica.
+- [ ] Con la bodega en 0, «Escribir a mis clientes» dice que las campañas no están activas.
+- [ ] Un correo inexistente en una campaña: al rebotar (webhook), ese cliente sale «Su correo
+      rebotó».

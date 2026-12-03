@@ -3,6 +3,7 @@
 import { HealthChecksPanel } from "@/features/diagnostics";
 import { FeatureFlagsPanel } from "@/features/feature-flags";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { AdminAnnouncementsPanel } from "./AdminAnnouncementsPanel";
 import { AdminDomainsPanel } from "./AdminDomainsPanel";
 import { AdminUsersTable } from "./AdminUsersTable";
 import { AdminWorkspacesTable } from "./AdminWorkspacesTable";
@@ -22,6 +23,7 @@ export function AdminConsole() {
           <TabsTrigger value="users">Cuentas</TabsTrigger>
           <TabsTrigger value="domains">Dominios</TabsTrigger>
           <TabsTrigger value="flags">Módulos</TabsTrigger>
+          <TabsTrigger value="news">Novedades</TabsTrigger>
           <TabsTrigger value="tests">Pruebas</TabsTrigger>
         </TabsList>
         <TabsContent value="workspaces">
@@ -35,6 +37,9 @@ export function AdminConsole() {
         </TabsContent>
         <TabsContent value="flags">
           <FeatureFlagsPanel />
+        </TabsContent>
+        <TabsContent value="news">
+          <AdminAnnouncementsPanel />
         </TabsContent>
         <TabsContent value="tests">
           <HealthChecksPanel />

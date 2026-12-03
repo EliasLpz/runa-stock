@@ -12,7 +12,16 @@
  */
 
 /** Rutas globales que nunca se reescriben. */
-const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/guia", "/reset-password"];
+const GLOBAL_PREFIXES = [
+  "/_next",
+  "/api",
+  "/admin",
+  "/legal",
+  "/guia",
+  "/reset-password",
+  // Fase 25: página de baja de las campañas.
+  "/baja",
+];
 
 /** Archivos sueltos (`/favicon.ico`, `/manifest.webmanifest`, imágenes de `public/`). */
 const FILE = /\/[^/]+\.[a-z0-9]{2,12}$/i;
@@ -59,6 +68,7 @@ const PLATFORM_PAGES = new Set([
   "reset-password",
   "api",
   "_next",
+  "baja",
 ]);
 
 /**
