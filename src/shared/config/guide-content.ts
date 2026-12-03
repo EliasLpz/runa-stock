@@ -578,6 +578,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y si publicas todo lo que hay (menos lo que apagues) o sólo lo que prendas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro). El admin de la principal elige ahí también si todas las tiendas se ven claras, oscuras o como las tenga el cliente.",
       },
       {
+        title: "Tu catálogo en Facebook, Instagram, WhatsApp y Google",
+        body: "Con dominio propio, en Ajustes → Tienda copias la dirección de tu catálogo (tudominio.com/catalogo.xml; la de un punto, tudominio.com/p/punto/catalogo.xml) y la pegas una vez en Commerce Manager de Meta (feed programado) y en Google Merchant Center. Tu catálogo de WhatsApp Business se conecta al de Meta. Sale lo mismo que en tu tienda, con precio y foto; cambias un precio o se acaba algo y en la siguiente lectura cambia allá. Al tocar un producto en Facebook o Google, tu cliente llega a tu tienda con ese producto abierto. «Revisar qué sale» te dice qué se queda fuera por no tener precio o foto.",
+      },
+      {
         title: "Atiende los tickets",
         body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp. Su teléfono en el ticket abre WhatsApp con el aviso de Ajustes → Mensajes.",
       },
@@ -588,7 +592,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
-      "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande. Se ven 10 artículos por página.",
+      "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande con su precio y «Agregar al pedido». Se ven 10 artículos por página.",
       "Tu gente entra al panel desde la tienda con «Iniciar sesión», arriba a la derecha.",
       "Con dominio propio: si la tienda está cerrada, tu dominio abre directo en el inicio de sesión. Si le pones una ruta (por ejemplo /tienda), la tienda vive ahí y tu dominio sin ruta siempre abre el inicio de sesión.",
       "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",

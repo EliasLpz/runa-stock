@@ -1,4 +1,5 @@
 export { setStorefrontItems, subscribeStorefront } from "./api/storefronts";
+export { feedSummary, parseProductParam, PRODUCT_QUERY_PARAM } from "./model/feed";
 export { useStorefront } from "./lib/useStorefront";
 export {
   BRANCH_SLUG_PATTERN,

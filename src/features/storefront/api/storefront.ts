@@ -63,3 +63,11 @@ export async function placeStoreOrder(
   }
   return { ticketId: payload.ticketId, checkoutUrl: payload.checkoutUrl ?? null };
 }
+
+/** Cuántos productos van al catálogo de Meta y Google y cuántos no (Fase 23). */
+export function fetchFeedSummary(input: { workspaceId: string; locationId: string }) {
+  return authedFetch<{ isOpen: boolean; included: number; noPrice: number; noImage: number }>(
+    "/api/storefront/feed",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}

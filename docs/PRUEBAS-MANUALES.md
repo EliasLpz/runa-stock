@@ -1242,3 +1242,27 @@ Antes del release: `firebase deploy --only firestore` (reglas e índice nuevos d
       viene vacío, igual deben casar por la orden.
 - [ ] Si la cuenta ya tenía configurado el reporte de liberaciones, sigue con sus columnas (Runa
       sólo agrega las que le faltan).
+
+## Fase 23 · Catálogo en Facebook, Instagram, WhatsApp y Google (3-dic-2026)
+
+Sin reglas nuevas. Con la bodega de Charly (dominio `stock.cdr-store.mx`).
+
+- [ ] **Ajustes → Tienda → Tu catálogo en otras plataformas** enseña
+      `https://stock.cdr-store.mx/catalogo.xml`. Una bodega sin dominio ve el aviso de que hace
+      falta.
+- [ ] "Revisar qué sale" dice cuántos productos salen y cuántos se quedan fuera por no tener
+      precio o foto.
+- [ ] Abrir la dirección en el navegador: un XML con los productos de la tienda (nombre, precio con
+      IVA, foto, marca, calidad). El tachado de la tienda sale como precio normal + precio de
+      oferta.
+- [ ] La misma ruta en la plataforma (`/{enlace}/catalogo.xml`) da 404 con el aviso del dominio.
+- [ ] Un punto con tienda: `https://stock.cdr-store.mx/p/{punto}/catalogo.xml` trae los de ese
+      punto con su precio.
+- [ ] Abrir un `g:link` del archivo: la tienda abre con la ficha del producto (foto, calidad,
+      precio y "Agregar al pedido"). Al cerrarla, recargar ya no la abre.
+- [ ] Cerrar la tienda: el archivo sale sin productos.
+- [ ] Meta Commerce Manager: crear catálogo con feed programado y esa dirección; la primera carga
+      no marca errores (anotar advertencias). Conectar el catálogo en WhatsApp Business.
+- [ ] Google Merchant Center: verificar el dominio y agregar la fuente por URL; anotar si pide
+      algo más (categoría de Google, envíos, devoluciones).
+- [ ] Cambiar un precio en Runa y volver a pedir el archivo a los 15 minutos: trae el nuevo.

@@ -200,6 +200,10 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   sólo el admin de esa ubicación (en un punto, ni el dueño), como la cuenta; la consulta filtra por
   `locationId`. Los escribe `/api/payments/settlements`. `refundLog` (venta y cotización) lo
   escribe sólo `/api/payments/refund`.
+- **Fase 23**: sin reglas nuevas. El catálogo para Meta y Google (`/{enlace}/catalogo.xml` y
+  `/{enlace}/p/{punto}/catalogo.xml`) lo arma el servidor con el Admin SDK desde `publicListings` y
+  `products` (sólo marca, modelo y códigos GTIN válidos; nunca costos ni notas) y sólo responde en
+  el dominio propio de esa bodega.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

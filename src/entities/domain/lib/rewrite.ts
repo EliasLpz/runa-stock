@@ -17,6 +17,9 @@ const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/guia", "/reset-
 /** Archivos sueltos (`/favicon.ico`, `/manifest.webmanifest`, imágenes de `public/`). */
 const FILE = /\/[^/]+\.[a-z0-9]{2,12}$/i;
 
+/** El catálogo para Meta y Google (Fase 23): de la tienda principal o de un punto. */
+const CATALOG_FEED = /^\/(p\/[^/]+\/)?catalogo\.xml$/;
+
 export type DomainRoute = {
   slug: string;
   /** Tienda principal abierta (y las tiendas encendidas en la plataforma y en la bodega). */
@@ -31,6 +34,7 @@ export function rewriteForDomain(pathname: string, route: DomainRoute): string |
   if (GLOBAL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
     return null;
   }
+  if (CATALOG_FEED.test(path)) return `/${slug}${path}`;
   if (FILE.test(path)) return null;
   if (path === `/${slug}` || path.startsWith(`/${slug}/`)) return null;
   if (path === "/login" || path === "/login/") return `/${slug}/acceso`;

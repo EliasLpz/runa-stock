@@ -3,6 +3,24 @@
 Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3-dic-2026: no hay
 "Novedades" dentro de la app). Va de la más nueva a la más vieja.
 
+## 1.7.0 · Tu catálogo en Facebook, Instagram, WhatsApp y Google
+
+```
+*Runa Stock 1.7* 🛍️
+
+Si tienes tu propio dominio, tus productos ya pueden salir en *Facebook, Instagram, el catálogo de WhatsApp Business y Google* sin capturarlos otra vez:
+
+🔗 En Ajustes → Tienda copias la dirección de tu catálogo y la pegas una sola vez en Meta y en Google.
+
+🔄 Cambias un precio o se acaba algo en Runa y allá se actualiza solo.
+
+👆 Cuando alguien toca tu producto en Facebook o Google, llega a tu tienda con ese producto abierto, listo para pedirlo.
+
+✅ "Revisar qué sale" te dice qué productos faltan por no tener precio o foto.
+
+¿No tienes dominio propio? Pídemelo y te lo configuro.
+```
+
 ## 1.6.0 · Reembolsa y ve tus comisiones sin salir de Runa
 
 ```

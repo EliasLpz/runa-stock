@@ -28,6 +28,7 @@ const { POST: cancelSale } = await import("@/app/api/sales/[saleId]/cancel/route
 const { POST: cancelTicket } = await import("@/app/api/tickets/[ticketId]/cancel/route");
 const { POST: saveStorefront } = await import("@/app/api/storefront/route");
 const { POST: saveItems } = await import("@/app/api/storefront/items/route");
+const { POST: feedSummary } = await import("@/app/api/storefront/feed/route");
 const { loadListings, refreshListings, resolvePublicStore } =
   await import("@/entities/storefront/server");
 
@@ -224,6 +225,24 @@ describe("configurar y armar la vitrina", () => {
     expect(found?.businessName).toBe("Charly");
     const visible = await loadListings(firestore as never, found!.storefront);
     expect(visible.map((row) => row.productId).sort()).toEqual(["cable", "laptop"]);
+  });
+
+  it("el resumen del catálogo para Meta y Google cuenta lo que no tiene precio o foto (Fase 23)", async () => {
+    await seedStock();
+    const summary = (uid: string) =>
+      feedSummary(post("/api/storefront/feed", uid, { locationId: "main" }));
+    expect(await (await summary("vendedor")).json()).toMatchObject({ isOpen: false, included: 0 });
+    firestore.seed(`${W}/productPricing/cable`, { directPriceCents: 12000, updatedAt: 1 });
+    await store("primo");
+    // Ninguno tiene foto; la laptop además no tiene precio.
+    expect(await (await summary("vendedor")).json()).toEqual({
+      isOpen: true,
+      included: 0,
+      noPrice: 1,
+      noImage: 1,
+    });
+    expect((await summary("ops")).status).toBe(403);
+    expect((await summary("tiaadmin")).status).toBe(403);
   });
 
   it("la vitrina de antes (un artículo por producto) se rehace por calidad al abrir", async () => {
