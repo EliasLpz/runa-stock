@@ -673,6 +673,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "Un contracargo es cuando el cliente desconoce el cargo con su banco. Mercado Pago te avisa por correo y te pide evidencia (ticket, guía de envío, conversación) en el plazo que te indique; si lo pierdes, descuenta el monto de tu cuenta. Se responde desde tu cuenta de Mercado Pago; Runa Stock sólo lo marca en la venta.",
       },
       {
+        title: "Cobrar en mostrador con terminal Point Smart",
+        body: "Sólo funciona con Point Smart (1 y 2): Point Air, Mini y Plus no se conectan a sistemas. El admin, en Ajustes → Cobro → Terminal Point Smart, busca las terminales de su cuenta y elige «Usar esta»; antes, en la app de Mercado Pago, la terminal debe estar asignada a una sucursal y una caja. Runa la pasa a modo punto de venta (reiníciala). En la venta o la cotización, «Cobrar con terminal» manda el monto; el cliente paga en la terminal y el abono se registra solo como «Tarjeta». Si la terminal rechaza o el cobro vence (15 minutos), no se registra nada y puedes volver a cobrar. Para usar la terminal sola otra vez, cámbiala a modo normal desde su menú.",
+      },
+      {
         title: "Conexión vencida o desconectada",
         body: "La conexión dura 180 días y se renueva sola al usarse. Si Mercado Pago la rechaza (cambiaste la contraseña o retiraste el permiso), Ajustes → Cobro dice «Hay que reconectar» y la tienda regresa a tus datos de pago o al trato por WhatsApp hasta que reconectes. Desconectar no borra ventas ni pagos ya registrados; los enlaces que ya mandaste dejan de registrarse solos.",
       },
@@ -680,6 +684,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     tips: [
       "¿Runa Stock puede ver mi saldo? No. Sólo recibe el aviso de cada pago para registrarlo en la venta.",
       "¿Puedo usar la cuenta de mi terminal? Sí: es la misma cuenta de Mercado Pago.",
+      "Venta nueva con terminal: «Registrar y cobrar con terminal» registra la venta sin cobro y abre el cobro en la terminal.",
       "¿Quién le factura al cliente? Tú, como en cualquier venta.",
       "Si un pago no aparece en la venta, revisa en tu cuenta de Mercado Pago que esté aprobado: el registro llega solo en unos segundos.",
     ],

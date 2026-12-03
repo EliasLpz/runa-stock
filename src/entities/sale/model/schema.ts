@@ -160,6 +160,48 @@ export const onlineCheckoutSchema = z.object({
 });
 export type OnlineCheckout = z.infer<typeof onlineCheckoutSchema>;
 
+/**
+ * Cobro con terminal Point Smart (Fase 21, D-21.4 y D-21.5): lo deja `/api/payments/terminal` y lo
+ * pone al día el webhook o "Revisar". Se queda el último, con su resultado, para enseñarlo.
+ */
+export const POINT_CHARGE_STATUSES = [
+  "waiting",
+  "check_terminal",
+  "approved",
+  "rejected",
+  "cancelled",
+  "expired",
+] as const;
+export type PointChargeStatus = (typeof POINT_CHARGE_STATUSES)[number];
+
+export const pointChargeSchema = z.object({
+  intentId: z.string(),
+  provider: z.string(),
+  orderId: z.string(),
+  terminalId: z.string(),
+  terminalLabel: z.string().nullable().default(null),
+  amountCents: z.number().int(),
+  status: z.enum(POINT_CHARGE_STATUSES).catch("waiting"),
+  createdAt: z.number(),
+  createdByName: z.string().nullable().default(null),
+  expiresAt: z.number(),
+  cancelRequestedAt: z.number().nullable().default(null),
+  updatedAt: z.number().nullable().default(null),
+});
+export type PointCharge = z.infer<typeof pointChargeSchema>;
+
+/** ¿Sigue esperando en la terminal? (vencido = ya no, aunque el aviso no haya llegado). */
+export function isPointChargePending(
+  charge: Pick<PointCharge, "status" | "expiresAt"> | null | undefined,
+  now: number,
+): boolean {
+  return (
+    !!charge &&
+    (charge.status === "waiting" || charge.status === "check_terminal") &&
+    charge.expiresAt > now
+  );
+}
+
 export const saleSchema = z.object({
   id: z.string(),
   folio: z.string(),
@@ -181,6 +223,7 @@ export const saleSchema = z.object({
   payments: z.array(salePaymentSchema),
   paymentAlert: paymentAlertSchema.nullable().default(null),
   onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
+  pointCharge: pointChargeSchema.nullable().default(null).catch(null),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),

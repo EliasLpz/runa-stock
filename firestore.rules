@@ -376,6 +376,14 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Fase 21. Terminal Point Smart ligada a la ubicación (D-21.2): la lee quien tiene acceso a
+      // esa ubicación (para enseñar "Cobrar con terminal"; no lleva secretos); la escribe
+      // `/api/payments/terminals`.
+      match /paymentTerminals/{locationId} {
+        allow read: if isPlatformAdmin() || canAccessLocation(wid, locationId);
+        allow write: if false;
+      }
+
       // Fase 20. Textos de WhatsApp por ubicación (D-20.4): los lee quien tiene acceso a esa
       // ubicación (son lo que se manda al cliente, nada sensible); los guarda `/api/message-settings`.
       match /messageSettings/{locationId} {

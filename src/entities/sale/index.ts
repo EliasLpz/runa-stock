@@ -28,6 +28,8 @@ export {
   saleBalanceCents,
   saleShippingCents,
   SHIPPING_LINE_LABEL,
+  isPointChargePending,
+  POINT_CHARGE_STATUSES,
   saleCostSchema,
   saleInputSchema,
   saleMatchesSearch,
@@ -47,6 +49,8 @@ export type {
   SaleOrigin,
   OnlineCheckout,
   PaymentAlert,
+  PointCharge,
+  PointChargeStatus,
   SalePayment,
   SaleStatus,
 } from "./model/schema";

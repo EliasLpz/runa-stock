@@ -21,6 +21,7 @@ import { useWorkspace } from "@/entities/workspace";
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
 import { priceSummary } from "@/features/quotations";
@@ -181,6 +182,16 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
               customerPhone={customer?.phone ?? sale.customerPhone}
               customerName={customer?.name ?? sale.customerName}
               locationId={sale.locationId}
+            />
+          )}
+          {/* Fase 21: la terminal se ofrece aunque el enlace no (lo decide su propio hook). */}
+          {canRecord && (
+            <TerminalChargeButton
+              workspaceId={workspaceId}
+              target={{ kind: "sale", id: sale.id }}
+              locationId={sale.locationId}
+              balanceCents={balance}
+              pointCharge={sale.pointCharge}
             />
           )}
           {sale.status === "completed" && access.canCancel && ownLocation && (

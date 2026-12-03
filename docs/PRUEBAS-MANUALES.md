@@ -1173,3 +1173,41 @@ Antes del release: `firebase deploy --only firestore` (reglas nuevas de `message
 - [ ] Tienda en línea: la casilla "Quiero recibir avisos de mi pedido por WhatsApp" viene sin
       marcar. Marcada, el ticket guarda `whatsappOptIn: true` (con y sin cobro al pedir); sin
       marcar, el ticket no lo trae.
+
+## Fase 21 · Cobro en mostrador con Point Smart (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (regla nueva de `paymentTerminals`). Con la
+Point Smart 2 de Charly y la bandera de cobro en línea encendida para su bodega. El webhook de la
+aplicación de Mercado Pago ya escucha el tema "Order": no hay que tocarlo.
+
+- [ ] En la app de Mercado Pago, la terminal está asignada a una sucursal y una caja.
+- [ ] **Ajustes → Cobro → Terminal Point Smart** (admin de la ubicación): "Buscar terminales" la
+      enseña como "Point Smart · …1234" con su modo. "Activar y usar" la pasa a modo punto de
+      venta; al reiniciarla, la terminal queda esperando cobros. Ventas y el dueño (en un punto)
+      no ven esta parte.
+- [ ] Sin sucursal y caja, el mensaje lo dice ("Hazlo en la app de Mercado Pago…").
+- [ ] Venta con saldo: **Cobrar con terminal** propone el saldo; "Mandar a la terminal" y el
+      monto aparece en la terminal. Pagar con tarjeta: en segundos el diálogo dice "Pagado en la
+      terminal" y la venta tiene el abono como **Tarjeta**, "Mercado Pago Point", con la orden de
+      referencia. Llega el aviso push.
+- [ ] Anticipo: cobrar menos que el saldo; queda el resto por cobrar.
+- [ ] Cancelar desde Runa mientras la terminal espera: la terminal deja de pedir el pago y el
+      diálogo dice "Cobro cancelado". No se registra nada.
+- [ ] Cancelar desde la terminal: Runa lo dice solo (o con "Revisar ahora").
+- [ ] Tarjeta rechazada: "La terminal rechazó el pago" y "Volver a cobrar" funciona.
+- [ ] No pagar en 15 minutos: "El cobro venció en la terminal".
+- [ ] Mandar un cobro mientras la terminal tiene otro (desde otra venta): el mensaje dice que
+      termines o canceles el que está en la terminal.
+- [ ] ¿La terminal deja cambiar el monto en modo punto de venta? Anotar qué pasa (no está
+      documentado).
+- [ ] Venta normal nueva: **Registrar y cobrar con terminal** registra la venta sin cobro y abre
+      el cobro en la terminal en su detalle.
+- [ ] Cotización emitida y aprobada: "Cobrar con terminal" aparece; aprobada, el abono va a su
+      venta.
+- [ ] Pagar en la terminal con QR o saldo de Mercado Pago (si la terminal lo ofrece): el abono
+      queda como "En línea".
+- [ ] **Quitar terminal** pide confirmar; después ya no aparece "Cobrar con terminal". Desconectar
+      Mercado Pago también la quita.
+- [ ] Volver la terminal a modo normal desde su menú y cobrar con ella sola.
+- [ ] Mercado Pago pide un pago real con terminal para su revisión de calidad: queda hecho con
+      las pruebas de arriba.

@@ -41,6 +41,7 @@ import {
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
 import { useSellData } from "@/features/sales";
@@ -244,6 +245,23 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
               customerPhone={customer?.phone ?? quotation.customerPhone}
               customerName={customer?.name ?? quotation.customerName}
               locationId={quotation.locationId}
+            />
+          )}
+          {canCharge && (
+            <TerminalChargeButton
+              workspaceId={workspaceId}
+              target={
+                quotation.status === "approved" && quotation.saleId
+                  ? { kind: "sale", id: quotation.saleId }
+                  : { kind: "quotation", id: quotation.id }
+              }
+              locationId={quotation.locationId}
+              balanceCents={Math.max(0, quotation.totalCents - quotation.paidCents)}
+              pointCharge={
+                quotation.status === "approved"
+                  ? (linkedSale?.pointCharge ?? quotation.pointCharge)
+                  : quotation.pointCharge
+              }
             />
           )}
           {canAct && quotation.status === "sent" && (

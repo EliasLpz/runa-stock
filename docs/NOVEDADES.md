@@ -3,6 +3,24 @@
 Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3-dic-2026: no hay
 "Novedades" dentro de la app). Va de la más nueva a la más vieja.
 
+## 1.5.0 · Cobra con tu terminal Point Smart
+
+```
+*Runa Stock 1.5* 💳
+
+Si tienes terminal *Point Smart* de Mercado Pago, ya la puedes conectar a Runa:
+
+📲 En la venta o la cotización tocas *Cobrar con terminal* y el monto llega solo a la terminal. Tu cliente pasa su tarjeta y el pago se registra solo en la venta. Nada de teclear el monto dos veces.
+
+🧾 También en la venta nueva: *Registrar y cobrar con terminal*.
+
+❌ Si la tarjeta no pasa o te equivocas, lo cancelas desde Runa o desde la terminal y no se registra nada.
+
+⚙️ Se configura en Ajustes → Cobro → Terminal Point Smart (lo hace el admin de cada punto, con la cuenta de Mercado Pago que ya conectó).
+
+Ojo: sólo funciona con *Point Smart* (1 y 2). Point Air, Mini y Plus no se pueden conectar a ningún sistema.
+```
+
 ## 1.4.0 · WhatsApp más rápido
 
 ```

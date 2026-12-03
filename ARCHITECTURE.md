@@ -188,6 +188,12 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   la página `/{slug}/doc/{token}` con el Admin SDK. `shareToken` y `shareLog` (venta, cotización y
   ticket) los escriben sólo esas rutas y `/api/share-log`. El alta anónima del ticket acepta
   `whatsappOptIn` (sí/no, opcional). Borrar la bodega borra sus `sharedDocs`.
+- **Fase 21** (`tests/firestore-rules/payment-terminals.test.ts`): `paymentTerminals/{locationId}`
+  (la terminal Point Smart ligada: id, nombre corto, modo, sucursal y caja; sin secretos) lo lee
+  quien tenga acceso a la ubicación (para enseñar "Cobrar con terminal") y no lo escribe ningún
+  cliente: lo ligan y olvidan `/api/payments/terminals` (admin de esa ubicación, como la cuenta de
+  Mercado Pago). Desconectar la cuenta la borra. `pointCharge` (venta y cotización) y los intentos
+  `channel: "point"` los escriben sólo `/api/payments/terminal*` y el webhook.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

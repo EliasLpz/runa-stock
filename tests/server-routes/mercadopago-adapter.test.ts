@@ -330,3 +330,161 @@ describe("pagos y webhook", () => {
     expect(await mp.verifyWebhook(request(""), "", undefined)).toBe(true);
   });
 });
+
+describe("terminal Point Smart (Fase 21)", () => {
+  const tokens = {
+    accessToken: "APP_USR-a",
+    refreshToken: null,
+    expiresAt: null,
+    externalUserId: "999",
+    externalLabel: null,
+    liveMode: true,
+  };
+
+  it("lista las terminales de la cuenta con su modo, sucursal y caja", async () => {
+    let path = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        path = url;
+        return json({
+          data: {
+            terminals: [
+              {
+                id: "NEWLAND_N950__N950NCB801293324",
+                pos_id: 47792476,
+                store_id: "47792478",
+                external_pos_id: "SUC1POS1",
+                operating_mode: "STANDALONE",
+              },
+              { pos_id: 1 },
+            ],
+          },
+          paging: { total: 1, offset: 0, limit: 50 },
+        });
+      }),
+    );
+    expect(await mp.listTerminals!(tokens)).toEqual([
+      {
+        id: "NEWLAND_N950__N950NCB801293324",
+        operatingMode: "STANDALONE",
+        storeId: "47792478",
+        posId: "47792476",
+      },
+    ]);
+    expect(path).toBe("https://api.mercadopago.com/terminals/v1/list?limit=50&offset=0");
+  });
+
+  it("activa el modo punto de venta; sin sucursal y caja lo dice claro", async () => {
+    let sent: unknown = null;
+    let method = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body));
+        method = String(init?.method);
+        return json({ terminals: [{ id: "T1", operating_mode: "PDV" }] });
+      }),
+    );
+    await mp.activateTerminal!(tokens, "T1");
+    expect(method).toBe("PATCH");
+    expect(sent).toEqual({ terminals: [{ id: "T1", operating_mode: "PDV" }] });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ errors: [{ code: "store_pos_not_found", message: "not found" }] }, 403),
+      ),
+    );
+    await expect(mp.activateTerminal!(tokens, "T1")).rejects.toThrow(/sucursal y caja/);
+  });
+
+  it("manda el cobro como orden point con idempotencia y referencia", async () => {
+    let sent: Record<string, unknown> = {};
+    let headers: Record<string, string> = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body));
+        headers = init?.headers as Record<string, string>;
+        return json({ id: "ORD02", status: "created" });
+      }),
+    );
+    const result = await mp.createTerminalCharge!(tokens, {
+      terminalId: "NEWLAND_N950__X",
+      externalReference: "wid_abc",
+      amountCents: 12_050,
+      description: "Venta V-0002 · Charly",
+      idempotencyKey: "abc",
+    });
+    expect(result).toEqual({ orderId: "ORD02", providerStatus: "created" });
+    expect(headers["X-Idempotency-Key"]).toBe("abc");
+    expect(sent).toEqual({
+      type: "point",
+      external_reference: "wid_abc",
+      description: "Venta V-0002 · Charly",
+      transactions: { payments: [{ amount: "120.50" }] },
+      config: { point: { terminal_id: "NEWLAND_N950__X" } },
+    });
+  });
+
+  it("terminal ocupada o ajena: mensajes para la persona", async () => {
+    const input = {
+      terminalId: "T",
+      externalReference: "w_i",
+      amountCents: 1_000,
+      description: "x",
+      idempotencyKey: "i",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ errors: [{ code: "already_queued_order_for_terminal" }] }, 409)),
+    );
+    await expect(mp.createTerminalCharge!(tokens, input)).rejects.toThrow(/cobro en espera/);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ errors: [{ code: "forbidden_checking_terminal_owner" }] }, 403)),
+    );
+    await expect(mp.createTerminalCharge!(tokens, input)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/no es de la cuenta/),
+    });
+  });
+
+  it("cancela también lo que ya está en la terminal", async () => {
+    let path = "";
+    let headers: Record<string, string> = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        path = url;
+        headers = init?.headers as Record<string, string>;
+        return json({ id: "ORD02", status: "at_terminal" }, 202);
+      }),
+    );
+    expect(await mp.cancelTerminalCharge!(tokens, "ORD02")).toBe("at_terminal");
+    expect(path).toBe("https://api.mercadopago.com/v1/orders/ORD02/cancel");
+    expect(headers["x-allow-cancelable-status"]).toBe("at_terminal");
+  });
+
+  it("la orden de terminal dice su estado y, sin user_id, es de la cuenta que la leyó", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          id: "ORD03",
+          type: "point",
+          status: "action_required",
+          external_reference: "w_i",
+          transactions: { payments: [{ id: "PAY1", amount: "80.00", status: "action_required" }] },
+        }),
+      ),
+    );
+    expect(await mp.getPayment(tokens, "ORD03")).toMatchObject({
+      status: "pending",
+      providerStatus: "action_required",
+      collectorId: "999",
+      amountCents: 8_000,
+    });
+  });
+});

@@ -31,6 +31,17 @@ export {
 export type { ChargeTarget, CheckoutTarget, CreatedCheckout } from "./api/checkout.server";
 export type { ApplyPaymentResult } from "./api/apply-payment.server";
 export {
+  cancelTerminalCharge,
+  createTerminalCharge,
+  linkTerminal,
+  listAccountTerminals,
+  loadPaymentTerminal,
+  refreshTerminalCharge,
+  syncTerminalCharge,
+  unlinkTerminal,
+} from "./api/terminal.server";
+export type { CreatedTerminalCharge, ListedTerminal } from "./api/terminal.server";
+export {
   collectsOnOrder,
   createOrderCheckout,
   createOrderTicket,
@@ -42,6 +53,7 @@ export {
   decodeFakePayment,
   encodeFakePayment,
   FAKE_COLLECTOR_ID,
+  FAKE_TERMINAL_ID,
   fakePaymentBaseId,
   isFakeProviderAvailable,
 } from "./api/providers/fake.server";

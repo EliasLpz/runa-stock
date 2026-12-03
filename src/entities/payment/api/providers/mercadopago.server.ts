@@ -49,6 +49,7 @@ async function call<T>(
     body?: unknown;
     action: string;
     idempotencyKey?: string;
+    headers?: Record<string, string>;
   },
 ): Promise<T> {
   let response: Response;
@@ -60,6 +61,7 @@ async function call<T>(
         Accept: "application/json",
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
         ...(init.idempotencyKey ? { "X-Idempotency-Key": init.idempotencyKey } : {}),
+        ...init.headers,
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -166,6 +168,7 @@ const STATUS: Record<string, NormalizedPaymentStatus> = {
   processed: "approved",
   created: "pending",
   processing: "pending",
+  at_terminal: "pending",
   action_required: "pending",
   refunded: "refunded",
   charged_back: "charged_back",
@@ -226,14 +229,70 @@ export function normalizeOrder(data: MpOrder, fallbackId: string): NormalizedPay
     externalReference: data.external_reference ?? "",
     collectorId: String(data.user_id ?? ""),
     // Lo que se pagó; mientras no hay pago, lo que se pidió (no mueve dinero).
-    amountCents: paid || toCents(data.total_amount),
+    amountCents:
+      paid ||
+      toCents(data.total_amount) ||
+      payments.reduce((sum, payment) => sum + toCents(payment.amount), 0),
     refundedCents: refunded,
     status,
     method: method?.type ?? method?.id ?? null,
     approvedAt:
       status === "approved" && data.last_updated_date ? Date.parse(data.last_updated_date) : null,
+    providerStatus: data.status ?? null,
   };
 }
+
+/** Errores de terminal con su causa para la persona (Fase 21). Exportada para sus pruebas. */
+export function terminalError(error: unknown, action: "setup" | "charge"): unknown {
+  if (!(error instanceof PaymentProviderError)) return error;
+  const detail = error.detail ?? "";
+  if (detail.includes("already_queued_order_for_terminal")) {
+    return new PaymentProviderError(
+      "La terminal ya tiene un cobro en espera: termínalo o cancélalo y vuelve a intentar.",
+      409,
+      detail,
+    );
+  }
+  if (detail.includes("terminal_owner")) {
+    return new PaymentProviderError(
+      "Esa terminal no es de la cuenta de Mercado Pago conectada aquí.",
+      409,
+      detail,
+    );
+  }
+  if (detail.includes("store_pos_not_found")) {
+    return new PaymentProviderError(
+      "La terminal no está ligada a una sucursal y caja. Hazlo en la app de Mercado Pago y vuelve a buscarla.",
+      409,
+      detail,
+    );
+  }
+  if (/^HTTP 412/.test(detail)) {
+    return new PaymentProviderError(
+      "Esa caja ya tiene otra terminal en modo punto de venta. Cámbiala a modo normal en la terminal o usa otra caja.",
+      409,
+      detail,
+    );
+  }
+  if (action === "charge" && /^HTTP 40[04]/.test(detail)) {
+    return new PaymentProviderError(
+      "Mercado Pago no aceptó el cobro en la terminal. Revisa que esté encendida, en modo punto de venta y con internet.",
+      409,
+      detail,
+    );
+  }
+  return error;
+}
+
+type MpTerminal = {
+  id?: string;
+  pos_id?: string | number | null;
+  store_id?: string | number | null;
+  operating_mode?: string | null;
+};
+
+const idOrNull = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : String(value);
 
 export const mercadoPagoProvider: PaymentProvider = {
   id: "mercadopago",
@@ -334,7 +393,79 @@ export const mercadoPagoProvider: PaymentProvider = {
       token: tokens.accessToken,
       action: "consultar el pago",
     });
-    return normalizeOrder(data, externalPaymentId);
+    const payment = normalizeOrder(data, externalPaymentId);
+    // La orden se leyó con el token de la cuenta: si no trae `user_id`, es de esa cuenta.
+    return payment.collectorId ? payment : { ...payment, collectorId: tokens.externalUserId };
+  },
+
+  async listTerminals(tokens) {
+    const terminals: MpTerminal[] = [];
+    // Pocas por cuenta; dos páginas de 50 sobran.
+    for (let offset = 0; offset < 100; offset += 50) {
+      const data = await call<{ data?: { terminals?: MpTerminal[] }; paging?: { total?: number } }>(
+        `/terminals/v1/list?limit=50&offset=${offset}`,
+        { token: tokens.accessToken, action: "buscar tus terminales" },
+      );
+      const page = data.data?.terminals ?? [];
+      terminals.push(...page);
+      if (page.length < 50) break;
+    }
+    return terminals
+      .filter((terminal): terminal is MpTerminal & { id: string } => Boolean(terminal.id))
+      .map((terminal) => ({
+        id: terminal.id,
+        operatingMode: terminal.operating_mode ?? null,
+        storeId: idOrNull(terminal.store_id),
+        posId: idOrNull(terminal.pos_id),
+      }));
+  },
+
+  async activateTerminal(tokens, terminalId) {
+    try {
+      await call<unknown>("/terminals/v1/setup", {
+        method: "PATCH",
+        token: tokens.accessToken,
+        action: "activar la terminal",
+        body: { terminals: [{ id: terminalId, operating_mode: "PDV" }] },
+      });
+    } catch (error) {
+      throw terminalError(error, "setup");
+    }
+  },
+
+  async createTerminalCharge(tokens, input) {
+    let data: MpOrder;
+    try {
+      data = await call<MpOrder>("/v1/orders", {
+        method: "POST",
+        token: tokens.accessToken,
+        action: "mandar el cobro a la terminal",
+        idempotencyKey: input.idempotencyKey,
+        body: {
+          type: "point",
+          external_reference: input.externalReference,
+          description: input.description.slice(0, 150),
+          transactions: { payments: [{ amount: toAmount(input.amountCents) }] },
+          config: { point: { terminal_id: input.terminalId } },
+        },
+      });
+    } catch (error) {
+      throw terminalError(error, "charge");
+    }
+    if (!data.id) throw new PaymentProviderError("Mercado Pago no devolvió el cobro.", 502);
+    return { orderId: data.id, providerStatus: data.status ?? null };
+  },
+
+  async cancelTerminalCharge(tokens, orderId) {
+    const data = await call<MpOrder>(`/v1/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "cancelar el cobro en la terminal",
+      idempotencyKey: `cancel-${orderId}`,
+      // Sin esto, una orden que ya llegó a la terminal no se deja cancelar.
+      headers: { "x-allow-cancelable-status": "at_terminal" },
+    });
+    return data?.status ?? null;
   },
 
   /**

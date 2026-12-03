@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Receipt } from "lucide-react";
+import { Loader2, Receipt, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -10,7 +10,12 @@ import {
   type ManualPaymentMethod,
 } from "@/entities/sale";
 import { ticketCode, ticketLineName, useTicket } from "@/entities/ticket";
+import { MIN_ONLINE_CENTS } from "@/entities/payment";
 import { CustomerPicker } from "@/features/customers";
+import {
+  requestTerminalChargeOnOpen,
+  useTerminalChargeAvailable,
+} from "@/features/online-payments";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { centsToInput, parsePesosInput } from "@/shared/lib/money";
@@ -46,7 +51,9 @@ export function SaleForm({
   const [paid, setPaid] = useState("");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"sale" | "terminal" | null>(null);
+  // Fase 21 (D-21.7): con terminal en la ubicación, se registra y se cobra en ella.
+  const terminal = useTerminalChargeAvailable(workspaceId, access.locationId);
   const { ticket } = useTicket(ticketId ? workspaceId : null, ticketId);
   // Envío del pedido (Fase 18.4): lo propone el ticket y quien vende lo ajusta (con "se cobra
   // aparte", aquí se pone lo que se acordó). Va como línea "Envío", fuera de la utilidad.
@@ -105,18 +112,20 @@ export function SaleForm({
     );
   }
 
-  async function submit() {
+  async function submit(viaTerminal = false) {
     if (!payload || !customerId || !access.locationId || !paidValid) return;
-    setBusy(true);
+    setBusy(viaTerminal ? "terminal" : "sale");
+    // Con terminal, la venta nace sin cobro y el pago lo asienta la terminal.
+    const charged = viaTerminal ? 0 : paidCents;
     try {
       const result = await createSale(workspaceId, {
         locationId: access.locationId,
         origin: "normal",
         customerId,
         lines: payload,
-        paidCents,
-        method,
-        reference: paidCents > 0 && methodTakesReference(method) ? reference : null,
+        paidCents: charged,
+        method: viaTerminal ? "card" : method,
+        reference: charged > 0 && methodTakesReference(method) ? reference : null,
         notes: notes.trim() || null,
         ...(linkable && ticket
           ? {
@@ -132,11 +141,12 @@ export function SaleForm({
           : `${result.folio} registrada`,
       );
       for (const warning of result.warnings) toast.warning(warning);
+      if (viaTerminal) requestTerminalChargeOnOpen(result.saleId);
       onSaved(result.saleId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo registrar la venta");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -254,10 +264,23 @@ export function SaleForm({
             <span className="text-destructive">Lo cobrado no puede pasar del total.</span>
           )}
         </div>
-        <Button onClick={() => void submit()} disabled={busy || isOffline || !ready}>
-          {busy ? <Loader2 className="animate-spin" /> : <Receipt />}
-          Registrar venta
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {terminal && total >= MIN_ONLINE_CENTS && (
+            <Button
+              variant="outline"
+              onClick={() => void submit(true)}
+              disabled={busy !== null || isOffline || !ready}
+              title={`Registra la venta sin cobro y manda ${formatCents(total)} a ${terminal.label ?? "la terminal"}`}
+            >
+              {busy === "terminal" ? <Loader2 className="animate-spin" /> : <Smartphone />}
+              Registrar y cobrar con terminal
+            </Button>
+          )}
+          <Button onClick={() => void submit()} disabled={busy !== null || isOffline || !ready}>
+            {busy === "sale" ? <Loader2 className="animate-spin" /> : <Receipt />}
+            Registrar venta
+          </Button>
+        </div>
       </div>
     </div>
   );

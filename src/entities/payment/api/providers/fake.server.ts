@@ -19,6 +19,9 @@ import {
  */
 export const FAKE_COLLECTOR_ID = "fake-collector";
 
+/** La terminal del simulador (Fase 21, D-21.9): ya en modo punto de venta. */
+export const FAKE_TERMINAL_ID = "FAKE_POINT__SIMULADA0001";
+
 export function isFakeProviderAvailable(): boolean {
   return process.env.NODE_ENV !== "production" || Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 }
@@ -129,7 +132,39 @@ export const fakeProvider: PaymentProvider = {
       status: data.status,
       method: "fake",
       approvedAt: data.status === "pending" ? null : Date.now(),
+      providerStatus: null,
     };
+  },
+
+  async listTerminals() {
+    return [
+      { id: FAKE_TERMINAL_ID, operatingMode: "PDV", storeId: "fake-store", posId: "fake-pos" },
+    ];
+  },
+
+  async activateTerminal(_tokens, terminalId) {
+    if (terminalId !== FAKE_TERMINAL_ID) {
+      throw new PaymentProviderError("Esa terminal no es de la cuenta conectada aquí.", 409);
+    }
+  },
+
+  /** La terminal simulada aprueba: "Revisar" encuentra el pago hecho. */
+  async createTerminalCharge(_tokens, input) {
+    if (input.terminalId !== FAKE_TERMINAL_ID) {
+      throw new PaymentProviderError("Esa terminal no es de la cuenta conectada aquí.", 409);
+    }
+    const orderId = encodeFakePayment({
+      ref: input.externalReference,
+      amountCents: input.amountCents,
+      status: "approved",
+      refundedCents: 0,
+      n: Date.now(),
+    });
+    return { orderId, providerStatus: "at_terminal" };
+  },
+
+  async cancelTerminalCharge() {
+    return "canceled";
   },
 
   async verifyWebhook() {
