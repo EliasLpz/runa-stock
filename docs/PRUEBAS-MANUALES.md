@@ -1408,3 +1408,10 @@ preferente).
       sus fotos y los correos del mes.
 - [ ] "Sin actividad: +30 / +60 / +90 días" deja sólo las bodegas quietas desde entonces (o, si
       nunca tuvieron nada, desde su alta). "Actualizar uso" lo vuelve a calcular.
+
+## 1.9.4 · Deslizar para cobrar en la venta rápida (4-dic-2026)
+
+- [ ] Venta rápida en el teléfono: en lugar del botón "Cobrar" hay un riel "Desliza para cobrar
+      $X". Tocarlo no cobra; soltarlo a medias regresa; deslizarlo hasta el final cobra. Mover el
+      dedo de lado no arrastra el cajón.
+- [ ] Sin productos dice "Agrega lo que se lleva" y no se mueve; sin conexión tampoco.

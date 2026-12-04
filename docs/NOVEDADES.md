@@ -4,6 +4,14 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
+## 1.9.4 · Deslizar para cobrar
+
+### Versión corta para WhatsApp
+
+```
+*Runa Stock 1.9.4* ✨ En la venta rápida ahora *deslizas para cobrar*: así un toque por error en el teléfono ya no registra una venta.
+```
+
 ## 1.9.2 · Escoger la calidad al vender
 
 ### Versión corta para WhatsApp

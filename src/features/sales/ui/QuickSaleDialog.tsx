@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader2, Receipt } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -14,7 +13,6 @@ import { CustomerPicker } from "@/features/customers";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { formatCents } from "@/shared/lib/format";
 import { parsePesosInput } from "@/shared/lib/money";
-import { Button } from "@/shared/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -26,6 +24,7 @@ import {
 } from "@/shared/ui/responsive-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { SlideToConfirm } from "@/shared/ui/slide-to-confirm";
 import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
 import { cartToLines, cartTotalCents, repriceLines, type CartLine } from "../model/cart";
@@ -151,15 +150,13 @@ export function QuickSaleDialog({
           )}
         </DialogBody>
         <DialogFooter className="sm:flex-col sm:justify-stretch">
-          <Button
-            size="lg"
-            onClick={() => void charge()}
-            disabled={busy || isOffline || !payload}
-            className="font-mono"
-          >
-            {busy ? <Loader2 className="animate-spin" /> : <Receipt />}
-            Cobrar {formatCents(total)}
-          </Button>
+          {/* Deslizar para cobrar (4-dic-2026): un toque por error en el teléfono ya no cobra. */}
+          <SlideToConfirm
+            label={payload ? `Desliza para cobrar ${formatCents(total)}` : "Agrega lo que se lleva"}
+            onConfirm={() => void charge()}
+            disabled={isOffline || !payload}
+            busy={busy}
+          />
           {isOffline && (
             <p className="text-center text-xs text-destructive">
               Sin conexión: no se puede vender.
