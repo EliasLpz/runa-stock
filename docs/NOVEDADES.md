@@ -24,7 +24,7 @@ WhatsApp en dos toques: la nota y la cotización se mandan con un enlace donde t
 Cobra con tu terminal Point Smart de Mercado Pago: tocas Cobrar con terminal, el monto llega solo y el pago se registra solo en la venta. ¿Sin terminal? En el enlace de pago toca Mostrar QR: tu cliente lo escanea y paga desde su teléfono. Sólo Point Smart 1 y 2; Air, Mini y Plus no se conectan.
 Reembolsa desde Runa lo cobrado con Mercado Pago (en línea o con terminal): en la venta tocas Reembolsar, eliges cuánto y el motivo, y el dinero regresa a tu cliente. La venta no se cancela sola: si te regresaron la mercancía, la cancelas aparte.
 En Ajustes → Cobro → Depósitos y comisiones pides el reporte de 7, 30 o 90 días y ves cuánto cobraste, la comisión de Mercado Pago, los impuestos retenidos y lo que de verdad cayó a tu cuenta, venta por venta con su folio.
-Tu tienda también en Facebook, Instagram, WhatsApp Business y Google: tus clientes ven lo que tienes en existencia con su precio, lo tocan y llegan a tu tienda a pedirlo. Sólo actualizas Runa; allá se actualiza solo. Requiere dominio propio y lo conectamos juntos una vez.
+Inventario centralizado: lo que tienes en existencia, con su precio, sale en Facebook, Instagram, WhatsApp Business y Google; tus clientes lo tocan y llegan a tu tienda a pedirlo. Sólo actualizas Runa y allá se actualiza solo. Requiere dominio propio y lo conectamos juntos una vez.
 Avisos de lo que se está acabando: en Existencias pones con cuántas piezas quieres el aviso (si no pones nada, con 3). Te llega al teléfono al momento y un correo cada mañana a las 8. En un punto, Inicio → Pedir surtido arma solita la solicitud a la bodega.
 Reporte para tu contador: en Reportes → Para tu contador eliges el mes y bajas dos archivos para Excel: tus ventas con el IVA desglosado y tus pagos por fecha de cobro, con la comisión de Mercado Pago si cobras con él.
 Manda promociones por correo a tus clientes desde Clientes → Escribir a mis clientes. Sólo les llega a quienes aceptaron recibirlas, y cada correo trae un enlace para darse de baja. Viene apagado: pídemelo y te activo los correos al mes de tu cuenta.
@@ -53,8 +53,8 @@ Enlace `https://stock.runaforge.app/guia`, texto `Ver la guía`.
 • En la venta pagada con Mercado Pago tocas *Reembolsar*, eliges cuánto y el motivo, y el dinero regresa a tu cliente.
 • En *Ajustes → Cobro → Depósitos y comisiones* ves cuánto cobraste, cuánto se quedó Mercado Pago y lo que de verdad cayó a tu cuenta, venta por venta.
 
-*🛍️ Tu tienda en Facebook, Instagram, WhatsApp y Google*
-• Tus clientes ven lo que tienes en existencia con su precio, lo tocan y llegan a tu tienda a pedirlo. Sólo actualizas Runa; allá se actualiza solo. Cada punto con tienda sale con sus existencias y precios.
+*🛍️ Inventario centralizado en Facebook, Instagram, WhatsApp y Google*
+• Lo que tienes en existencia sale en tus redes y en Google con su precio. Tus clientes lo tocan y llegan a tu tienda a pedirlo. Sólo actualizas Runa; allá se actualiza solo. Cada punto con tienda sale con sus existencias y precios.
 • Requiere dominio propio y lo conectamos juntos una vez.
 
 *🔔 Te avisamos cuando algo se está acabando*
