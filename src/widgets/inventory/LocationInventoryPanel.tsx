@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Globe, Loader2, PackageOpen, Search, Truck, X } from "lucide-react";
+import { Camera, Globe, Loader2, PackageOpen, Search, ShoppingCart, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ import {
   type StorefrontCondition,
 } from "@/entities/storefront";
 import { LocationPriceEditor, LowStockMinimumEditor } from "@/features/inventory";
+import { AddToCartDialog, useCanQuickSell, type AddToCartTarget } from "@/features/sales";
 import { CameraScanner } from "@/features/scanner";
 import { StoreItemSwitch } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
@@ -43,7 +44,15 @@ import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import {
+  Table,
+  TableActionsCell,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shared/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { TransferTable } from "./TransferTable";
 
@@ -89,6 +98,9 @@ export function LocationInventoryPanel() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState<boolean | null>(null);
+  // Armar la venta desde aquí (4-dic-2026, pedido de Charly): cada ubicación vende lo suyo.
+  const canQuickSell = useCanQuickSell();
+  const [cartTarget, setCartTarget] = useState<AddToCartTarget | null>(null);
 
   const productsById = useMemo(
     () =>
@@ -352,6 +364,7 @@ export function LocationInventoryPanel() {
                         <TableHead className="text-right">Público</TableHead>
                         <TableHead className="text-right">Tu precio</TableHead>
                         <TableHead>En línea</TableHead>
+                        {canQuickSell && <TableHead className="w-0" />}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -484,6 +497,25 @@ export function LocationInventoryPanel() {
                                 </div>
                               )}
                             </TableCell>
+                            {canQuickSell && (
+                              <TableActionsCell>
+                                {entry.condition !== "in_repair" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      setCartTarget({
+                                        productId: entry.productId,
+                                        condition: entry.condition,
+                                      })
+                                    }
+                                  >
+                                    <ShoppingCart />
+                                    Al carrito
+                                  </Button>
+                                )}
+                              </TableActionsCell>
+                            )}
                           </TableRow>
                         );
                       })}
@@ -492,6 +524,8 @@ export function LocationInventoryPanel() {
                 )}
               </Paginated>
               <p className="text-xs text-muted-foreground">
+                {canQuickSell &&
+                  "Con «Al carrito» vas armando la venta rápida y escoges qué precio darle. "}
                 Cada calidad tiene su precio: es el que sale por defecto al vender y en tu tienda en
                 línea, donde cada calidad es un artículo aparte. Sin precio, una pieza buena sale{" "}
                 {atMain ? "al público (o, sin él, al preferente del catálogo)" : "al público"} y las
@@ -519,6 +553,7 @@ export function LocationInventoryPanel() {
           )}
         </TabsContent>
       </Tabs>
+      <AddToCartDialog target={cartTarget} onClose={() => setCartTarget(null)} />
     </div>
   );
 }

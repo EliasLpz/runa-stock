@@ -1,6 +1,16 @@
 "use client";
 
-import { Camera, PackagePlus, Search, Send, Warehouse, Wrench, X } from "lucide-react";
+import {
+  Camera,
+  Info,
+  PackagePlus,
+  Search,
+  Send,
+  ShoppingCart,
+  Warehouse,
+  Wrench,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -18,7 +28,7 @@ import { MAIN_LOCATION_ID } from "@/entities/location";
 import { normalizeBarcode, productDisplayName } from "@/entities/product";
 import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
-import { useCatalogAccess, useTransferAccess } from "@/entities/team";
+import { useCatalogAccess, useSaleAccess, useTransferAccess } from "@/entities/team";
 import {
   ReclassifyDialog,
   SendToRepairDialog,
@@ -33,6 +43,7 @@ import {
   type ScannerMode,
 } from "@/features/scanner";
 import { ProductFormDialog } from "@/features/products";
+import { AddToCartDialog, useCanQuickSell, type AddToCartTarget } from "@/features/sales";
 import { InventoryEntryDialog, type CreatedProduct } from "@/features/receiving";
 import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
@@ -73,8 +84,17 @@ export function InventoryPanel() {
   const data = useInventoryData();
   const { access, productsById, isLoading, error } = data;
   const transferAccess = useTransferAccess();
+  // Preferente y mayoreo: los lee admin y ventas de la principal (canPriceCatalog), los mismos que
+  // asignan; también salen en el detalle del producto (4-dic-2026).
   const { pricing } = usePricingMap(transferAccess.canAssign ? data.workspaceId : null);
   const [assignSeeds, setAssignSeeds] = useState<DraftLine[] | null>(null);
+  // Armar la venta rápida desde aquí (4-dic-2026, pedido de Charly). Cada ubicación vende lo
+  // suyo: sólo lo de la ubicación activa va al carrito.
+  const saleLocationId = useSaleAccess().locationId;
+  const canQuickSell = useCanQuickSell();
+  const [cartTarget, setCartTarget] = useState<AddToCartTarget | null>(null);
+  const sellsHere = (entry: { locationId: string; condition: string }) =>
+    canQuickSell && entry.locationId === saleLocationId && entry.condition !== "in_repair";
   const [search, setSearch] = useState("");
   // Se entra viendo la bodega principal (séptima tanda): es lo que se trabaja casi siempre;
   // "Ubicación: todas" sigue a un clic.
@@ -389,6 +409,7 @@ export function InventoryPanel() {
                   <Send className="size-4 shrink-0 text-primary-text" aria-hidden />
                   Para asignar a un punto, marca las casillas de lo que va (la de arriba marca todo
                   lo que ves).
+                  {canQuickSell && " Con «Al carrito» vas armando la venta rápida."}
                 </span>
               ) : (
                 <span className="flex flex-col text-foreground">
@@ -512,21 +533,32 @@ export function InventoryPanel() {
                         {row.qty}
                       </TableCell>
                       <TableActionsCell>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSheetProductId(row.productId)}
+                        >
+                          <Info />
+                          Detalle
+                        </Button>
+                        {sellsHere(row) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setCartTarget({ productId: row.productId, condition: row.condition })
+                            }
+                          >
+                            <ShoppingCart />
+                            Al carrito
+                          </Button>
+                        )}
                         {movable && !product?.serialized && (
                           <PieceActionsMenu
                             selection={quantitySelection(row)}
                             canRepair={row.locationId === MAIN_LOCATION_ID}
                             onAction={openAction}
                           />
-                        )}
-                        {movable && product?.serialized && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setSheetProductId(row.productId)}
-                          >
-                            Series
-                          </Button>
                         )}
                       </TableActionsCell>
                     </TableRow>
@@ -593,7 +625,19 @@ export function InventoryPanel() {
         productId={sheetProductId}
         onClose={() => setSheetProductId(null)}
         onAction={openAction}
+        pricing={transferAccess.canAssign ? pricing : undefined}
+        costs={access.seesCosts ? costs : undefined}
+        onAddToCart={
+          canQuickSell
+            ? (target) => {
+                setSheetProductId(null);
+                setCartTarget(target);
+              }
+            : undefined
+        }
+        sellsHere={sellsHere}
       />
+      <AddToCartDialog target={cartTarget} onClose={() => setCartTarget(null)} />
       <ReclassifyDialog
         key={`reclassify-${requestKey}`}
         workspaceId={data.workspaceId}

@@ -9,7 +9,13 @@ import {
   cartToLines,
   cartTotalCents,
   changeLineCondition,
+  addToCart,
+  cartDraftTotalCents,
+  cartPieces,
+  choosePrice,
+  lineChoice,
   repriceLines,
+  wholesaleShort,
   sellableConditions,
   type SellContext,
 } from "./cart";
@@ -174,5 +180,79 @@ describe("escoger la calidad en el renglón", () => {
     const { lines } = addProduct([], context, "cable");
     const manual = [{ ...lines[0]!, price: "100.00" }];
     expect(changeLineCondition(manual, context, manual[0]!.key, "detail")[0]?.price).toBe("100.00");
+  });
+});
+
+describe("armar el carrito desde Existencias (4-dic-2026)", () => {
+  // Público 350, preferente 300, mayoreo 250 desde 3; sugerido 350.
+  const choosing: SellContext = {
+    ...context,
+    stock: [{ ...stock[0]!, qty: 5 }],
+    priceOptions: () => [
+      { choice: "public", label: "Público", cents: 35000 },
+      { choice: "preferred", label: "Preferente", cents: 30000 },
+      { choice: "wholesale", label: "Mayoreo", cents: 25000, minQty: 3 },
+    ],
+  };
+
+  it("agrega piezas con el precio escogido y no lo vuelve a sugerir", () => {
+    const { lines, error } = addToCart([], choosing, {
+      productId: "cable",
+      condition: "good",
+      qty: 2,
+      choice: "preferred",
+    });
+    expect(error).toBeNull();
+    expect(lines[0]).toMatchObject({ qty: "2", price: "300.00", choice: "preferred" });
+    expect(lineChoice(lines[0]!)).toBe("preferred");
+    expect(repriceLines(lines, choosing, false)).toBe(lines);
+    expect(cartPieces(lines)).toBe(2);
+    expect(cartDraftTotalCents(lines)).toBe(60000);
+  });
+
+  it("suma a lo que ya estaba y no pasa de lo que hay", () => {
+    let lines = addToCart([], choosing, { productId: "cable", condition: "good", qty: 3 }).lines;
+    expect(lineChoice(lines[0]!)).toBe("auto");
+    lines = addToCart(lines, choosing, { productId: "cable", condition: "good", qty: 2 }).lines;
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.qty).toBe("5");
+    const over = addToCart(lines, choosing, { productId: "cable", condition: "good", qty: 1 });
+    expect(over.error).toBe("Ya están todas las de “Cable” en el carrito");
+    expect(over.lines).toBe(lines);
+  });
+
+  it("series escogidas, sin repetir", () => {
+    const { lines } = addToCart([], context, {
+      productId: "laptop",
+      condition: "good",
+      unitIds: ["u1", "u2"],
+    });
+    expect(lines[0]?.unitIds).toEqual(["u1", "u2"]);
+    expect(addToCart(lines, context, { productId: "laptop", condition: "good" }).error).toBe(
+      "Escoge qué series se lleva",
+    );
+  });
+
+  it("mayoreo con menos piezas: se puede, pero avisa", () => {
+    const { lines } = addToCart([], choosing, {
+      productId: "cable",
+      condition: "good",
+      choice: "wholesale",
+    });
+    expect(lines[0]?.price).toBe("250.00");
+    expect(wholesaleShort(lines[0]!, choosing)).toBe(3);
+    expect(wholesaleShort({ ...lines[0]!, qty: "3" }, choosing)).toBeNull();
+  });
+
+  it("Sugerido regresa al automático y escribir otro precio lo vuelve a mano", () => {
+    const { lines } = addToCart([], choosing, {
+      productId: "cable",
+      condition: "good",
+      choice: "public",
+    });
+    const auto = choosePrice(lines, choosing, lines[0]!.key, "auto");
+    expect(auto[0]).toMatchObject({ price: "350.00", autoPrice: "350.00", choice: undefined });
+    expect(lineChoice(auto[0]!)).toBe("auto");
+    expect(lineChoice({ ...auto[0]!, price: "333.00" })).toBe("manual");
   });
 });

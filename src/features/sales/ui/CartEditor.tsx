@@ -29,11 +29,15 @@ import {
   cartLinePrice,
   cartLineQty,
   changeLineCondition,
+  choosePrice,
   lineAvailable,
+  lineChoice,
   sellableConditions,
   repriceLines,
+  wholesaleShort,
   type AddResult,
   type CartLine,
+  type PriceChoice,
   type SellContext,
 } from "../model/cart";
 
@@ -174,6 +178,11 @@ export function CartEditor({
             const publicCents = context.productsById[line.productId]?.publicPriceCents;
             const profit = cartLineProfit(line, qty);
             const conditions = sellableConditions(context, line.productId, line.condition);
+            // Escoger el precio a mano (4-dic-2026, pedido de Charly): público, preferente,
+            // mayoreo o el de Existencias; "Sugerido" regresa al automático (Fase 27).
+            const priceOptions = context.priceOptions?.(line.productId, line.condition) ?? [];
+            const currentChoice = lineChoice(line);
+            const shortOf = wholesaleShort(line, context);
             return (
               <li
                 key={line.key}
@@ -306,12 +315,68 @@ export function CartEditor({
                     aria-label={`Precio de ${line.productName}`}
                     aria-invalid={price === null}
                     value={line.price}
-                    onChange={(event) => patch(line.key, { price: event.target.value })}
+                    onChange={(event) =>
+                      patch(line.key, { price: event.target.value, choice: undefined })
+                    }
                   />
                   <span className="pb-2 text-right font-mono text-foreground">
                     {formatCents((qty ?? 0) * (price ?? 0))}
                   </span>
                 </div>
+                {priceOptions.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>Precio</span>
+                    <Select
+                      value={currentChoice}
+                      onValueChange={(next) =>
+                        onChange(
+                          choosePrice(
+                            lines,
+                            context,
+                            line.key,
+                            next as PriceChoice | "auto",
+                            preferred,
+                          ),
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="h-7 text-xs"
+                        aria-label={`Qué precio darle a ${line.productName}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">Sugerido</SelectItem>
+                        {priceOptions.map((option) => (
+                          <SelectItem key={option.choice} value={option.choice}>
+                            {option.label} ·{" "}
+                            <span className="font-mono">{formatCents(option.cents)}</span>
+                            {option.minQty != null && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                (desde <span className="font-mono">{option.minQty}</span>)
+                              </span>
+                            )}
+                          </SelectItem>
+                        ))}
+                        {currentChoice === "manual" && (
+                          <SelectItem value="manual" disabled>
+                            Escrito a mano
+                          </SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {shortOf !== null && (
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <AlertTriangle className="size-3.5" aria-hidden />
+                    El mayoreo es desde <span className="font-mono">{shortOf}</span> piezas. Puedes
+                    seguir.
+                  </p>
+                )}
                 {line.price === line.autoPrice && line.tier && line.tier !== "base" && (
                   <p className="text-xs text-primary-text">
                     {line.tier === "wholesale" ? "Precio de mayoreo" : "Precio preferente"}
