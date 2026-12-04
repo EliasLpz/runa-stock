@@ -25,6 +25,26 @@ export function updatePurchaseOrder(
   });
 }
 
+/** Confirma o corrige el costo por pieza de una línea al recibir. */
+export function setLineUnitCost(input: {
+  workspaceId: string;
+  orderId: string;
+  lineId: string;
+  unitCostCents: number;
+}) {
+  return authedFetch<{ classified: number }>(
+    `/api/inventory/purchase-orders/${encodeURIComponent(input.orderId)}/line-cost`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        workspaceId: input.workspaceId,
+        lineId: input.lineId,
+        unitCostCents: input.unitCostCents,
+      }),
+    },
+  );
+}
+
 /**
  * Guarda la orden con sus fotos. En el alta, el id lo da el servidor: se crea sin fotos, se suben
  * a `purchaseOrders/{id}/` y se vuelve a guardar con sus URLs.

@@ -287,6 +287,40 @@ export async function updatePurchaseOrder(
   });
 }
 
+/**
+ * Confirma o corrige el costo por pieza de una línea al recibir (sin abrir toda la orden). Aplica a
+ * lo que se clasifique desde ahora: lo ya clasificado conserva su costo, igual que al editar la
+ * orden.
+ */
+export async function setLineUnitCost(
+  db: Firestore,
+  input: { workspaceId: string; orderId: string; lineId: string; unitCostCents: number },
+): Promise<{ classified: number }> {
+  const r = refs(db, input.workspaceId);
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(r.order(input.orderId));
+    const current = snapshot.data();
+    if (!snapshot.exists || !current) throw new InventoryError(404, "La orden no existe");
+    if (current.status === "closed") throw new InventoryError(409, "La orden ya está cerrada");
+    const lines = asLines(current.lines);
+    const index = lines.findIndex((line) => line.lineId === input.lineId);
+    const line = lines[index];
+    if (!line) throw new InventoryError(404, "La línea no existe");
+    if (line.kind !== "item") {
+      throw new InventoryError(409, "Un lote surtido lleva su total, no costo por pieza");
+    }
+    const next = lines.map((item, position) =>
+      position === index ? { ...item, unitCostCents: input.unitCostCents } : item,
+    );
+    writeOrder(transaction, r.order(input.orderId), r.view(input.orderId), {
+      ...current,
+      lines: next,
+      updatedAt: serverNow(),
+    });
+    return { classified: line.receivedQty };
+  });
+}
+
 // ---------------------------------------------------------------------------------- recepción
 
 export type ReceiveInput = {

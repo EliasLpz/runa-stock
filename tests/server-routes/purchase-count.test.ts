@@ -30,6 +30,8 @@ const { POST: closeBundle } =
   await import("@/app/api/inventory/purchase-orders/[orderId]/close-bundle/route");
 const { POST: closeOrder } =
   await import("@/app/api/inventory/purchase-orders/[orderId]/close/route");
+const { POST: lineCostRoute } =
+  await import("@/app/api/inventory/purchase-orders/[orderId]/line-cost/route");
 
 let firestore: FakeAdminFirestore;
 
@@ -258,6 +260,31 @@ describe("contar y clasificar", () => {
       { productId: "cable", condition: "scrap", qty: 1 },
       { productId: "laptop", condition: "parts", qty: 1 },
     ]);
+  });
+
+  it("el admin corrige el costo de la línea al recibir; entra con el nuevo", async () => {
+    const { body } = await create();
+    const item = lines(body.orderId)[1];
+    const setCost = (uid: string, lineId: string, unitCostCents: number) =>
+      call(lineCostRoute as Route, "line-cost", uid, body.orderId, { lineId, unitCostCents });
+    expect((await setCost("ops", item.lineId, 400000)).status).toBe(403);
+    expect((await setCost("primo", lines(body.orderId)[0].lineId, 400000)).status).toBe(409);
+    expect((await setCost("primo", item.lineId, 420000)).status).toBe(200);
+    const order = firestore.raw(`${W}/purchaseOrders/${body.orderId}`);
+    expect((order?.lines as Array<{ unitCostCents: number | null }>)[1]?.unitCostCents).toBe(
+      420000,
+    );
+    // La vista de operaciones sigue sin costos.
+    const view = firestore.raw(`${W}/purchaseOrderViews/${body.orderId}`);
+    expect((view?.lines as Array<Record<string, unknown>>)[1]).not.toHaveProperty("unitCostCents");
+    await count("ops", body.orderId, { lineId: item.lineId, productId: "laptop", qty: 1 });
+    const laptop = await classify("ops", body.orderId, {
+      lineId: item.lineId,
+      productId: "laptop",
+      units: [{ condition: "good", serial: "hp-1" }],
+    });
+    expect(laptop.status).toBe(200);
+    expect(firestore.raw(`${W}/productCosts/laptop`)?.avgCostCents).toBe(420000);
   });
 
   it("no cierra ni prorratea con piezas por revisar", async () => {

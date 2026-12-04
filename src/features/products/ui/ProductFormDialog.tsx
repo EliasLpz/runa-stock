@@ -264,7 +264,8 @@ export function ProductFormDialog({
                 <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Lo que vale en el mercado. Lo ve todo el equipo y la tienda.
+                  Lo que vale en el mercado. Lo ve todo el equipo y la tienda. Lo que te costó se
+                  pone al darle entrada.
                 </p>
               )}
             </div>
@@ -283,7 +284,7 @@ export function ProductFormDialog({
                   <p className="text-xs text-destructive">{errors.directPrice.message}</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    En cuánto lo vendes tú. Sólo lo ve la bodega principal.
+                    A cuánto lo vendes tú, no lo que te costó. Sólo lo ve la bodega principal.
                   </p>
                 )}
               </div>

@@ -27,6 +27,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { useSuppliers } from "@/entities/supplier";
 import { useCatalogAccess, usePurchaseAccess } from "@/entities/team";
 import { ProductFormDialog } from "@/features/products";
+import { LineCostEditor } from "@/features/purchase-orders";
 import { ClassifyDialog, countPending, unclassifyPieces } from "@/features/receiving";
 import {
   CameraScanner,
@@ -410,6 +411,15 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
                 ? "Lote surtido: escanea cada pieza o agrega los productos sin código; trae lo que sea, también de los que se rastrean por unidad (la serie se pide al clasificar)."
                 : `Esperadas: ${line.qty ?? "—"}. Cada escaneo suma una.`}
             </p>
+            {line.kind === "item" && access.seesCosts && (
+              <LineCostEditor
+                key={line.lineId}
+                workspaceId={workspaceId}
+                orderId={order.id}
+                line={line}
+                disabled={disabled}
+              />
+            )}
           </header>
 
           <div className="flex flex-col gap-2">

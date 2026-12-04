@@ -270,7 +270,8 @@ export function PurchaseOrderFormDialog({
                             control={control}
                             name={`lines.${index}.productId`}
                             render={({ field: productField }) => (
-                              <div className="flex flex-col gap-1">
+                              <div className="flex flex-col gap-1.5">
+                                <Label className="text-xs text-muted-foreground">Producto</Label>
                                 <Combobox
                                   aria-label="Producto"
                                   value={productField.value || null}
@@ -293,35 +294,67 @@ export function PurchaseOrderFormDialog({
                               </div>
                             )}
                           />
-                          <Input
-                            inputMode="numeric"
-                            className="font-mono"
-                            aria-label="Piezas"
-                            placeholder="Piezas"
-                            {...register(`lines.${index}.qty`)}
-                          />
-                          <Input
-                            inputMode="decimal"
-                            className="font-mono"
-                            aria-label="Costo por pieza"
-                            placeholder="Costo c/u"
-                            {...register(`lines.${index}.unitCost`)}
-                          />
+                          <div className="flex flex-col gap-1.5">
+                            <Label
+                              htmlFor={`po-line-${index}-qty`}
+                              className="text-xs text-muted-foreground"
+                            >
+                              Piezas
+                            </Label>
+                            <Input
+                              id={`po-line-${index}-qty`}
+                              inputMode="numeric"
+                              className="font-mono"
+                              placeholder="1"
+                              {...register(`lines.${index}.qty`)}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label
+                              htmlFor={`po-line-${index}-cost`}
+                              className="text-xs text-muted-foreground"
+                            >
+                              ¿Cuánto te costó cada una?
+                            </Label>
+                            <Input
+                              id={`po-line-${index}-cost`}
+                              inputMode="decimal"
+                              className="font-mono"
+                              placeholder="0.00"
+                              {...register(`lines.${index}.unitCost`)}
+                            />
+                          </div>
                         </div>
                       ) : (
                         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                          <Input
-                            aria-label="Nombre del lote"
-                            placeholder="Lote de saldos del proveedor"
-                            {...register(`lines.${index}.label`)}
-                          />
-                          <Input
-                            inputMode="decimal"
-                            className="font-mono"
-                            aria-label="Total del lote"
-                            placeholder="Total del lote"
-                            {...register(`lines.${index}.total`)}
-                          />
+                          <div className="flex flex-col gap-1.5">
+                            <Label
+                              htmlFor={`po-line-${index}-label`}
+                              className="text-xs text-muted-foreground"
+                            >
+                              Nombre del lote
+                            </Label>
+                            <Input
+                              id={`po-line-${index}-label`}
+                              placeholder="Lote de saldos del proveedor"
+                              {...register(`lines.${index}.label`)}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label
+                              htmlFor={`po-line-${index}-total`}
+                              className="text-xs text-muted-foreground"
+                            >
+                              ¿Cuánto pagaste por todo el lote?
+                            </Label>
+                            <Input
+                              id={`po-line-${index}-total`}
+                              inputMode="decimal"
+                              className="font-mono"
+                              placeholder="0.00"
+                              {...register(`lines.${index}.total`)}
+                            />
+                          </div>
                         </div>
                       )}
                       {lineErrors &&

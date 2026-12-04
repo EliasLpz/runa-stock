@@ -1333,3 +1333,13 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
 - [ ] Con la bodega en 0, «Escribir a mis clientes» dice que las campañas no están activas.
 - [ ] Un correo inexistente en una campaña: al rebotar (webhook), ese cliente sale «Su correo
       rebotó».
+
+## Ajustes 1.9.x · Costo al recibir (3-dic-2026)
+
+- [ ] **Nueva orden de compra**: cada caja de la línea tiene su título («Producto», «Piezas», «¿Cuánto
+      te costó cada una?»; en lote surtido, «Nombre del lote» y «¿Cuánto pagaste por todo el lote?»).
+- [ ] **Contar y revisar** (admin de la principal): bajo el producto sale «Costo c/u» con
+      «Cambiar» (o «Poner costo» si la orden no lo trae). Corregirlo y clasificar: el costo
+      promedio usa el nuevo. Lo ya clasificado conserva el anterior (el aviso lo dice). Operaciones
+      no ve el costo.
+- [ ] Alta de producto: bajo «Precio público» dice que lo que te costó se pone al darle entrada.
