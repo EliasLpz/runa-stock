@@ -1392,3 +1392,11 @@ preferente).
 - [ ] **Tienda** de la principal: el precio es el público (o el de Existencias), ya no el preferente.
 - [ ] **Asignar a un punto**: el precio propuesto sigue siendo el preferente (o el público).
 - [ ] **Punto**: su venta no cambia (su precio de Existencias o el público).
+
+## 1.9.2 · Escoger la calidad al vender (4-dic-2026)
+
+- [ ] Un producto por cantidad con 2 buenos y 1 merma: escanear su código agrega Bueno; el renglón
+      trae un selector "Bueno · 2 / Merma · 1". Cambiarlo a Merma deja 1 pieza de Merma con su
+      precio. Un precio escrito a mano se queda al cambiar.
+- [ ] Un producto con una sola calidad sigue mostrando sólo su etiqueta.
+- [ ] Por unidad: cambiar la calidad deja escoger las series de esa calidad.
