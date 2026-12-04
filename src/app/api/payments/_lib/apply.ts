@@ -1,13 +1,17 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
-import { applyPayment, type ApplyPaymentResult } from "@/entities/payment/server";
+import {
+  applyPayment,
+  syncTerminalCharge,
+  type ApplyPaymentResult,
+} from "@/entities/payment/server";
 import type { NormalizedPayment, PaymentProviderId } from "@/entities/payment/model/provider";
 import { notifyOnlinePayment, notifyTicketCreated } from "@/entities/push/server";
 import { sendTicketCustomerEmail } from "@/entities/ticket/server";
 import { logger } from "@/shared/lib/logger";
 
 /**
- * `applyPayment` y, si movió dinero, el aviso push al punto (D-P8). Con un pedido cobrado al pedir,
+ * `applyPayment`, el estado del cobro con terminal (Fase 21) y, si movió dinero, el aviso push al punto (D-P8). Con un pedido cobrado al pedir,
  * también el aviso del ticket nuevo y el correo al cliente (18.5).
  */
 export async function applyAndNotify(
@@ -15,6 +19,13 @@ export async function applyAndNotify(
   input: { workspaceId: string; provider: PaymentProviderId; payment: NormalizedPayment },
 ): Promise<ApplyPaymentResult> {
   const result = await applyPayment(db, input);
+  // Fase 21: el cobro con terminal enseña su resultado (después del abono, que lo condiciona).
+  try {
+    await syncTerminalCharge(db, input);
+  } catch (error) {
+    // El abono ya quedó; esto sólo es lo que enseña la pantalla.
+    logger.serverError("payments.terminal-sync", error, { workspaceId: input.workspaceId });
+  }
   if (result.outcome === "ignored") {
     logger.ignored(
       "payments.apply",

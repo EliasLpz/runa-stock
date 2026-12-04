@@ -33,3 +33,19 @@ describe("nota por WhatsApp", () => {
     );
   });
 });
+
+describe("nota con el texto de la ubicación (Fase 20)", () => {
+  it("lleva el enlace al documento y sin enlace quita ese renglón", () => {
+    const withLink = saleNoteText(sale, "Bodega Norte", { link: "https://x.mx/cdr/doc/abc" });
+    expect(withLink).toContain("Aquí la ves y la descargas: https://x.mx/cdr/doc/abc");
+    expect(saleNoteText(sale, "Bodega Norte")).not.toContain("Aquí la ves");
+  });
+
+  it("usa el texto propio con sus variables", () => {
+    const text = saleNoteText({ ...sale, customerName: "Lupita" } as Sale, "Bodega Norte", {
+      template: "Hola {nombre}, tu nota {folio}: {enlace}",
+      link: "https://x.mx/d",
+    });
+    expect(text).toBe("Hola Lupita, tu nota V-0003: https://x.mx/d");
+  });
+});

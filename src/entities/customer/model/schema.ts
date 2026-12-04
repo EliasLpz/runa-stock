@@ -5,6 +5,7 @@ import {
   personLocationSchema,
   type PersonLocation,
 } from "@/entities/person/model/schema";
+import { parseCustomerMarketing, type CustomerMarketing } from "./marketing";
 
 /**
  * Cliente de una ubicación (séptima tanda). La persona vive una sola vez en el Directorio
@@ -37,6 +38,8 @@ export const customerLinkSchema = z.object({
   createdBy: z.string().nullable().optional(),
   updatedAt: z.number().nullable().optional(),
   archivedAt: z.number().nullable().default(null),
+  /** Fase 25: promociones por correo (sólo servidor). */
+  marketing: z.unknown().optional(),
 });
 export type CustomerLink = z.infer<typeof customerLinkSchema>;
 
@@ -64,6 +67,8 @@ export type Customer = {
   createdBy?: string | null;
   updatedAt?: number | null;
   archivedAt: number | null;
+  /** Fase 25: si aceptó promociones por correo. */
+  marketing: CustomerMarketing | null;
 };
 
 export function parseCustomerLink(id: string, data: Record<string, unknown>): Customer | null {
@@ -86,6 +91,7 @@ export function parseCustomerLink(id: string, data: Record<string, unknown>): Cu
     createdBy: link.createdBy,
     updatedAt: link.updatedAt,
     archivedAt: link.archivedAt,
+    marketing: parseCustomerMarketing(link.marketing),
   };
 }
 

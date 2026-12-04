@@ -21,10 +21,19 @@ import { useWorkspace } from "@/entities/workspace";
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  RefundButton,
+  RefundLogNote,
+  TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
 import { priceSummary } from "@/features/quotations";
 import { addSalePayment, CancelSaleDialog, SaleNoteActions } from "@/features/sales";
+import {
+  ShareLinkStatus,
+  useMessageTemplate,
+  WhatsAppShareButton,
+} from "@/features/whatsapp-share";
+import { renderMessage } from "@/entities/messaging";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -81,6 +90,13 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
   );
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
+  // Fase 20: quien vende aquí manda con los textos de la ubicación y su enlace a la nota.
+  const canShare = ownLocation && access.canSell;
+  const contactTemplate = useMessageTemplate(
+    canShare ? workspaceId : null,
+    sale?.locationId ?? null,
+    "contact",
+  );
 
   if (isLoading) return <Skeleton className="h-80 w-full" />;
   if (!sale) {
@@ -156,7 +172,7 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <SaleNoteActions sale={sale} business={business} />
+          <SaleNoteActions sale={sale} business={business} canShare={canShare} />
           {canRecord && onlineAvailable && (
             <OnlineChargeButton
               workspaceId={workspaceId}
@@ -166,6 +182,27 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
               balanceCents={balance}
               checkout={sale.onlineCheckout}
               customerPhone={customer?.phone ?? sale.customerPhone}
+              customerName={customer?.name ?? sale.customerName}
+              locationId={sale.locationId}
+            />
+          )}
+          {/* Fase 21: la terminal se ofrece aunque el enlace no (lo decide su propio hook). */}
+          {canRecord && (
+            <TerminalChargeButton
+              workspaceId={workspaceId}
+              target={{ kind: "sale", id: sale.id }}
+              locationId={sale.locationId}
+              balanceCents={balance}
+              pointCharge={sale.pointCharge}
+            />
+          )}
+          {/* Fase 22: sólo el admin de la ubicación y sólo pagos de Mercado Pago. */}
+          {ownLocation && (
+            <RefundButton
+              workspaceId={workspaceId}
+              target={{ kind: "sale", id: sale.id }}
+              locationId={sale.locationId}
+              payments={sale.payments}
             />
           )}
           {sale.status === "completed" && access.canCancel && ownLocation && (
@@ -183,15 +220,46 @@ export function SaleDetail({ saleId, backHref }: { saleId: string; backHref: str
         </div>
       </div>
 
+      {canShare && (
+        <div className="-mt-3">
+          <ShareLinkStatus
+            workspaceId={workspaceId}
+            kind="sale"
+            docId={sale.id}
+            shareToken={sale.shareToken}
+            log={sale.shareLog}
+            canRevoke={access.canCancel}
+          />
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {(ownLocation || access.canSeeCost) && <PaymentAlertNotice alert={sale.paymentAlert} />}
+          {(ownLocation || access.canSeeCost) && <RefundLogNote log={sale.refundLog} />}
           <CustomerContactCard
             customer={customer}
             fallback={{ name: sale.customerName, phone: sale.customerPhone }}
-            greeting={(name) =>
-              `Hola ${name}, te escribo de ${business} por tu compra ${sale.folio}.`
-            }
+            contact={(name, phone) => (
+              <WhatsAppShareButton
+                phone={phone}
+                label="Contactar por WhatsApp"
+                variant="default"
+                size="sm"
+                className="w-fit"
+                text={renderMessage(contactTemplate, {
+                  nombre: name,
+                  folio: sale.folio,
+                  documento: `tu compra ${sale.folio}`,
+                  bodega: business,
+                })}
+                log={
+                  canShare
+                    ? { workspaceId, kind: "sale", docId: sale.id, messageKind: "contact" }
+                    : null
+                }
+              />
+            )}
           />
 
           <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">

@@ -25,7 +25,16 @@ export type StoreOrderInput = {
   workspaceId: string;
   locationId: string;
   /** Lo que escribió el cliente, sin transformar (el servidor lo valida con `ticketInputSchema`). */
-  customer: { customerName: string; customerPhone: string; customerEmail: string; note: string };
+  customer: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+    note: string;
+    /** Fase 20 (D-20.9). */
+    whatsappOptIn: boolean;
+    /** Fase 25 (D-25.3). */
+    marketingOptIn: boolean;
+  };
   lines: Array<{ productId: string; condition: StorefrontCondition; qty: number }>;
   fulfillment: FulfillmentChoice;
 };
@@ -55,4 +64,12 @@ export async function placeStoreOrder(
     );
   }
   return { ticketId: payload.ticketId, checkoutUrl: payload.checkoutUrl ?? null };
+}
+
+/** Cuántos productos van al catálogo de Meta y Google y cuántos no (Fase 23). */
+export function fetchFeedSummary(input: { workspaceId: string; locationId: string }) {
+  return authedFetch<{ isOpen: boolean; included: number; noPrice: number; noImage: number }>(
+    "/api/storefront/feed",
+    { method: "POST", body: JSON.stringify(input) },
+  );
 }

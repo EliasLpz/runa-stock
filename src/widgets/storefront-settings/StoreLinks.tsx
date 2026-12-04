@@ -99,7 +99,7 @@ export function StoreLinks({
   );
 }
 
-function LinkRow({ label, url }: { label: string; url: string }) {
+export function LinkRow({ label, url }: { label: string; url: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {

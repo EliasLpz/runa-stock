@@ -1,9 +1,12 @@
 import "server-only";
 import type { Transaction } from "firebase-admin/firestore";
+import { SELLABLE_CONDITIONS } from "../model/low-stock";
 import { stockDocId, type Condition } from "../model/schema";
 import { num, readMany, type Data, type InventoryRefs } from "./refs";
 
 export type StockKey = { productId: string; condition: Condition; locationId: string };
+
+export type SellableChange = { productId: string; locationId: string; delta: number };
 
 /**
  * Existencias agregadas (`stock/{producto}__{condición}__{ubicación}`) dentro de una transacción:
@@ -40,6 +43,26 @@ export class StockBook {
   move(from: StockKey, to: StockKey, qty: number): void {
     this.add(from, -qty);
     this.add(to, qty);
+  }
+
+  /**
+   * Cuánto cambió lo vendible (buen estado + con detalle) de cada producto y ubicación en esta
+   * operación (Fase 24, D-24.3). Después de la transacción, `checkLowStock` ve si cruzó su mínimo.
+   */
+  sellableChanges(): SellableChange[] {
+    const changes = new Map<string, SellableChange>();
+    for (const entry of this.deltas.values()) {
+      if (entry.delta === 0 || !SELLABLE_CONDITIONS.includes(entry.condition)) continue;
+      const id = `${entry.productId}__${entry.locationId}`;
+      const change = changes.get(id) ?? {
+        productId: entry.productId,
+        locationId: entry.locationId,
+        delta: 0,
+      };
+      change.delta += entry.delta;
+      changes.set(id, change);
+    }
+    return [...changes.values()].filter((change) => change.delta !== 0);
   }
 
   flush(transaction: Transaction, r: InventoryRefs, now: number): void {

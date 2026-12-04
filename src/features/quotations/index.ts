@@ -6,7 +6,7 @@ export {
   reopenQuotation,
   saveQuotation,
 } from "./api/quotations";
-export { quotationText, quotationWhatsAppHref } from "./model/note";
+export { quotationMessageValues, quotationText, quotationWhatsAppHref } from "./model/note";
 export {
   ApproveQuotationDialog,
   RejectQuotationDialog,

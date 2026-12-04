@@ -356,6 +356,17 @@ describe("pedido sin cobro al pedir", () => {
     expect((await order()).status).toBe(409);
   });
 
+  it("guarda el permiso de avisos por WhatsApp sólo si lo marcó (Fase 20, D-20.9)", async () => {
+    const yes = (await (
+      await order({ customer: { ...CUSTOMER, whatsappOptIn: true } })
+    ).json()) as { ticketId: string };
+    expect(firestore.raw(`${W}/tickets/${yes.ticketId}`)?.whatsappOptIn).toBe(true);
+    const no = (await (await order()).json()) as { ticketId: string };
+    expect(firestore.raw(`${W}/tickets/${no.ticketId}`)?.whatsappOptIn).toBeUndefined();
+    // Un valor raro no tumba el pedido: cuenta como no.
+    expect((await order({ customer: { ...CUSTOMER, whatsappOptIn: null } })).status).toBe(200);
+  });
+
   it("acepta el cliente ya validado (vacíos como null)", async () => {
     const response = await order({
       customer: { ...CUSTOMER, customerEmail: null, note: null },

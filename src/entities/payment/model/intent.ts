@@ -32,12 +32,19 @@ export const intentPaymentSchema = z.object({
 });
 export type IntentPayment = z.infer<typeof intentPaymentSchema>;
 
+/** Por dónde se cobra (Fase 21): enlace en línea o terminal en mostrador. */
+export const INTENT_CHANNELS = ["online", "point"] as const;
+export type IntentChannel = (typeof INTENT_CHANNELS)[number];
+
 export const paymentIntentSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   provider: z.enum(PAYMENT_PROVIDER_IDS),
   locationId: z.string(),
   target: z.object({ kind: z.enum(INTENT_TARGET_KINDS), id: z.string().nullable() }),
+  channel: z.enum(INTENT_CHANNELS).default("online").catch("online"),
+  /** Con `channel: "point"`: la terminal a la que se mandó. */
+  terminalId: z.string().nullable().default(null),
   amountCents: z.number().int().positive(),
   currency: z.literal("MXN").default("MXN"),
   checkoutId: z.string().nullable().default(null),

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { RELEASE_REPORT_COLUMNS } from "../../model/settlement";
 import {
   PAYMENT_PROVIDER_LABELS,
   PaymentProviderError,
@@ -49,6 +50,9 @@ async function call<T>(
     body?: unknown;
     action: string;
     idempotencyKey?: string;
+    headers?: Record<string, string>;
+    /** Regresa el texto tal cual (un CSV), sin leerlo como JSON. */
+    raw?: boolean;
   },
 ): Promise<T> {
   let response: Response;
@@ -60,6 +64,7 @@ async function call<T>(
         Accept: "application/json",
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
         ...(init.idempotencyKey ? { "X-Idempotency-Key": init.idempotencyKey } : {}),
+        ...init.headers,
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -73,6 +78,7 @@ async function call<T>(
     );
   }
   const text = await response.text();
+  if (init.raw && response.ok) return text as T;
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
@@ -166,6 +172,7 @@ const STATUS: Record<string, NormalizedPaymentStatus> = {
   processed: "approved",
   created: "pending",
   processing: "pending",
+  at_terminal: "pending",
   action_required: "pending",
   refunded: "refunded",
   charged_back: "charged_back",
@@ -226,14 +233,143 @@ export function normalizeOrder(data: MpOrder, fallbackId: string): NormalizedPay
     externalReference: data.external_reference ?? "",
     collectorId: String(data.user_id ?? ""),
     // Lo que se pagó; mientras no hay pago, lo que se pidió (no mueve dinero).
-    amountCents: paid || toCents(data.total_amount),
+    amountCents:
+      paid ||
+      toCents(data.total_amount) ||
+      payments.reduce((sum, payment) => sum + toCents(payment.amount), 0),
     refundedCents: refunded,
     status,
     method: method?.type ?? method?.id ?? null,
     approvedAt:
       status === "approved" && data.last_updated_date ? Date.parse(data.last_updated_date) : null,
+    providerStatus: data.status ?? null,
   };
 }
+
+/** Errores de terminal con su causa para la persona (Fase 21). Exportada para sus pruebas. */
+export function terminalError(error: unknown, action: "setup" | "charge"): unknown {
+  if (!(error instanceof PaymentProviderError)) return error;
+  const detail = error.detail ?? "";
+  if (detail.includes("already_queued_order_for_terminal")) {
+    return new PaymentProviderError(
+      "La terminal ya tiene un cobro en espera: termínalo o cancélalo y vuelve a intentar.",
+      409,
+      detail,
+    );
+  }
+  if (detail.includes("terminal_owner")) {
+    return new PaymentProviderError(
+      "Esa terminal no es de la cuenta de Mercado Pago conectada aquí.",
+      409,
+      detail,
+    );
+  }
+  if (detail.includes("store_pos_not_found")) {
+    return new PaymentProviderError(
+      "La terminal no está ligada a una sucursal y caja. Hazlo en la app de Mercado Pago y vuelve a buscarla.",
+      409,
+      detail,
+    );
+  }
+  if (/^HTTP 412/.test(detail)) {
+    return new PaymentProviderError(
+      "Esa caja ya tiene otra terminal en modo punto de venta. Cámbiala a modo normal en la terminal o usa otra caja.",
+      409,
+      detail,
+    );
+  }
+  if (action === "charge" && /^HTTP 40[04]/.test(detail)) {
+    return new PaymentProviderError(
+      "Mercado Pago no aceptó el cobro en la terminal. Revisa que esté encendida, en modo punto de venta y con internet.",
+      409,
+      detail,
+    );
+  }
+  return error;
+}
+
+/** Errores del reembolso con su causa para la persona (Fase 22). Exportada para sus pruebas. */
+export function refundError(error: unknown): unknown {
+  if (!(error instanceof PaymentProviderError)) return error;
+  const detail = error.detail ?? "";
+  const known: Array<[string, string]> = [
+    ["order_already_refunded", "Ese pago ya se reembolsó completo en Mercado Pago."],
+    [
+      "order_refund_already_in_process",
+      "Ya hay un reembolso en proceso para ese pago: espera unos minutos y revisa la venta.",
+    ],
+    ["refund_amount_exceeds", "El monto pasa de lo que queda por reembolsar de ese pago."],
+    [
+      "cannot_refund_order",
+      "Mercado Pago no deja reembolsar este pago (por su antigüedad o su medio de pago). Revísalo en la app de Mercado Pago.",
+    ],
+  ];
+  for (const [code, message] of known) {
+    if (detail.includes(code)) return new PaymentProviderError(message, 409, detail);
+  }
+  return error;
+}
+
+type ReleaseConfig = { columns?: Array<{ key?: string }> } & Record<string, unknown>;
+
+/** Fecha como la pide el reporte: UTC sin milisegundos (`2026-12-01T00:00:00Z`). */
+const reportDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/**
+ * La configuración del reporte de liberaciones (D-22.4): si la cuenta no tiene, Runa pone la suya;
+ * si tiene, sólo le agrega las columnas que faltan y deja lo demás como está.
+ */
+async function ensureReleaseConfig(token: string): Promise<void> {
+  const path = "/v1/account/release_report/config";
+  let current: ReleaseConfig | null = null;
+  try {
+    current = await call<ReleaseConfig>(path, {
+      token,
+      action: "leer la configuración del reporte",
+    });
+  } catch (error) {
+    const missing = error instanceof PaymentProviderError && /^HTTP 404/.test(error.detail ?? "");
+    if (!missing) throw error;
+  }
+  if (!current) {
+    await call<unknown>(path, {
+      method: "POST",
+      token,
+      action: "configurar el reporte de liberaciones",
+      body: {
+        columns: RELEASE_REPORT_COLUMNS.map((key) => ({ key })),
+        file_name_prefix: "runa-stock-liberaciones",
+        frequency: { hour: 0, value: 1, type: "monthly" },
+        separator: ";",
+        display_timezone: "GMT-06",
+        report_translation: "en",
+        include_withdrawal_at_end: false,
+        scheduled: false,
+        execute_after_withdrawal: false,
+      },
+    });
+    return;
+  }
+  const keys = new Set((current.columns ?? []).map((column) => column.key));
+  const missing = RELEASE_REPORT_COLUMNS.filter((key) => !keys.has(key));
+  if (missing.length === 0) return;
+  await call<unknown>(path, {
+    method: "PUT",
+    token,
+    action: "configurar el reporte de liberaciones",
+    body: { ...current, columns: [...(current.columns ?? []), ...missing.map((key) => ({ key }))] },
+  });
+}
+
+type MpTerminal = {
+  id?: string;
+  pos_id?: string | number | null;
+  store_id?: string | number | null;
+  operating_mode?: string | null;
+};
+
+const idOrNull = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : String(value);
 
 export const mercadoPagoProvider: PaymentProvider = {
   id: "mercadopago",
@@ -334,7 +470,147 @@ export const mercadoPagoProvider: PaymentProvider = {
       token: tokens.accessToken,
       action: "consultar el pago",
     });
-    return normalizeOrder(data, externalPaymentId);
+    const payment = normalizeOrder(data, externalPaymentId);
+    // La orden se leyó con el token de la cuenta: si no trae `user_id`, es de esa cuenta.
+    return payment.collectorId ? payment : { ...payment, collectorId: tokens.externalUserId };
+  },
+
+  async listTerminals(tokens) {
+    const terminals: MpTerminal[] = [];
+    // Pocas por cuenta; dos páginas de 50 sobran.
+    for (let offset = 0; offset < 100; offset += 50) {
+      const data = await call<{ data?: { terminals?: MpTerminal[] }; paging?: { total?: number } }>(
+        `/terminals/v1/list?limit=50&offset=${offset}`,
+        { token: tokens.accessToken, action: "buscar tus terminales" },
+      );
+      const page = data.data?.terminals ?? [];
+      terminals.push(...page);
+      if (page.length < 50) break;
+    }
+    return terminals
+      .filter((terminal): terminal is MpTerminal & { id: string } => Boolean(terminal.id))
+      .map((terminal) => ({
+        id: terminal.id,
+        operatingMode: terminal.operating_mode ?? null,
+        storeId: idOrNull(terminal.store_id),
+        posId: idOrNull(terminal.pos_id),
+      }));
+  },
+
+  async activateTerminal(tokens, terminalId) {
+    try {
+      await call<unknown>("/terminals/v1/setup", {
+        method: "PATCH",
+        token: tokens.accessToken,
+        action: "activar la terminal",
+        body: { terminals: [{ id: terminalId, operating_mode: "PDV" }] },
+      });
+    } catch (error) {
+      throw terminalError(error, "setup");
+    }
+  },
+
+  async createTerminalCharge(tokens, input) {
+    let data: MpOrder;
+    try {
+      data = await call<MpOrder>("/v1/orders", {
+        method: "POST",
+        token: tokens.accessToken,
+        action: "mandar el cobro a la terminal",
+        idempotencyKey: input.idempotencyKey,
+        body: {
+          type: "point",
+          external_reference: input.externalReference,
+          description: input.description.slice(0, 150),
+          transactions: { payments: [{ amount: toAmount(input.amountCents) }] },
+          config: { point: { terminal_id: input.terminalId } },
+        },
+      });
+    } catch (error) {
+      throw terminalError(error, "charge");
+    }
+    if (!data.id) throw new PaymentProviderError("Mercado Pago no devolvió el cobro.", 502);
+    return { orderId: data.id, providerStatus: data.status ?? null };
+  },
+
+  async requestReleaseReport(tokens, range) {
+    await ensureReleaseConfig(tokens.accessToken);
+    const data = await call<{ id?: number | string }>("/v1/account/release_report", {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "pedir el reporte de liberaciones",
+      body: { begin_date: reportDate(range.beginDate), end_date: reportDate(range.endDate) },
+    });
+    if (data?.id === undefined || data.id === null) {
+      throw new PaymentProviderError("Mercado Pago no devolvió el reporte pedido.", 502);
+    }
+    return { taskId: String(data.id) };
+  },
+
+  async getReleaseReportTask(tokens, taskId) {
+    const data = await call<{ status?: string; file_name?: string | null }>(
+      `/v1/account/release_report/task/${encodeURIComponent(taskId)}`,
+      { token: tokens.accessToken, action: "revisar el reporte de liberaciones" },
+    );
+    const status = String(data?.status ?? "").toLowerCase();
+    return {
+      fileName: data?.file_name || null,
+      failed: /error|fail|cancel/.test(status),
+    };
+  },
+
+  async downloadReleaseReport(tokens, fileName) {
+    return call<string>(`/v1/account/release_report/${encodeURIComponent(fileName)}`, {
+      token: tokens.accessToken,
+      action: "bajar el reporte de liberaciones",
+      raw: true,
+    });
+  },
+
+  async refundPayment(tokens, orderId, input) {
+    const path = `/v1/orders/${encodeURIComponent(orderId)}`;
+    let body: unknown;
+    if (input.amountCents !== null) {
+      // Parcial: va con el id del pago de la orden (una transacción por reembolso).
+      const order = await call<MpOrder>(path, {
+        token: tokens.accessToken,
+        action: "consultar el pago",
+      });
+      const paymentId = order.transactions?.payments?.[0]?.id;
+      if (!paymentId) {
+        throw new PaymentProviderError("Mercado Pago no devolvió el pago a reembolsar.", 502);
+      }
+      body = { transactions: [{ id: paymentId, amount: toAmount(input.amountCents) }] };
+    }
+    try {
+      await call<MpOrder>(`${path}/refund`, {
+        method: "POST",
+        token: tokens.accessToken,
+        action: "reembolsar el pago",
+        idempotencyKey: input.idempotencyKey,
+        body,
+      });
+    } catch (error) {
+      // La misma petición ya entró (doble toque o reintento): basta con consultar cómo quedó.
+      const repeated =
+        error instanceof PaymentProviderError &&
+        (error.detail ?? "").includes("idempotency_key_already_used");
+      if (!repeated) throw refundError(error);
+    }
+    // La respuesta del reembolso no trae todo (referencia, cobrador): se consulta la orden.
+    return mercadoPagoProvider.getPayment(tokens, orderId);
+  },
+
+  async cancelTerminalCharge(tokens, orderId) {
+    const data = await call<MpOrder>(`/v1/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: "POST",
+      token: tokens.accessToken,
+      action: "cancelar el cobro en la terminal",
+      idempotencyKey: `cancel-${orderId}`,
+      // Sin esto, una orden que ya llegó a la terminal no se deja cancelar.
+      headers: { "x-allow-cancelable-status": "at_terminal" },
+    });
+    return data?.status ?? null;
   },
 
   /**

@@ -45,6 +45,7 @@ export function NewRequestDialog({
   byName,
   open,
   onClose,
+  initialLines = [],
 }: {
   workspaceId: string;
   branchId: string;
@@ -53,10 +54,12 @@ export function NewRequestDialog({
   byName: string | null;
   open: boolean;
   onClose: () => void;
+  /** Lo que ya se propone pedir ("Pedir surtido" de Inicio, Fase 24): se revisa antes de mandar. */
+  initialLines?: RequestLine[];
 }) {
   const { isOffline } = useNetworkStatus();
   const [type, setType] = useState<RequestType>("restock");
-  const [lines, setLines] = useState<RequestLine[]>([]);
+  const [lines, setLines] = useState<RequestLine[]>(initialLines);
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);

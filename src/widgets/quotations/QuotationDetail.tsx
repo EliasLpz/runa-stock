@@ -22,6 +22,12 @@ import { SettlementCard, useSale } from "@/entities/sale";
 import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { useWorkspace } from "@/entities/workspace";
+import { renderMessage } from "@/entities/messaging";
+import {
+  ShareLinkStatus,
+  useMessageTemplate,
+  WhatsAppShareButton,
+} from "@/features/whatsapp-share";
 import {
   addQuotationPayment,
   ApproveQuotationDialog,
@@ -35,6 +41,9 @@ import {
 import {
   OnlineChargeButton,
   PaymentAlertNotice,
+  RefundButton,
+  RefundLogNote,
+  TerminalChargeButton,
   useOnlineChargeAvailable,
 } from "@/features/online-payments";
 import { useSellData } from "@/features/sales";
@@ -91,6 +100,13 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
   const { sale: linkedSale } = useSale(
     canCharge && onlineAvailable && quotation?.status === "approved" ? workspaceId : null,
     quotation?.saleId ?? "",
+  );
+  // Fase 20: quien cotiza aquí manda con los textos de la ubicación y su enlace.
+  const canShare = ownLocation && access.canSell;
+  const contactTemplate = useMessageTemplate(
+    canShare ? workspaceId : null,
+    quotation?.locationId ?? null,
+    "contact",
   );
 
   if (isLoading) return <Skeleton className="h-80 w-full" />;
@@ -205,13 +221,25 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
               </Button>
             </>
           )}
+          {ownLocation && (
+            <RefundButton
+              workspaceId={workspaceId}
+              target={
+                quotation.status === "approved" && quotation.saleId
+                  ? { kind: "sale", id: quotation.saleId }
+                  : { kind: "quotation", id: quotation.id }
+              }
+              locationId={quotation.locationId}
+              payments={quotation.payments}
+            />
+          )}
           {canAct && quotation.status === "sent" && (
             <Button onClick={() => open("approve")}>
               <CheckCircle2 />
               Aprobar
             </Button>
           )}
-          <QuotationDocActions quotation={quotation} business={business} />
+          <QuotationDocActions quotation={quotation} business={business} canShare={canShare} />
           {canCharge && onlineAvailable && (
             <OnlineChargeButton
               workspaceId={workspaceId}
@@ -229,6 +257,25 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
                   : quotation.onlineCheckout
               }
               customerPhone={customer?.phone ?? quotation.customerPhone}
+              customerName={customer?.name ?? quotation.customerName}
+              locationId={quotation.locationId}
+            />
+          )}
+          {canCharge && (
+            <TerminalChargeButton
+              workspaceId={workspaceId}
+              target={
+                quotation.status === "approved" && quotation.saleId
+                  ? { kind: "sale", id: quotation.saleId }
+                  : { kind: "quotation", id: quotation.id }
+              }
+              locationId={quotation.locationId}
+              balanceCents={Math.max(0, quotation.totalCents - quotation.paidCents)}
+              pointCharge={
+                quotation.status === "approved"
+                  ? (linkedSale?.pointCharge ?? quotation.pointCharge)
+                  : quotation.pointCharge
+              }
             />
           )}
           {canAct && quotation.status === "sent" && (
@@ -253,6 +300,18 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
           Sólo consulta: esta cotización la administra {quotation.locationName} desde su panel.
         </p>
       )}
+      {canShare && quotation.status !== "draft" && (
+        <div className="-mt-3">
+          <ShareLinkStatus
+            workspaceId={workspaceId}
+            kind="quotation"
+            docId={quotation.id}
+            shareToken={quotation.shareToken}
+            log={quotation.shareLog}
+            canRevoke={access.canCancel}
+          />
+        </div>
+      )}
       {quotationExpired(quotation, now) && (
         <p className="-mt-3 text-sm text-destructive">
           La vigencia venció el {dateTime(quotation.validUntil)}. Se puede aprobar igual.
@@ -262,14 +321,39 @@ export function QuotationDetail({ quotationId }: { quotationId: string }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {(ownLocation || access.canSeeCost) && (
-            <PaymentAlertNotice alert={quotation.paymentAlert} />
+            <>
+              <PaymentAlertNotice alert={quotation.paymentAlert} />
+              <RefundLogNote log={quotation.refundLog} />
+            </>
           )}
           <CustomerContactCard
             customer={customer}
             fallback={{ name: quotation.customerName, phone: quotation.customerPhone }}
-            greeting={(name) =>
-              `Hola ${name}, te escribo de ${business} por tu cotización ${quotation.folio}.`
-            }
+            contact={(name, phone) => (
+              <WhatsAppShareButton
+                phone={phone}
+                label="Contactar por WhatsApp"
+                variant="default"
+                size="sm"
+                className="w-fit"
+                text={renderMessage(contactTemplate, {
+                  nombre: name,
+                  folio: quotation.folio,
+                  documento: `tu cotización ${quotation.folio}`,
+                  bodega: business,
+                })}
+                log={
+                  canShare
+                    ? {
+                        workspaceId,
+                        kind: "quotation",
+                        docId: quotation.id,
+                        messageKind: "contact",
+                      }
+                    : null
+                }
+              />
+            )}
           />
 
           <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">

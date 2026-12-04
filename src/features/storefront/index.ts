@@ -1,4 +1,9 @@
-export { placeStoreOrder, saveFulfillment, saveStorefront } from "./api/storefront";
+export {
+  fetchFeedSummary,
+  placeStoreOrder,
+  saveFulfillment,
+  saveStorefront,
+} from "./api/storefront";
 export { useStoreCart } from "./lib/useStoreCart";
 export {
   addToCart,

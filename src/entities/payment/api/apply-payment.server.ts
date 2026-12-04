@@ -23,6 +23,7 @@ import {
   type PaymentProviderId,
 } from "../model/provider";
 import { parseOrderDraft } from "../model/order";
+import { POINT_PAYMENT_BY_NAME, terminalPaymentMethod } from "../model/terminal";
 import { applyOrderPayment } from "./order.server";
 
 export type ApplyPaymentResult =
@@ -188,13 +189,16 @@ export async function applyPayment(
     const intentPayments = readIntentPayments(intent.payments);
     const effect = paymentEffect(intentPayments[payment.externalPaymentId], payment, now);
     const moved = effect.creditCents > 0 || effect.debitCents > 0;
-    const label = PAYMENT_PROVIDER_LABELS[provider];
+    // Fase 21 (D-21.6): lo cobrado con terminal queda como tarjeta, con la orden de referencia.
+    const point = intent.channel === "point";
+    const label = point ? POINT_PAYMENT_BY_NAME : PAYMENT_PROVIDER_LABELS[provider];
+    const method = point ? terminalPaymentMethod(payment.method) : "online";
     const entries: Data[] = [];
     if (effect.creditCents > 0) {
       entries.push({
         at: payment.approvedAt ?? now,
         amountCents: effect.creditCents,
-        method: "online",
+        method,
         byName: label,
         reference: payment.externalPaymentId,
       });
@@ -203,7 +207,7 @@ export async function applyPayment(
       entries.push({
         at: now,
         amountCents: -effect.debitCents,
-        method: "online",
+        method,
         byName: label,
         reference: payment.externalPaymentId,
       });
@@ -269,7 +273,7 @@ export async function applyPayment(
         payment: {
           status: ticketPaymentStatus(paidCents, totalCents),
           intentId: reference.intentId,
-          method: "online",
+          method,
           updatedAt: now,
         },
         updatedAt: now,

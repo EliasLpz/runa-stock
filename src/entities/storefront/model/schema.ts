@@ -42,6 +42,7 @@ export const RESERVED_DOMAIN_PATHS: readonly string[] = [
   "legal",
   "guia",
   "reset-password",
+  "baja",
 ];
 
 /** `/tienda`, ` Tienda/ ` → `tienda`; vacío → `null`. No valida: eso lo hace el esquema. */

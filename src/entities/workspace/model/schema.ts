@@ -47,6 +47,8 @@ export const workspaceSchema = z.object({
    * Cambios de nombre y enlace ya usados (Ajustes 5). Sólo lo escribe el servidor; el super admin
    * puede renombrar sin gastarlo o reponerlo.
    */
+  /** Correos de campaña al mes (Fase 25, D-25.5). Lo pone el super admin; 0 = apagadas. */
+  campaignMonthlyLimit: z.number().int().min(0).default(0).catch(0),
   identityChangeCount: z.number().int().min(0).default(0),
   identityChangedAt: z.number().nullable().default(null),
   createdAt: z.number(),
@@ -101,7 +103,11 @@ export function buildNewWorkspace(input: {
   now?: number;
 }): Omit<
   Workspace,
-  "featureOverrides" | "featurePilots" | "identityChangeCount" | "identityChangedAt"
+  | "featureOverrides"
+  | "featurePilots"
+  | "identityChangeCount"
+  | "identityChangedAt"
+  | "campaignMonthlyLimit"
 > {
   return {
     workspaceId: input.uid,

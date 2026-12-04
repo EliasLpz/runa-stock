@@ -261,11 +261,16 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: 'El interruptor "En línea" de cada fila (o varias con la selección) la publica en la tienda de ese lugar. Cada calidad sale como un artículo aparte, con su precio.',
       },
       {
+        title: "Pon el mínimo de cada producto",
+        body: "En la fila de buen estado, «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
+      },
+      {
         title: "Recibe lo que te mandan",
         body: "En un punto, la pestaña Asignaciones muestra lo que viene en camino: revísalo y recíbelo, o recházalo si no llegó.",
       },
     ],
     tips: [
+      "En Inicio, la tarjeta «Se está acabando» enseña lo que está en su mínimo, tiene los interruptores para apagar tus avisos y, en un punto, «Pedir surtido» arma la solicitud a la bodega con lo que falta para llegar al doble del mínimo.",
       "Apagar algo en la tienda de la bodega no lo quita de la tienda de sus puntos: cada lugar decide la suya.",
       "Ponerle precio a una calidad que tu tienda no ofrece por defecto y prenderla la publica igual.",
     ],
@@ -295,6 +300,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Cobros y cancelaciones",
         body: "Desde el detalle de la venta registras abonos o la cancelas; el inventario regresa solo.",
       },
+      {
+        title: "Manda la nota",
+        body: "El botón WhatsApp abre el chat del cliente con la nota escrita y un enlace donde la ve y baja el PDF (ver «Mensajes por WhatsApp»).",
+      },
     ],
     tips: [
       "Vender por debajo del costo avisa y no bloquea.",
@@ -322,7 +331,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Mándala",
-        body: "Descarga el PDF o compártela por WhatsApp.",
+        body: "Emítela y toca WhatsApp: le llega con un enlace donde la ve y baja el PDF. También puedes descargar el PDF o copiar el enlace (ver «Mensajes por WhatsApp»).",
       },
       {
         title: "Apruébala y conviértela",
@@ -371,6 +380,39 @@ export const GUIDE_MODULES: GuideModule[] = [
     access: ["settings"],
   },
   {
+    slug: "mensajes",
+    title: "Mensajes por WhatsApp",
+    who: "El admin de cada ubicación",
+    summary:
+      "Un toque en Runa y otro en WhatsApp: la nota, la cotización, el enlace de pago y los datos de pago salen con el mensaje listo y, en la nota y la cotización, con un enlace donde tu cliente las ve y baja el PDF. Sin costo y sin conectar nada.",
+    steps: [
+      {
+        title: "Manda desde el detalle",
+        body: "El botón WhatsApp de la nota o de la cotización abre el chat de tu cliente con el mensaje ya escrito; tú sólo le das enviar. Si el cliente no tiene teléfono, WhatsApp te deja elegir el contacto. Funciona igual en el teléfono, en iPhone y en la computadora.",
+      },
+      {
+        title: "El enlace ya trae el PDF",
+        body: "El mensaje lleva un enlace a una página con tu marca donde el cliente ve la nota o la cotización y la descarga en PDF. No enseña costos, notas internas ni quién cobró. Una cotización en borrador no se manda.",
+      },
+      {
+        title: "Cambia los textos",
+        body: "En Ajustes → Mensajes escribes cómo dice cada mensaje: nota, cotización, enlace de pago, datos de pago, aviso del pedido de la tienda y el saludo al cliente. Las palabras entre llaves, como {nombre} o {total}, se llenan solas; tócalas para ponerlas donde está el cursor. A la derecha ves cómo le llega. Vacío es el texto de siempre.",
+      },
+      {
+        title: "Sabe qué se mandó",
+        body: "El detalle dice «Último envío por WhatsApp» con cuándo y quién. Quiere decir que se abrió WhatsApp con el mensaje, no que el cliente ya lo leyó.",
+      },
+    ],
+    tips: [
+      "Cada punto tiene sus propios textos y los cambia su admin, desde su acceso.",
+      "Un renglón cuyas llaves vengan vacías no se manda: por ejemplo, «Por pagar» en una nota ya pagada.",
+      "¿Mandaste el enlace a quien no era? En el detalle, «Revocar enlace» (sólo admin) hace que deje de abrir; el siguiente envío lleva uno nuevo.",
+      "En la computadora, WhatsApp no deja adjuntar el PDF desde el navegador: descárgalo y arrástralo al chat, o manda el mensaje con el enlace, que ya lo trae.",
+      "La tienda pregunta al cliente si quiere avisos de su pedido por WhatsApp. Hoy sólo se guarda su respuesta: es el permiso para cuando los avisos sean automáticos.",
+    ],
+    access: ["settings"],
+  },
+  {
     slug: "directorio",
     title: "Directorio",
     who: "Admin de la principal",
@@ -393,10 +435,19 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Archiva, no borres",
         body: "Archivar quita la ficha de todas las listas; sus ventas, compras y reparaciones se conservan y la puedes recuperar con el interruptor Archivados.",
       },
+      {
+        title: "Promociones por correo",
+        body: "En Clientes, la columna Promociones dice quién aceptó recibirlas. Se prende sola cuando el cliente marca «Quiero recibir promociones por correo» al pedir en tu tienda, o con «Aceptó» si te lo pidió en persona (sólo si de verdad te lo pidió). Quien se da de baja desde un correo sólo vuelve si lo pide desde la tienda.",
+      },
+      {
+        title: "Escribe a tus clientes",
+        body: "Clientes → Escribir a mis clientes (el admin de cada ubicación): asunto, mensaje y, si quieres, un producto con su foto y un botón que lo abre en tu tienda. Eliges si va a todos los que aceptaron o a los que no compran hace 30, 60 o 90 días; antes de mandar ves cómo queda y a cuántos va. Sale con tu marca y cada correo trae su enlace para darse de baja.",
+      },
     ],
     tips: [
       "Clientes y Proveedores siguen ahí para el día a día: son las mismas fichas vistas por papel. Lo que das de alta en ellos aparece aquí solo.",
       "Si alguien ya está en el Directorio (como proveedor, socio o contacto), al dar de alta un cliente o un proveedor elígelo en «¿Ya está en el Directorio?»: se le suma el papel y no se duplica la ficha.",
+      "Las campañas tienen un tope de correos al mes que pone Runa Stock: si no te aparecen o se acabó el tope, pídelo.",
       "En un punto, quien vende sólo ve y da de alta los clientes de su punto; el Directorio completo es del admin de la principal. Si un punto da de alta un teléfono que ya compra en otro lugar, se le suma esa misma ficha (con su nombre) y no se duplica.",
     ],
     screenshot: { name: "directorio", alt: "Directorio con fichas de varios papeles" },
@@ -448,8 +499,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         title: "Por producto y proveedor",
         body: "Margen real de lo vendido y sugerencias de subir precio (sólo avisan, no cambian nada). Proveedores ordenados del que más deja al que menos.",
       },
+      {
+        title: "Para tu contador",
+        body: "Eliges el mes (y en la principal, la ubicación) y bajas dos archivos que abren en Excel: Ventas, una fila por venta con subtotal sin IVA, IVA, descuento, envío, total, lo cobrado por método y saldo (las canceladas marcadas); y Pagos, una fila por abono cobrado en el mes, con método, referencia y quién lo registró. Si eres admin de esa ubicación y ya pediste tu cuadre de Mercado Pago, los cobros en línea traen comisión, neto y fecha de depósito.",
+      },
     ],
-    tips: [],
+    tips: [
+      "El IVA se desglosa con la tasa de Ajustes → Documentos PDF: los precios ya lo incluyen.",
+    ],
     screenshot: { name: "rentabilidad", alt: "Rentabilidad por compra" },
     access: ["reports"],
   },
@@ -541,8 +598,12 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "En Tienda en línea pones tu WhatsApp, un mensaje, qué condiciones ofreces (buenas, con detalle, para piezas…) y si publicas todo lo que hay (menos lo que apagues) o sólo lo que prendas. Cada punto puede tener la suya con su propio enlace (por ejemplo /tu-bodega/p/punto-centro). El admin de la principal elige ahí también si todas las tiendas se ven claras, oscuras o como las tenga el cliente.",
       },
       {
+        title: "Tu catálogo en Facebook, Instagram, WhatsApp y Google",
+        body: "Con dominio propio, en Ajustes → Tienda copias la dirección de tu catálogo (tudominio.com/catalogo.xml; la de un punto, tudominio.com/p/punto/catalogo.xml) y la pegas una vez en Commerce Manager de Meta (feed programado) y en Google Merchant Center. Tu catálogo de WhatsApp Business se conecta al de Meta. Sale lo mismo que en tu tienda, con precio y foto; cambias un precio o se acaba algo y en la siguiente lectura cambia allá. Al tocar un producto en Facebook o Google, tu cliente llega a tu tienda con ese producto abierto. «Revisar qué sale» te dice qué se queda fuera por no tener precio o foto.",
+      },
+      {
         title: "Atiende los tickets",
-        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp.",
+        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp. Su teléfono en el ticket abre WhatsApp con el aviso de Ajustes → Mensajes.",
       },
       {
         title: "Vende o cotiza",
@@ -551,7 +612,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "La tienda sólo muestra cantidades disponibles, nunca costos.",
-      "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande. Se ven 10 artículos por página.",
+      "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande con su precio y «Agregar al pedido». Se ven 10 artículos por página.",
       "Tu gente entra al panel desde la tienda con «Iniciar sesión», arriba a la derecha.",
       "Con dominio propio: si la tienda está cerrada, tu dominio abre directo en el inicio de sesión. Si le pones una ruta (por ejemplo /tienda), la tienda vive ahí y tu dominio sin ruta siempre abre el inicio de sesión.",
       "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",
@@ -612,6 +673,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         body: "Las cobra Mercado Pago a tu cuenta según el plazo que tengas configurado ahí (al instante, a 7, 14 o 30 días) y el medio de pago; los meses sin intereses llevan sobretasa. Runa Stock cobra 0 por venta. Puedes usar la misma cuenta de tu terminal.",
       },
       {
+        title: "Depósitos y comisiones",
+        body: "En Ajustes → Cobro → Depósitos y comisiones, el admin elige 7, 30 o 90 días y toca «Pedir a Mercado Pago». Mercado Pago arma su reporte de dinero liberado en unos minutos; luego «Revisar» enseña lo cobrado, la comisión, los impuestos retenidos y el neto que cayó a tu cuenta, venta por venta con su folio. Lo que cobraste fuera de Runa sale aparte como «otros movimientos». Pedir el mismo periodo otra vez no duplica nada.",
+      },
+      {
         title: "Al confirmar o al pedir",
         body: "En Ajustes → Cobro eliges cuándo se cobra. «Al confirmar» (lo de siempre): el cliente manda su pedido, tú revisas, lo pasas a venta o cotización y con «Cobrar en línea» generas el enlace; el cliente también lo ve en el seguimiento de su pedido. «Al pedir»: el botón de la tienda dice «Pagar» y lleva a Mercado Pago; al aprobarse el pago, la venta, el abono y el ticket se crean solos y la existencia se descuenta en ese momento. Úsalo sólo si tu inventario es confiable: si vendiste algo que ya no tenías, se registra con aviso y te toca surtirlo o reembolsar.",
       },
@@ -629,11 +694,15 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Reembolsos",
-        body: "Se hacen en tu cuenta de Mercado Pago: busca el pago en tu actividad (app o sitio de Mercado Pago) y devuelve el dinero, total o parcial. Runa Stock registra solo un abono negativo y te avisa en la venta, pero no la cancela: si la mercancía regresó o no se entregó, cancela la venta en Runa Stock para que vuelva la existencia.",
+        body: "El admin de la ubicación, en la venta o la cotización pagada con Mercado Pago (en línea o con terminal), toca «Reembolsar», elige el pago, el monto (todo lo que queda de ese pago o menos) y escribe el motivo. El dinero regresa a la tarjeta o cuenta del cliente, la venta muestra el abono negativo y el motivo queda anotado con quién y cuándo. No se puede deshacer y no cancela la venta: si la mercancía regresó o no se entregó, cancélala aparte para que vuelva la existencia. Lo que reembolses desde la app de Mercado Pago también se registra solo.",
       },
       {
         title: "Contracargos",
         body: "Un contracargo es cuando el cliente desconoce el cargo con su banco. Mercado Pago te avisa por correo y te pide evidencia (ticket, guía de envío, conversación) en el plazo que te indique; si lo pierdes, descuenta el monto de tu cuenta. Se responde desde tu cuenta de Mercado Pago; Runa Stock sólo lo marca en la venta.",
+      },
+      {
+        title: "Cobrar en mostrador con terminal Point Smart",
+        body: "Sólo funciona con Point Smart (1 y 2): Point Air, Mini y Plus no se conectan a sistemas. El admin, en Ajustes → Cobro → Terminal Point Smart, busca las terminales de su cuenta y elige «Usar esta»; antes, en la app de Mercado Pago, la terminal debe estar asignada a una sucursal y una caja. Runa la pasa a modo punto de venta (reiníciala). En la venta o la cotización, «Cobrar con terminal» manda el monto; el cliente paga en la terminal y el abono se registra solo como «Tarjeta». Si la terminal rechaza o el cobro vence (15 minutos), no se registra nada y puedes volver a cobrar. Para usar la terminal sola otra vez, cámbiala a modo normal desde su menú.",
       },
       {
         title: "Conexión vencida o desconectada",
@@ -641,8 +710,10 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
     ],
     tips: [
-      "¿Runa Stock puede ver mi saldo? No. Sólo recibe el aviso de cada pago para registrarlo en la venta.",
+      "¿Runa Stock puede ver mi saldo? No. Recibe el aviso de cada pago para registrarlo en la venta y, sólo cuando tú lo pides, el reporte de dinero liberado para enseñarte comisiones y depósitos.",
       "¿Puedo usar la cuenta de mi terminal? Sí: es la misma cuenta de Mercado Pago.",
+      "¿El cliente está enfrente y no tienes terminal? En «Enlace de pago», «Mostrar QR»: lo escanea con su cámara y paga desde su teléfono.",
+      "Venta nueva con terminal: «Registrar y cobrar con terminal» registra la venta sin cobro y abre el cobro en la terminal.",
       "¿Quién le factura al cliente? Tú, como en cualquier venta.",
       "Si un pago no aparece en la venta, revisa en tu cuenta de Mercado Pago que esté aprobado: el registro llega solo en unos segundos.",
     ],
@@ -724,6 +795,7 @@ const GUIDE_BY_SCREEN: Record<string, string> = {
   cobro: "datos-de-pago",
   tickets: "tienda",
   marca: "marca",
+  mensajes: "mensajes",
 };
 
 /**

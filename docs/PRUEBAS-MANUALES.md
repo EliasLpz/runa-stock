@@ -1130,3 +1130,198 @@ Para que vuelva a salir en un equipo donde ya lo descartaste: borra la llave
       su app y trae su ícono.
 - [ ] Computadora con Chrome: sale en la esquina inferior derecha, arriba de "Venta rápida".
 - [ ] La tienda en línea no enseña el aviso.
+
+## Fase 20 · WhatsApp pulido (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (reglas nuevas de `messageSettings`,
+`sharedDocs` y `whatsappOptIn`).
+
+- [ ] Detalle de una venta con cliente y teléfono, en Android: **WhatsApp** abre el chat del
+      cliente con la nota escrita y el renglón "Aquí la ves y la descargas: …". El enlace abre una
+      página con la marca de la bodega, folio, fecha, artículos, total, IVA, pagos y "Por pagar" o
+      "Pagada", sin costos, sin notas y sin quién vendió. **Descargar PDF** baja la nota (sin logo
+      ni "Atendió").
+- [ ] Lo mismo en iPhone (Safari y la app instalada) y en la computadora (WhatsApp Web o de
+      escritorio). Un número guardado como `521 55…` abre el chat correcto.
+- [ ] Venta sin teléfono: WhatsApp pide elegir el contacto y el mensaje va igual.
+- [ ] Fila de la tabla de Ventas y de Cotizaciones (botón chico): el primer toque en una venta que
+      nunca se mandó abre WhatsApp (puede tardar un segundo) con el enlace; el navegador no lo
+      bloquea.
+- [ ] Cotización en borrador: no hay botón WhatsApp. Emitida: el mensaje trae la vigencia y el
+      enlace; la página dice "Vigente hasta…" y las condiciones. Vencida, la página lo avisa.
+- [ ] Bajo el encabezado del detalle sale "Último envío por WhatsApp: nota, 3 dic 2026 15:10 ·
+      Nombre" después de mandarla. **Copiar enlace** lo copia.
+- [ ] Como admin: **Revocar enlace** pide confirmar; después el enlace viejo da "no existe" y el
+      siguiente envío lleva uno nuevo. Ventas no ve "Revocar enlace".
+- [ ] El enlace de una bodega abierto con el `/enlace` de otra bodega da "no existe". Con la bodega
+      suspendida, tampoco abre.
+- [ ] En el dominio propio (stock.cdr-store.mx) el enlace sale con ese dominio y abre.
+- [ ] **Ajustes → Mensajes** (admin de la principal): seis textos, variables que se insertan donde
+      está el cursor, vista previa con datos de ejemplo, "Usar el texto de siempre" y Guardar.
+      Cambiar el de la nota y mandarla: llega el texto nuevo.
+- [ ] En un punto, su admin cambia sus mensajes; el dueño ve el aviso de que sólo los cambia el
+      admin del punto. Ventas no ve la pestaña.
+- [ ] Un texto propio con `{precio}` (no existe) se ve tal cual en la vista previa.
+- [ ] Enlace de pago (Mercado Pago) sin teléfono del cliente: "Mandar por WhatsApp" ya aparece y
+      deja elegir el contacto; con teléfono abre su chat. Usa el texto de "Enlace de pago".
+- [ ] Ticket: tocar el teléfono del cliente abre WhatsApp con el aviso de Mensajes y el enlace de
+      seguimiento. "Compartir datos de pago" usa el texto de "Datos de pago" con el nombre.
+- [ ] Ficha del cliente en una venta o cotización: **Contactar por WhatsApp** usa el "Saludo al
+      cliente" ("…por tu compra V-0012").
+- [ ] Vista previa del PDF en la computadora: sin botón Compartir y con el aviso "Desde aquí no se
+      puede adjuntar el PDF directo a WhatsApp…". En el teléfono, Compartir sigue y no hay aviso.
+- [ ] Tienda en línea: la casilla "Quiero recibir avisos de mi pedido por WhatsApp" viene sin
+      marcar. Marcada, el ticket guarda `whatsappOptIn: true` (con y sin cobro al pedir); sin
+      marcar, el ticket no lo trae.
+
+## Fase 21 · Cobro en mostrador con Point Smart (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (regla nueva de `paymentTerminals`). Con la
+Point Smart 2 de Charly y la bandera de cobro en línea encendida para su bodega. El webhook de la
+aplicación de Mercado Pago ya escucha el tema "Order": no hay que tocarlo.
+
+- [ ] En la app de Mercado Pago, la terminal está asignada a una sucursal y una caja.
+- [ ] **Ajustes → Cobro → Terminal Point Smart** (admin de la ubicación): "Buscar terminales" la
+      enseña como "Point Smart · …1234" con su modo. "Activar y usar" la pasa a modo punto de
+      venta; al reiniciarla, la terminal queda esperando cobros. Ventas y el dueño (en un punto)
+      no ven esta parte.
+- [ ] Sin sucursal y caja, el mensaje lo dice ("Hazlo en la app de Mercado Pago…").
+- [ ] Venta con saldo: **Cobrar con terminal** propone el saldo; "Mandar a la terminal" y el
+      monto aparece en la terminal. Pagar con tarjeta: en segundos el diálogo dice "Pagado en la
+      terminal" y la venta tiene el abono como **Tarjeta**, "Mercado Pago Point", con la orden de
+      referencia. Llega el aviso push.
+- [ ] Anticipo: cobrar menos que el saldo; queda el resto por cobrar.
+- [ ] Cancelar desde Runa mientras la terminal espera: la terminal deja de pedir el pago y el
+      diálogo dice "Cobro cancelado". No se registra nada.
+- [ ] Cancelar desde la terminal: Runa lo dice solo (o con "Revisar ahora").
+- [ ] Tarjeta rechazada: "La terminal rechazó el pago" y "Volver a cobrar" funciona.
+- [ ] No pagar en 15 minutos: "El cobro venció en la terminal".
+- [ ] Mandar un cobro mientras la terminal tiene otro (desde otra venta): el mensaje dice que
+      termines o canceles el que está en la terminal.
+- [ ] ¿La terminal deja cambiar el monto en modo punto de venta? Anotar qué pasa (no está
+      documentado).
+- [ ] Venta normal nueva: **Registrar y cobrar con terminal** registra la venta sin cobro y abre
+      el cobro en la terminal en su detalle.
+- [ ] Cotización emitida y aprobada: "Cobrar con terminal" aparece; aprobada, el abono va a su
+      venta.
+- [ ] Pagar en la terminal con QR o saldo de Mercado Pago (si la terminal lo ofrece): el abono
+      queda como "En línea".
+- [ ] **Quitar terminal** pide confirmar; después ya no aparece "Cobrar con terminal". Desconectar
+      Mercado Pago también la quita.
+- [ ] Volver la terminal a modo normal desde su menú y cobrar con ella sola.
+- [ ] Mercado Pago pide un pago real con terminal para su revisión de calidad: queda hecho con
+      las pruebas de arriba.
+- [ ] **QR de cobro:** en "Enlace de pago" → **Mostrar QR** (y en "Cobrar en línea" al generar
+      el enlace) sale el QR con el monto y el vencimiento, negro sobre blanco también en modo
+      oscuro. Escanearlo con la cámara de otro teléfono abre el pago de Mercado Pago; al pagar, el
+      abono "En línea" aparece solo en la venta.
+
+## Fase 22 · Reembolsar desde Runa y cuadrar con Mercado Pago (3-dic-2026)
+
+Antes del release: `firebase deploy --only firestore` (reglas e índice nuevos de
+`paymentSettlements`). Con la cuenta de Charly y la bandera de cobro en línea encendida.
+
+- [ ] Venta pagada en línea: **Reembolsar** (sólo el admin de esa ubicación lo ve; ventas y el
+      dueño en un punto no). Elegir el pago, devolver una parte con motivo: Mercado Pago lo
+      devuelve, aparece el abono negativo con el mismo método, el aviso "Se reembolsó…" y la nota
+      "Reembolsos en Mercado Pago" con el motivo y quién.
+- [ ] Devolver el resto del mismo pago: el monto propuesto es lo que queda; después el botón ya
+      no aparece para ese pago.
+- [ ] Reembolso de un cobro con terminal (Tarjeta, "Mercado Pago Point"), parcial y total.
+- [ ] Tocar dos veces "Reembolsar" rápido: sólo se devuelve una vez.
+- [ ] Sin motivo o con más de lo que queda: no deja.
+- [ ] La venta no se cancela sola; cancelarla aparte si regresó la mercancía.
+- [ ] Revisar en la app de Mercado Pago que el reembolso aparece igual.
+- [ ] **Ajustes → Cobro → Depósitos y comisiones**: elegir 30 días, "Pedir a Mercado Pago";
+      unos minutos después "Revisar" enseña cobrado, comisión, impuestos retenidos y neto
+      depositado, y la lista por folio (el folio abre la venta).
+- [ ] Los totales cuadran contra la app de Mercado Pago (dinero liberado del mismo periodo).
+- [ ] Ventas hechas fuera de Runa salen como "otros movimientos", no en la lista.
+- [ ] Pedir el mismo periodo otra vez y revisar: no se duplica nada.
+- [ ] Anotar qué trae `EXTERNAL_REFERENCE` en los renglones de órdenes (no está documentado): si
+      viene vacío, igual deben casar por la orden.
+- [ ] Si la cuenta ya tenía configurado el reporte de liberaciones, sigue con sus columnas (Runa
+      sólo agrega las que le faltan).
+
+## Fase 23 · Catálogo en Facebook, Instagram, WhatsApp y Google (3-dic-2026)
+
+Sin reglas nuevas. Con la bodega de Charly (dominio `stock.cdr-store.mx`).
+
+- [ ] **Ajustes → Tienda → Tu catálogo en otras plataformas** enseña
+      `https://stock.cdr-store.mx/catalogo.xml`. Una bodega sin dominio ve el aviso de que hace
+      falta.
+- [ ] "Revisar qué sale" dice cuántos productos salen y cuántos se quedan fuera por no tener
+      precio o foto.
+- [ ] Abrir la dirección en el navegador: un XML con los productos de la tienda (nombre, precio con
+      IVA, foto, marca, calidad). El tachado de la tienda sale como precio normal + precio de
+      oferta.
+- [ ] La misma ruta en la plataforma (`/{enlace}/catalogo.xml`) da 404 con el aviso del dominio.
+- [ ] Un punto con tienda: `https://stock.cdr-store.mx/p/{punto}/catalogo.xml` trae los de ese
+      punto con su precio.
+- [ ] Abrir un `g:link` del archivo: la tienda abre con la ficha del producto (foto, calidad,
+      precio y "Agregar al pedido"). Al cerrarla, recargar ya no la abre.
+- [ ] Cerrar la tienda: el archivo sale sin productos.
+- [ ] Meta Commerce Manager: crear catálogo con feed programado y esa dirección; la primera carga
+      no marca errores (anotar advertencias). Conectar el catálogo en WhatsApp Business.
+- [ ] Google Merchant Center: verificar el dominio y agregar la fuente por URL; anotar si pide
+      algo más (categoría de Google, envíos, devoluciones).
+- [ ] Cambiar un precio en Runa y volver a pedir el archivo a los 15 minutos: trae el nuevo.
+
+## Fase 24 · Alertas de existencia baja y reporte para tu contador (3-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore`). Antes: secreto `CRON_SECRET` y el trabajo de
+Cloud Scheduler (runbook §7.3).
+
+- [ ] **Existencias**: en la fila de buen estado sale «Mín. 3». Cambiarlo a 5 como admin o ventas
+      de esa ubicación; un ayudante sin precio no ve el botón. «0» lo deja «Sin aviso».
+- [ ] **Inicio → Se está acabando** usa los mínimos (renglón «N piezas · mín. M»). En la
+      principal, el mínimo de la principal.
+- [ ] Vender hasta quedar en el mínimo: llega el push «Se está acabando» a admin y ventas de esa
+      ubicación (y al dueño). Vender otra pieza: no vuelve a avisar. Recibir, bajar otra vez: avisa.
+- [ ] También avisa al asignar a un punto, devolver de un punto, dar de baja (merma), reclasificar y
+      mandar a reparar.
+- [ ] Apagar «Al momento (push)» en la tarjeta de Inicio: ya no llega el push. Apagar «Correo cada
+      mañana» (sólo admin): no llega el correo.
+- [ ] Correo de la mañana: correr el trabajo en Cloud Scheduler («Forzar ejecución»). Llega un
+      correo por ubicación al admin (en la principal, también al dueño) con la lista. Lo que se
+      resurtió antes no sale. Volver a correrlo: no repite.
+- [ ] `curl -X POST https://stock.runaforge.app/api/cron/low-stock` sin el encabezado: 401.
+- [ ] **Pedir surtido** (en un punto con solicitudes): abre la solicitud con lo que está en su
+      mínimo, pidiendo hasta el doble. Se puede ajustar antes de mandarla.
+- [ ] **Reportes → Para tu contador**: elegir el mes. «Bajar ventas» abre en Excel con acentos
+      bien, una fila por venta (canceladas marcadas), IVA desglosado con la tasa de Documentos PDF
+      (con tasa 0, en cero).
+- [ ] «Bajar pagos»: un abono de este mes a una venta del mes pasado sale; un reembolso de Mercado
+      Pago sale en negativo; un anticipo de una cotización sin venta sale como «Anticipo de
+      cotización».
+- [ ] Como admin de la ubicación con el cuadre de Mercado Pago pedido: los cobros en línea traen
+      comisión, impuestos, neto y fecha de depósito. Como ventas, esas columnas salen vacías.
+- [ ] En la principal, el admin elige «Todas las ubicaciones» o un punto; el nombre del archivo
+      lleva el mes y la ubicación.
+
+## Fase 25 · Campañas de correo y novedades (3-dic-2026)
+
+Reglas e índice nuevos (`firebase deploy --only firestore`). Antes: subdominio en Resend,
+`CAMPAIGN_FROM_ADDRESS` y el webhook con `RESEND_WEBHOOK_SECRET` (runbook §7.4). Al entrar, todos
+vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
+
+- [ ] **Super admin → Novedades**: escribir título y puntos; la vista previa se actualiza. «Copiar
+      para WhatsApp» deja `*título*` y viñetas en el portapapeles.
+- [ ] «A quién» dice cuántos correos van (dueños de bodegas activas; dueños y admins). «Enviar por
+      correo» pide confirmar; llega con la marca de Runa Stock y queda en «Enviadas» con `N/N`.
+- [ ] **Super admin → Bodegas**: el megáfono dice «Off». Ponerle 50 a la bodega de prueba.
+- [ ] **Tienda**: escribir correo y aparece «Quiero recibir promociones por correo» (sin marcar).
+      Pedir con la casilla marcada: el cliente sale en Clientes de esa ubicación con «Acepta».
+- [ ] **Clientes**: «Aceptó» pide confirmar que el cliente lo pidió; sin correo no aparece. «Quitar»
+      lo apaga.
+- [ ] **Escribir a mis clientes** (admin de la ubicación; ventas no lo ve): dice a cuántos va y
+      cuánto queda del tope. Elegir un producto con foto: la vista previa enseña la foto y el botón.
+      «No compran hace 30 días» cuenta menos si alguien compró.
+- [ ] Mandar: llega desde el subdominio con el nombre de la bodega; responder llega al correo de
+      Documentos PDF. Gmail enseña «Cancelar suscripción» junto al remitente.
+- [ ] «Ya no quiero recibir estos correos» abre la página con «Darme de baja»; al tocarlo, en
+      Clientes sale «Se dio de baja» y «Aceptó» ya no aparece.
+- [ ] Tope: con 1 correo de tope y 2 clientes, «Mandar» queda apagado y el mensaje lo explica.
+- [ ] Con la bodega en 0, «Escribir a mis clientes» dice que las campañas no están activas.
+- [ ] Un correo inexistente en una campaña: al rebotar (webhook), ese cliente sale «Su correo
+      rebotó».

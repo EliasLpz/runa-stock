@@ -36,6 +36,8 @@ function sale(
     payments: [],
     paymentAlert: null,
     onlineCheckout: null,
+    pointCharge: null,
+    refundLog: [],
     notes: null,
     soldBy: "u1",
     soldByName: "Mamá",
@@ -43,6 +45,8 @@ function sale(
     cancelledAt: null,
     cancelledByName: null,
     cancelReason: null,
+    shareToken: null,
+    shareLog: [],
     ...extra,
   };
 }

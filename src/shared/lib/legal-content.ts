@@ -13,14 +13,16 @@ export type LegalSection = {
  * `LEGAL_TERMS_VERSION` se sube sólo cuando cambia una cláusula de fondo: hacerlo obliga a todas
  * las cuentas a volver a aceptar.
  */
-export const LEGAL_LAST_UPDATED = "1 de diciembre de 2026";
+export const LEGAL_LAST_UPDATED = "3 de diciembre de 2026";
 /** `.2`: la V1 (Fase 16) suma la tienda pública, los dominios propios, la baja y la jurisdicción.
  * `.3` (fase 2): registro de errores en Google Cloud, correos con Resend y el correo opcional de
  * quien pide en la tienda. `.4` (Fase 17): datos de pago que publica cada ubicación; Runa Stock no
  * recibe, no retiene ni verifica pagos. `.5` (Fase 18): cobro en línea con la cuenta de Mercado
  * Pago de cada ubicación; Runa Stock no es parte de la compraventa ni cobra comisión; envíos con
- * dirección de entrega y cobro al pedir (todo en la .5, que aún no salía a producción). */
-export const LEGAL_TERMS_VERSION = "2026-12-01.5";
+ * dirección de entrega y cobro al pedir (todo en la .5, que aún no salía a producción).
+ * `2026-12-03.1` (Fase 25): campañas de correo de cada bodega a sus clientes, sólo con su permiso y
+ * con baja en cada correo, y las novedades del servicio por correo. */
+export const LEGAL_TERMS_VERSION = "2026-12-03.1";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -72,6 +74,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "7. Uso aceptable",
     body: [
       "No se permite usar Runa Stock para mercancía ilícita, para suplantar a otro negocio, ni para intentar entrar a bodegas ajenas o saturar el servicio. Hacerlo es motivo de suspensión inmediata.",
+      "Las campañas por correo, donde estén activas, sólo pueden ir a clientes que dieron su permiso para recibir promociones. Marcar ese permiso sin que el cliente lo haya dado, o mandar engaños o contenido ilícito, es motivo de apagar las campañas de la bodega o de suspenderla. Cada bodega tiene un tope de correos al mes que fija el responsable.",
     ],
   },
   {
@@ -114,7 +117,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "3. Para qué",
     body: [
-      "Para darte acceso, operar tu inventario, ventas y cuenta corriente, para avisos sobre el estado de tu bodega, para mandar los correos del servicio (como invitaciones al equipo) y para detectar y corregir fallas. No se usan para publicidad.",
+      "Para darte acceso, operar tu inventario, ventas y cuenta corriente, para avisos sobre el estado de tu bodega, para mandar los correos del servicio (como invitaciones al equipo y las novedades de cada versión) y para detectar y corregir fallas. No se usan para publicidad de terceros.",
     ],
   },
   {
@@ -131,7 +134,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "5. Clientes de tu tienda",
     body: [
       "Cuando alguien pide en la tienda en línea de una bodega deja su nombre, su teléfono y, si quiere, su correo y una nota. Si la tienda hace envíos y lo pide a domicilio, también la dirección de entrega (quién recibe, su teléfono, calle, colonia, código postal, ciudad, estado y referencias), que sólo ve la ubicación que atiende el pedido. Esos datos son de la bodega que atiende el pedido, que es responsable de ellos; Runa Stock sólo los guarda por cuenta de esa bodega y no los usa para nada más.",
-      "Si deja su correo, Runa Stock le manda por cuenta de la bodega el registro de su pedido y los avisos de que está listo o de que se canceló (a través de Resend). Nada más.",
+      "Si deja su correo, Runa Stock le manda por cuenta de la bodega el registro de su pedido y los avisos de que está listo o de que se canceló (a través de Resend).",
+      'Sólo si marca "Quiero recibir promociones por correo" (o se lo pide en persona a la bodega), la bodega le puede mandar promociones por correo, con su marca y a través de Resend. Cada correo trae un enlace para darse de baja con un clic; también se da de baja si el correo rebota o lo marca como spam. Darse de baja no afecta los avisos de sus pedidos. La bodega es responsable de esas promociones; Runa Stock sólo las envía por su cuenta.',
     ],
   },
   {

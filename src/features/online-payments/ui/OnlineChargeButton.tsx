@@ -7,17 +7,22 @@ import {
   Link2,
   Loader2,
   MessageCircle,
+  QrCode,
   RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { MIN_ONLINE_CENTS } from "@/entities/payment";
 import { usePaymentStatus } from "@/entities/payment-details";
-import { whatsAppNumber, type OnlineCheckout } from "@/entities/sale";
+import { renderMessage } from "@/entities/messaging";
+import type { OnlineCheckout } from "@/entities/sale";
+import { logShare } from "@/entities/shared-doc";
+import { useMessageTemplate, WhatsAppShareButton } from "@/features/whatsapp-share";
 import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatCents } from "@/shared/lib/format";
+import { whatsAppHref } from "@/shared/lib/whatsapp";
 import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import {
@@ -39,6 +44,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/responsive-dialog";
 import { createOnlineCheckout } from "../api/online-payments";
+import { PaymentQr, PaymentQrDialog } from "./PaymentQrDialog";
 
 const expiry = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
 
@@ -57,8 +63,24 @@ export function useOnlineChargeAvailable(workspaceId: string | null, locationId:
   return flags.enableOnlinePayments && status?.onlineEnabled === true;
 }
 
-function shareText(input: { business: string; folio: string; amountCents: number; url: string }) {
-  return `Hola, te comparto el enlace para pagar ${formatCents(input.amountCents)} de tu ${input.folio} en ${input.business}: ${input.url}`;
+/** Mensaje del enlace de pago con el texto de la ubicación (Fase 20, D-20.4). */
+function shareText(
+  template: string,
+  input: {
+    business: string;
+    folio: string;
+    amountCents: number;
+    url: string;
+    customerName: string | null;
+  },
+) {
+  return renderMessage(template, {
+    nombre: input.customerName ?? "",
+    folio: input.folio,
+    monto: formatCents(input.amountCents),
+    enlace: input.url,
+    bodega: input.business,
+  });
 }
 
 async function copy(text: string, done: string) {
@@ -84,6 +106,8 @@ export function OnlineChargeButton({
   balanceCents,
   checkout,
   customerPhone,
+  customerName = null,
+  locationId,
   size = "default",
 }: {
   workspaceId: string;
@@ -93,16 +117,26 @@ export function OnlineChargeButton({
   balanceCents: number;
   checkout: OnlineCheckout | null;
   customerPhone: string | null;
+  customerName?: string | null;
+  /** Ubicación que cobra: de ahí sale el texto del mensaje. */
+  locationId: string;
   size?: "sm" | "default";
 }) {
   const now = useNow();
   const { isOffline } = useNetworkStatus();
   const [open, setOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
+  const [qrOpen, setQrOpen] = useState(false);
+  const template = useMessageTemplate(workspaceId, locationId, "paymentLink");
   if (balanceCents < MIN_ONLINE_CENTS) return null;
 
   const live = checkout && checkout.expiresAt > now ? checkout : null;
-  const number = customerPhone ? whatsAppNumber(customerPhone) : null;
+  const log = {
+    workspaceId,
+    kind: target.kind,
+    docId: target.id,
+    messageKind: "paymentLink",
+  } as const;
   const openDialog = () => {
     setDialogKey((key) => key + 1);
     setOpen(true);
@@ -124,20 +158,32 @@ export function OnlineChargeButton({
               Vence el {expiry.format(live.expiresAt)}. Se registra solo al pagarse.
             </p>
             <DropdownMenuSeparator />
-            {number && (
-              <DropdownMenuItem asChild>
-                <a
-                  href={`https://wa.me/${number}?text=${encodeURIComponent(
-                    shareText({ business, folio, amountCents: live.amountCents, url: live.url }),
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MessageCircle />
-                  Mandar por WhatsApp
-                </a>
-              </DropdownMenuItem>
-            )}
+            {/* Sin teléfono, WhatsApp pide elegir el contacto (Fase 20). */}
+            <DropdownMenuItem asChild>
+              <a
+                href={whatsAppHref(
+                  customerPhone,
+                  shareText(template, {
+                    business,
+                    folio,
+                    amountCents: live.amountCents,
+                    url: live.url,
+                    customerName,
+                  }),
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => void logShare(log)}
+              >
+                <MessageCircle />
+                Mandar por WhatsApp
+              </a>
+            </DropdownMenuItem>
+            {/* Fase 21 (D-21.8): el cliente enfrente lo escanea y paga desde su teléfono. */}
+            <DropdownMenuItem onSelect={() => setQrOpen(true)}>
+              <QrCode />
+              Mostrar QR
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void copy(live.url, "Enlace copiado")}>
               <Copy />
               Copiar enlace
@@ -161,6 +207,16 @@ export function OnlineChargeButton({
           Cobrar en línea
         </Button>
       )}
+      {live && (
+        <PaymentQrDialog
+          open={qrOpen}
+          onClose={() => setQrOpen(false)}
+          url={live.url}
+          amountCents={live.amountCents}
+          expiresAt={live.expiresAt}
+          folio={folio}
+        />
+      )}
       <ChargeDialog
         key={dialogKey}
         open={open}
@@ -170,7 +226,9 @@ export function OnlineChargeButton({
         folio={folio}
         business={business}
         balanceCents={balanceCents}
-        number={number}
+        phone={customerPhone}
+        customerName={customerName}
+        template={template}
       />
     </>
   );
@@ -184,7 +242,9 @@ function ChargeDialog({
   folio,
   business,
   balanceCents,
-  number,
+  phone,
+  customerName,
+  template,
 }: {
   open: boolean;
   onClose: () => void;
@@ -193,11 +253,18 @@ function ChargeDialog({
   folio: string;
   business: string;
   balanceCents: number;
-  number: string | null;
+  phone: string | null;
+  customerName: string | null;
+  template: string;
 }) {
   const [raw, setRaw] = useState(centsToInput(balanceCents));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ url: string; amountCents: number } | null>(null);
+  const [result, setResult] = useState<{
+    url: string;
+    amountCents: number;
+    expiresAt: number;
+  } | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
   const parsed = parsePesosInput(raw);
   const error =
     parsed === null || Number.isNaN(parsed)
@@ -217,7 +284,11 @@ function ChargeDialog({
         target,
         amountCents: parsed === balanceCents ? null : parsed,
       });
-      setResult({ url: created.url, amountCents: created.amountCents });
+      setResult({
+        url: created.url,
+        amountCents: created.amountCents,
+        expiresAt: created.expiresAt,
+      });
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "No se pudo generar el enlace");
     } finally {
@@ -225,7 +296,15 @@ function ChargeDialog({
     }
   }
 
-  const message = result ? shareText({ business, folio, ...result }) : "";
+  const message = result
+    ? shareText(template, {
+        business,
+        folio,
+        customerName,
+        url: result.url,
+        amountCents: result.amountCents,
+      })
+    : "";
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -239,7 +318,13 @@ function ChargeDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          {result ? (
+          {result && qrOpen ? (
+            <PaymentQr
+              url={result.url}
+              amountCents={result.amountCents}
+              expiresAt={result.expiresAt}
+            />
+          ) : result ? (
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
               <span className="text-sm text-muted-foreground">
                 Enlace por{" "}
@@ -267,22 +352,23 @@ function ChargeDialog({
         <DialogFooter>
           {result ? (
             <>
-              {number && (
-                <Button asChild>
-                  <a
-                    href={`https://wa.me/${number}?text=${encodeURIComponent(message)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MessageCircle />
-                    Mandar por WhatsApp
-                  </a>
-                </Button>
-              )}
-              <Button
-                variant={number ? "outline" : "default"}
-                onClick={() => void copy(result.url, "Enlace copiado")}
-              >
+              <WhatsAppShareButton
+                phone={phone}
+                text={message}
+                label="Mandar por WhatsApp"
+                variant="default"
+                log={{
+                  workspaceId,
+                  kind: target.kind,
+                  docId: target.id,
+                  messageKind: "paymentLink",
+                }}
+              />
+              <Button variant="outline" onClick={() => setQrOpen((value) => !value)}>
+                <QrCode />
+                {qrOpen ? "Ocultar QR" : "Mostrar QR"}
+              </Button>
+              <Button variant="outline" onClick={() => void copy(result.url, "Enlace copiado")}>
                 <Copy />
                 Copiar enlace
               </Button>

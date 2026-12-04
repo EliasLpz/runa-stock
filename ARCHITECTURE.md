@@ -179,6 +179,46 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
   `/api/payment-details` (admin de esa ubicación; en un punto por acceso propio, como
   `pdfSettings/{branchId}`), que revisa la CLABE con su dígito verificador. El seguimiento público
   los lee con el Admin SDK y sólo los muestra con saldo (D-17.4). Bandera `enablePaymentDetails`.
+- **Fase 20** (`tests/firestore-rules/messaging.test.ts`, `storefronts.test.ts`):
+  `messageSettings/{locationId}` (los textos de WhatsApp de la ubicación) lo lee quien tenga acceso
+  a la ubicación y no lo escribe ningún cliente: lo guarda `/api/message-settings` (admin de esa
+  ubicación; en un punto por acceso propio, como los datos de pago). `sharedDocs/{token}` (enlace
+  público a una nota o cotización: `workspaceId`, `kind`, `docId`, `locationId`, `revokedAt`) queda
+  cerrado (`if false`): lo crean y revocan `/api/shared-docs` y `/api/shared-docs/revoke`, y lo lee
+  la página `/{slug}/doc/{token}` con el Admin SDK. `shareToken` y `shareLog` (venta, cotización y
+  ticket) los escriben sólo esas rutas y `/api/share-log`. El alta anónima del ticket acepta
+  `whatsappOptIn` (sí/no, opcional). Borrar la bodega borra sus `sharedDocs`.
+- **Fase 21** (`tests/firestore-rules/payment-terminals.test.ts`): `paymentTerminals/{locationId}`
+  (la terminal Point Smart ligada: id, nombre corto, modo, sucursal y caja; sin secretos) lo lee
+  quien tenga acceso a la ubicación (para enseñar "Cobrar con terminal") y no lo escribe ningún
+  cliente: lo ligan y olvidan `/api/payments/terminals` (admin de esa ubicación, como la cuenta de
+  Mercado Pago). Desconectar la cuenta la borra. `pointCharge` (venta y cotización) y los intentos
+  `channel: "point"` los escriben sólo `/api/payments/terminal*` y el webhook.
+- **Fase 22** (`tests/firestore-rules/payment-settlements.test.ts`): `paymentSettlementRuns/{locationId}`
+  (el último reporte de liberaciones pedido) y `paymentSettlements/{id}` (cada renglón liberado:
+  bruto, comisión, impuestos, neto, fecha de depósito y, si es de Runa, intento y folio) los lee
+  sólo el admin de esa ubicación (en un punto, ni el dueño), como la cuenta; la consulta filtra por
+  `locationId`. Los escribe `/api/payments/settlements`. `refundLog` (venta y cotización) lo
+  escribe sólo `/api/payments/refund`.
+- **Fase 23**: sin reglas nuevas. El catálogo para Meta y Google (`/{enlace}/catalogo.xml` y
+  `/{enlace}/p/{punto}/catalogo.xml`) lo arma el servidor con el Admin SDK desde `publicListings` y
+  `products` (sólo marca, modelo y códigos GTIN válidos; nunca costos ni notas) y sólo responde en
+  el dominio propio de esa bodega.
+- **Fase 24** (`tests/firestore-rules/stock-alerts.test.ts`): `stockAlertSettings/{locationId}`
+  (`minimums: { productId: n }`) lo lee quien puede entrar a esa ubicación y lo escribe sólo
+  `/api/inventory/minimums` (admin y ventas de la ubicación). `lowStockAlerts/{wid}__{loc}__{producto}`
+  (colección de primer nivel: cada cruce del mínimo pendiente de ir en el correo de la mañana) queda
+  cerrada; la escriben las rutas que bajan existencias y la lee `/api/cron/low-stock` (Cloud
+  Scheduler con `CRON_SECRET`). `users/{uid}.alertPrefs` lo escribe `/api/account/alert-prefs`. El
+  reporte para el contador no abre nada: sale de lo que Reportes ya lee.
+- **Fase 25** (`tests/firestore-rules/campaigns.test.ts`): `customerLinks.marketing` (permiso de
+  promociones por correo) no lo escribe ningún cliente (ni al crear ni al editar); lo escriben
+  `/api/customers/marketing`, el pedido de la tienda, `/api/unsubscribe/{token}` y el webhook de
+  Resend. `campaigns/{id}` lo lee el admin de esa ubicación (consulta por `locationId`) y
+  `campaignUsage/{AAAA-MM}` (correos del mes contra `workspaces/{wid}.campaignMonthlyLimit`, que
+  pone sólo el super admin) la gente de la bodega; los escribe `/api/campaigns`.
+  `platformAnnouncements` (novedades) lo lee sólo el super admin. `marketingUnsubscribes` y
+  `campaignDeliveries` (raíz) son sólo del servidor y se borran con la bodega.
 - `storage.rules` (`tests/storage-rules/`): `workspaces/{wid}/branding/*` (logo: sube y borra el
   admin de la principal, lo ve la gente de la bodega; la tienda usa la URL con token),
   `workspaces/{wid}/purchaseOrders/{id}/*` (sube el

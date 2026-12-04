@@ -5,10 +5,13 @@ import {
   MAX_SALE_PRICE_CENTS,
   MANUAL_PAYMENT_METHODS,
   onlineCheckoutSchema,
+  pointChargeSchema,
+  refundLogEntrySchema,
   paymentAlertSchema,
   paymentReferenceInputSchema,
   salePaymentSchema,
 } from "@/entities/sale/model/schema";
+import { shareLogSchema, shareTokenSchema } from "@/entities/shared-doc/model/schema";
 
 /**
  * Cotizaciones grandes (§4.6, D-8.1 a D-8.5): borrador → emitida → aprobada | rechazada. Al emitir
@@ -81,6 +84,8 @@ export const quotationSchema = z.object({
   /** Fase 18: aviso de un pago en línea (ver la venta). */
   paymentAlert: paymentAlertSchema.nullable().default(null),
   onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
+  pointCharge: pointChargeSchema.nullable().default(null).catch(null),
+  refundLog: z.array(refundLogEntrySchema).default([]).catch([]),
   saleId: z.string().nullable(),
   saleFolio: z.string().nullable(),
   /** Ticket de la tienda del que salió (D-12.3). */
@@ -96,6 +101,9 @@ export const quotationSchema = z.object({
   rejectedByName: z.string().nullable(),
   rejectReason: z.string().nullable(),
   updatedAt: z.number().nullable().optional(),
+  /** Fase 20: enlace público vigente (sólo emitida) y los últimos envíos por WhatsApp. */
+  shareToken: shareTokenSchema,
+  shareLog: shareLogSchema,
 });
 export type Quotation = z.infer<typeof quotationSchema>;
 

@@ -37,6 +37,8 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { connectPaymentAccount, disconnectPaymentAccount } from "../api/online-payments";
 import { CollectSettings } from "./CollectSettings";
+import { SettlementsCard } from "./SettlementsCard";
+import { TerminalCard } from "./TerminalCard";
 
 const ERROR_REASONS: Record<string, string> = {
   cancelado: "Cancelaste la autorización en Mercado Pago.",
@@ -182,6 +184,12 @@ export function OnlinePaymentsCard({
               locationId={locationId}
               account={account}
             />
+          )}
+          {account.status === "active" && (
+            <>
+              <TerminalCard workspaceId={workspaceId} locationId={locationId} />
+              <SettlementsCard workspaceId={workspaceId} locationId={locationId} />
+            </>
           )}
           {account.provider === "fake" && (
             <p className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">

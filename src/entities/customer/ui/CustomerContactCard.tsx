@@ -1,22 +1,16 @@
 "use client";
 
-import { Mail, MessageCircle, Phone, User } from "lucide-react";
-import { buildWhatsAppLink } from "@/shared/lib/whatsapp";
+import type { ReactNode } from "react";
+import { Mail, Phone, User } from "lucide-react";
 import { AddressLink } from "@/shared/ui/address-link";
-import { Button } from "@/shared/ui/button";
 import type { Customer } from "../model/schema";
 import { customerDiscountLabel, hasCustomerDiscount } from "../model/schema";
-
-/** El número a 10 dígitos de México sale con su lada (52) para `wa.me`. */
-function waNumber(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length === 10 ? `52${digits}` : digits;
-}
 
 /**
  * Datos del cliente en el detalle de una venta o una cotización (Ajustes 8, "Datos de contacto"
  * del detalle del pedido en Runa Forge): nombre, teléfono, correo, dirección con su mapa y el
- * botón para escribirle por WhatsApp con un saludo que ya nombra el folio.
+ * botón para escribirle por WhatsApp con un saludo que ya nombra el folio (lo pone quien la usa:
+ * desde la Fase 20 es el botón único con el texto de la ubicación).
  *
  * `customer` es el vínculo vivo de la ubicación; si quien mira no lo puede leer, va `null` y la
  * tarjeta se arma con lo que el documento congeló (`fallback`).
@@ -24,12 +18,12 @@ function waNumber(phone: string): string {
 export function CustomerContactCard({
   customer,
   fallback,
-  greeting,
+  contact,
 }: {
   customer: Customer | null;
   fallback: { name: string | null; phone: string | null };
-  /** "Hola María, te escribo por tu nota V-0012." */
-  greeting: (name: string) => string;
+  /** El botón de WhatsApp, con el nombre de pila y el teléfono que se ven en la tarjeta. */
+  contact: (firstName: string, phone: string) => ReactNode;
 }) {
   const name = customer?.name ?? fallback.name;
   const phone = customer?.phone ?? fallback.phone;
@@ -83,16 +77,7 @@ export function CustomerContactCard({
             )}
           </div>
           {phone ? (
-            <Button asChild size="sm" className="w-fit">
-              <a
-                href={buildWhatsAppLink(waNumber(phone), greeting(name.split(" ")[0] ?? name))}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle />
-                Contactar por WhatsApp
-              </a>
-            </Button>
+            contact(name.split(" ")[0] ?? name, phone)
           ) : (
             <p className="text-xs text-muted-foreground">Sin teléfono para escribirle.</p>
           )}

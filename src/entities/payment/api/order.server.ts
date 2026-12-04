@@ -189,7 +189,10 @@ function ticketsOf(db: Firestore, workspaceId: string) {
 function ticketDoc(input: {
   storefrontId: string;
   locationId: string;
-  customer: Pick<OrderDraft, "customerName" | "customerPhone" | "customerEmail" | "note">;
+  customer: Pick<
+    OrderDraft,
+    "customerName" | "customerPhone" | "customerEmail" | "note" | "whatsappOptIn"
+  >;
   lines: PreparedOrder["lines"];
   fulfillment: TicketFulfillment;
   totalCents: number;
@@ -202,6 +205,7 @@ function ticketDoc(input: {
     customerName: input.customer.customerName,
     customerPhone: input.customer.customerPhone,
     ...(input.customer.customerEmail ? { customerEmail: input.customer.customerEmail } : {}),
+    ...(input.customer.whatsappOptIn ? { whatsappOptIn: true } : {}),
     note: input.customer.note,
     lines: input.lines,
     totalCents: input.totalCents,
@@ -293,6 +297,7 @@ export async function createOrderCheckout(
     customerPhone: request.customer.customerPhone,
     customerEmail: request.customer.customerEmail ?? null,
     note: request.customer.note,
+    whatsappOptIn: request.customer.whatsappOptIn,
     lines: prepared.lines.map((line) => ({ ...line, priceCents: line.priceCents ?? 0 })),
     subtotalCents: prepared.subtotalCents,
     fulfillment: prepared.fulfillment,

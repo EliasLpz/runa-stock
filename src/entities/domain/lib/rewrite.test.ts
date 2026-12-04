@@ -23,6 +23,14 @@ describe("ruteo por dominio propio", () => {
     expect(rewriteForDomain("/login", OPEN)).toBe("/cdr/acceso");
   });
 
+  it("el catálogo para Meta y Google se sirve en el dominio (Fase 23), los demás archivos no", () => {
+    expect(rewriteForDomain("/catalogo.xml", OPEN)).toBe("/cdr/catalogo.xml");
+    expect(rewriteForDomain("/catalogo.xml", WITH_PATH)).toBe("/cdr/catalogo.xml");
+    expect(rewriteForDomain("/p/norte/catalogo.xml", CLOSED)).toBe("/cdr/p/norte/catalogo.xml");
+    expect(rewriteForDomain("/otro.xml", OPEN)).toBeNull();
+    expect(rewriteForDomain("/tienda/catalogo.xml", OPEN)).toBeNull();
+  });
+
   it("con la tienda cerrada la raíz es el login", () => {
     expect(rewriteForDomain("/", CLOSED)).toBe("/cdr/acceso");
     expect(rewriteForDomain("/login", CLOSED)).toBe("/cdr/acceso");
@@ -105,6 +113,7 @@ describe("ruteo por dominio propio", () => {
     expect(platformSlugFromPath("/manifest.webmanifest")).toBeNull();
     expect(isPublicSlugPage("/cdr")).toBe(true);
     expect(isPublicSlugPage("/cdr/pedido/abc")).toBe(true);
+    expect(isPublicSlugPage("/cdr/doc/abc")).toBe(true);
     expect(isPublicSlugPage("/cdr/inicio")).toBe(false);
     expect(isPublicSlugPage("/login")).toBe(false);
   });

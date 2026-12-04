@@ -27,10 +27,12 @@ import {
   type StorefrontItemsInput,
 } from "./model/schema";
 import { DEFAULT_FULFILLMENT, type FulfillmentInput } from "./model/fulfillment";
+import { feedSummary, type FeedProduct } from "./model/feed";
 
 /** Punto de entrada **sólo de servidor** de la tienda (FIX-2018): Admin SDK, nunca el cliente. */
 export { storefrontInputSchema, storefrontItemsInputSchema } from "./model/schema";
 export { fulfillmentInputSchema } from "./model/fulfillment";
+export { catalogFeedXml } from "./model/feed";
 
 type Data = DocumentData;
 
@@ -575,4 +577,50 @@ export async function saveFulfillment(
     .storefront(id)
     .set({ ...data, fulfillment, updatedAt: now, updatedByName: input.actorName });
   return { storefrontId: id };
+}
+
+// ------------------------------------------------------------------------------ catálogo (Fase 23)
+
+/** Marca, modelo y códigos de los productos de la vitrina (no viven en `publicListings`). */
+export async function loadFeedProducts(
+  db: Firestore,
+  workspaceId: string,
+  productIds: string[],
+): Promise<Map<string, FeedProduct>> {
+  const ids = [...new Set(productIds)];
+  const products = new Map<string, FeedProduct>();
+  const collection = refs(db).workspace(workspaceId).collection("products");
+  for (let start = 0; start < ids.length; start += 300) {
+    const chunk = ids.slice(start, start + 300);
+    if (chunk.length === 0) continue;
+    const snapshots = await Promise.all(chunk.map((id) => collection.doc(id).get()));
+    for (const snapshot of snapshots) {
+      const data = snapshot.data();
+      if (!data) continue;
+      products.set(snapshot.id, {
+        brand: text(data.brand),
+        model: text(data.model),
+        barcodes: Array.isArray(data.barcodes)
+          ? data.barcodes.filter((code): code is string => typeof code === "string")
+          : [],
+      });
+    }
+  }
+  return products;
+}
+
+/**
+ * Cuántos artículos de la tienda de una ubicación van al archivo de catálogo y cuántos se quedan
+ * fuera por falta de precio o de foto (D-23.3), para la tarjeta de Ajustes → Tienda.
+ */
+export async function storefrontFeedSummary(
+  db: Firestore,
+  workspaceId: string,
+  locationId: string,
+): Promise<{ isOpen: boolean; included: number; noPrice: number; noImage: number }> {
+  const id = storefrontId(workspaceId, locationId);
+  const storefront = parseStorefront(id, (await refs(db).storefront(id).get()).data());
+  if (!storefront?.isOpen) return { isOpen: false, included: 0, noPrice: 0, noImage: 0 };
+  await refreshListings(db, storefront);
+  return { isOpen: true, ...feedSummary(await loadListings(db, storefront)) };
 }

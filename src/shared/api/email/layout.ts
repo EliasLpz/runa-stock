@@ -32,6 +32,10 @@ export type EmailContent = {
   title: string;
   /** Párrafos en texto plano; se escapan. */
   paragraphs: string[];
+  /** Lista con viñetas después de los párrafos (las novedades, Fase 25). */
+  bullets?: string[];
+  /** Imagen grande (la foto de un producto en una campaña, Fase 25). Sólo `https`. */
+  image?: { url: string; alt: string };
   /** Tabla de renglones (lo pedido): etiqueta a la izquierda, cifra a la derecha en monoespaciada. */
   rows?: Array<{ label: string; value: string }>;
   /** Renglón de cierre de la tabla, en negritas ("Total"). */
@@ -41,6 +45,8 @@ export type EmailContent = {
   cta?: { label: string; url: string };
   /** Línea pequeña al pie ("Te llegó porque…"). */
   footnote?: string;
+  /** Enlace de baja al pie (campañas, Fase 25, D-25.7). */
+  unsubscribe?: { label: string; url: string };
   /** Marca de la bodega; sin ella, la de Runa Stock. */
   brand?: EmailBrand;
 };
@@ -100,6 +106,20 @@ export function renderEmail(content: EmailContent): RenderedEmail {
         `<p style="margin:0 0 16px;${font};font-size:15px;line-height:24px;color:${COLORS.text}">${escapeHtml(paragraph)}</p>`,
     )
     .join("");
+  const bullets =
+    content.bullets && content.bullets.length > 0
+      ? `<ul style="margin:0 0 16px;padding:0 0 0 20px">${content.bullets
+          .map(
+            (bullet) =>
+              `<li style="margin:0 0 8px;${font};font-size:15px;line-height:24px;color:${COLORS.text}">${escapeHtml(bullet)}</li>`,
+          )
+          .join("")}</ul>`
+      : "";
+  const imageUrl = content.image ? safeUrl(content.image.url) : "#";
+  const image =
+    content.image && imageUrl.startsWith("https://")
+      ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(content.image.alt)}" width="456" style="display:block;width:100%;max-width:456px;height:auto;border:0;outline:none;border-radius:8px;margin:0 0 16px">`
+      : "";
   const mono = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
   const cell = `padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:20px;color:${COLORS.text}`;
   const rows =
@@ -130,14 +150,20 @@ export function renderEmail(content: EmailContent): RenderedEmail {
   const footnote = content.footnote
     ? `<p style="margin:24px 0 0;${font};font-size:12px;line-height:18px;color:${COLORS.muted}">${escapeHtml(content.footnote)}</p>`
     : "";
+  const unsubscribe = content.unsubscribe
+    ? `<p style="margin:12px 0 0;${font};font-size:12px;line-height:18px;color:${COLORS.muted}"><a href="${escapeHtml(safeUrl(content.unsubscribe.url))}" style="color:${COLORS.muted};text-decoration:underline">${escapeHtml(content.unsubscribe.label)}</a></p>`
+    : "";
 
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(content.title)}</title></head><body style="margin:0;padding:0;background:${COLORS.page}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(content.preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.page}"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${COLORS.card};border:1px solid ${COLORS.border};border-radius:12px"><tr><td style="padding:32px">${header}<h1 style="margin:0 0 20px;${font};font-size:20px;line-height:28px;color:${COLORS.text}">${escapeHtml(content.title)}</h1>${paragraphs}${rows}${after}${cta}${footnote}</td></tr></table><p style="margin:16px 0 0;${font};font-size:12px;color:${COLORS.muted}">Runa Stock</p></td></tr></table></body></html>`;
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(content.title)}</title></head><body style="margin:0;padding:0;background:${COLORS.page}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(content.preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.page}"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${COLORS.card};border:1px solid ${COLORS.border};border-radius:12px"><tr><td style="padding:32px">${header}<h1 style="margin:0 0 20px;${font};font-size:20px;line-height:28px;color:${COLORS.text}">${escapeHtml(content.title)}</h1>${image}${paragraphs}${bullets}${rows}${after}${cta}${footnote}${unsubscribe}</td></tr></table><p style="margin:16px 0 0;${font};font-size:12px;color:${COLORS.muted}">Runa Stock</p></td></tr></table></body></html>`;
 
   const text = [
     ...(content.brand?.name ? [content.brand.name, ""] : []),
     content.title,
     "",
     ...content.paragraphs.flatMap((paragraph) => [paragraph, ""]),
+    ...(content.bullets && content.bullets.length > 0
+      ? [...content.bullets.map((bullet) => `• ${bullet}`), ""]
+      : []),
     ...(content.rows && content.rows.length > 0
       ? [
           ...content.rows.map((row) => `${row.label}  ${row.value}`),
@@ -148,6 +174,9 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     ...(content.after ?? []).flatMap((paragraph) => [paragraph, ""]),
     ...(content.cta ? [`${content.cta.label}: ${content.cta.url}`, ""] : []),
     ...(content.footnote ? [content.footnote, ""] : []),
+    ...(content.unsubscribe
+      ? [`${content.unsubscribe.label}: ${content.unsubscribe.url}`, ""]
+      : []),
     "Runa Stock",
   ].join("\n");
 

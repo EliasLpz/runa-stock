@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { matchesSearch } from "@/shared/lib/text";
 import { CONDITIONS } from "@/entities/inventory/model/schema";
+import { shareLogSchema, shareTokenSchema } from "@/entities/shared-doc/model/schema";
 
 /**
  * Ventas (§4.6, D-7.1 a D-7.6). Una sola colección para todas las formas de vender; `origin` dice
@@ -159,6 +160,63 @@ export const onlineCheckoutSchema = z.object({
 });
 export type OnlineCheckout = z.infer<typeof onlineCheckoutSchema>;
 
+/**
+ * Cobro con terminal Point Smart (Fase 21, D-21.4 y D-21.5): lo deja `/api/payments/terminal` y lo
+ * pone al día el webhook o "Revisar". Se queda el último, con su resultado, para enseñarlo.
+ */
+export const POINT_CHARGE_STATUSES = [
+  "waiting",
+  "check_terminal",
+  "approved",
+  "rejected",
+  "cancelled",
+  "expired",
+] as const;
+export type PointChargeStatus = (typeof POINT_CHARGE_STATUSES)[number];
+
+export const pointChargeSchema = z.object({
+  intentId: z.string(),
+  provider: z.string(),
+  orderId: z.string(),
+  terminalId: z.string(),
+  terminalLabel: z.string().nullable().default(null),
+  amountCents: z.number().int(),
+  status: z.enum(POINT_CHARGE_STATUSES).catch("waiting"),
+  createdAt: z.number(),
+  createdByName: z.string().nullable().default(null),
+  expiresAt: z.number(),
+  cancelRequestedAt: z.number().nullable().default(null),
+  updatedAt: z.number().nullable().default(null),
+});
+export type PointCharge = z.infer<typeof pointChargeSchema>;
+
+/**
+ * Reembolso hecho desde Runa (Fase 22, D-22.3): quién, cuánto, de qué pago y por qué. El abono
+ * negativo lo asienta `applyPayment`; esto guarda el motivo. Los últimos 20.
+ */
+export const REFUND_LOG_MAX = 20;
+export const REFUND_REASON_MAX = 200;
+export const refundLogEntrySchema = z.object({
+  at: z.number(),
+  amountCents: z.number().int(),
+  reference: z.string(),
+  reason: z.string(),
+  byName: z.string().nullable().default(null),
+});
+export type RefundLogEntry = z.infer<typeof refundLogEntrySchema>;
+
+/** ¿Sigue esperando en la terminal? (vencido = ya no, aunque el aviso no haya llegado). */
+export function isPointChargePending(
+  charge: Pick<PointCharge, "status" | "expiresAt"> | null | undefined,
+  now: number,
+): boolean {
+  return (
+    !!charge &&
+    (charge.status === "waiting" || charge.status === "check_terminal") &&
+    charge.expiresAt > now
+  );
+}
+
 export const saleSchema = z.object({
   id: z.string(),
   folio: z.string(),
@@ -180,6 +238,8 @@ export const saleSchema = z.object({
   payments: z.array(salePaymentSchema),
   paymentAlert: paymentAlertSchema.nullable().default(null),
   onlineCheckout: onlineCheckoutSchema.nullable().default(null).catch(null),
+  pointCharge: pointChargeSchema.nullable().default(null).catch(null),
+  refundLog: z.array(refundLogEntrySchema).default([]).catch([]),
   notes: z.string().nullable(),
   soldBy: z.string(),
   soldByName: z.string().nullable(),
@@ -187,6 +247,9 @@ export const saleSchema = z.object({
   cancelledAt: z.number().nullable(),
   cancelledByName: z.string().nullable(),
   cancelReason: z.string().nullable(),
+  /** Fase 20: enlace público vigente a la nota y los últimos envíos por WhatsApp. */
+  shareToken: shareTokenSchema,
+  shareLog: shareLogSchema,
 });
 export type Sale = z.infer<typeof saleSchema>;
 
@@ -267,12 +330,8 @@ export function changeCents(totalCents: number, paysWithCents: number): number |
   return paysWithCents >= totalCents ? paysWithCents - totalCents : null;
 }
 
-/** Teléfono para `wa.me`: sólo dígitos; 10 dígitos se toman como México (52). */
-export function whatsAppNumber(phone: string | null): string | null {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  if (digits.length === 10) return `52${digits}`;
-  return digits.length >= 11 && digits.length <= 15 ? digits : null;
-}
+/** Teléfono para `wa.me` (Fase 20: vive en `shared/lib/whatsapp`, se reexporta aquí). */
+export { whatsAppNumber } from "@/shared/lib/whatsapp";
 
 /** Búsqueda en la lista de ventas (Fase 17): folio, cliente y la referencia de cualquier pago. */
 export function saleMatchesSearch(

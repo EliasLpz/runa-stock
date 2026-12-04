@@ -12,10 +12,22 @@
  */
 
 /** Rutas globales que nunca se reescriben. */
-const GLOBAL_PREFIXES = ["/_next", "/api", "/admin", "/legal", "/guia", "/reset-password"];
+const GLOBAL_PREFIXES = [
+  "/_next",
+  "/api",
+  "/admin",
+  "/legal",
+  "/guia",
+  "/reset-password",
+  // Fase 25: página de baja de las campañas.
+  "/baja",
+];
 
 /** Archivos sueltos (`/favicon.ico`, `/manifest.webmanifest`, imágenes de `public/`). */
 const FILE = /\/[^/]+\.[a-z0-9]{2,12}$/i;
+
+/** El catálogo para Meta y Google (Fase 23): de la tienda principal o de un punto. */
+const CATALOG_FEED = /^\/(p\/[^/]+\/)?catalogo\.xml$/;
 
 export type DomainRoute = {
   slug: string;
@@ -31,6 +43,7 @@ export function rewriteForDomain(pathname: string, route: DomainRoute): string |
   if (GLOBAL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
     return null;
   }
+  if (CATALOG_FEED.test(path)) return `/${slug}${path}`;
   if (FILE.test(path)) return null;
   if (path === `/${slug}` || path.startsWith(`/${slug}/`)) return null;
   if (path === "/login" || path === "/login/") return `/${slug}/acceso`;
@@ -55,6 +68,7 @@ const PLATFORM_PAGES = new Set([
   "reset-password",
   "api",
   "_next",
+  "baja",
 ]);
 
 /**
@@ -73,8 +87,11 @@ export function platformSlugFromPath(pathname: string): string | null {
   }
 }
 
-/** Páginas públicas de una bodega bajo `/{enlace}`: tienda, su login, tiendas de punto y pedidos. */
-const PUBLIC_SLUG_PAGE = /^\/[^/]+(\/(acceso|p\/[^/]+|pedido\/[^/]+))?\/?$/;
+/**
+ * Páginas públicas de una bodega bajo `/{enlace}`: tienda, su login, tiendas de punto, pedidos y
+ * documentos compartidos (Fase 20).
+ */
+const PUBLIC_SLUG_PAGE = /^\/[^/]+(\/(acceso|p\/[^/]+|pedido\/[^/]+|doc\/[^/]+))?\/?$/;
 
 /** ¿Es una página pública de bodega en la plataforma (`/cdr`, `/cdr/acceso`, `/cdr/p/norte`)? */
 export function isPublicSlugPage(pathname: string): boolean {

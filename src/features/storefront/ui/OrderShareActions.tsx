@@ -2,7 +2,7 @@
 
 import { Copy, FileText, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
-import { whatsAppNumber } from "@/entities/sale/model/schema";
+import { whatsAppHref, whatsAppNumber } from "@/shared/lib/whatsapp";
 import { useCurrentUrl } from "@/shared/hooks/useOrigin";
 import { Button } from "@/shared/ui/button";
 import { PdfPreviewDialog } from "@/shared/ui/pdf-preview-dialog";
@@ -33,11 +33,7 @@ export function OrderShareActions({ order }: { order: Omit<OrderPdfInput, "track
     <div className="flex flex-col gap-2">
       {storeNumber && (
         <Button asChild>
-          <a
-            href={`https://wa.me/${storeNumber}?text=${encodeURIComponent(storeText)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={whatsAppHref(storeNumber, storeText)} target="_blank" rel="noopener noreferrer">
             <MessageCircle />
             Escribir a la tienda por WhatsApp
           </a>
@@ -69,11 +65,7 @@ export function OrderShareActions({ order }: { order: Omit<OrderPdfInput, "track
           </Button>
         )}
         <Button asChild variant="outline">
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(selfText)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={whatsAppHref(null, selfText)} target="_blank" rel="noopener noreferrer">
             <Send />
             Mandar el enlace
           </a>

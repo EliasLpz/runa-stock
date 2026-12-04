@@ -9,6 +9,7 @@ import { canWriteModule } from "@/entities/team";
 import { StorefrontSchemeCard } from "@/features/branding";
 import { StorefrontSettingsForm } from "@/features/storefront";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { CatalogFeedCard } from "./CatalogFeedCard";
 import { StoreLinks } from "./StoreLinks";
 
 /** Tienda en línea de la ubicación activa: la configuran su admin y ventas (Ajustes 4). */
@@ -53,6 +54,15 @@ export function StorefrontSettingsPanel() {
           branchSlug={storefront?.branchSlug ?? null}
           isOpen={storefront ? storefront.isOpen : null}
           domainPath={atMain ? (storefront?.domainPath ?? null) : null}
+        />
+      )}
+      {!isLoading && (
+        <CatalogFeedCard
+          workspaceId={workspaceId}
+          locationId={locationId}
+          domainOrigins={domainOrigins}
+          branchSlug={storefront?.branchSlug ?? null}
+          atMain={atMain}
         />
       )}
       {canEditScheme && <StorefrontSchemeCard workspaceId={workspaceId} />}

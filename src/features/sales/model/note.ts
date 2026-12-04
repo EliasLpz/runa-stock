@@ -1,9 +1,19 @@
-import { saleBalanceCents, whatsAppNumber, type Sale } from "@/entities/sale";
+import {
+  DEFAULT_MESSAGES,
+  renderMessage,
+  type MessageValues,
+} from "@/entities/messaging/model/templates";
+import { saleBalanceCents, type Sale } from "@/entities/sale";
 import { formatCents } from "@/shared/lib/format";
+import { whatsAppHref } from "@/shared/lib/whatsapp";
 
-/** Texto de la nota para mandarla por WhatsApp (sin correo, §4.6). */
-export function saleNoteText(sale: Sale, business: string): string {
-  const lines = [
+/** Las variables de la nota (Fase 20, D-20.4). `link` es el enlace público, si ya lo hay. */
+export function saleMessageValues(
+  sale: Sale,
+  business: string,
+  link: string | null,
+): MessageValues {
+  const detail = [
     ...sale.lines.map(
       (line) =>
         `${line.qty} × ${line.productName}${line.serials.length ? ` (${line.serials.join(", ")})` : ""} · ${formatCents(line.qty * line.unitPriceCents)}`,
@@ -13,24 +23,40 @@ export function saleNoteText(sale: Sale, business: string): string {
         `${line.qty} × ${line.description} · ${formatCents(line.qty * line.unitPriceCents)}`,
     ),
     sale.discountCents > 0 ? `Descuento −${formatCents(sale.discountCents)}` : null,
-  ];
+  ].filter((line): line is string => line !== null);
   const balance = saleBalanceCents(sale);
-  return [
-    `Nota ${sale.folio} · ${business}`,
-    ...lines,
-    `Total ${formatCents(sale.totalCents)}`,
-    balance > 0
-      ? `Pagado ${formatCents(sale.paidCents)} · Por pagar ${formatCents(balance)}`
-      : null,
-    "¡Gracias por tu compra!",
-  ]
-    .filter((line): line is string => line !== null)
-    .join("\n");
+  return {
+    nombre: sale.customerName ?? "",
+    folio: sale.folio,
+    detalle: detail.join("\n"),
+    total: formatCents(sale.totalCents),
+    pagos:
+      balance > 0
+        ? `Pagado ${formatCents(sale.paidCents)} · Por pagar ${formatCents(balance)}`
+        : "",
+    saldo: formatCents(balance),
+    enlace: link ?? "",
+    bodega: business,
+  };
+}
+
+/** Texto de la nota para mandarla por WhatsApp (sin correo, §4.6) con el texto de la ubicación. */
+export function saleNoteText(
+  sale: Sale,
+  business: string,
+  options: { template?: string; link?: string | null } = {},
+): string {
+  return renderMessage(
+    options.template ?? DEFAULT_MESSAGES.sale,
+    saleMessageValues(sale, business, options.link ?? null),
+  );
 }
 
 /** Enlace `wa.me` al teléfono del cliente (o para elegir contacto si no hay). */
-export function saleWhatsAppHref(sale: Sale, business: string): string {
-  const number = whatsAppNumber(sale.customerPhone);
-  const text = encodeURIComponent(saleNoteText(sale, business));
-  return number ? `https://wa.me/${number}?text=${text}` : `https://wa.me/?text=${text}`;
+export function saleWhatsAppHref(
+  sale: Sale,
+  business: string,
+  options: { template?: string; link?: string | null } = {},
+): string {
+  return whatsAppHref(sale.customerPhone, saleNoteText(sale, business, options));
 }

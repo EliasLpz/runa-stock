@@ -64,6 +64,10 @@ import {
 import { useWorkspaceFeatureFlags } from "@/entities/workspace";
 import { CustomerFormDialog } from "@/features/customers";
 import { OnlineChargeButton, useOnlineChargeAvailable } from "@/features/online-payments";
+import { useMessageTemplate } from "@/features/whatsapp-share";
+import { renderMessage } from "@/entities/messaging";
+import { logShare } from "@/entities/shared-doc";
+import { whatsAppHref } from "@/shared/lib/whatsapp";
 import { SharePaymentDetailsButton } from "@/features/payment-details";
 import { ConfirmTicketMoveDialog, ShippingTrackingField } from "@/features/tickets";
 import { useNow } from "@/shared/hooks/useNow";
@@ -150,11 +154,14 @@ function ChargeChip({
         <div className="w-full" onPointerDown={(event) => event.stopPropagation()}>
           <SharePaymentDetailsButton
             storeTitle={share.storeTitle}
+            ticketId={ticket.id}
             ticketCode={ticketCode(ticket.id)}
             balanceCents={balance}
             details={share.details}
             trackingUrl={share.trackingUrl}
             customerPhone={ticket.customerPhone}
+            customerName={ticket.customerName}
+            locationId={ticket.locationId}
           />
         </div>
       )}
@@ -169,6 +176,8 @@ function ChargeChip({
             balanceCents={balance}
             checkout={online.checkout}
             customerPhone={ticket.customerPhone}
+            customerName={ticket.customerName}
+            locationId={ticket.locationId}
           />
         </div>
       )}
@@ -307,11 +316,14 @@ function Card({
   canSeeCharge,
   payment,
   onlineBusiness,
+  message,
   byName,
   onMove,
 }: {
   workspaceId: string;
   byName: string | null;
+  /** Texto del aviso al cliente (Fase 20) y el nombre con que se firma. */
+  message: { template: string; business: string };
   ticket: Ticket;
   movable: boolean;
   slug: string;
@@ -333,7 +345,13 @@ function Card({
   const number = whatsAppNumber(ticket.customerPhone);
   const open = ticket.status !== "delivered" && ticket.status !== "cancelled";
   // El mensaje lleva el enlace de seguimiento (Ajustes 9): el cliente lo conserva en su chat.
-  const tracking = origin ? ` ${origin}/${slug}/pedido/${ticket.id}` : "";
+  const tracking = origin ? `${origin}/${slug}/pedido/${ticket.id}` : "";
+  const notice = renderMessage(message.template, {
+    nombre: ticket.customerName,
+    folio: ticketCode(ticket.id),
+    enlace: tracking,
+    bodega: message.business,
+  });
   // Cobrado al pedir con OXXO (18.5): espera su pago; la venta la hace el servidor al aprobarse.
   const awaiting = isAwaitingOrderPayment(ticket);
   const undecided = canLink && open && !ticket.saleId && !ticket.quotationId && !awaiting;
@@ -358,11 +376,20 @@ function Card({
         <span className="text-foreground">{ticket.customerName}</span>
         {number ? (
           <a
-            href={`https://wa.me/${number}?text=${encodeURIComponent(`Hola ${ticket.customerName}, sobre tu pedido ${ticketCode(ticket.id)}. Aquí ves en qué va:${tracking}`)}`}
+            href={whatsAppHref(ticket.customerPhone, notice)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex w-fit items-center gap-1 font-mono text-xs text-primary-text underline-offset-4 hover:underline"
             onPointerDown={(event) => event.stopPropagation()}
+            onClick={() =>
+              canLink &&
+              void logShare({
+                workspaceId,
+                kind: "ticket",
+                docId: ticket.id,
+                messageKind: "ticket",
+              })
+            }
           >
             <MessageCircle className="size-3.5" aria-hidden />
             {ticket.customerPhone}
@@ -595,6 +622,13 @@ export function TicketsBoard() {
     access.locationId,
   );
   const onlineBusiness = onlineAvailable ? (storefront?.title ?? access.locationName) : null;
+  // Fase 20: el aviso al cliente con el texto de la ubicación.
+  const ticketTemplate = useMessageTemplate(
+    access.locationId ? workspaceId : null,
+    access.locationId,
+    "ticket",
+  );
+  const business = storefront?.title ?? access.locationName;
   const [confirm, setConfirm] = useState<{
     ticket: Ticket;
     to: "delivered" | "cancelled";
@@ -685,6 +719,7 @@ export function TicketsBoard() {
                       canSeeCharge={canLink(ticket)}
                       payment={payment}
                       onlineBusiness={onlineBusiness}
+                      message={{ template: ticketTemplate, business }}
                       byName={byName}
                       onMove={(to) => void move(ticket, to)}
                     />

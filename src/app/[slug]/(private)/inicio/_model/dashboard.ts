@@ -1,4 +1,9 @@
-import type { Condition, StockEntry } from "@/entities/inventory";
+import {
+  DEFAULT_LOW_STOCK_MIN,
+  isLow,
+  SELLABLE_CONDITIONS,
+  type StockEntry,
+} from "@/entities/inventory";
 import type { PurchaseOrder } from "@/entities/purchase-order";
 import type { Quotation } from "@/entities/quotation";
 import type { Sale } from "@/entities/sale";
@@ -8,11 +13,8 @@ import type { Sale } from "@/entities/sale";
  * módulo: el tablero no estrena consultas ni permisos, sólo resume.
  */
 
-/** Lo que se puede vender sin arreglarlo antes. */
-const SELLABLE: Condition[] = ["good", "detail"];
-
-/** Por debajo de esto, un producto "se está acabando". */
-export const LOW_STOCK_UNITS = 3;
+/** Sin mínimo propio, un producto "se está acabando" con esto o menos (Fase 24: ver Existencias). */
+export const LOW_STOCK_UNITS = DEFAULT_LOW_STOCK_MIN;
 
 export type SalesSummary = { count: number; totalCents: number };
 
@@ -27,28 +29,30 @@ export function summarizeSales(sales: Sale[], sinceMs: number): SalesSummary {
   return { count, totalCents };
 }
 
-export type LowStockRow = { productId: string; qty: number };
+export type LowStockRow = { productId: string; qty: number; min: number };
 
 /**
- * Productos que ya tuvieron existencias y hoy tienen `LOW_STOCK_UNITS` o menos para vender en las
- * ubicaciones dadas (todas las de venta si `locationIds` es null). Lo que nunca se ha recibido no
- * cuenta: un catálogo recién capturado no es un catálogo "agotado".
+ * Productos que ya tuvieron existencias y hoy están en su mínimo o abajo para vender en las
+ * ubicaciones dadas (todas las de venta si `locationIds` es null). El mínimo es el de cada producto
+ * (Fase 24) o `LOW_STOCK_UNITS`; con 0 no sale. Lo que nunca se ha recibido no cuenta: un catálogo
+ * recién capturado no es un catálogo "agotado".
  */
 export function lowStock(
   stock: StockEntry[],
   isStockLocation: (locationId: string) => boolean,
   locationIds: string[] | null,
+  minFor: (productId: string) => number = () => LOW_STOCK_UNITS,
 ): LowStockRow[] {
   const totals = new Map<string, number>();
   for (const entry of stock) {
     if (!isStockLocation(entry.locationId)) continue;
     if (locationIds && !locationIds.includes(entry.locationId)) continue;
-    const sellable = SELLABLE.includes(entry.condition) ? Math.max(entry.qty, 0) : 0;
+    const sellable = SELLABLE_CONDITIONS.includes(entry.condition) ? Math.max(entry.qty, 0) : 0;
     totals.set(entry.productId, (totals.get(entry.productId) ?? 0) + sellable);
   }
   return [...totals]
-    .filter(([, qty]) => qty <= LOW_STOCK_UNITS)
-    .map(([productId, qty]) => ({ productId, qty }))
+    .map(([productId, qty]) => ({ productId, qty, min: minFor(productId) }))
+    .filter((row) => isLow(row.qty, row.min))
     .sort((a, b) => a.qty - b.qty);
 }
 

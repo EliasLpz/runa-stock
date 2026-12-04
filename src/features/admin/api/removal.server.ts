@@ -149,6 +149,13 @@ export async function purgeWorkspaceData(
     "oauthStates",
     "invites",
     "domains",
+    // Fase 20: enlaces públicos a notas y cotizaciones.
+    "sharedDocs",
+    // Fase 24: cruces del mínimo pendientes del correo de la mañana.
+    "lowStockAlerts",
+    // Fase 25: fichas de baja y de quién es cada correo de campaña.
+    "marketingUnsubscribes",
+    "campaignDeliveries",
   ]) {
     const docs = await db.collection(collection).where("workspaceId", "==", workspaceId).get();
     await Promise.all(docs.docs.map((document) => document.ref.delete()));

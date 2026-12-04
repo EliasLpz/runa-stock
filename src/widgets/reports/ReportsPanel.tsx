@@ -28,6 +28,7 @@ import { Button } from "@/shared/ui/button";
 import { PeriodSelect } from "@/shared/ui/period-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { AccountantTab } from "./AccountantTab";
 import { ProfitabilityTab } from "./ProfitabilityTab";
 import {
   branchProfit,
@@ -151,6 +152,7 @@ export function ReportsPanel() {
     mainReader && { value: "inventory", label: "Inventario" },
     admin && { value: "shrink", label: "Merma" },
     profitability && { value: "profitability", label: "Rentabilidad" },
+    { value: "accountant", label: "Para tu contador" },
   ].filter((item): item is { value: string; label: string } => Boolean(item));
   // Controladas: "Mes a mes" aparece y desaparece con el periodo. Si la elegida ya no está, la
   // primera (que con un año o un rango es justo "Mes a mes").
@@ -613,6 +615,19 @@ export function ReportsPanel() {
             <ProfitabilityTab workspaceId={workspaceId} />
           </TabsContent>
         )}
+
+        <TabsContent value="accountant" className="flex flex-col gap-3">
+          {ready && access.locationId && (
+            <AccountantTab
+              workspaceId={workspaceId}
+              now={now}
+              locationId={access.locationId}
+              locationName={access.locationName}
+              seesAll={admin}
+              isLocationAdmin={admin || own !== null}
+            />
+          )}
+        </TabsContent>
       </Tabs>
     </div>
   );

@@ -20,3 +20,11 @@ export {
   parseCustomerLink,
 } from "./model/schema";
 export type { Customer, CustomerInput, CustomerLink } from "./model/schema";
+export {
+  MARKETING_OPT_OUT_LABELS,
+  marketingEmail,
+  marketingStatus,
+  parseCustomerMarketing,
+  teamCanOptIn,
+} from "./model/marketing";
+export type { CustomerMarketing, MarketingStatus } from "./model/marketing";

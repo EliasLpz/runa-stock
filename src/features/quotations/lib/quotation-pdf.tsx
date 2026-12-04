@@ -121,9 +121,12 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
           date={day(quotation.issuedAt ?? quotation.createdAt)}
         />
         <Text>Cliente: {quotation.customerName ?? "—"}</Text>
-        <Text style={styles.muted}>
-          Atendió: {quotation.issuedByName ?? quotation.createdByName ?? "—"}
-        </Text>
+        {/* En el enlace público (Fase 20, D-20.3) no va quién atendió. */}
+        {quotation.createdBy ? (
+          <Text style={styles.muted}>
+            Atendió: {quotation.issuedByName ?? quotation.createdByName ?? "—"}
+          </Text>
+        ) : null}
         {draft || quotation.status === "rejected" ? (
           <Text style={styles.head}>
             {draft ? "BORRADOR (sin validez)" : QUOTATION_STATUS_LABELS.rejected.toUpperCase()}
@@ -179,6 +182,11 @@ function QuotationDocument({ quotation, brand }: { quotation: Quotation; brand: 
 /** El PDF como `Blob` (vista previa de Documentos PDF). */
 export async function quotationPdfBlob(quotation: Quotation, workspaceId: string): Promise<Blob> {
   const brand = await loadPdfBrand(workspaceId, quotation.locationId);
+  return quotationPdfBlobWithBrand(quotation, brand);
+}
+
+/** Con la marca ya armada: la página pública (Fase 20) la recibe del servidor, sin sesión. */
+export function quotationPdfBlobWithBrand(quotation: Quotation, brand: PdfBrand): Promise<Blob> {
   return pdf(<QuotationDocument quotation={quotation} brand={brand} />).toBlob();
 }
 
@@ -246,6 +254,8 @@ export function sampleQuotation(input: {
     payments: [],
     paymentAlert: null,
     onlineCheckout: null,
+    pointCharge: null,
+    refundLog: [],
     saleId: null,
     saleFolio: null,
     ticketId: null,
@@ -259,5 +269,7 @@ export function sampleQuotation(input: {
     rejectedAt: null,
     rejectedByName: null,
     rejectReason: null,
+    shareToken: null,
+    shareLog: [],
   };
 }

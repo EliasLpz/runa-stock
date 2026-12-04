@@ -1,5 +1,30 @@
 export { subscribePaymentAccount } from "./api/accounts";
 export { usePaymentAccount } from "./lib/usePaymentAccount";
+export { subscribePaymentTerminal } from "./api/terminals";
+export { usePaymentTerminal } from "./lib/usePaymentTerminal";
+export {
+  parsePaymentTerminal,
+  POINT_CHARGE_STATUS_LABELS,
+  POINT_CHARGE_TTL_MS,
+  POINT_SMART_ONLY,
+  pointChargeStatusFor,
+  TERMINAL_PDV_MODE,
+  terminalLabel,
+  terminalModeLabel,
+  terminalPaymentMethod,
+} from "./model/terminal";
+export type { PaymentTerminal } from "./model/terminal";
+export { SETTLEMENT_ROWS_LIMIT } from "./api/settlements";
+export { useSettlementRun, useSettlements } from "./lib/useSettlements";
+export { SETTLEMENT_PERIODS, settlementKindLabel, settlementTotals } from "./model/settlement";
+export type {
+  PaymentSettlement,
+  SettlementPeriod,
+  SettlementRun,
+  SettlementTotals,
+} from "./model/settlement";
+export { refundablePayments } from "./model/refund";
+export type { RefundablePayment } from "./model/refund";
 export {
   canManagePaymentAccount,
   COLLECT_AT,
@@ -57,6 +82,7 @@ export type {
   NormalizedPaymentStatus,
   PaymentProvider,
   PaymentProviderId,
+  ProviderTerminal,
   ProviderTokens,
 } from "./model/provider";
 export {

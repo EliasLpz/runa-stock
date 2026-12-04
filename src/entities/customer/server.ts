@@ -2,9 +2,11 @@ import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { InventoryError, text, type Data } from "@/entities/inventory/server";
 import { MAIN_LOCATION_ID } from "@/entities/location";
+import { logger } from "@/shared/lib/logger";
 import { phoneKey } from "@/shared/lib/phone";
 import { serverNow } from "@/shared/lib/server-clock";
 import { toNullableText } from "@/shared/lib/text";
+import { parseCustomerMarketing, teamCanOptIn } from "./model/marketing";
 import { CUSTOMER_LINKS_COLLECTION, customerLinkId, type CustomerInput } from "./model/schema";
 
 export type RegisterCustomerInput = {
@@ -152,4 +154,126 @@ export async function registerCustomer(
     });
     return { customerId: personRef.id, linked: false, name };
   });
+}
+
+/* ---------------------------------------------------------------------------------------------- *
+ * Promociones por correo (Fase 25, D-25.3). `marketing` sólo lo escribe el servidor.
+ * ---------------------------------------------------------------------------------------------- */
+
+export type MarketingConsentResult = { linkId: string; optIn: boolean };
+
+/**
+ * El equipo prende o apaga las promociones de un cliente (cuando el cliente se lo pidió). Quien se
+ * dio de baja él mismo, rebotó o se quejó no vuelve por aquí: sólo desde la tienda.
+ */
+export async function setTeamMarketingConsent(
+  db: Firestore,
+  request: { workspaceId: string; linkId: string; optIn: boolean },
+): Promise<MarketingConsentResult> {
+  const ref = db
+    .collection("workspaces")
+    .doc(request.workspaceId)
+    .collection(CUSTOMER_LINKS_COLLECTION)
+    .doc(request.linkId);
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const link = snapshot.data() as Data | undefined;
+    if (!snapshot.exists || !link) throw new InventoryError(404, "El cliente no existe");
+    if (link.archivedAt) throw new InventoryError(409, "El cliente está archivado");
+    const current = parseCustomerMarketing(link.marketing);
+    const now = serverNow();
+    const email = text(link.email)?.toLowerCase() ?? null;
+    if (request.optIn) {
+      const check = teamCanOptIn(current, email);
+      if (!check.ok) throw new InventoryError(409, check.reason);
+      transaction.update(ref, {
+        marketing: {
+          optIn: true,
+          email,
+          at: now,
+          source: "team",
+          optOutAt: null,
+          optOutReason: null,
+          token: current?.token ?? null,
+        },
+        updatedAt: now,
+      });
+    } else {
+      transaction.update(ref, {
+        marketing: {
+          optIn: false,
+          email: current?.email ?? email,
+          at: current?.at ?? null,
+          source: current?.source ?? null,
+          optOutAt: now,
+          optOutReason: "team",
+          token: current?.token ?? null,
+        },
+        updatedAt: now,
+      });
+    }
+    return { linkId: request.linkId, optIn: request.optIn };
+  });
+}
+
+/**
+ * El cliente marcó "Quiero recibir promociones por correo" en la tienda: queda (o se liga, por su
+ * teléfono) como cliente de esa ubicación y con el permiso para ese correo. Nunca lanza: un pedido
+ * no se cae por esto.
+ */
+export async function recordStoreMarketingConsent(
+  db: Firestore,
+  request: {
+    workspaceId: string;
+    locationId: string;
+    name: string;
+    phone: string;
+    email: string;
+  },
+): Promise<boolean> {
+  try {
+    const { customerId } = await registerCustomer(db, {
+      workspaceId: request.workspaceId,
+      locationId: request.locationId,
+      personId: null,
+      input: {
+        name: request.name,
+        phone: request.phone,
+        email: request.email,
+        address: "",
+        location: null,
+        notes: "",
+        discountPct: "",
+        discountReason: "",
+      },
+      actorUid: "tienda",
+    });
+    const ref = refs(db, request.workspaceId).link(request.locationId, customerId);
+    await db.runTransaction(async (transaction) => {
+      const link = (await transaction.get(ref)).data() as Data | undefined;
+      if (!link) return;
+      const current = parseCustomerMarketing(link.marketing);
+      const now = serverNow();
+      transaction.update(ref, {
+        ...(text(link.email) ? {} : { email: request.email.toLowerCase() }),
+        marketing: {
+          optIn: true,
+          email: request.email.toLowerCase(),
+          at: now,
+          source: "store",
+          optOutAt: null,
+          optOutReason: null,
+          token: current?.token ?? null,
+        },
+        updatedAt: now,
+      });
+    });
+    return true;
+  } catch (error) {
+    logger.serverError("recordStoreMarketingConsent", error, {
+      workspaceId: request.workspaceId,
+      locationId: request.locationId,
+    });
+    return false;
+  }
 }

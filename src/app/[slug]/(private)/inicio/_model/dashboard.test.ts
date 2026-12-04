@@ -31,15 +31,23 @@ describe("lowStock", () => {
       entry("d", "repair:s1", "good", 1),
     ];
     expect(lowStock(stock, isStock, null)).toEqual([
-      { productId: "c", qty: 0 },
-      { productId: "a", qty: 2 },
+      { productId: "c", qty: 0, min: 3 },
+      { productId: "a", qty: 2, min: 3 },
+    ]);
+  });
+
+  it("usa el mínimo de cada producto; con 0 no sale (Fase 24)", () => {
+    const stock = [entry("a", "main", "good", 8), entry("b", "main", "good", 0)];
+    const mins: Record<string, number> = { a: 10, b: 0 };
+    expect(lowStock(stock, isStock, ["main"], (id) => mins[id] ?? 3)).toEqual([
+      { productId: "a", qty: 8, min: 10 },
     ]);
   });
 
   it("en un punto sólo mira su ubicación", () => {
     const stock = [entry("a", "main", "good", 1), entry("a", "p1", "good", 9)];
     expect(lowStock(stock, isStock, ["p1"])).toEqual([]);
-    expect(lowStock(stock, isStock, ["main"])).toEqual([{ productId: "a", qty: 1 }]);
+    expect(lowStock(stock, isStock, ["main"])).toEqual([{ productId: "a", qty: 1, min: 3 }]);
   });
 });
 

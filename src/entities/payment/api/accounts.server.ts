@@ -32,6 +32,8 @@ export function paymentRefs(db: Firestore, workspaceId: string, locationId: stri
   return {
     account: root(db, workspaceId).collection("paymentAccounts").doc(locationId),
     status: root(db, workspaceId).collection("paymentStatus").doc(locationId),
+    /** Fase 21: la terminal Point Smart ligada a esa cuenta. */
+    terminal: root(db, workspaceId).collection("paymentTerminals").doc(locationId),
     secret: db.collection("paymentSecrets").doc(`${workspaceId}__${locationId}`),
   };
 }
@@ -219,6 +221,8 @@ export function writeDisconnect(
     updatedAt: input.now,
   });
   writer.delete(refs.secret);
+  // La terminal es de esa cuenta (D-21.2): otra cuenta tendría otras.
+  writer.delete(refs.terminal);
   writer.set(refs.status, { onlineEnabled: false, updatedAt: input.now }, { merge: true });
 }
 

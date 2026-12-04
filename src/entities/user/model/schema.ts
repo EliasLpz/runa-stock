@@ -51,6 +51,9 @@ export const userProfileSchema = z.object({
   /** Motivo que ve la cuenta en la pantalla del módulo apagado (D-19.2). */
   blockedModulesNote: z.string().nullable().optional(),
   blockedModulesUpdatedAt: z.number().nullable().optional(),
+  /** Fase 24 (D-24.6): avisos de existencia baja que quiere; se lee con `parseAlertPrefs`. Sólo lo
+   * escribe `/api/account/alert-prefs`. */
+  alertPrefs: z.unknown().optional(),
 });
 
 export type UserProfile = z.infer<typeof userProfileSchema>;

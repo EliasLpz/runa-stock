@@ -12,10 +12,12 @@ import {
   Store,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { CONDITION_TONES } from "@/entities/inventory";
 import {
+  parseProductParam,
+  PRODUCT_QUERY_PARAM,
   publicConditionLabel,
   STOREFRONT_CONDITIONS,
   struckPrice,
@@ -122,7 +124,20 @@ export function StorefrontView({
   const [search, setSearch] = useState("");
   const [quality, setQuality] = useState<string>(FILTER_ALL);
   const [sort, setSort] = useState<Sort>("name");
-  const [zoom, setZoom] = useState<Listing | null>(null);
+  // `?producto={id}__{calidad}` abre la ficha (Fase 23, D-23.6): es el enlace del catálogo de Meta
+  // y Google, que piden ver el producto con su precio al llegar.
+  const searchParams = useSearchParams();
+  const [zoom, setZoom] = useState<Listing | null>(() => {
+    const wanted = parseProductParam(searchParams.get(PRODUCT_QUERY_PARAM));
+    if (!wanted) return null;
+    return (
+      listings.find(
+        (listing) =>
+          listing.productId === wanted.productId &&
+          (wanted.condition === null || listing.condition === wanted.condition),
+      ) ?? null
+    );
+  });
   const [cartOpen, setCartOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const listTop = useRef<HTMLDivElement>(null);
@@ -142,6 +157,17 @@ export function StorefrontView({
   // 10 por página, como las tablas del panel; buscar, filtrar u ordenar regresa a la primera.
   const pagination = usePagination(visible, TABLE_PAGE_SIZE, `${search}|${quality}|${sort}`);
   const count = cartCount(lines);
+  const zoomInCart = zoom ? (lines.find((line) => line.key === cartKey(zoom))?.qty ?? 0) : 0;
+
+  function closeZoom() {
+    setZoom(null);
+    // Que recargar o compartir la tienda no vuelva a abrir la ficha.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has(PRODUCT_QUERY_PARAM)) {
+      url.searchParams.delete(PRODUCT_QUERY_PARAM);
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  }
 
   // Las líneas van dentro del formulario para que el total y el botón queden fijos abajo.
   const cartLines = (
@@ -413,17 +439,28 @@ export function StorefrontView({
           </div>
         )}
 
-        <Dialog open={zoom !== null} onOpenChange={(open) => !open && setZoom(null)}>
+        <Dialog open={zoom !== null} onOpenChange={(open) => !open && closeZoom()}>
           <DialogContent className="sm:max-w-3xl">
             <DialogTitle>{zoom?.name}</DialogTitle>
-            <DialogDescription className="sr-only">Foto del producto en grande</DialogDescription>
+            <DialogDescription className="sr-only">Foto y precio del producto</DialogDescription>
             {zoom?.image && (
               // eslint-disable-next-line @next/next/no-img-element -- URL de Storage con token
               <img
                 src={zoom.image}
                 alt={zoom.name}
-                className="max-h-[75svh] w-full rounded-lg bg-muted object-contain"
+                className="max-h-[65svh] w-full rounded-lg bg-muted object-contain"
               />
+            )}
+            {zoom && <ProductFacts listing={zoom} />}
+            {zoom && store.isOpen && (
+              <Button
+                variant={zoomInCart > 0 ? "secondary" : "default"}
+                disabled={zoomInCart >= zoom.qty}
+                onClick={() => update(addToCart(lines, zoom))}
+              >
+                <Plus />
+                {zoomInCart > 0 ? `En el pedido (${zoomInCart})` : "Agregar al pedido"}
+              </Button>
             )}
           </DialogContent>
         </Dialog>
@@ -457,5 +494,37 @@ export function StorefrontView({
         )}
       </div>
     </BrandFrame>
+  );
+}
+
+/** Calidad, existencia y precio de un artículo, igual que en su tarjeta. */
+function ProductFacts({ listing }: { listing: Listing }) {
+  const struck = struckPrice(listing);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <span
+          className={cn(
+            "inline-flex h-5 w-fit items-center rounded-4xl border px-2 text-xs font-medium whitespace-nowrap",
+            CONDITION_TONES[listing.condition],
+          )}
+        >
+          {qualityName(listing.condition)}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          Hay <span className="font-mono">{listing.qty}</span>
+        </span>
+      </div>
+      <span className="flex items-baseline gap-2">
+        <span className="font-mono text-lg text-foreground">
+          {listing.priceCents !== null ? formatCents(listing.priceCents) : "Pregunta"}
+        </span>
+        {struck !== null && (
+          <span className="font-mono text-sm text-muted-foreground line-through">
+            {formatCents(struck)}
+          </span>
+        )}
+      </span>
+    </div>
   );
 }
