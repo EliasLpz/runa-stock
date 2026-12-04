@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -22,12 +23,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/responsive-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/shared/ui/alert-dialog";
+import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { SlideToConfirm } from "@/shared/ui/slide-to-confirm";
 import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
-import { cartToLines, cartTotalCents, repriceLines, type CartLine } from "../model/cart";
+import { cartToLines, cartTotalCents, repriceLines } from "../model/cart";
+import { useQuickCart } from "../model/quick-cart-store";
 import { CartEditor } from "./CartEditor";
 
 /**
@@ -44,8 +58,8 @@ export function QuickSaleDialog({
 }) {
   const { isOffline } = useNetworkStatus();
   const { workspaceId, access, context, customers } = useSellData(open);
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [customerId, setCustomerId] = useState<string | null>(null);
+  // El carrito vive fuera del cajón (4-dic-2026): también se llena desde Existencias e Inventario.
+  const { lines, setLines, customerId, setCustomerId, clear } = useQuickCart(access.locationId);
   // Cliente preferente (Fase 27): en la principal se le sugiere el precio preferente.
   const preferredOf = (id: string | null) =>
     access.atMain && Boolean(customers.find((customer) => customer.id === id)?.preferred);
@@ -83,8 +97,7 @@ export function QuickSaleDialog({
       });
       toast.success(`${result.folio} cobrada · ${formatCents(total)}`);
       for (const warning of result.warnings) toast.warning(warning);
-      setLines([]);
-      setCustomerId(null);
+      clear();
       setPaysWith("");
       setReference("");
       onOpenChange(false);
@@ -103,6 +116,30 @@ export function QuickSaleDialog({
           <DialogDescription>{access.locationName}</DialogDescription>
         </DialogHeader>
         <DialogBody>
+          {lines.length > 0 && (
+            <div className="flex justify-end">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" size="sm" variant="ghost">
+                    <Trash2 />
+                    Vaciar carrito
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>¿Vaciar el carrito?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Se quita todo lo que llevas y el cliente. No se cobra nada.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={clear}>Vaciar</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
           <CartEditor
             context={context}
             lines={lines}

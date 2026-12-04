@@ -15,7 +15,12 @@ import {
 import { useCurrentWorkspaceId } from "@/entities/session";
 import { useSaleAccess } from "@/entities/team";
 import { lastReceivedPrices, receivedPriceFor, useTransfers } from "@/entities/transfer";
-import type { SellableProduct, SellContext } from "../model/cart";
+import {
+  PRICE_CHOICE_LABELS,
+  type PriceOption,
+  type SellableProduct,
+  type SellContext,
+} from "../model/cart";
 
 /**
  * Lo que necesita vender en la ubicación activa: catálogo, existencias y series de ahí, clientes
@@ -96,6 +101,29 @@ export function useSellData(enabled: boolean) {
           refCents: branch,
           costCents: branch,
         };
+      },
+      // Lo que se puede escoger a mano (4-dic-2026, pedido de Charly). Preferente y mayoreo sólo en
+      // la principal y de Nuevo y Bueno (D-27.5), igual que al sugerir.
+      priceOptions: (productId, condition) => {
+        const options: PriceOption[] = [];
+        const offer = (choice: PriceOption["choice"], cents: number | null, minQty?: number) => {
+          if (cents !== null) {
+            options.push({ choice, label: PRICE_CHOICE_LABELS[choice], cents, minQty });
+          }
+        };
+        offer(
+          "location",
+          locationPriceFor(prices, productId, condition) ?? locationPriceFor(prices, productId),
+        );
+        offer("public", productsById[productId]?.publicPriceCents ?? null);
+        if (atMain && (condition === "new" || condition === "good")) {
+          const tiers = priceTiersOf(pricing[productId]);
+          offer("preferred", tiers.preferredCents);
+          if (tiers.wholesaleMinQty !== null) {
+            offer("wholesale", tiers.wholesaleCents, tiers.wholesaleMinQty);
+          }
+        }
+        return options;
       },
     };
   })();

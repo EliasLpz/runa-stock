@@ -290,7 +290,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Venta rápida",
-        body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio.',
+        body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio. También puedes ir armándola desde Existencias o Inventario con "Al carrito": ahí ves sus precios y escoges cuál darle (público, preferente o mayoreo); el botón va diciendo cuánto llevas.',
       },
       {
         title: "Venta normal",

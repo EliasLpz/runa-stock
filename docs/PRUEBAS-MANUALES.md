@@ -1415,3 +1415,21 @@ preferente).
       $X". Tocarlo no cobra; soltarlo a medias regresa; deslizarlo hasta el final cobra. Mover el
       dedo de lado no arrastra el cajón.
 - [ ] Sin productos dice "Agrega lo que se lleva" y no se mueve; sin conexión tampoco.
+
+## 1.9.5 · Armar la venta rápida desde Existencias (4-dic-2026)
+
+- [ ] Existencias (principal y un punto): cada renglón trae **Al carrito** (no en reparación). Abre
+      "¿A qué precio?" con Sugerido, Tu precio y Público; en la principal y en Nuevo/Bueno también
+      Preferente y Mayoreo ("desde N"). En un punto no aparecen preferente ni mayoreo.
+- [ ] Escoger Preferente, 2 piezas, Agregar: aviso "Llevas 2 pza · $…" con "Ver carrito"; el botón
+      flotante enseña la burbuja con 2. En el carrito, el renglón dice "Precio: Preferente".
+- [ ] Mayoreo con menos piezas de las que pide: deja agregarlo y avisa "El mayoreo es desde N".
+- [ ] No deja agregar más de lo que hay (contando lo que ya está en el carrito).
+- [ ] Por unidad: el diálogo pide escoger las series; no repite las que ya están en el carrito.
+- [ ] Inventario → Existencias: "Detalle" abre el producto con **Precios** (público, preferente,
+      mayoreo, costo promedio sólo el admin). "Al carrito" sólo sale en lo de la ubicación activa.
+- [ ] En el carrito, el selector **Precio** cambia entre Sugerido/Público/Preferente/Mayoreo;
+      escribir otro precio lo deja "Escrito a mano"; "Sugerido" vuelve a seguir cliente y piezas.
+- [ ] Recargar la app con cosas en el carrito: siguen ahí. Cambiar de ubicación: carrito vacío (el
+      de la otra regresa al volver). "Vaciar carrito" pide confirmación.
+- [ ] Ayudante (sin vender) o Ventas apagado para la cuenta: no sale "Al carrito".

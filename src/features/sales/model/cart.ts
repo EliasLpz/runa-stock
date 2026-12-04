@@ -39,6 +39,29 @@ export type CartLine = {
    * la principal, el costo promedio (sólo lo ve su admin). `null` si no se sabe o no se puede ver.
    */
   costCents?: number | null;
+  /**
+   * El precio que escogió quien vende (4-dic-2026, pedido de Charly): público, preferente,
+   * mayoreo o el suyo de Existencias. Escogido, no se vuelve a sugerir; escribir otro lo borra.
+   */
+  choice?: PriceChoice;
+};
+
+/** Precios que se pueden escoger a mano para una línea (4-dic-2026, pedido de Charly). */
+export type PriceChoice = "location" | "public" | "preferred" | "wholesale";
+
+export type PriceOption = {
+  choice: PriceChoice;
+  label: string;
+  cents: number;
+  /** Mayoreo: desde cuántas piezas va (con menos se puede dar igual: avisa y no bloquea). */
+  minQty?: number | null;
+};
+
+export const PRICE_CHOICE_LABELS: Record<PriceChoice, string> = {
+  location: "Tu precio",
+  public: "Público",
+  preferred: "Preferente",
+  wholesale: "Mayoreo",
 };
 
 export type SellableProduct = {
@@ -70,6 +93,11 @@ export type SellContext = {
     /** Desde cuántas piezas va el mayoreo de ese producto (para decirlo junto al precio). */
     wholesaleMinQty?: number | null;
   };
+  /**
+   * Precios a escoger para esa calidad: el suyo de Existencias y el público; en la principal,
+   * además preferente y mayoreo (sólo Nuevo y Bueno, D-27.5: en los puntos no hay).
+   */
+  priceOptions?: (productId: string, condition: Condition) => PriceOption[];
 };
 
 const SELLABLE = CONDITIONS.filter((condition) => condition !== "in_repair");
@@ -352,4 +380,116 @@ export function addScanned(lines: CartLine[], context: SellContext, code: string
 export function belowReference(line: CartLine): boolean {
   const price = cartLinePrice(line);
   return price !== null && line.refPriceCents !== null && price < line.refPriceCents;
+}
+
+/**
+ * Escoge el precio de una línea (4-dic-2026): uno de `priceOptions` o `"auto"`, que regresa al
+ * sugerido (cambia solo con el cliente y las piezas, Fase 27).
+ */
+export function choosePrice(
+  lines: CartLine[],
+  context: SellContext,
+  key: string,
+  choice: PriceChoice | "auto",
+  preferred = false,
+): CartLine[] {
+  return lines.map((line) => {
+    if (line.key !== key) return line;
+    if (choice === "auto") {
+      const { suggestedCents, tier } = context.price(line.productId, line.condition, {
+        qty: pricingQty(line),
+        preferred,
+      });
+      const price = centsToInput(suggestedCents);
+      return { ...line, price, autoPrice: price, tier, choice: undefined };
+    }
+    const option = context
+      .priceOptions?.(line.productId, line.condition)
+      .find((candidate) => candidate.choice === choice);
+    if (!option) return line;
+    return {
+      ...line,
+      price: centsToInput(option.cents),
+      autoPrice: undefined,
+      tier: undefined,
+      choice,
+    };
+  });
+}
+
+/** Qué precio trae la línea: el escogido, el sugerido o uno escrito a mano. */
+export function lineChoice(line: CartLine): PriceChoice | "auto" | "manual" {
+  if (line.choice) return line.choice;
+  return line.autoPrice !== undefined && line.price === line.autoPrice ? "auto" : "manual";
+}
+
+/** Se escogió mayoreo con menos piezas de las que pide (avisa y no bloquea). */
+export function wholesaleShort(line: CartLine, context: SellContext): number | null {
+  if (line.choice !== "wholesale") return null;
+  const minQty = context
+    .priceOptions?.(line.productId, line.condition)
+    .find((option) => option.choice === "wholesale")?.minQty;
+  return minQty != null && pricingQty(line) < minQty ? minQty : null;
+}
+
+/**
+ * Agrega desde Existencias (4-dic-2026, pedido de Charly): piezas o series de una calidad, con el
+ * precio escogido (o el sugerido sin escoger). Si ya estaba, suma; el último precio escogido gana.
+ */
+export function addToCart(
+  lines: CartLine[],
+  context: SellContext,
+  input: {
+    productId: string;
+    condition: Condition;
+    qty?: number;
+    unitIds?: string[];
+    choice?: PriceChoice | "auto";
+  },
+): AddResult {
+  const product = context.productsById[input.productId];
+  if (!product) return { lines, error: "Ese producto no existe" };
+  const key = lineKey(input.productId, input.condition);
+  let next = lines;
+  if (product.serialized) {
+    const unitIds = input.unitIds ?? [];
+    if (unitIds.length === 0) return { lines, error: "Escoge qué series se lleva" };
+    for (const unitId of unitIds) {
+      const result = addUnit(next, context, unitId);
+      if (result.error) return { lines, error: result.error };
+      next = result.lines;
+    }
+  } else {
+    const qty = input.qty ?? 1;
+    const available = availableQty(context, input.productId, input.condition);
+    const existing = next.find((line) => line.key === key);
+    const inCart = existing ? Number(existing.qty) || 0 : 0;
+    if (!Number.isInteger(qty) || qty < 1) return { lines, error: "¿Cuántas piezas?" };
+    if (inCart + qty > available) {
+      return {
+        lines,
+        error:
+          available - inCart > 0
+            ? `Sólo quedan ${available - inCart} de “${product.name}” aquí`
+            : `Ya están todas las de “${product.name}” en el carrito`,
+      };
+    }
+    next = existing
+      ? next.map((line) => (line.key === key ? { ...line, qty: String(inCart + qty) } : line))
+      : [...next, { ...newLine(context, product, input.condition), qty: String(qty) }];
+  }
+  if (input.choice && input.choice !== "auto") {
+    next = choosePrice(next, context, key, input.choice);
+  }
+  return { lines: next, error: null };
+}
+
+/** Piezas en el carrito (para el botón flotante: "ir sumando cuánto lleva"). */
+export function cartPieces(lines: CartLine[]): number {
+  return lines.reduce((sum, line) => sum + pricingQty(line), 0);
+}
+
+/** Total del carrito sin revisar existencias (para el botón flotante). */
+export function cartDraftTotalCents(lines: CartLine[]): number {
+  return lines.reduce((sum, line) => sum + pricingQty(line) * (cartLinePrice(line) ?? 0), 0);
 }
