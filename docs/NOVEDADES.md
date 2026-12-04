@@ -29,7 +29,7 @@ Las Fases 20 a 25 se planearon como 1.4 a 1.9, pero salen juntas en la 1.9.0 (de
 • En *Ajustes → Cobro → Depósitos y comisiones* ves cuánto cobraste, cuánto se quedó Mercado Pago y lo que de verdad cayó a tu cuenta, venta por venta.
 
 *🛍️ Tu catálogo en Facebook, Instagram, WhatsApp y Google*
-• Si tienes dominio propio, en *Ajustes → Tienda* copias la dirección de tu catálogo y la pegas una vez en Meta y en Google. Cambias un precio en Runa y allá se actualiza solo.
+• ¿Tienes dominio propio? Tu catálogo puede salir en Facebook, Instagram, WhatsApp Business y Google. Se conecta una sola vez (yo te ayudo) y después los precios y lo que se acaba se actualizan solos.
 
 *🔔 Te avisamos cuando algo se está acabando*
 • En Existencias pones con cuántas piezas quieres el aviso (sin poner nada, con 3). Te llega al teléfono y cada mañana a las 8 un correo con lo que hay que resurtir.
