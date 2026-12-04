@@ -1400,3 +1400,11 @@ preferente).
       precio. Un precio escrito a mano se queda al cambiar.
 - [ ] Un producto con una sola calidad sigue mostrando sólo su etiqueta.
 - [ ] Por unidad: cambiar la calidad deja escoger las series de esa calidad.
+
+## 1.9.3 · Actividad y uso por bodega en Super admin (4-dic-2026)
+
+- [ ] Super admin → Bodegas: la columna "Actividad y uso" dice la última actividad ("Hoy", "Hace 12
+      días", "Sin actividad"; en rojo desde 90 días), productos, ventas, movimientos, lo que ocupan
+      sus fotos y los correos del mes.
+- [ ] "Sin actividad: +30 / +60 / +90 días" deja sólo las bodegas quietas desde entonces (o, si
+      nunca tuvieron nada, desde su alta). "Actualizar uso" lo vuelve a calcular.

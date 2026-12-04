@@ -14,3 +14,4 @@ export type {
   WorkspaceRemovalPlan,
   WorkspaceRemovalReport,
 } from "./api/removal.server";
+export { workspaceUsage } from "./api/usage.server";
