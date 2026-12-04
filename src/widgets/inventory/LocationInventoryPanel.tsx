@@ -124,6 +124,10 @@ export function LocationInventoryPanel() {
         ) || CONDITIONS.indexOf(a.condition) - CONDITIONS.indexOf(b.condition),
     );
   const totalPieces = rows.reduce((sum, entry) => sum + entry.qty, 0);
+  // El mínimo de existencia va en el renglón nuevo del producto si lo hay; si no, en el bueno.
+  const withNew = new Set(
+    rows.filter((entry) => entry.condition === "new").map((entry) => entry.productId),
+  );
   const paid = lastReceivedPrices(transfers);
   const costOf = (productId: string, condition: (typeof rows)[number]["condition"]) =>
     atMain ? (costs[productId] ?? null) : receivedPriceFor(paid, productId, condition);
@@ -407,8 +411,9 @@ export function LocationInventoryPanel() {
                             <TableCell label="Piezas" className="text-right">
                               <div className="flex flex-col items-end gap-0.5">
                                 <span className="font-mono">{entry.qty}</span>
-                                {/* El mínimo es del producto (Fase 24): va en su renglón bueno. */}
-                                {isGood && (
+                                {/* El mínimo es del producto (Fase 24): va en su renglón nuevo o bueno. */}
+                                {entry.condition ===
+                                  (withNew.has(entry.productId) ? "new" : "good") && (
                                   <LowStockMinimumEditor
                                     workspaceId={workspaceId}
                                     locationId={loc}

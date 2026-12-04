@@ -153,7 +153,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Clasifica a tu ritmo",
-        body: 'Cuando pruebes, toca "Clasificar" y reparte entre bueno, con detalle, reparable, merma o para piezas (lo que va por unidad pide su serie). Eso entra al inventario y ya se vende; lo demás espera, aunque tardes semanas.',
+        body: 'Cuando pruebes, toca "Clasificar" y reparte entre nuevo, bueno (usado que funciona), con detalle, reparable, merma o para piezas (lo que va por unidad pide su serie). Si vendes mercancía nueva, en Ajustes → Marca elige que lo recibido entre como Nuevo. Eso entra al inventario y ya se vende; lo demás espera, aunque tardes semanas.',
       },
       {
         title: "Prorratea y cierra",
@@ -246,7 +246,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Una fila por calidad",
-        body: "Lo bueno, lo que trae detalle, lo reparable y lo que es para piezas no se venden igual, así que cada uno es su propia fila con su etiqueta de color.",
+        body: "Lo nuevo, lo bueno (usado que funciona), lo que trae detalle, lo reparable y lo que es para piezas no se venden igual, así que cada uno es su propia fila con su etiqueta de color. En la tienda y en el catálogo de Meta y Google sólo lo nuevo sale como nuevo.",
       },
       {
         title: "Lo que costó",
@@ -262,7 +262,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Pon el mínimo de cada producto",
-        body: "En la fila de buen estado, «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
+        body: "En la fila nueva (o en la de buen estado si no hay nueva), «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo nuevo, lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
       },
       {
         title: "Recibe lo que te mandan",

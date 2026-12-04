@@ -2,15 +2,45 @@ import { z } from "zod";
 
 /**
  * Condición de una pieza (§4.2, D-4.6). `in_repair` la pone la Fase 5 al mandar a reparar; al
- * recibir sólo se eligen las otras cinco.
+ * recibir sólo se eligen las otras. `new` (Fase 26, D-26.1) va arriba de `good`: nuevo, sin uso;
+ * `good` es lo usado que está listo para venderse. Lo guardado antes de la Fase 26 sigue igual.
  */
-export const CONDITIONS = ["good", "detail", "repairable", "in_repair", "scrap", "parts"] as const;
+export const CONDITIONS = [
+  "new",
+  "good",
+  "detail",
+  "repairable",
+  "in_repair",
+  "scrap",
+  "parts",
+] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
-export const RECEIVE_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
+export const RECEIVE_CONDITIONS = [
+  "new",
+  "good",
+  "detail",
+  "repairable",
+  "scrap",
+  "parts",
+] as const;
 export type ReceiveCondition = (typeof RECEIVE_CONDITIONS)[number];
 
+/** Con lo que entra lo recibido si la bodega no dijo otra cosa (D-26.3). */
+export const DEFAULT_RECEIVE_CONDITION = "good" as const;
+/** Lo que la bodega puede elegir como valor inicial al recibir (D-26.3). */
+export const RECEIVE_DEFAULT_OPTIONS = ["good", "new"] as const;
+export type ReceiveDefault = (typeof RECEIVE_DEFAULT_OPTIONS)[number];
+
+/** `settings.receiveCondition` de la bodega → con qué entra lo recibido; sin él, Bueno. */
+export function receiveDefaultFrom(
+  settings: Record<string, unknown> | null | undefined,
+): ReceiveDefault {
+  return settings?.receiveCondition === "new" ? "new" : DEFAULT_RECEIVE_CONDITION;
+}
+
 export const CONDITION_LABELS: Record<Condition, string> = {
+  new: "Nuevo",
   good: "Bueno",
   detail: "Con detalle",
   repairable: "Reparable",
@@ -20,7 +50,8 @@ export const CONDITION_LABELS: Record<Condition, string> = {
 };
 
 export const CONDITION_HINTS: Record<ReceiveCondition, string> = {
-  good: "Listo para vender",
+  new: "Sin uso, en su empaque",
+  good: "Usado, listo para vender",
   detail: "Funciona, con detalle estético",
   repairable: "Hay que repararlo",
   scrap: "No sirve: va a $0",
@@ -40,9 +71,12 @@ export function normalizeSerial(raw: string): string | null {
   return SERIAL_PATTERN.test(serial) ? serial : null;
 }
 
-/** Condiciones a las que se reclasifica (o con las que vuelve una reparación): todas menos
- * `in_repair`, que sólo la ponen las reparaciones. */
+/** Condiciones a las que se reclasifica: todas menos `in_repair`, que sólo la ponen las
+ * reparaciones. Reclasificar a Nuevo corrige un error al clasificar. */
 export const RECLASSIFY_CONDITIONS = RECEIVE_CONDITIONS;
+
+/** Con las que vuelve una reparación: lo reparado ya no es nuevo (D-26.5). */
+export const REPAIR_RETURN_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
 
 /** Ubicación de un técnico (D-5.3). */
 export const REPAIR_LOCATION_PREFIX = "repair:";

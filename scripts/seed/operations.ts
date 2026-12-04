@@ -35,7 +35,7 @@ export type SeedContext = {
 };
 
 /** Condiciones con que se recibe, asigna o vende en la siembra (no lo que está en reparación). */
-export type SeedCondition = "good" | "detail" | "repairable" | "scrap" | "parts";
+export type SeedCondition = "new" | "good" | "detail" | "repairable" | "scrap" | "parts";
 
 export type SeedProduct = {
   id: string;

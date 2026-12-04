@@ -21,7 +21,7 @@ export function ConditionPicker({
   disabled?: ReadonlyArray<string>;
 }) {
   return (
-    <div role="radiogroup" aria-label="Condición" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div role="radiogroup" aria-label="Condición" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {RECEIVE_CONDITIONS.map((condition) => (
         <button
           key={condition}

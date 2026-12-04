@@ -15,6 +15,7 @@ export {
   RESERVED_DOMAIN_PATHS,
   PUBLISH_MODES,
   storefrontId,
+  SELECTABLE_STOREFRONT_CONDITIONS,
   STOREFRONT_CONDITIONS,
   storefrontInputSchema,
   storefrontItemKey,

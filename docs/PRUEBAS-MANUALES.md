@@ -1343,3 +1343,27 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
       promedio usa el nuevo. Lo ya clasificado conserva el anterior (el aviso lo dice). Operaciones
       no ve el costo.
 - [ ] Alta de producto: bajo «Precio público» dice que lo que te costó se pone al darle entrada.
+
+## Fase 26 · Nuevo o usado (4-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore:rules`: precio de Nuevo en Existencias).
+
+- [ ] **Ajustes → Marca**: la tarjeta «Lo que recibes entra como» dice Bueno. Cambiarla a Nuevo
+      (aviso verde). Con ventas o con admin de un punto no se puede (el panel no la enseña).
+- [ ] **Compras → recibir → Clasificar** (por cantidad): sale «Nuevo · Sin uso, en su empaque»
+      arriba de Bueno y el botón dice «Todo nuevo». Por unidad, la primera pieza ya viene en Nuevo.
+- [ ] **Entrada directa** (Inventario): lo que agregas viene en Nuevo. Regresar el ajuste a Bueno y
+      ver que lo nuevo que se agrega viene en Bueno.
+- [ ] **Existencias**: la fila Nuevo sale con su etiqueta azul, antes de la buena. «Tu precio» en
+      Nuevo se guarda aparte del de lo bueno. El «Mín.» sale en la fila nueva.
+- [ ] **Reparación**: al regresar una pieza, Nuevo sale apagado. **Reclasificar** sí deja Nuevo.
+- [ ] **Vender**: escanear un producto con nuevo y bueno agrega primero el nuevo; el carrito dice
+      la calidad.
+- [ ] **Cotización**: lo que agregas viene en la calidad de la bodega; el PDF dice «Nuevo, sin uso.»
+- [ ] **Tienda**: el artículo nuevo dice «Nuevo», con el público tachado si es mayor; el filtro de
+      calidad tiene Nuevo. En «Qué calidades ofrece» no aparece Nuevo (siempre se ofrece). Apagar el
+      Nuevo de un producto en Existencias lo quita de la tienda.
+- [ ] **Catálogo para Meta y Google** (`/catalogo.xml` en el dominio propio): lo nuevo dice
+      `<g:condition>new</g:condition>`; lo bueno, `used`.
+- [ ] **Punto → Inicio → Pedir surtido**: la solicitud sale en la calidad de la bodega.
+- [ ] `seed:presentacion`: el lote surtido de accesorios trae audífonos y fundas nuevas.

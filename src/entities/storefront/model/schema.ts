@@ -17,14 +17,30 @@ export const PUBLISH_MODE_LABELS: Record<PublishMode, string> = {
 
 /**
  * Condiciones que una tienda puede ofrecer (lo que está en reparación nunca). Cada tienda elige las
- * suyas (Ajustes 5): hay puntos que venden piezas o merma; por defecto, buenas y con detalle.
+ * suyas (Ajustes 5): hay puntos que venden piezas o merma; por defecto, buenas y con detalle. Nuevo
+ * (Fase 26, D-26.4) siempre se ofrece: no se elige en la tienda, se apaga por producto en
+ * Existencias como cualquier artículo.
  */
-export const STOREFRONT_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
+export const STOREFRONT_CONDITIONS = [
+  "new",
+  "good",
+  "detail",
+  "repairable",
+  "scrap",
+  "parts",
+] as const;
 export type StorefrontCondition = (typeof STOREFRONT_CONDITIONS)[number];
 export const DEFAULT_STOREFRONT_CONDITIONS: StorefrontCondition[] = ["good", "detail"];
+/** Las que se eligen en la configuración de la tienda (Nuevo va siempre, D-26.4). */
+export const SELECTABLE_STOREFRONT_CONDITIONS = STOREFRONT_CONDITIONS.filter(
+  (condition) => condition !== "new",
+);
 
-/** 2 = un artículo por producto y calidad (Ajustes 9); 1 = uno por producto. */
-export const LISTINGS_VERSION = 2;
+/**
+ * 2 = un artículo por producto y calidad (Ajustes 9); 1 = uno por producto. 3 = con Nuevo (Fase
+ * 26): las vitrinas de antes se rehacen solas para que su precio público tachado salga en lo nuevo.
+ */
+export const LISTINGS_VERSION = 3;
 
 export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -222,7 +238,10 @@ export function isOfferedIn(
   const own = storefront?.items[storefrontItemKey(productId, condition)];
   if (own) return own.published;
   const offered = storefront?.conditions ?? DEFAULT_STOREFRONT_CONDITIONS;
-  return offered.includes(condition) && isPublishedIn(storefront, productId, product, locationId);
+  return (
+    (condition === "new" || offered.includes(condition)) &&
+    isPublishedIn(storefront, productId, product, locationId)
+  );
 }
 
 export const storefrontItemsInputSchema = z.object({
@@ -248,15 +267,17 @@ export function struckPrice(listing: Pick<Listing, "priceCents" | "publicPriceCe
     : null;
 }
 
-/** Cómo se le dice al público cada condición que no es "bueno" (Ajustes 5). */
+/** Cómo se le dice al público cada condición que no es "bueno" (Ajustes 5; Nuevo, Fase 26). */
 const PUBLIC_CONDITION_TEXT: Record<Exclude<StorefrontCondition, "good">, string> = {
+  new: "nuevo",
   detail: "con detalle",
   repairable: "para reparar",
   scrap: "como merma",
   parts: "para piezas",
 };
 
-/** "Para piezas", "Con detalle"…: la calidad de un artículo de la vitrina; la buena no se dice. */
+/** "Nuevo", "Para piezas", "Con detalle"…: la calidad de un artículo de la vitrina; la buena no
+ * se dice en el nombre (en la tarjeta sale como "Buen estado"). */
 export function publicConditionLabel(condition: StorefrontCondition): string | null {
   if (condition === "good") return null;
   const text = PUBLIC_CONDITION_TEXT[condition];

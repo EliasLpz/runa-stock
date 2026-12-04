@@ -560,9 +560,10 @@ service cloud.firestore {
           && request.resource.data.productId is string
           // Sexta tanda: precio por condición. La buena conserva su id sin el campo; las demás
           // lo llevan y su id termina en la condición (lo que está en reparación no se vende).
+          // Fase 26: Nuevo también tiene su precio.
           && (('condition' in request.resource.data) == false
             ? priceId == request.resource.data.locationId + '__' + request.resource.data.productId
-            : (request.resource.data.condition in ['detail', 'repairable', 'scrap', 'parts']
+            : (request.resource.data.condition in ['new', 'detail', 'repairable', 'scrap', 'parts']
               && priceId == request.resource.data.locationId + '__'
                 + request.resource.data.productId + '__' + request.resource.data.condition))
           && roleAt(wid, request.resource.data.locationId) in ['admin', 'ventas']

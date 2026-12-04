@@ -59,10 +59,11 @@ describe("Fase 23 · archivo de catálogo", () => {
       model: "CEL-520",
       barcodes: ["INT-1", "4006381333931"],
     });
+    // Fase 26: "Bueno" es usado en buen estado; sólo Nuevo sale como `new`.
     expect(item).toMatchObject({
       id: "p1-good",
       title: "Cargador USB-C 20W",
-      condition: "new",
+      condition: "used",
       priceCents: 24_900,
       salePriceCents: 19_900,
       brand: "Steren",
@@ -87,6 +88,22 @@ describe("Fase 23 · archivo de catálogo", () => {
       gtin: null,
       identifierExists: false,
     });
+  });
+
+  it("Fase 26: lo nuevo sale como new, con su precio público tachado", () => {
+    const item = feedItem(store, listing({ condition: "new", publicPriceCents: 24_900 }), {
+      brand: "Steren",
+      model: null,
+      barcodes: [],
+    });
+    expect(item).toMatchObject({
+      id: "p1-new",
+      title: "Cargador USB-C 20W · Nuevo",
+      condition: "new",
+      salePriceCents: 19_900,
+      link: "https://stock.cdr-store.mx/tienda?producto=p1__new",
+    });
+    expect(item!.description).toContain("Estado: Nuevo");
   });
 
   it("sin precio o sin foto no sale; el resumen lo cuenta", () => {

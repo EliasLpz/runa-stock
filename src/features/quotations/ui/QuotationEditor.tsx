@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, type Condition } from "@/entities/inventory";
+import { CONDITION_LABELS, useReceiveDefault, type Condition } from "@/entities/inventory";
 import { hasCustomerDiscount } from "@/entities/customer";
 import {
   DEFAULT_VALID_DAYS,
@@ -117,6 +117,8 @@ export function QuotationEditor({
   const [terms, setTerms] = useState(quotation?.terms ?? "");
   const [notes, setNotes] = useState(quotation?.notes ?? "");
   const { settings: pdfSettings, isLoading: settingsLoading } = usePdfSettings(workspaceId);
+  // Lo que se agrega se propone en la calidad con la que trabaja la bodega (Fase 26).
+  const house = useReceiveDefault(workspaceId);
   const { conditions, isLoading: conditionsLoading } = usePdfConditions(workspaceId);
   const savedConditions = conditions.filter((condition) => !condition.archivedAt);
   // Una cotización nueva arranca con la vigencia y las condiciones de "Documentos PDF" en cuanto
@@ -182,7 +184,7 @@ export function QuotationEditor({
 
   const productOptions = Object.values(context.productsById).flatMap((product) => {
     if (!product) return [];
-    const suggested = context.price(product.id, "good").suggestedCents;
+    const suggested = context.price(product.id, house).suggestedCents;
     return [
       {
         value: product.id,
@@ -210,7 +212,7 @@ export function QuotationEditor({
   function addProduct(productId: string) {
     const product = context.productsById[productId];
     if (!product) return;
-    const condition: Condition = "good";
+    const condition: Condition = house;
     if (
       lines.some(
         (line) =>

@@ -4,6 +4,30 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
+## Siguiente versión · Nuevo o usado
+
+### Para Super admin → Novedades (correo y "Copiar para WhatsApp")
+
+Título:
+
+```
+Runa Stock: ya distingue lo nuevo de lo usado
+```
+
+Puntos (uno por renglón):
+
+```
+Nueva calidad Nuevo, arriba de Bueno: al clasificar o dar entrada eliges si la pieza viene nueva (sin uso, en su empaque) o usada en buen estado. Cada una lleva su precio en Existencias y sale como artículo aparte en tu tienda.
+¿Vendes mercancía nueva? En Ajustes → Marca elige que lo que recibes entre como Nuevo y ya no lo cambias pieza por pieza.
+En tu tienda lo nuevo dice Nuevo, y en Facebook, Instagram y Google sólo lo nuevo sale como nuevo; lo demás sale como usado, como piden ellos.
+```
+
+### Versión corta para WhatsApp
+
+```
+*Runa Stock* ✨ Ahora distingue lo *nuevo* de lo *usado*: al clasificar eliges Nuevo o Bueno (usado que funciona), cada uno con su precio y su artículo en la tienda. Si vendes nuevo, en Ajustes → Marca elige que todo entre como Nuevo.
+```
+
 ## 1.9.0 · WhatsApp, terminal, reembolsos, catálogo, avisos, contador y campañas
 
 Las Fases 20 a 25 se planearon como 1.4 a 1.9, pero salen juntas en la 1.9.0 (decisión de Elias,

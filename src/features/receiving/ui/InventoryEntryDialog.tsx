@@ -3,7 +3,13 @@
 import { Camera, Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, RECEIVE_CONDITIONS, type ReceiveCondition } from "@/entities/inventory";
+import {
+  CONDITION_LABELS,
+  RECEIVE_CONDITIONS,
+  type ReceiveCondition,
+  useReceiveDefault,
+  type ReceiveDefault,
+} from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
 import { CameraScanner } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
@@ -51,13 +57,14 @@ let nextKey = 0;
 function draftFor(
   product: Pick<Product, "id" | "serialized">,
   avgCostCents: number | null | undefined,
+  condition: ReceiveDefault,
 ): EntryDraft {
   nextKey += 1;
   return {
     key: `d${nextKey}`,
     productId: product.id,
     serialized: product.serialized,
-    condition: "good",
+    condition,
     qty: "1",
     serials: "",
     cost: avgCostCents ? centsToInput(avgCostCents) : "",
@@ -79,6 +86,7 @@ export function InventoryEntryDialog({
   trigger,
 }: InventoryEntryDialogProps) {
   const { isOffline } = useNetworkStatus();
+  const house = useReceiveDefault(workspaceId);
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState<EntryDraft[]>([]);
   const [search, setSearch] = useState("");
@@ -105,7 +113,7 @@ export function InventoryEntryDialog({
   function handleOpenChange(next: boolean) {
     if (next) {
       const initial = initialProductId ? byId.get(initialProductId) : undefined;
-      setDrafts(initial ? [draftFor(initial, avgCostCents[initial.id])] : []);
+      setDrafts(initial ? [draftFor(initial, avgCostCents[initial.id], house)] : []);
       setSearch("");
       setNotes("");
     }
@@ -117,7 +125,7 @@ export function InventoryEntryDialog({
     setDrafts((current) =>
       current.some((draft) => draft.productId === product.id && !product.serialized)
         ? current
-        : [...current, draftFor(product, avgCostCents[product.id])],
+        : [...current, draftFor(product, avgCostCents[product.id], house)],
     );
     setSearch("");
   }
@@ -140,7 +148,7 @@ export function InventoryEntryDialog({
       const existing = product.serialized
         ? undefined
         : current.find((draft) => draft.productId === product.id);
-      if (!existing) return [...current, draftFor(product, avgCostCents[product.id])];
+      if (!existing) return [...current, draftFor(product, avgCostCents[product.id], house)];
       return current.map((draft) =>
         draft.key === existing.key
           ? { ...draft, qty: String((Number(draft.qty) || 0) + 1) }

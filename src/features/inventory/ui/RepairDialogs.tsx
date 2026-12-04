@@ -137,7 +137,12 @@ export function ReturnRepairDialog({
           {outcome === "back" ? (
             <div className="flex flex-col gap-1.5">
               <Label>¿Cómo regresó?</Label>
-              <ConditionPicker value={condition} onChange={setCondition} />
+              <ConditionPicker
+                value={condition}
+                onChange={setCondition}
+                // Lo que vuelve de reparación ya no es nuevo (D-26.5).
+                disabled={["new"]}
+              />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">

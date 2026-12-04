@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import {
   CONDITION_HINTS,
   CONDITION_LABELS,
+  DEFAULT_RECEIVE_CONDITION,
   RECEIVE_CONDITIONS,
   type ReceiveCondition,
+  type ReceiveDefault,
 } from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
 import { CameraScanner } from "@/features/scanner";
@@ -27,6 +29,15 @@ import { classifyPending } from "../api/count";
 
 type UnitRow = { key: number; serial: string; condition: ReceiveCondition };
 
+const NO_QTYS: Record<ReceiveCondition, string> = {
+  new: "",
+  good: "",
+  detail: "",
+  repairable: "",
+  scrap: "",
+  parts: "",
+};
+
 function digits(value: string): number {
   const parsed = Number.parseInt(value.replace(/\D/g, ""), 10);
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -43,6 +54,7 @@ export function ClassifyDialog({
   lineId,
   product,
   pending,
+  house = DEFAULT_RECEIVE_CONDITION,
   open,
   onOpenChange,
 }: {
@@ -51,17 +63,13 @@ export function ClassifyDialog({
   lineId: string;
   product: Product;
   pending: number;
+  /** Con qué entra lo recibido en la bodega (Fase 26, D-26.3): la condición que se propone. */
+  house?: ReceiveDefault;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [qtys, setQtys] = useState<Record<ReceiveCondition, string>>(() => ({
-    good: "",
-    detail: "",
-    repairable: "",
-    scrap: "",
-    parts: "",
-  }));
-  const [rows, setRows] = useState<UnitRow[]>([{ key: 0, serial: "", condition: "good" }]);
+  const [qtys, setQtys] = useState<Record<ReceiveCondition, string>>(NO_QTYS);
+  const [rows, setRows] = useState<UnitRow[]>([{ key: 0, serial: "", condition: house }]);
   const [busy, setBusy] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
 
@@ -78,7 +86,7 @@ export function ClassifyDialog({
   function addRow(after?: UnitRow) {
     if (rows.length >= pending) return;
     const key = Math.max(...rows.map((row) => row.key)) + 1;
-    setRows((current) => [...current, { key, serial: "", condition: after?.condition ?? "good" }]);
+    setRows((current) => [...current, { key, serial: "", condition: after?.condition ?? house }]);
     focusSerial(key);
   }
 
@@ -101,7 +109,7 @@ export function ClassifyDialog({
       return;
     }
     const key = Math.max(...rows.map((row) => row.key)) + 1;
-    const condition = rows.at(-1)?.condition ?? "good";
+    const condition = rows.at(-1)?.condition ?? house;
     setRows((current) => [...current, { key, serial: code, condition }]);
   }
 
@@ -293,17 +301,9 @@ export function ClassifyDialog({
                 variant="outline"
                 size="sm"
                 className="w-fit"
-                onClick={() =>
-                  setQtys({
-                    good: String(pending),
-                    detail: "",
-                    repairable: "",
-                    scrap: "",
-                    parts: "",
-                  })
-                }
+                onClick={() => setQtys({ ...NO_QTYS, [house]: String(pending) })}
               >
-                Todo bueno
+                Todo {CONDITION_LABELS[house].toLowerCase()}
               </Button>
             </>
           )}
