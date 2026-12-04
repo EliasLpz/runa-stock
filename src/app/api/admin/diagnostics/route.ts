@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { lowStockDigestEmail } from "@/entities/inventory/server";
 import { inviteEmail } from "@/entities/member/server";
+import { notifyLowStock } from "@/entities/push/server";
 import { ticketCustomerEmail } from "@/entities/ticket/server";
 import { workspaceApprovedEmail } from "@/entities/workspace/server";
 import { renderEmail, type RenderedEmail } from "@/shared/api/email/layout";
@@ -21,6 +23,8 @@ import { authorizeRequest } from "@/shared/lib/verifyRequestUser";
  *   con la marca de la bodega propia del super admin (`workspaces/{uid}`: nombre, título de su
  *   tienda, enlace y correo de contacto) si la tiene; si no, la de ejemplo.
  * - `firestore`: lee un documento con el Admin SDK y mide cuánto tarda.
+ * - `push-existencia`: el aviso push de "se está acabando" con un producto de ejemplo, sólo a la
+ *   gente de la bodega propia del super admin (`workspaces/{uid}`), sin esperar a una venta.
  *
  * No escribe en Firestore ni cuenta contra el tope de ninguna bodega.
  */
@@ -33,11 +37,13 @@ const EMAIL_SAMPLE_TEMPLATES = [
   "ticket-recibido",
   "ticket-listo",
   "ticket-cancelado",
+  "existencia-baja",
+  "campana",
 ] as const;
 type EmailSampleTemplate = (typeof EMAIL_SAMPLE_TEMPLATES)[number];
 
 const bodySchema = z.object({
-  check: z.enum(["log", "email", "firestore"]),
+  check: z.enum(["log", "email", "firestore", "push-existencia"]),
   /** Plantilla del correo de prueba; sin ella, el correo básico. */
   template: z.enum(EMAIL_SAMPLE_TEMPLATES).optional(),
 });
@@ -115,8 +121,15 @@ async function loadSampleBrand(db: Firestore | null, uid: string): Promise<Sampl
 type SampleEmail = RenderedEmail & {
   subject: string;
   fromName?: string;
+  /** Remitente propio (las campañas salen de su subdominio). */
+  fromAddress?: string;
   replyTo?: string | null;
 };
+
+const SAMPLE_LOW_STOCK = [
+  { productName: "Cable USB-C 1 m", qty: 2, min: 3 },
+  { productName: "Mouse inalámbrico", qty: 0, min: 2 },
+];
 
 /** El correo de cada plantilla con datos de ejemplo; remitente y `Reply-To` como saldrían de verdad. */
 function sampleEmail(
@@ -170,6 +183,38 @@ function sampleEmail(
       return storeEmail("ready");
     case "ticket-cancelado":
       return storeEmail("cancelled");
+    case "existencia-baja":
+      // Como el del cron (`/api/cron/low-stock`), con dos productos de ejemplo.
+      return {
+        ...lowStockDigestEmail({
+          brand: emailBrand(brand.workspaceName),
+          where: "Bodega principal",
+          rows: SAMPLE_LOW_STOCK,
+          url: brand.slug ? `${workspaceUrl}/inventario` : workspaceUrl,
+        }),
+        fromName: brand.workspaceName,
+      };
+    case "campana":
+      // Como una campaña (`sendCampaign`): desde `CAMPAIGN_FROM_ADDRESS`, con la marca de la bodega
+      // y su pie de baja (aquí el enlace lleva a la plataforma: no hay cliente que dar de baja).
+      return {
+        subject: "Llegaron fundas nuevas",
+        ...renderEmail({
+          preheader: "Tenemos fundas nuevas para los modelos más pedidos.",
+          title: "Llegaron fundas nuevas",
+          paragraphs: [
+            "Tenemos fundas nuevas para los modelos más pedidos.",
+            "Pasa a verlas o pídelas desde la tienda.",
+          ],
+          cta: { label: "Ir a la tienda", url: workspaceUrl },
+          footnote: `Te llegó porque aceptaste recibir promociones de ${brand.workspaceName}.`,
+          unsubscribe: { label: "Ya no quiero recibir estos correos", url: base },
+          brand: emailBrand(brand.workspaceName),
+        }),
+        fromName: brand.workspaceName,
+        fromAddress: process.env.CAMPAIGN_FROM_ADDRESS?.trim() || undefined,
+        replyTo: brand.replyTo,
+      };
     default:
       return {
         subject: "Prueba de correo de Runa Stock",
@@ -224,18 +269,51 @@ export async function POST(request: Request) {
     }
   }
 
+  if (parsed.data.check === "push-existencia") {
+    const db = getAdminFirestore();
+    if (!db)
+      return NextResponse.json({ error: "Servidor sin credenciales de Firebase" }, { status: 503 });
+    const workspace = await db.collection("workspaces").doc(auth.user.uid).get();
+    if (!workspace.exists) {
+      return NextResponse.json(
+        { error: "No tienes bodega propia a la cual avisar" },
+        { status: 400 },
+      );
+    }
+    const devices = await notifyLowStock(db, auth.user.uid, {
+      locationId: "main",
+      productId: `prueba-${marker}`,
+      productName: `Producto de prueba (${marker})`,
+      qty: 2,
+      at: Date.now(),
+    });
+    return NextResponse.json({ ok: true, marker, devices });
+  }
+
+  if (parsed.data.template === "campana" && !process.env.CAMPAIGN_FROM_ADDRESS?.trim()) {
+    return NextResponse.json(
+      { error: "Falta CAMPAIGN_FROM_ADDRESS en el servidor: no se mandó nada" },
+      { status: 503 },
+    );
+  }
+
   const to = auth.user.email;
   if (!to) {
     return NextResponse.json({ error: "Tu cuenta no tiene correo" }, { status: 400 });
   }
   const template = parsed.data.template ?? "basico";
   const brand = await loadSampleBrand(getAdminFirestore(), auth.user.uid);
-  const { subject, fromName, replyTo, ...message } = sampleEmail(template, marker, brand);
+  const { subject, fromName, fromAddress, replyTo, ...message } = sampleEmail(
+    template,
+    marker,
+    brand,
+  );
   // Siempre a quien lo pide: `to` sale de su token, nunca del cuerpo ni de la bodega.
   const result = await sendEmail({
     to,
     subject: `[Prueba] ${subject} (${marker})`,
     fromName,
+    fromAddress,
     replyTo,
     tags: { template: `prueba-${template}` },
     ...message,

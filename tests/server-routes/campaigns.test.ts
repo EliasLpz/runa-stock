@@ -85,11 +85,12 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: { body: string }) => {
-      const body = JSON.parse(init.body) as unknown[];
+      const body = JSON.parse(init.body) as unknown;
       sent.push({ url, body });
-      return new Response(JSON.stringify({ data: body.map(() => ({ id: `re_${(next += 1)}` })) }), {
-        status: 200,
-      });
+      const payload = Array.isArray(body)
+        ? { data: body.map(() => ({ id: `re_${(next += 1)}` })) }
+        : { id: `re_${(next += 1)}` };
+      return new Response(JSON.stringify(payload), { status: 200 });
     }),
   );
   for (const uid of [WID, "tiaadmin", "tiaventas", "elias"]) {
@@ -301,6 +302,17 @@ describe("Super admin", () => {
       status: "sent",
       sent: 2,
     });
+    const test = await announce(
+      authedRequest("http://localhost/api/admin/announcements", {
+        uid: "elias",
+        body: { title: "Runa Stock 1.9", points: ["Campañas"], audience: "admins", test: true },
+      }),
+    );
+    expect(test.status).toBe(200);
+    expect(await test.json()).toMatchObject({ to: "elias@test.mx" });
+    const testEmail = sent.at(-1)?.body as { to: string[]; subject: string };
+    expect(testEmail).toMatchObject({ to: ["elias@test.mx"], subject: "[Prueba] Runa Stock 1.9" });
+    expect(firestore.list("platformAnnouncements")).toHaveLength(1);
     const notAdmin = await announce(
       authedRequest("http://localhost/api/admin/announcements", {
         uid: WID,

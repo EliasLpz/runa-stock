@@ -30,6 +30,7 @@ export { StockBook, type SellableChange, type StockKey } from "./server/stock";
 export {
   checkLowStock,
   lowStockAlertId,
+  lowStockDigestEmail,
   sendLowStockDigests,
   withLowStockCheck,
 } from "./server/low-stock";

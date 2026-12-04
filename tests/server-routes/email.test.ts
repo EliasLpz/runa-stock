@@ -320,6 +320,38 @@ describe("pruebas de Super admin (POST /api/admin/diagnostics)", () => {
     expect(firestore.writtenPaths).toEqual([]);
   });
 
+  it("el correo de la mañana y la campaña de ejemplo, sólo a quien lo pide", async () => {
+    const low = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "existencia-baja" } }),
+    );
+    expect(low.status).toBe(200);
+    expect(String(resendBody().subject)).toMatch(
+      /^\[Prueba\] Se está acabando en Bodega principal/,
+    );
+    expect(String(resendBody().html)).toContain("Agotado (mín. 2)");
+
+    delete process.env.CAMPAIGN_FROM_ADDRESS;
+    const noSender = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "campana" } }),
+    );
+    expect(noSender.status).toBe(503);
+    process.env.CAMPAIGN_FROM_ADDRESS = "promos@correo.runaforge.app";
+    const campaign = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "email", template: "campana" } }),
+    );
+    expect(campaign.status).toBe(200);
+    expect(resendBody(1)).toMatchObject({ to: ["elias@test.mx"] });
+    expect(String(resendBody(1).from)).toContain("<promos@correo.runaforge.app>");
+    delete process.env.CAMPAIGN_FROM_ADDRESS;
+  });
+
+  it("el push de prueba pide bodega propia", async () => {
+    const response = await diagnostics(
+      authedRequest(url, { uid: ADMIN, body: { check: "push-existencia" } }),
+    );
+    expect(response.status).toBe(400);
+  });
+
   it("la prueba de registro responde con la marca para buscarla", async () => {
     const response = await diagnostics(authedRequest(url, { uid: ADMIN, body: { check: "log" } }));
     expect(response.status).toBe(200);

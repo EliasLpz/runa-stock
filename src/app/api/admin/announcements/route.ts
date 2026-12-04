@@ -4,7 +4,11 @@ import {
   announcementInputSchema,
   announcementRecipients,
 } from "@/entities/campaign/model/announcement";
-import { loadAnnouncementCandidates, sendAnnouncement } from "@/entities/campaign/server";
+import {
+  loadAnnouncementCandidates,
+  sendAnnouncement,
+  sendAnnouncementTest,
+} from "@/entities/campaign/server";
 import { InventoryError } from "@/entities/inventory/model/errors";
 import { getAdminFirestore } from "@/shared/api/firebase-admin";
 import { logger } from "@/shared/lib/logger";
@@ -35,14 +39,16 @@ export async function GET(request: Request) {
 
 /**
  * Manda una novedad de Runa Stock por correo (Fase 25, D-25.1 y D-25.2): sólo super admin, a los
- * dueños (o dueños y admins) de bodegas activas, en tandas de 100.
+ * dueños (o dueños y admins) de bodegas activas, en tandas de 100. Con `test: true` sólo va al
+ * correo de quien la pide (de su token, nunca del cuerpo) y no queda en la bitácora.
  */
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request, { requirePlatformAdmin: true });
   if (!auth.ok) return auth.response;
   const db = getAdminFirestore();
   if (!db) return NextResponse.json({ error: "Servidor sin credenciales" }, { status: 503 });
-  const parsed = announcementInputSchema.safeParse(await request.json().catch(() => null));
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const parsed = announcementInputSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? "Petición inválida" },
@@ -51,6 +57,12 @@ export async function POST(request: Request) {
   }
   try {
     const profile = (await db.collection("users").doc(auth.user.uid).get()).data();
+    if (body?.test === true) {
+      // Sólo a la cuenta de quien la pide: su token o su perfil, nunca el cuerpo.
+      const to = auth.user.email ?? (typeof profile?.email === "string" ? profile.email : null);
+      if (!to) return NextResponse.json({ error: "Tu cuenta no tiene correo" }, { status: 400 });
+      return NextResponse.json(await sendAnnouncementTest(parsed.data, to));
+    }
     const name =
       typeof profile?.displayName === "string" ? profile.displayName : (auth.user.email ?? null);
     return NextResponse.json(await sendAnnouncement(db, parsed.data, { name }), { status: 201 });
