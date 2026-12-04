@@ -39,8 +39,9 @@ export const SELECTABLE_STOREFRONT_CONDITIONS = STOREFRONT_CONDITIONS.filter(
 /**
  * 2 = un artículo por producto y calidad (Ajustes 9); 1 = uno por producto. 3 = con Nuevo (Fase
  * 26): las vitrinas de antes se rehacen solas para que su precio público tachado salga en lo nuevo.
+ * 4 = la principal vende al público, no al preferente (Fase 27): se rehacen con el precio nuevo.
  */
-export const LISTINGS_VERSION = 3;
+export const LISTINGS_VERSION = 4;
 
 export const BRANCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { copyName, duplicateProductInput, type Product } from "@/entities/product";
 import { useCurrentUserId } from "@/entities/session";
 import { logger } from "@/shared/lib/logger";
+import { EMPTY_PRICE_TIERS, type PriceTiers } from "@/entities/product-pricing";
 import { centsToInput } from "@/shared/lib/money";
 import {
   AlertDialog,
@@ -30,14 +31,14 @@ import { saveProduct } from "../api/save-product";
 export function DuplicateProductAction({
   workspaceId,
   product,
-  directPriceCents,
+  tiers,
   canSetDirectPrice,
   existingNames,
   onDuplicated,
 }: {
   workspaceId: string;
   product: Product;
-  directPriceCents: number | null;
+  tiers: PriceTiers;
   canSetDirectPrice: boolean;
   existingNames: string[];
   onDuplicated?: (productId: string) => void;
@@ -53,7 +54,7 @@ export function DuplicateProductAction({
         publicPriceCents,
         directPriceCents: direct,
         ...copy
-      } = duplicateProductInput(product, directPriceCents, name);
+      } = duplicateProductInput(product, tiers.preferredCents, name);
       const result = await saveProduct({
         workspaceId,
         actorUid: uid,
@@ -62,10 +63,12 @@ export function DuplicateProductAction({
           ...copy,
           publicPrice: centsToInput(publicPriceCents),
           directPrice: centsToInput(direct),
+          wholesalePrice: centsToInput(tiers.wholesaleCents),
+          wholesaleMinQty: tiers.wholesaleMinQty === null ? "" : String(tiers.wholesaleMinQty),
         },
         gallery: [],
         canSetDirectPrice,
-        previousDirectPriceCents: null,
+        previousTiers: EMPTY_PRICE_TIERS,
       });
       toast.success(`"${name}" creado`, {
         description:

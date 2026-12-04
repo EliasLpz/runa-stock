@@ -5,6 +5,9 @@ import { useStock, useUnitsAt } from "@/entities/inventory";
 import { productDisplayName, useProducts } from "@/entities/product";
 import {
   locationPriceFor,
+  priceTiersOf,
+  tieredPrice,
+  tiersFloor,
   useLocationPrices,
   usePricingMap,
   useProductCostMap,
@@ -17,8 +20,10 @@ import type { SellableProduct, SellContext } from "../model/cart";
 /**
  * Lo que necesita vender en la ubicación activa: catálogo, existencias y series de ahí, clientes
  * de ahí y precios. En la principal se sugiere su precio de Existencias por calidad (Ajustes 9) o
- * el directo, y la ganancia sale contra el costo promedio (sólo su admin lo ve). En un punto se sugiere su precio (Existencias, Ajustes 5) o el
- * público, y la ganancia sale contra lo que pagó en su última asignación recibida (D-7.2).
+ * el público; a un cliente preferente, el preferente, y desde N piezas, el de mayoreo (Fase 27,
+ * sólo Nuevo y Bueno). La ganancia sale contra el costo promedio (sólo su admin lo ve). En un punto
+ * se sugiere su precio (Existencias, Ajustes 5) o el público, y la ganancia sale contra lo que pagó
+ * en su última asignación recibida (D-7.2).
  */
 export function useSellData(enabled: boolean) {
   const workspaceId = useCurrentWorkspaceId();
@@ -55,18 +60,27 @@ export function useSellData(enabled: boolean) {
       productsById,
       stock: stock.filter((row) => row.qty > 0 && row.condition !== "in_repair"),
       units: units.filter((unit) => unit.status === "in_stock"),
-      price: (productId, condition = "good") => {
+      price: (productId, condition = "good", options = {}) => {
         const publicCents = productsById[productId]?.publicPriceCents ?? null;
         if (atMain) {
-          const direct = pricing[productId]?.directPriceCents ?? null;
+          const tiers = priceTiersOf(pricing[productId]);
+          // Su precio en Existencias (de esa calidad, o el de la buena); si no, el público y, sin
+          // público, el preferente.
+          const base =
+            locationPriceFor(prices, productId, condition) ??
+            locationPriceFor(prices, productId) ??
+            publicCents ??
+            tiers.preferredCents;
+          // Preferente y mayoreo son de lo que funciona como se espera: Nuevo y Bueno.
+          const tiered =
+            condition === "new" || condition === "good"
+              ? tieredPrice(base, tiers, options)
+              : { cents: base, tier: "base" as const };
           return {
-            // Su precio en Existencias (de esa calidad, o el de la buena); si no, el directo.
-            suggestedCents:
-              locationPriceFor(prices, productId, condition) ??
-              locationPriceFor(prices, productId) ??
-              direct ??
-              publicCents,
-            refCents: direct,
+            suggestedCents: tiered.cents,
+            tier: tiered.tier,
+            wholesaleMinQty: tiers.wholesaleMinQty,
+            refCents: tiersFloor(tiers),
             costCents: costs[productId] ?? null,
           };
         }

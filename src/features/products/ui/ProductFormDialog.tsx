@@ -12,6 +12,7 @@ import {
   type Product,
   type ProductInput,
 } from "@/entities/product";
+import { EMPTY_PRICE_TIERS, type PriceTiers } from "@/entities/product-pricing";
 import { useCurrentUserId } from "@/entities/session";
 import type { Supplier } from "@/entities/supplier";
 import { logger } from "@/shared/lib/logger";
@@ -39,13 +40,13 @@ import { BarcodeListField } from "./BarcodeListField";
 
 export type ProductFormMode =
   | { kind: "create"; barcodes?: string[]; name?: string }
-  | { kind: "edit"; product: Product; directPriceCents: number | null }
-  | { kind: "duplicate"; source: Product; directPriceCents: number | null };
+  | { kind: "edit"; product: Product; tiers: PriceTiers }
+  | { kind: "duplicate"; source: Product; tiers: PriceTiers };
 
 type ProductFormDialogProps = {
   workspaceId: string;
   mode: ProductFormMode;
-  /** Admin/ventas de la principal: muestra y guarda el precio de venta directa. */
+  /** Admin/ventas de la principal: muestra y guarda el precio preferente y el de mayoreo. */
   canSetDirectPrice: boolean;
   suppliers: Supplier[];
   categories: string[];
@@ -73,6 +74,13 @@ export type SavedProduct = {
   entry?: EntryFields;
 };
 
+function wholesaleInputs(tiers: PriceTiers) {
+  return {
+    wholesalePrice: centsToInput(tiers.wholesaleCents),
+    wholesaleMinQty: tiers.wholesaleMinQty === null ? "" : String(tiers.wholesaleMinQty),
+  };
+}
+
 function defaultsFor(mode: ProductFormMode): ProductInput {
   if (mode.kind === "create") {
     return {
@@ -84,6 +92,8 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
       supplierId: "",
       publicPrice: "",
       directPrice: "",
+      wholesalePrice: "",
+      wholesaleMinQty: "",
       serialized: false,
       notes: "",
       onlineVisible: true,
@@ -95,12 +105,13 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
     // Duplicar no hereda códigos (D-3.3).
     const { publicPriceCents, directPriceCents, ...copy } = duplicateProductInput(
       mode.source,
-      mode.directPriceCents,
+      mode.tiers.preferredCents,
     );
     return {
       ...copy,
       publicPrice: centsToInput(publicPriceCents),
       directPrice: centsToInput(directPriceCents),
+      ...wholesaleInputs(mode.tiers),
     };
   }
   const { product } = mode;
@@ -111,7 +122,8 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
     category: product.category ?? "",
     supplierId: product.supplierId ?? "",
     publicPrice: centsToInput(product.publicPriceCents),
-    directPrice: centsToInput(mode.directPriceCents),
+    directPrice: centsToInput(mode.tiers.preferredCents),
+    ...wholesaleInputs(mode.tiers),
     serialized: product.serialized,
     notes: product.notes ?? "",
     onlineVisible: product.onlineVisible,
@@ -201,7 +213,7 @@ export function ProductFormDialog({
         values,
         gallery,
         canSetDirectPrice,
-        previousDirectPriceCents: mode.kind === "edit" ? mode.directPriceCents : null,
+        previousTiers: mode.kind === "edit" ? mode.tiers : EMPTY_PRICE_TIERS,
       });
       if (result.barcodeErrors.length > 0) {
         toast.warning("Producto guardado, pero hubo códigos que no entraron", {
@@ -287,33 +299,34 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-public-price">Precio público</Label>
-              <Input
-                id="product-public-price"
-                inputMode="decimal"
-                placeholder="0.00"
-                className="font-mono"
-                aria-invalid={Boolean(errors.publicPrice)}
-                {...register("publicPrice")}
-              />
-              {errors.publicPrice ? (
-                <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Lo que vale en el mercado. Lo ve todo el equipo y la tienda. Lo que te costó se
-                  pone al darle entrada.
-                </p>
-              )}
-            </div>
-            {canSetDirectPrice && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="product-public-price">Precio público</Label>
+            <Input
+              id="product-public-price"
+              inputMode="decimal"
+              placeholder="0.00"
+              className="font-mono sm:max-w-[50%]"
+              aria-invalid={Boolean(errors.publicPrice)}
+              {...register("publicPrice")}
+            />
+            {errors.publicPrice ? (
+              <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                El de siempre: lo ve todo el equipo y la tienda. Lo que te costó se pone al darle
+                entrada.
+              </p>
+            )}
+          </div>
+
+          {canSetDirectPrice && (
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="product-direct-price">Precio de venta directa</Label>
+                <Label htmlFor="product-direct-price">Precio preferente</Label>
                 <Input
                   id="product-direct-price"
                   inputMode="decimal"
-                  placeholder="0.00"
+                  placeholder="Opcional"
                   className="font-mono"
                   aria-invalid={Boolean(errors.directPrice)}
                   {...register("directPrice")}
@@ -322,12 +335,47 @@ export function ProductFormDialog({
                   <p className="text-xs text-destructive">{errors.directPrice.message}</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    A cuánto lo vendes tú, no lo que te costó. Sólo lo ve la bodega principal.
+                    Para los clientes que marques como preferentes.
                   </p>
                 )}
               </div>
-            )}
-          </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-wholesale-price">Precio mayoreo</Label>
+                <Input
+                  id="product-wholesale-price"
+                  inputMode="decimal"
+                  placeholder="Opcional"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.wholesalePrice)}
+                  {...register("wholesalePrice")}
+                />
+                {errors.wholesalePrice && (
+                  <p className="text-xs text-destructive">{errors.wholesalePrice.message}</p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-wholesale-qty">Mayoreo desde (piezas)</Label>
+                <Input
+                  id="product-wholesale-qty"
+                  inputMode="numeric"
+                  placeholder="Ej. 3"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.wholesaleMinQty)}
+                  {...register("wholesaleMinQty")}
+                />
+                {errors.wholesaleMinQty ? (
+                  <p className="text-xs text-destructive">{errors.wholesaleMinQty.message}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Al vender esas piezas o más, se pone solo.
+                  </p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground sm:col-span-3">
+                Preferente y mayoreo sólo los ve la bodega principal. No son lo que te costó.
+              </p>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">

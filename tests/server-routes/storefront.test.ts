@@ -206,14 +206,15 @@ beforeEach(() => {
 describe("configurar y armar la vitrina", () => {
   it("admin o ventas abren su tienda; sale lo que hay con el precio de la ubicación", async () => {
     await seedStock();
-    // En la principal, el precio de la tienda es el directo (Ajustes 5).
+    // En la principal la tienda vende al público (Fase 27): el preferente es de los clientes
+    // marcados y no sale en la vitrina.
     firestore.seed(`${W}/productPricing/cable`, { directPriceCents: 12000, updatedAt: 1 });
     expect((await store("ops")).status).toBe(403);
     expect((await store("vendedor")).status).toBe(200);
     expect((await store("primo")).status).toBe(200);
     expect(listing("cable")).toMatchObject({
       qty: 5,
-      priceCents: 12000,
+      priceCents: 20000,
       publicPriceCents: 20000,
       published: true,
     });
@@ -270,7 +271,7 @@ describe("configurar y armar la vitrina", () => {
     await refreshListings(firestore as never, found!.storefront);
     expect(firestore.raw(`publicListings/${WID}__main__cable`)).toBeUndefined();
     expect(listing("cable").qty).toBe(5);
-    expect(firestore.raw(`storefronts/${WID}__main`)?.listingsVersion).toBe(3);
+    expect(firestore.raw(`storefronts/${WID}__main`)?.listingsVersion).toBe(4);
   });
 
   it("la principal sin tienda guardada sale cerrada, no 404", async () => {
@@ -335,9 +336,11 @@ describe("configurar y armar la vitrina", () => {
       cable: { published: false },
     });
 
-    // El precio ya no viaja en la tienda: cambiar el directo lo recoge la vitrina al abrirse.
-    firestore.seed(`${W}/productPricing/cable`, {
-      directPriceCents: 13000,
+    // El precio ya no viaja en la tienda: cambiar el de Existencias lo recoge la vitrina al abrirse.
+    firestore.seed(`${W}/locationPrices/main__cable`, {
+      locationId: "main",
+      productId: "cable",
+      priceCents: 13000,
       updatedAt: Date.now() + 1,
     });
     const found = await resolvePublicStore(firestore as never, "cdr", null);

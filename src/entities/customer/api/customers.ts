@@ -48,6 +48,7 @@ function linkFields(input: CustomerInput) {
     location: base.location,
     notes: base.notes,
     ...discountDoc(input),
+    preferred: input.preferred,
   };
 }
 
@@ -179,6 +180,7 @@ export async function syncCustomerLinks(
         notes: null,
         discountPct: null,
         discountReason: null,
+        preferred: false,
         createdAt: now,
         createdBy: actorUid,
         archivedAt: null,

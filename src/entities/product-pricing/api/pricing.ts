@@ -6,6 +6,9 @@ import {
   locationPriceKey,
   locationPriceSchema,
   MAX_LOCATION_PRICE_CENTS,
+  MAX_WHOLESALE_QTY,
+  MIN_WHOLESALE_QTY,
+  type PriceTiers,
   productCostSchema,
   productPricingSchema,
   type ProductCost,
@@ -65,15 +68,25 @@ export function subscribeProductCost(
   );
 }
 
-/** Fija (o borra con `null`) el precio de venta directa de un producto. */
-export async function setDirectPrice(
+/**
+ * Fija los precios privados de un producto (preferente y mayoreo, Fase 27); `null` quita cada uno.
+ * El mayoreo va completo (precio y piezas) o no va.
+ */
+export async function setPriceTiers(
   workspaceId: string,
   productId: string,
-  directPriceCents: number | null,
+  tiers: PriceTiers,
   actorUid: string,
 ): Promise<void> {
+  const minQty = tiers.wholesaleMinQty;
+  const wholesale = tiers.wholesaleCents !== null && minQty !== null;
+  if (wholesale && (minQty < MIN_WHOLESALE_QTY || minQty > MAX_WHOLESALE_QTY)) {
+    throw new Error(`El mayoreo empieza desde ${MIN_WHOLESALE_QTY} piezas`);
+  }
   await setDoc(doc(pricingRef(workspaceId), productId), {
-    directPriceCents,
+    directPriceCents: tiers.preferredCents,
+    wholesalePriceCents: wholesale ? tiers.wholesaleCents : null,
+    wholesaleMinQty: wholesale ? tiers.wholesaleMinQty : null,
     updatedAt: Date.now(),
     updatedBy: actorUid,
   });

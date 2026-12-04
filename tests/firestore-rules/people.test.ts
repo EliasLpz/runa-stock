@@ -244,6 +244,9 @@ describe("Ajustes 3 · directorio (people)", () => {
       await assertFails(updateDoc(ref, { locationId: "main" }));
       await assertFails(updateDoc(ref, { personId: "c2" }));
       await assertFails(updateDoc(ref, { discountPct: 120 }));
+      // Cliente preferente (Fase 27): un sí o no.
+      await assertSucceeds(updateDoc(ref, { preferred: true, updatedAt: 4 }));
+      await assertFails(updateDoc(ref, { preferred: "sí" }));
       await assertFails(
         updateDoc(doc(asUser(env, "bodeguero"), `${links}/norte__c1`), { phone: "1" }),
       );

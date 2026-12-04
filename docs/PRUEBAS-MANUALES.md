@@ -1367,9 +1367,28 @@ Reglas nuevas (`firebase deploy --only firestore:rules`: precio de Nuevo en Exis
       `<g:condition>new</g:condition>`; lo bueno, `used`.
 - [ ] **Punto → Inicio → Pedir surtido**: la solicitud sale en la calidad de la bodega.
 - [ ] `seed:presentacion`: el lote surtido de accesorios trae audífonos y fundas nuevas.
+
+## Fase 27 · Tres precios y costo al dar de alta (4-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore:rules`: mayoreo en `productPricing` y cliente
+preferente).
+
 - [ ] Inventario → Entrada de inventario → buscar algo que no existe → "Nuevo producto": al final
       aparece "Si ya lo tienes en la mano (opcional)" con "¿Cuánto te costó cada una?" y "Piezas".
       Al crear, el producto cae a la entrada con ese costo y esas piezas. Si va por unidad, sólo
       pide el costo (las piezas salen de las series). Vacío también funciona.
 - [ ] Orden de compra → línea → "Nuevo producto" con costo y piezas: la línea queda llenada. Desde
       Catálogo → Nuevo producto esas cajas no aparecen.
+- [ ] **Catálogo → Nuevo/Editar producto** (admin de la principal): Precio público, Precio
+      preferente, Precio mayoreo y "Mayoreo desde (piezas)". Mayoreo sin piezas (o piezas sin
+      precio) no deja guardar; desde 1 tampoco. La tabla tiene columnas Preferente y Mayoreo.
+- [ ] **Catálogo → ficha** con ventas de la principal: botón "Preferente y mayoreo" guarda los tres.
+- [ ] **Clientes → editar** en la principal: "Cliente preferente". En un punto no aparece.
+- [ ] **Venta rápida** en la principal: agregar un producto sale al público. Subir piezas hasta el
+      mayoreo: el precio baja solo y dice "Precio de mayoreo"; bajar piezas regresa al público.
+      Elegir un cliente preferente: sale su precio y dice "Precio preferente". Escribir un precio a
+      mano y cambiar piezas: ya no se mueve.
+- [ ] **Venta normal** y **Cotización**: lo mismo con el cliente y las piezas.
+- [ ] **Tienda** de la principal: el precio es el público (o el de Existencias), ya no el preferente.
+- [ ] **Asignar a un punto**: el precio propuesto sigue siendo el preferente (o el público).
+- [ ] **Punto**: su venta no cambia (su precio de Existencias o el público).

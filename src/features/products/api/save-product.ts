@@ -6,7 +6,7 @@ import {
   type Product,
   type ProductInput,
 } from "@/entities/product";
-import { setDirectPrice } from "@/entities/product-pricing";
+import { sameTiers, setPriceTiers, type PriceTiers } from "@/entities/product-pricing";
 import { deleteWorkspaceImage, uploadWorkspaceImage } from "@/shared/api/storage";
 import { parsePesosInput } from "@/shared/lib/money";
 import { diffBarcodes, type GalleryItem } from "../model/gallery";
@@ -31,7 +31,8 @@ export async function saveProduct(input: {
   values: ProductInput;
   gallery: GalleryItem[];
   canSetDirectPrice: boolean;
-  previousDirectPriceCents: number | null;
+  /** Los precios privados como estaban (preferente y mayoreo); sólo se escriben si cambian. */
+  previousTiers: PriceTiers;
 }): Promise<SaveProductResult> {
   const { workspaceId, product, values } = input;
   const productId = product?.id ?? newProductId(workspaceId);
@@ -54,10 +55,9 @@ export async function saveProduct(input: {
   }
 
   if (input.canSetDirectPrice) {
-    const parsed = parsePesosInput(values.directPrice);
-    const directPriceCents = Number.isNaN(parsed) ? null : parsed;
-    if (directPriceCents !== input.previousDirectPriceCents) {
-      await setDirectPrice(workspaceId, productId, directPriceCents, input.actorUid);
+    const tiers = tiersFromInput(values);
+    if (!sameTiers(tiers, input.previousTiers)) {
+      await setPriceTiers(workspaceId, productId, tiers, input.actorUid);
     }
   }
 
@@ -75,4 +75,23 @@ export async function saveProduct(input: {
   }
 
   return { productId, barcodeErrors };
+}
+
+function cents(raw: string): number | null {
+  const parsed = parsePesosInput(raw);
+  return parsed === null || Number.isNaN(parsed) ? null : parsed;
+}
+
+/** Preferente y mayoreo capturados en el formulario (el esquema ya validó que van completos). */
+export function tiersFromInput(
+  values: Pick<ProductInput, "directPrice" | "wholesalePrice" | "wholesaleMinQty">,
+): PriceTiers {
+  const wholesaleCents = cents(values.wholesalePrice);
+  const minQty = values.wholesaleMinQty.trim() === "" ? null : Number(values.wholesaleMinQty);
+  const wholesale = wholesaleCents !== null && minQty !== null && Number.isInteger(minQty);
+  return {
+    preferredCents: cents(values.directPrice),
+    wholesaleCents: wholesale ? wholesaleCents : null,
+    wholesaleMinQty: wholesale ? minQty : null,
+  };
 }

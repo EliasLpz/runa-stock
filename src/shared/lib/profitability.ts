@@ -38,13 +38,13 @@ export type SoldFact = {
   costCents: number;
 };
 
-/** Piezas que siguen en inventario (en cualquier ubicación), con su valor a precio directo. */
+/** Piezas que siguen en inventario (en cualquier ubicación), con su valor a precio preferente. */
 export type RemainingFact = {
   orderId: string;
   lineId: string;
   productId: string;
   qty: number;
-  /** `null` si el producto no tiene precio directo (no se puede proyectar). Merma = 0. */
+  /** `null` si el producto no tiene precio preferente (no se puede proyectar). Merma = 0. */
   projectedCents: number | null;
 };
 
@@ -75,11 +75,11 @@ export type ProfitSummary = {
   toRecoverCents: number;
   soldQty: number;
   remainingQty: number;
-  /** Valor a precio directo de lo que queda. */
+  /** Valor a precio preferente de lo que queda. */
   projectedCents: number;
-  /** Piezas que quedan sin precio directo: la proyección se queda corta. */
+  /** Piezas que quedan sin precio preferente: la proyección se queda corta. */
   unpricedQty: number;
-  /** Resultado si se vende lo que queda a precio directo. */
+  /** Resultado si se vende lo que queda a precio preferente. */
   projectedResultCents: number;
   receivedQty: number;
   scrapQty: number;
@@ -205,7 +205,7 @@ export type ProductProfit = {
   avgSaleCents: number | null;
   avgCostCents: number | null;
   directPriceCents: number | null;
-  /** Margen del precio directo sobre el costo promedio; `null` si falta alguno. */
+  /** Margen del precio preferente sobre el costo promedio; `null` si falta alguno. */
   directMarginRate: number | null;
   /** "Sube precio": avisa, no cambia nada. */
   suggestion: string | null;
@@ -240,11 +240,11 @@ export function productProfitability(
       if (marginRate !== null && marginRate < 0) {
         suggestion = "Se ha vendido por debajo del costo: sube el precio.";
       } else if (directMarginRate !== null && directMarginRate < 0) {
-        suggestion = "El precio directo está por debajo del costo promedio: sube el precio.";
+        suggestion = "El precio preferente está por debajo del costo promedio: sube el precio.";
       } else if (marginRate !== null && marginRate < MIN_HEALTHY_MARGIN) {
         suggestion = "Deja poco margen: considera subir el precio.";
       } else if (directMarginRate !== null && directMarginRate < MIN_HEALTHY_MARGIN) {
-        suggestion = "El precio directo deja poco sobre el costo promedio: considera subirlo.";
+        suggestion = "El precio preferente deja poco sobre el costo promedio: considera subirlo.";
       }
       return {
         productId: product.productId,

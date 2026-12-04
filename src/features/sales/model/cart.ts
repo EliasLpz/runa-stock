@@ -4,6 +4,7 @@ import {
   type StockEntry,
   type Unit,
 } from "@/entities/inventory/model/schema";
+import type { PriceTier } from "@/entities/product-pricing";
 import type { SaleLineInput } from "@/entities/sale";
 import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 
@@ -20,8 +21,19 @@ export type CartLine = {
   unitIds: string[];
   qty: string;
   price: string;
-  /** Referencia (D-7.2): precio directo en la principal, precio a punto en un punto. */
+  /**
+   * Referencia (D-7.2): en la principal, el más bajo de preferente y mayoreo (Fase 27); en un
+   * punto, el precio a punto.
+   */
   refPriceCents: number | null;
+  /**
+   * El último precio que puso el sistema (Fase 27). Mientras `price` siga igual, cambiar el cliente
+   * o las piezas lo vuelve a sugerir (preferente, mayoreo); si quien vende lo escribió a mano, se
+   * respeta.
+   */
+  autoPrice?: string;
+  /** Qué precio sugirió el sistema: el de siempre, el preferente o el de mayoreo. */
+  tier?: PriceTier;
   /**
    * Lo que le cuesta la pieza a quien vende (Ajustes 5): en un punto, lo que pagó a la bodega; en
    * la principal, el costo promedio (sólo lo ve su admin). `null` si no se sabe o no se puede ver.
@@ -42,14 +54,21 @@ export type SellContext = {
   productsById: Record<string, SellableProduct | undefined>;
   stock: StockEntry[];
   units: Unit[];
-  /** Precio sugerido para esa condición (en un punto cada condición tiene el suyo). */
+  /**
+   * Precio sugerido para esa condición (en un punto cada condición tiene el suyo). En la principal,
+   * con las piezas y si el cliente es preferente, aplica preferente y mayoreo (Fase 27).
+   */
   price: (
     productId: string,
     condition?: Condition,
+    options?: { qty?: number; preferred?: boolean },
   ) => {
     suggestedCents: number | null;
     refCents: number | null;
     costCents?: number | null;
+    tier?: PriceTier;
+    /** Desde cuántas piezas va el mayoreo de ese producto (para decirlo junto al precio). */
+    wholesaleMinQty?: number | null;
   };
 };
 
@@ -146,7 +165,8 @@ export function cartToLines(lines: CartLine[], context: SellContext): SaleLineIn
 }
 
 function newLine(context: SellContext, product: SellableProduct, condition: Condition): CartLine {
-  const { suggestedCents, refCents, costCents = null } = context.price(product.id, condition);
+  const { suggestedCents, refCents, costCents = null, tier } = context.price(product.id, condition);
+  const price = centsToInput(suggestedCents);
   return {
     key: lineKey(product.id, condition),
     productId: product.id,
@@ -155,10 +175,44 @@ function newLine(context: SellContext, product: SellableProduct, condition: Cond
     serialized: product.serialized,
     unitIds: [],
     qty: product.serialized ? "" : "1",
-    price: centsToInput(suggestedCents),
+    price,
+    autoPrice: price,
+    tier,
     refPriceCents: refCents,
     costCents,
   };
+}
+
+/** Piezas de la línea para escoger el precio (lo escrito, aunque aún no cuadre con la existencia). */
+function pricingQty(line: CartLine): number {
+  if (line.serialized) return line.unitIds.length;
+  const qty = Number(line.qty.trim());
+  return Number.isInteger(qty) && qty > 0 ? qty : 1;
+}
+
+/**
+ * Vuelve a sugerir el precio de las líneas que nadie tocó (Fase 27): al cambiar las piezas
+ * (mayoreo) o el cliente (preferente). Una línea con precio escrito a mano se queda como está.
+ * Regresa el mismo arreglo si nada cambió.
+ */
+export function repriceLines(
+  lines: CartLine[],
+  context: SellContext,
+  preferred: boolean,
+): CartLine[] {
+  let changed = false;
+  const next = lines.map((line) => {
+    if (line.autoPrice === undefined || line.price !== line.autoPrice) return line;
+    const { suggestedCents, tier } = context.price(line.productId, line.condition, {
+      qty: pricingQty(line),
+      preferred,
+    });
+    const price = centsToInput(suggestedCents);
+    if (price === line.price && tier === line.tier) return line;
+    changed = true;
+    return { ...line, price, autoPrice: price, tier };
+  });
+  return changed ? next : lines;
 }
 
 export type AddResult = { lines: CartLine[]; error: string | null };

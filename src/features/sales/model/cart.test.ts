@@ -8,6 +8,7 @@ import {
   cartProfit,
   cartToLines,
   cartTotalCents,
+  repriceLines,
   type SellContext,
 } from "./cart";
 
@@ -102,5 +103,42 @@ describe("carrito", () => {
     lines = addScanned(lines, context, "5CD1").lines;
     expect(cartProfit(lines, context)?.complete).toBe(false);
     expect(cartProfit([], context)).toBeNull();
+  });
+});
+
+describe("tres precios (Fase 27)", () => {
+  // Público 350, preferente 300, mayoreo 250 desde 3 piezas.
+  const tiered: SellContext = {
+    ...context,
+    stock: [{ ...stock[0]!, qty: 10 }],
+    price: (_productId, _condition, options = {}) => {
+      if ((options.qty ?? 1) >= 3)
+        return { suggestedCents: 25000, refCents: 25000, tier: "wholesale" };
+      if (options.preferred) return { suggestedCents: 30000, refCents: 25000, tier: "preferred" };
+      return { suggestedCents: 35000, refCents: 25000, tier: "base" };
+    },
+  };
+
+  it("al llegar a las piezas del mayoreo, el precio que nadie tocó baja solo", () => {
+    const { lines } = addProduct([], tiered, "cable");
+    expect(lines[0]?.price).toBe("350.00");
+    const three = repriceLines([{ ...lines[0]!, qty: "3" }], tiered, false);
+    expect(three[0]).toMatchObject({ price: "250.00", tier: "wholesale" });
+    // De regreso a 1 pieza vuelve al de siempre.
+    expect(repriceLines([{ ...three[0]!, qty: "1" }], tiered, false)[0]?.price).toBe("350.00");
+  });
+
+  it("al elegir un cliente preferente se pone su precio", () => {
+    const { lines } = addProduct([], tiered, "cable");
+    expect(repriceLines(lines, tiered, true)[0]).toMatchObject({
+      price: "300.00",
+      tier: "preferred",
+    });
+  });
+
+  it("un precio escrito a mano no se toca", () => {
+    const { lines } = addProduct([], tiered, "cable");
+    const manual = [{ ...lines[0]!, price: "320.00", qty: "5" }];
+    expect(repriceLines(manual, tiered, true)).toBe(manual);
   });
 });

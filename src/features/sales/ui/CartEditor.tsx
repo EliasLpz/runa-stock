@@ -28,6 +28,7 @@ import {
   cartLinePrice,
   cartLineQty,
   lineAvailable,
+  repriceLines,
   type AddResult,
   type CartLine,
   type SellContext,
@@ -40,19 +41,24 @@ import {
 export function CartEditor({
   context,
   lines,
-  onChange,
+  onChange: setLines,
   atMain,
+  preferred = false,
 }: {
   context: SellContext;
   lines: CartLine[];
   onChange: (lines: CartLine[]) => void;
   atMain: boolean;
+  /** El cliente elegido es preferente (Fase 27): se sugiere su precio en la principal. */
+  preferred?: boolean;
 }) {
   const scannerRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<ScannerMode>(() =>
     typeof window === "undefined" ? "gun" : readScannerMode(),
   );
-  const refLabel = atMain ? "precio directo" : "precio a punto";
+  const refLabel = atMain ? "precio más bajo que pusiste (preferente o mayoreo)" : "precio a punto";
+  // Cada cambio vuelve a sugerir el precio de lo que nadie tocó (mayoreo por piezas, Fase 27).
+  const onChange = (next: CartLine[]) => setLines(repriceLines(next, context, preferred));
   const totalProfit = cartProfit(lines, context);
 
   function apply(result: AddResult) {
@@ -271,6 +277,11 @@ export function CartEditor({
                     {formatCents((qty ?? 0) * (price ?? 0))}
                   </span>
                 </div>
+                {line.price === line.autoPrice && line.tier && line.tier !== "base" && (
+                  <p className="text-xs text-primary-text">
+                    {line.tier === "wholesale" ? "Precio de mayoreo" : "Precio preferente"}
+                  </p>
+                )}
                 {profit !== null && line.costCents != null && (
                   <p
                     className={

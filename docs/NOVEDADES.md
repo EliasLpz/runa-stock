@@ -4,14 +4,14 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
-## Siguiente versión · Nuevo o usado
+## 1.9.1 · Nuevo o usado, tres precios y costo al dar de alta
 
 ### Para Super admin → Novedades (correo y "Copiar para WhatsApp")
 
 Título:
 
 ```
-Runa Stock: ya distingue lo nuevo de lo usado
+Runa Stock 1.9.1: nuevo o usado, tres precios y cargar más rápido
 ```
 
 Puntos (uno por renglón):
@@ -19,13 +19,20 @@ Puntos (uno por renglón):
 ```
 Nueva calidad Nuevo, arriba de Bueno: al clasificar o dar entrada eliges si la pieza viene nueva (sin uso, en su empaque) o usada en buen estado. Cada una lleva su precio en Existencias y sale como artículo aparte en tu tienda.
 ¿Vendes mercancía nueva? En Ajustes → Marca elige que lo que recibes entre como Nuevo y ya no lo cambias pieza por pieza.
+Tres precios por producto: público, preferente y mayoreo. El preferente se pone solo a los clientes que marques como preferentes; el mayoreo, desde las piezas que tú digas (desde 3, desde 5…). Si escribes otro precio, se respeta.
+Al dar de alta un producto desde Entrada de inventario o desde una orden de compra, ahí mismo pones cuánto te costó y cuántas piezas son: cae a la entrada ya llenado.
+Al recibir una orden de compra ves y confirmas el costo de cada línea, y lo corriges si cambió.
 En tu tienda lo nuevo dice Nuevo, y en Facebook, Instagram y Google sólo lo nuevo sale como nuevo; lo demás sale como usado, como piden ellos.
 ```
 
 ### Versión corta para WhatsApp
 
 ```
-*Runa Stock* ✨ Ahora distingue lo *nuevo* de lo *usado*: al clasificar eliges Nuevo o Bueno (usado que funciona), cada uno con su precio y su artículo en la tienda. Si vendes nuevo, en Ajustes → Marca elige que todo entre como Nuevo.
+*Runa Stock 1.9.1* ✨
+• *Nuevo o usado*: al clasificar eliges Nuevo o Bueno (usado que funciona), cada uno con su precio. Si vendes nuevo, en Ajustes → Marca elige que todo entre como Nuevo.
+• *Tres precios*: público, preferente (para los clientes que marques) y mayoreo desde las piezas que digas. Se ponen solos al vender y cotizar.
+• *Cargar más rápido*: al dar de alta un producto desde la entrada o la orden de compra, pones ahí mismo lo que te costó y las piezas.
+• Al recibir una orden de compra confirmas el costo de cada línea.
 ```
 
 ## 1.9.0 · WhatsApp, terminal, reembolsos, catálogo, avisos, contador y campañas

@@ -1,4 +1,5 @@
 import type { Condition } from "@/entities/inventory/model/schema";
+import type { PriceTier } from "@/entities/product-pricing";
 import {
   duplicateProductLine,
   quotationTotals,
@@ -22,6 +23,10 @@ export type EditorLine =
       price: string;
       /** Referencia (D-7.2) para avisar si se cotiza por debajo. */
       refPriceCents: number | null;
+      /** El último precio que puso el sistema (Fase 27); escrito a mano, ya no se cambia solo. */
+      autoPrice?: string;
+      /** Qué precio sugirió: el de siempre, el preferente o el de mayoreo. */
+      tier?: PriceTier;
     }
   | { key: string; kind: "free"; description: string; qty: string; price: string };
 
@@ -165,4 +170,36 @@ export function editorShortages(
     const missing = entry.required - entry.available;
     return missing > 0 ? [{ ...entry, missing }] : [];
   });
+}
+
+type SuggestPrice = (
+  productId: string,
+  condition: Condition,
+  options: { qty?: number; preferred?: boolean },
+) => { suggestedCents: number | null; tier?: PriceTier };
+
+/**
+ * Vuelve a sugerir el precio de las líneas de catálogo que nadie tocó (Fase 27): al cambiar las
+ * piezas (mayoreo), la condición o el cliente (preferente). Regresa el mismo arreglo si nada cambió.
+ */
+export function repriceEditorLines(
+  lines: EditorLine[],
+  suggest: SuggestPrice,
+  preferred: boolean,
+): EditorLine[] {
+  let changed = false;
+  const next = lines.map((line) => {
+    if (line.kind !== "product" || line.autoPrice === undefined || line.price !== line.autoPrice) {
+      return line;
+    }
+    const { suggestedCents, tier } = suggest(line.productId, line.condition, {
+      qty: lineQty(line) ?? 1,
+      preferred,
+    });
+    const price = centsToInput(suggestedCents);
+    if (price === line.price && tier === line.tier) return line;
+    changed = true;
+    return { ...line, price, autoPrice: price, tier };
+  });
+  return changed ? next : lines;
 }

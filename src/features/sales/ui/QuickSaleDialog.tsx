@@ -28,7 +28,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
-import { cartToLines, cartTotalCents, type CartLine } from "../model/cart";
+import { cartToLines, cartTotalCents, repriceLines, type CartLine } from "../model/cart";
 import { CartEditor } from "./CartEditor";
 
 /**
@@ -47,6 +47,14 @@ export function QuickSaleDialog({
   const { workspaceId, access, context, customers } = useSellData(open);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // Cliente preferente (Fase 27): en la principal se le sugiere el precio preferente.
+  const preferredOf = (id: string | null) =>
+    access.atMain && Boolean(customers.find((customer) => customer.id === id)?.preferred);
+  const preferred = preferredOf(customerId);
+  function chooseCustomer(id: string | null) {
+    setCustomerId(id);
+    setLines((current) => repriceLines(current, context, preferredOf(id)));
+  }
   const [method, setMethod] = useState<ManualPaymentMethod>("cash");
   const [paysWith, setPaysWith] = useState("");
   const [reference, setReference] = useState("");
@@ -96,7 +104,13 @@ export function QuickSaleDialog({
           <DialogDescription>{access.locationName}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
+          <CartEditor
+            context={context}
+            lines={lines}
+            onChange={setLines}
+            atMain={access.atMain}
+            preferred={preferred}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomerPicker
               workspaceId={workspaceId}
@@ -104,7 +118,7 @@ export function QuickSaleDialog({
               locationName={access.locationName}
               customers={customers}
               value={customerId}
-              onChange={setCustomerId}
+              onChange={chooseCustomer}
             />
             <MethodSelect value={method} onChange={setMethod} />
           </div>
