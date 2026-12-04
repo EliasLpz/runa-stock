@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
   duplicateProductInput,
@@ -33,6 +33,7 @@ import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
 import { SupplierPicker } from "@/features/suppliers";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveProduct } from "../api/save-product";
+import { parseEntryFields, type EntryFields, type EntryFieldsMode } from "../model/entry-fields";
 import { urlsToGallery, type GalleryItem } from "../model/gallery";
 import { BarcodeListField } from "./BarcodeListField";
 
@@ -55,8 +56,21 @@ type ProductFormDialogProps = {
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Alta desde una entrada o una orden de compra (pedido de Charly, 3-dic-2026): agrega al final
+   * "¿Cuánto te costó cada una?" y "Piezas", opcionales, para que lo recién creado caiga a su
+   * renglón ya con costo y cantidad. No se guardan en el producto: el costo vive en la pieza.
+   */
+  withEntry?: EntryFieldsMode;
   /** El segundo argumento sirve a quien da de alta en el momento (sabe ya si va por unidad). */
-  onSaved?: (productId: string, saved: { name: string; serialized: boolean }) => void;
+  onSaved?: (productId: string, saved: SavedProduct) => void;
+};
+
+export type SavedProduct = {
+  name: string;
+  serialized: boolean;
+  /** Sólo con `withEntry`: lo que se escribió en costo y piezas (null si quedó vacío). */
+  entry?: EntryFields;
 };
 
 function defaultsFor(mode: ProductFormMode): ProductInput {
@@ -121,6 +135,7 @@ export function ProductFormDialog({
   trigger,
   open: controlledOpen,
   onOpenChange,
+  withEntry,
   onSaved,
 }: ProductFormDialogProps) {
   const uid = useCurrentUserId();
@@ -146,9 +161,20 @@ export function ProductFormDialog({
     resolver: zodResolver(productInputSchema),
     defaultValues: defaultsFor(mode),
   });
+  const showEntry = Boolean(withEntry) && mode.kind === "create";
+  // En una entrada, lo que va por unidad cuenta sus piezas por las series; en una orden de compra
+  // las piezas se piden igual.
+  const qtyFromSerials = withEntry === "entry";
+  const [entryCost, setEntryCost] = useState("");
+  const [entryQty, setEntryQty] = useState("");
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const serializedValue = useWatch({ control, name: "serialized" });
 
   function prepare() {
     reset(defaultsFor(mode));
+    setEntryCost("");
+    setEntryQty("");
+    setEntryError(null);
     // Duplicar no copia las fotos: viven en la carpeta del original.
     setGallery(editing ? urlsToGallery(editing.images) : []);
   }
@@ -159,6 +185,14 @@ export function ProductFormDialog({
   }
 
   async function onSubmit(values: ProductInput) {
+    const parsedEntry = showEntry
+      ? parseEntryFields(entryCost, entryQty, qtyFromSerials && values.serialized)
+      : null;
+    if (parsedEntry?.error) {
+      setEntryError(parsedEntry.error);
+      return;
+    }
+    setEntryError(null);
     try {
       const result = await saveProduct({
         workspaceId,
@@ -177,7 +211,11 @@ export function ProductFormDialog({
         toast.success(editing ? "Producto actualizado" : "Producto creado");
       }
       setOpen(false);
-      onSaved?.(result.productId, { name: values.name, serialized: values.serialized });
+      onSaved?.(result.productId, {
+        name: values.name,
+        serialized: values.serialized,
+        ...(parsedEntry ? { entry: parsedEntry.entry } : {}),
+      });
     } catch (error) {
       logger.firestoreError("ProductFormDialog.onSubmit", error, {
         path: `workspaces/${workspaceId}/products`,
@@ -351,6 +389,52 @@ export function ProductFormDialog({
             <Label htmlFor="product-notes">Notas</Label>
             <Textarea id="product-notes" rows={3} {...register("notes")} />
           </div>
+
+          {showEntry && (
+            <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <legend className="px-1 text-sm font-medium text-foreground">
+                Si ya lo tienes en la mano (opcional)
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Llega a su renglón con esto ya puesto. Si lo dejas vacío, lo llenas después.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="product-entry-cost">¿Cuánto te costó cada una?</Label>
+                  <Input
+                    id="product-entry-cost"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className="font-mono"
+                    value={entryCost}
+                    onChange={(event) => setEntryCost(event.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Sólo lo ven quienes ven costos. No es el precio de venta.
+                  </p>
+                </div>
+                {!(qtyFromSerials && serializedValue) && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-entry-qty">Piezas</Label>
+                    <Input
+                      id="product-entry-qty"
+                      inputMode="numeric"
+                      placeholder="1"
+                      className="font-mono"
+                      value={entryQty}
+                      onChange={(event) => setEntryQty(event.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+              {qtyFromSerials && serializedValue && (
+                <p className="text-xs text-muted-foreground">
+                  Va por unidad: las piezas salen de las series que captures en la entrada.
+                </p>
+              )}
+              {entryError && <p className="text-xs text-destructive">{entryError}</p>}
+            </fieldset>
+          )}
 
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

@@ -10,7 +10,7 @@ import { MAX_ORDER_PHOTOS, type PurchaseOrder } from "@/entities/purchase-order"
 import type { Supplier } from "@/entities/supplier";
 import { urlsToGallery, type GalleryItem } from "@/shared/lib/gallery";
 import { formatCents } from "@/shared/lib/format";
-import { parsePesosInput } from "@/shared/lib/money";
+import { centsToInput, parsePesosInput } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -417,12 +417,19 @@ export function PurchaseOrderFormDialog({
           onOpenChange={(next) => {
             if (!next) setCreatingProduct(null);
           }}
-          onSaved={(productId) =>
-            setValue(`lines.${creatingProduct.index}.productId`, productId, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
+          withEntry="order"
+          onSaved={(productId, saved) => {
+            const index = creatingProduct.index;
+            const options = { shouldDirty: true, shouldValidate: true };
+            setValue(`lines.${index}.productId`, productId, options);
+            // Lo que se escribió al darlo de alta (pedido de Charly): la línea queda con costo y
+            // piezas.
+            if (saved.entry?.qty) setValue(`lines.${index}.qty`, String(saved.entry.qty), options);
+            const cost = saved.entry?.unitCostCents;
+            if (cost !== null && cost !== undefined) {
+              setValue(`lines.${index}.unitCost`, centsToInput(cost), options);
+            }
+          }}
         />
       )}
     </>

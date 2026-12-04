@@ -47,9 +47,16 @@ type InventoryEntryDialogProps = {
    */
   onCreateProduct?: (
     name: string,
-    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void,
+    onCreated: (productId: string, saved: CreatedProduct) => void,
   ) => void;
   trigger: React.ReactNode;
+};
+
+/** Lo que avisa el alta en el momento; `entry` trae el costo y las piezas si se escribieron. */
+export type CreatedProduct = {
+  name: string;
+  serialized: boolean;
+  entry?: { unitCostCents: number | null; qty: number | null };
 };
 
 let nextKey = 0;
@@ -121,12 +128,19 @@ export function InventoryEntryDialog({
     setOpen(next);
   }
 
-  function add(product: Pick<Product, "id" | "serialized">) {
-    setDrafts((current) =>
-      current.some((draft) => draft.productId === product.id && !product.serialized)
-        ? current
-        : [...current, draftFor(product, avgCostCents[product.id], house)],
-    );
+  function add(product: Pick<Product, "id" | "serialized">, entry?: CreatedProduct["entry"]) {
+    setDrafts((current) => {
+      if (current.some((draft) => draft.productId === product.id && !product.serialized)) {
+        return current;
+      }
+      const draft = draftFor(product, avgCostCents[product.id], house);
+      // Lo que se escribió al darlo de alta (pedido de Charly): cae ya con costo y piezas.
+      if (entry?.unitCostCents !== null && entry?.unitCostCents !== undefined) {
+        draft.cost = centsToInput(entry.unitCostCents);
+      }
+      if (entry?.qty) draft.qty = String(entry.qty);
+      return [...current, draft];
+    });
     setSearch("");
   }
 
@@ -161,7 +175,7 @@ export function InventoryEntryDialog({
   function createProduct() {
     onCreateProduct?.(query, (productId, saved) => {
       setCreatedNames((current) => ({ ...current, [productId]: saved.name }));
-      add({ id: productId, serialized: saved.serialized });
+      add({ id: productId, serialized: saved.serialized }, saved.entry);
     });
   }
 

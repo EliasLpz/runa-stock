@@ -33,7 +33,7 @@ import {
   type ScannerMode,
 } from "@/features/scanner";
 import { ProductFormDialog } from "@/features/products";
-import { InventoryEntryDialog } from "@/features/receiving";
+import { InventoryEntryDialog, type CreatedProduct } from "@/features/receiving";
 import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { usePagination } from "@/shared/hooks/usePagination";
@@ -90,7 +90,7 @@ export function InventoryPanel() {
   // Alta de producto desde la entrada de inventario (Ajustes 4).
   const [quickCreate, setQuickCreate] = useState<{
     name: string;
-    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void;
+    onCreated: (productId: string, saved: CreatedProduct) => void;
   } | null>(null);
   const [requestKey, setRequestKey] = useState(0);
   const [mode, setMode] = useState<ScannerMode>(() =>
@@ -634,6 +634,7 @@ export function InventoryPanel() {
           canSetDirectPrice={catalog.canSetDirectPrice}
           suppliers={data.suppliers}
           categories={[]}
+          withEntry="entry"
           open
           onOpenChange={(open) => {
             if (!open) setQuickCreate(null);

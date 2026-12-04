@@ -1367,3 +1367,9 @@ Reglas nuevas (`firebase deploy --only firestore:rules`: precio de Nuevo en Exis
       `<g:condition>new</g:condition>`; lo bueno, `used`.
 - [ ] **Punto → Inicio → Pedir surtido**: la solicitud sale en la calidad de la bodega.
 - [ ] `seed:presentacion`: el lote surtido de accesorios trae audífonos y fundas nuevas.
+- [ ] Inventario → Entrada de inventario → buscar algo que no existe → "Nuevo producto": al final
+      aparece "Si ya lo tienes en la mano (opcional)" con "¿Cuánto te costó cada una?" y "Piezas".
+      Al crear, el producto cae a la entrada con ese costo y esas piezas. Si va por unidad, sólo
+      pide el costo (las piezas salen de las series). Vacío también funciona.
+- [ ] Orden de compra → línea → "Nuevo producto" con costo y piezas: la línea queda llenada. Desde
+      Catálogo → Nuevo producto esas cajas no aparecen.
