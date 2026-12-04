@@ -45,3 +45,23 @@
       (computadora).
 
 Sin cambios de reglas, índices ni rutas: el servidor ya valida existencias y precios al cobrar.
+
+## Segunda parte (1.9.6): varios a la vez
+
+> ¿Es posible que así como seleccionamos varios para asignarlos también podamos seleccionar varios
+> para agregarlos al carrito? Y ver si en forma de UX es posible hacerlo más bonito. — Elias
+
+- [x] `addManyToCart` (puro, con prueba): una pieza de cada renglón marcado (la primera serie libre
+      si va por unidad) con su precio sugerido; salta y nombra lo que ya no tiene piezas libres.
+      `useBulkAddToCart` lee lo de vender sólo mientras hay algo marcado.
+- [x] `shared/ui/selection-bar`: barra flotante abajo, a la mano del pulgar (como la galería del
+      teléfono), con resorte al entrar y salir, encima del botón de venta rápida y de la barra
+      inferior. En pantallas anchas, un solo renglón.
+- [x] Inventario: la barra fija de arriba se cambia por un aviso ("marca las casillas para asignar
+      o mandar varios al carrito") y la barra de abajo con **Al carrito N** y **Asignar N** (cada
+      uno dice cuántos aplican y por qué no los demás).
+- [x] Existencias: ya tenía casillas para quien pone precios (En línea en lote); su barra de arriba
+      pasa a la misma barra de abajo con **Al carrito**, **En línea** y **Ocultar**. No hizo falta un
+      modo "Seleccionar": las casillas ya estaban a la vista.
+- [x] Inventario en la computadora: "Detalle" sólo en el teléfono (el nombre con su ícono ⓘ abre
+      el detalle), para que quepan Al carrito, Reclasificar, Reparar y Baja.

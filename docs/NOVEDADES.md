@@ -4,12 +4,12 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
-## 1.9.5 · Armar la venta desde Existencias
+## 1.9.6 · Armar la venta desde Existencias (junta 1.9.5 y 1.9.6)
 
 ### Versión corta para WhatsApp
 
 ```
-*Runa Stock 1.9.5* ✨ Ya puedes *armar la venta rápida desde Existencias* (y desde Inventario): cada producto tiene el botón *Al carrito*, ahí ves sus precios y escoges cuál darle (público, preferente o mayoreo) y el carrito va sumando cuánto lleva. En Inventario, *Detalle* te enseña los precios del producto.
+*Runa Stock 1.9.6* ✨ Ya puedes *armar la venta rápida desde Existencias* (y desde Inventario): cada producto tiene el botón *Al carrito*, donde ves sus precios y escoges cuál darle (público, preferente o mayoreo). Y si *marcas varios* con sus casillas, abajo sale una barra para mandarlos todos al carrito de un jalón. El carrito va sumando cuánto llevas. En Inventario, *Detalle* te enseña los precios del producto.
 ```
 
 ## 1.9.4 · Deslizar para cobrar

@@ -3,7 +3,7 @@
 import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, ConditionBadge, type Condition } from "@/entities/inventory";
+import { CONDITION_LABELS, ConditionBadge } from "@/entities/inventory";
 import { formatCents } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -28,11 +28,12 @@ import {
   cartPieces,
   lineKey,
   repriceLines,
+  type CartTarget,
   type PriceChoice,
 } from "../model/cart";
 import { useQuickCart } from "../model/quick-cart-store";
 
-export type AddToCartTarget = { productId: string; condition: Condition };
+export type AddToCartTarget = CartTarget;
 
 /**
  * Agregar al carrito de la venta rápida desde Existencias o Inventario (4-dic-2026, pedido de

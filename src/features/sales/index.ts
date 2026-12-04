@@ -1,4 +1,5 @@
 export { addSalePayment, cancelSale, createSale } from "./api/sales";
+export { useBulkAddToCart } from "./lib/useBulkAddToCart";
 export { useSellData } from "./lib/useSellData";
 export type { SellData } from "./lib/useSellData";
 export { saleMessageValues, saleNoteText, saleWhatsAppHref } from "./model/note";

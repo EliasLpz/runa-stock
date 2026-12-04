@@ -493,3 +493,31 @@ export function cartPieces(lines: CartLine[]): number {
 export function cartDraftTotalCents(lines: CartLine[]): number {
   return lines.reduce((sum, line) => sum + pricingQty(line) * (cartLinePrice(line) ?? 0), 0);
 }
+
+/** Producto y calidad que se manda al carrito desde Existencias o Inventario. */
+export type CartTarget = { productId: string; condition: Condition };
+
+/**
+ * Agregar varios a la vez (4-dic-2026, lo masivo que pidió Elias): una pieza de cada uno (la
+ * primera serie libre si va por unidad), con su precio sugerido; en el carrito se ajustan piezas y
+ * precio. Lo que ya no tiene piezas libres se salta y se cuenta.
+ */
+export function addManyToCart(
+  lines: CartLine[],
+  context: SellContext,
+  targets: CartTarget[],
+): { lines: CartLine[]; added: number; skipped: string[] } {
+  let next = lines;
+  let added = 0;
+  const skipped: string[] = [];
+  for (const target of targets) {
+    const result = addProduct(next, context, target.productId, target.condition);
+    if (result.error) {
+      skipped.push(context.productsById[target.productId]?.name ?? "Producto");
+      continue;
+    }
+    next = result.lines;
+    added += 1;
+  }
+  return { lines: next, added, skipped };
+}

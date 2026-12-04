@@ -1,6 +1,15 @@
 "use client";
 
-import { Camera, Globe, Loader2, PackageOpen, Search, ShoppingCart, Truck, X } from "lucide-react";
+import {
+  Camera,
+  EyeOff,
+  Globe,
+  Loader2,
+  PackageOpen,
+  Search,
+  ShoppingCart,
+  Truck,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -34,12 +43,18 @@ import {
   type StorefrontCondition,
 } from "@/entities/storefront";
 import { LocationPriceEditor, LowStockMinimumEditor } from "@/features/inventory";
-import { AddToCartDialog, useCanQuickSell, type AddToCartTarget } from "@/features/sales";
+import {
+  AddToCartDialog,
+  useBulkAddToCart,
+  useCanQuickSell,
+  type AddToCartTarget,
+} from "@/features/sales";
 import { CameraScanner } from "@/features/scanner";
 import { StoreItemSwitch } from "@/features/storefront";
 import { formatCents } from "@/shared/lib/format";
 import { matchesSearch } from "@/shared/lib/text";
 import { Paginated } from "@/shared/ui/pagination-bar";
+import { SelectionBar } from "@/shared/ui/selection-bar";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
@@ -147,6 +162,15 @@ export function LocationInventoryPanel() {
   const selectable = rows.filter((entry) => forStore(entry.condition) !== null);
   const selectedRows = selectable.filter((entry) => selected.has(entry.id));
   const allSelected = selectable.length > 0 && selectedRows.length === selectable.length;
+  // Varios al carrito (1.9.6): lo marcado ya es de esta ubicación y no está en reparación.
+  const bulkCart = useBulkAddToCart(canQuickSell && selectedRows.length > 0);
+
+  function addSelectedToCart() {
+    const added = bulkCart.add(
+      selectedRows.map((entry) => ({ productId: entry.productId, condition: entry.condition })),
+    );
+    if (added > 0) setSelected(new Set());
+  }
 
   function toggle(id: string, checked: boolean) {
     setSelected((current) => {
@@ -288,42 +312,6 @@ export function LocationInventoryPanel() {
                   ? "Nada coincide con la búsqueda."
                   : "Todavía no hay piezas: llegan al recibir una asignación."}
               </p>
-            </div>
-          )}
-          {canPrice && selectedRows.length > 0 && (
-            <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 pl-3 shadow-lg shadow-black/10">
-              <span className="text-sm text-foreground">
-                <span className="font-mono">{selectedRows.length}</span>{" "}
-                {selectedRows.length === 1 ? "seleccionado" : "seleccionados"}
-              </span>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={bulkBusy !== null}
-                  onClick={() => void setOnline(selectedRows, true)}
-                >
-                  {bulkBusy === true ? <Loader2 className="animate-spin" /> : <Globe />}
-                  Vender en línea
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={bulkBusy !== null}
-                  onClick={() => void setOnline(selectedRows, false)}
-                >
-                  {bulkBusy === false && <Loader2 className="animate-spin" />}
-                  Ocultar en línea
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Quitar selección"
-                  onClick={() => setSelected(new Set())}
-                >
-                  <X />
-                </Button>
-              </div>
             </div>
           )}
           {rows.length > 0 && (
@@ -523,9 +511,44 @@ export function LocationInventoryPanel() {
                   </Table>
                 )}
               </Paginated>
+              {canPrice && (
+                <SelectionBar
+                  count={selectedRows.length}
+                  summary={
+                    <>
+                      <span className="font-mono">{selectedRows.length}</span>{" "}
+                      {selectedRows.length === 1 ? "marcado" : "marcados"}
+                    </>
+                  }
+                  onClear={() => setSelected(new Set())}
+                >
+                  {canQuickSell && (
+                    <Button disabled={!bulkCart.ready} onClick={addSelectedToCart}>
+                      {bulkCart.ready ? <ShoppingCart /> : <Loader2 className="animate-spin" />}
+                      Al carrito
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void setOnline(selectedRows, true)}
+                  >
+                    {bulkBusy === true ? <Loader2 className="animate-spin" /> : <Globe />}
+                    En línea
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void setOnline(selectedRows, false)}
+                  >
+                    {bulkBusy === false ? <Loader2 className="animate-spin" /> : <EyeOff />}
+                    Ocultar
+                  </Button>
+                </SelectionBar>
+              )}
               <p className="text-xs text-muted-foreground">
                 {canQuickSell &&
-                  "Con «Al carrito» vas armando la venta rápida y escoges qué precio darle. "}
+                  "Con «Al carrito» (o marcando varios) vas armando la venta rápida y escoges qué precio darle. "}
                 Cada calidad tiene su precio: es el que sale por defecto al vender y en tu tienda en
                 línea, donde cada calidad es un artículo aparte. Sin precio, una pieza buena sale{" "}
                 {atMain ? "al público (o, sin él, al preferente del catálogo)" : "al público"} y las
