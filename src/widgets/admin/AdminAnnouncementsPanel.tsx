@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Loader2, Send } from "lucide-react";
+import { Copy, Loader2, Mail, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,11 @@ import {
   type Announcement,
   type AnnouncementAudience,
 } from "@/entities/campaign";
-import { countAnnouncementRecipients, sendAnnouncement } from "@/features/campaigns";
+import {
+  countAnnouncementRecipients,
+  sendAnnouncement,
+  sendAnnouncementTest,
+} from "@/features/campaigns";
 import { renderEmail } from "@/shared/api/email/layout";
 import {
   AlertDialog,
@@ -48,6 +52,7 @@ export function AdminAnnouncementsPanel() {
   const [audience, setAudience] = useState<AnnouncementAudience>("owners");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const counts = useQuery({
     queryKey: ["announcement-recipients"],
     queryFn: countAnnouncementRecipients,
@@ -74,6 +79,19 @@ export function AdminAnnouncementsPanel() {
       toast.success("Copiado. Pégalo en WhatsApp.");
     } catch {
       toast.error("No se pudo copiar");
+    }
+  }
+
+  async function sendTest() {
+    if (!parsed.success) return;
+    setTesting(true);
+    try {
+      const result = await sendAnnouncementTest(parsed.data);
+      toast.success(`Prueba mandada a ${result.to}. Revisa tu bandeja y spam.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo mandar la prueba");
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -182,6 +200,14 @@ export function AdminAnnouncementsPanel() {
             >
               <Copy />
               Copiar para WhatsApp
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!parsed.success || testing || busy}
+              onClick={() => void sendTest()}
+            >
+              {testing ? <Loader2 className="animate-spin" /> : <Mail />}
+              Mandarme una prueba
             </Button>
             <Button
               disabled={!parsed.success || recipients === 0 || busy}

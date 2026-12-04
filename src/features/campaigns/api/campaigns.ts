@@ -46,6 +46,11 @@ export function sendAnnouncement(input: AnnouncementInput) {
   );
 }
 
+/** Super admin: la novedad sólo a su propio correo, para revisarla antes de mandarla. */
+export function sendAnnouncementTest(input: AnnouncementInput) {
+  return post<{ to: string; id: string }>("/api/admin/announcements", { ...input, test: true });
+}
+
 /** Super admin: tope mensual de correos de campaña de una bodega (0 = apagadas). */
 export function setCampaignLimit(workspaceId: string, limit: number) {
   return post<{ limit: number }>(

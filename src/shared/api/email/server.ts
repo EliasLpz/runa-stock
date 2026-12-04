@@ -45,6 +45,8 @@ export type SendEmailInput = {
   text: string;
   /** Nombre visible del remitente; por omisión "Runa Stock". */
   fromName?: string;
+  /** Dirección del remitente; por omisión `EMAIL_FROM_ADDRESS` (las campañas usan la suya). */
+  fromAddress?: string;
   replyTo?: string | null;
   /** Evita duplicados si la misma operación se reintenta (Resend lo respeta 24 h). */
   idempotencyKey?: string;
@@ -126,7 +128,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { status: "skipped", reason: "sin-llave" };
 
-  const address = process.env.EMAIL_FROM_ADDRESS || DEFAULT_FROM_ADDRESS;
+  const address = input.fromAddress || process.env.EMAIL_FROM_ADDRESS || DEFAULT_FROM_ADDRESS;
   const name = headerName(input.fromName ?? "Runa Stock") || "Runa Stock";
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,

@@ -1309,6 +1309,12 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
       para WhatsApp» deja `*título*` y viñetas en el portapapeles.
 - [ ] «A quién» dice cuántos correos van (dueños de bodegas activas; dueños y admins). «Enviar por
       correo» pide confirmar; llega con la marca de Runa Stock y queda en «Enviadas» con `N/N`.
+- [ ] «Mandarme una prueba» llega sólo a tu correo con «[Prueba]» en el asunto y no aparece en
+      «Enviadas».
+- [ ] **Super admin → Pruebas**: plantillas «Se está acabando (correo de la mañana)» y «Campaña a
+      clientes (desde el subdominio)» llegan a tu correo; la de campaña sale de
+      `promos@correo.runaforge.app` (sin `CAMPAIGN_FROM_ADDRESS`, dice que falta). «Aviso push «Se
+      está acabando»» llega a tus dispositivos con los avisos activados.
 - [ ] Al mandar, el aviso trae «Copiar para WhatsApp» (aunque el formulario ya se vació), y cada
       renglón de «Enviadas» tiene su botón para copiarla otra vez.
 - [ ] **Super admin → Bodegas**: el megáfono dice «Off». Ponerle 50 a la bodega de prueba.
