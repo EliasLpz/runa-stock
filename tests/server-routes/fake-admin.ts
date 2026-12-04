@@ -248,6 +248,14 @@ class FakeCollectionRef {
     return new FakeQuery(this.db, this.segments, [{ field, op, value }]);
   }
 
+  orderBy(field: string, direction: "asc" | "desc" = "asc"): FakeQuery {
+    return new FakeQuery(this.db, this.segments, []).orderBy(field, direction);
+  }
+
+  count() {
+    return new FakeQuery(this.db, this.segments, []).count();
+  }
+
   get(): Promise<FakeQuerySnapshot> {
     return new FakeQuery(this.db, this.segments, []).get();
   }
@@ -259,6 +267,7 @@ class FakeQuery {
     private readonly segments: string[],
     private readonly filters: FakeFilter[],
     private readonly scope: "collection" | "group" = "collection",
+    private readonly order: { field: string; direction: "asc" | "desc" } | null = null,
   ) {}
 
   where(field: string, op: string, value: unknown): FakeQuery {
@@ -267,15 +276,42 @@ class FakeQuery {
       this.segments,
       [...this.filters, { field, op, value }],
       this.scope,
+      this.order,
     );
+  }
+
+  /** Ordena por un campo numérico o de texto (los que no lo tienen quedan fuera, como Firestore). */
+  orderBy(field: string, direction: "asc" | "desc" = "asc"): FakeQuery {
+    return new FakeQuery(this.db, this.segments, this.filters, this.scope, { field, direction });
   }
 
   limit(): FakeQuery {
     return this;
   }
 
+  /** Agregado `count()`: sólo el total. */
+  count() {
+    return {
+      get: async () => {
+        const { size } = await this.get();
+        return { data: () => ({ count: size }) };
+      },
+    };
+  }
+
   async get(): Promise<FakeQuerySnapshot> {
-    const rows = this.db.readQuery(pathOf(this.segments), this.filters, this.scope);
+    let rows = this.db.readQuery(pathOf(this.segments), this.filters, this.scope);
+    if (this.order) {
+      const { field, direction } = this.order;
+      rows = rows
+        .filter((row) => row.data[field] !== undefined)
+        .sort((a, b) => {
+          const left = a.data[field] as number | string;
+          const right = b.data[field] as number | string;
+          const compared = left < right ? -1 : left > right ? 1 : 0;
+          return direction === "desc" ? -compared : compared;
+        });
+    }
     const docs = rows.map(
       (row) => new FakeDocSnapshot(row.id, row.data, new FakeDocRef(this.db, row.path.split("/"))),
     );
