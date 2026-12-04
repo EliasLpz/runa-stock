@@ -65,3 +65,13 @@ Sin cambios de reglas, índices ni rutas: el servidor ya valida existencias y pr
       modo "Seleccionar": las casillas ya estaban a la vista.
 - [x] Inventario en la computadora: "Detalle" sólo en el teléfono (el nombre con su ícono ⓘ abre
       el detalle), para que quepan Al carrito, Reclasificar, Reparar y Baja.
+
+## Tercera parte (1.9.7): la barra hasta abajo
+
+> Se pone arriba del de venta rápida, se ve mal acomodado y roba espacio; mejor que aparezca
+> debajo y el de venta rápida arriba. — Elias (captura en Android)
+
+- [x] La barra de lo marcado baja a la altura del botón de venta rápida (arriba de la barra
+      inferior en el teléfono, `bottom-6` en la computadora) y el botón sube encima de ella con
+      resorte. `shared/lib/floating-lift`: la barra publica su alto (ResizeObserver, +12 px) y
+      `QuickSaleButton` lo usa como `y`; al quitar lo marcado regresa a su lugar.

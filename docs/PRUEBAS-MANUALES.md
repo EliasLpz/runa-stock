@@ -1447,3 +1447,10 @@ preferente).
 - [ ] En el teléfono la barra no tapa el botón de venta rápida ni la barra de abajo; en la
       computadora va en un renglón. En Inventario de computadora caben Al carrito, Reclasificar,
       Reparar y Baja; el ícono ⓘ junto al nombre abre el detalle.
+
+## 1.9.7 · La barra de lo marcado hasta abajo (4-dic-2026)
+
+- [ ] Teléfono: al marcar, la barra queda justo arriba de la barra inferior y el botón de venta
+      rápida sube encima de ella, sin taparse; al quitar lo marcado, el botón regresa a su lugar.
+- [ ] Computadora: la barra va al pie de la tabla y "Venta rápida" queda arriba de ella, a la
+      derecha.

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useModuleAccess } from "@/entities/module-access";
 import { useSaleAccess } from "@/entities/team";
+import { useFloatingLift } from "@/shared/lib/floating-lift";
 import { formatCents } from "@/shared/lib/format";
 import { cartDraftTotalCents, cartPieces } from "../model/cart";
 import { useQuickCart, useQuickCartStore } from "../model/quick-cart-store";
@@ -42,6 +43,8 @@ export function QuickSaleButton() {
   // El carrito también se llena desde Existencias (4-dic-2026): el botón dice cuánto lleva.
   const { lines, open, setOpen } = useQuickCart(access.locationId);
   const pieces = cartPieces(lines);
+  // Con una barra de abajo (lo marcado) el botón sube encima de ella, con resorte.
+  const lift = useFloatingLift((state) => state.lift);
   // El carrito guardado se recupera ya montado (sin choque con lo que pintó el servidor).
   useEffect(() => {
     void useQuickCartStore.persist.rehydrate();
@@ -57,6 +60,8 @@ export function QuickSaleButton() {
             ? `Venta rápida: ${pieces} pieza(s), ${formatCents(cartDraftTotalCents(lines))}`
             : "Venta rápida"
         }
+        initial={false}
+        animate={{ y: -lift }}
         whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.94 }}
         transition={SPRING}
