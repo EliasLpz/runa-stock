@@ -1309,6 +1309,8 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
       para WhatsApp» deja `*título*` y viñetas en el portapapeles.
 - [ ] «A quién» dice cuántos correos van (dueños de bodegas activas; dueños y admins). «Enviar por
       correo» pide confirmar; llega con la marca de Runa Stock y queda en «Enviadas» con `N/N`.
+- [ ] Al mandar, el aviso trae «Copiar para WhatsApp» (aunque el formulario ya se vació), y cada
+      renglón de «Enviadas» tiene su botón para copiarla otra vez.
 - [ ] **Super admin → Bodegas**: el megáfono dice «Off». Ponerle 50 a la bodega de prueba.
 - [ ] **Tienda**: escribir correo y aparece «Quiero recibir promociones por correo» (sin marcar).
       Pedir con la casilla marcada: el cliente sale en Clientes de esa ubicación con «Acepta».

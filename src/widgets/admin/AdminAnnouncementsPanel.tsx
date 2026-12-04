@@ -12,6 +12,7 @@ import {
   announcementInputSchema,
   announcementWhatsAppText,
   useAnnouncements,
+  type Announcement,
   type AnnouncementAudience,
 } from "@/entities/campaign";
 import { countAnnouncementRecipients, sendAnnouncement } from "@/features/campaigns";
@@ -67,9 +68,9 @@ export function AdminAnnouncementsPanel() {
   const email = renderEmail(announcementEmailContent(draft));
   const recipients = counts.data?.[audience] ?? 0;
 
-  async function copy() {
+  async function copy(content: Pick<Announcement, "title" | "points" | "linkUrl" | "linkLabel">) {
     try {
-      await navigator.clipboard.writeText(announcementWhatsAppText(draft));
+      await navigator.clipboard.writeText(announcementWhatsAppText(content));
       toast.success("Copiado. Pégalo en WhatsApp.");
     } catch {
       toast.error("No se pudo copiar");
@@ -80,11 +81,17 @@ export function AdminAnnouncementsPanel() {
     if (!parsed.success) return;
     setBusy(true);
     try {
-      const result = await sendAnnouncement(parsed.data);
+      const content = parsed.data;
+      const result = await sendAnnouncement(content);
+      // El formulario se vacía: el texto para WhatsApp queda a un toque en el aviso y en «Enviadas».
       toast.success(
         result.failed > 0
           ? `Se mandó a ${result.sent} de ${result.recipients}; ${result.failed} no salieron`
           : `Se mandó a ${result.sent} correos`,
+        {
+          duration: 15000,
+          action: { label: "Copiar para WhatsApp", onClick: () => void copy(content) },
+        },
       );
       setTitle("");
       setPointsText("");
@@ -168,7 +175,11 @@ export function AdminAnnouncementsPanel() {
             </Select>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!draft.points.length} onClick={() => void copy()}>
+            <Button
+              variant="outline"
+              disabled={!draft.points.length}
+              onClick={() => void copy(draft)}
+            >
               <Copy />
               Copiar para WhatsApp
             </Button>
@@ -209,13 +220,24 @@ export function AdminAnnouncementsPanel() {
                     {item.failed.length > 0 && ` · no llegó a ${item.failed.join(", ")}`}
                   </span>
                 </div>
-                {item.status === "sending" ? (
-                  <Badge variant="outline">Enviando</Badge>
-                ) : (
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                    {item.sent}/{item.recipients}
-                  </span>
-                )}
+                <div className="flex shrink-0 items-center gap-2">
+                  {item.status === "sending" ? (
+                    <Badge variant="outline">Enviando</Badge>
+                  ) : (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {item.sent}/{item.recipients}
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Copiar «${item.title}» para WhatsApp`}
+                    title="Copiar para WhatsApp"
+                    onClick={() => void copy(item)}
+                  >
+                    <Copy />
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
