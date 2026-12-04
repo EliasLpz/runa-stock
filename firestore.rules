@@ -501,7 +501,7 @@ service cloud.firestore {
             || (roleAt(wid, resource.data.locationId) in ['admin', 'ventas']
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'phone', 'email', 'address', 'location', 'notes', 'discountPct',
-                'discountReason', 'updatedAt', 'archivedAt'])))
+                'discountReason', 'preferred', 'updatedAt', 'archivedAt'])))
           && isValidCustomerLink();
         allow delete: if false;
       }
@@ -529,15 +529,18 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Precio de venta directa: documento aparte porque las reglas no ocultan campos (D-3.1).
+      // Precios privados de la principal (D-3.1): preferente (`directPriceCents`, antes "venta
+      // directa") y mayoreo desde N piezas (Fase 27). Documento aparte: las reglas no ocultan campos.
       match /productPricing/{productId} {
         allow read: if isPlatformAdmin() || canPriceCatalog(wid);
         allow create, update: if canPriceCatalog(wid)
           && moduleOpen('catalog')
-          && request.resource.data.keys().hasOnly(['directPriceCents', 'updatedAt', 'updatedBy'])
+          && request.resource.data.keys().hasOnly(['directPriceCents', 'wholesalePriceCents',
+            'wholesaleMinQty', 'updatedAt', 'updatedBy'])
           && (request.resource.data.directPriceCents == null
             || (request.resource.data.directPriceCents is int
               && request.resource.data.directPriceCents >= 0))
+          && isValidWholesale(request.resource.data)
           && request.resource.data.updatedAt is int
           && request.resource.data.updatedBy == request.auth.uid;
         allow delete: if false;
@@ -560,9 +563,10 @@ service cloud.firestore {
           && request.resource.data.productId is string
           // Sexta tanda: precio por condición. La buena conserva su id sin el campo; las demás
           // lo llevan y su id termina en la condición (lo que está en reparación no se vende).
+          // Fase 26: Nuevo también tiene su precio.
           && (('condition' in request.resource.data) == false
             ? priceId == request.resource.data.locationId + '__' + request.resource.data.productId
-            : (request.resource.data.condition in ['detail', 'repairable', 'scrap', 'parts']
+            : (request.resource.data.condition in ['new', 'detail', 'repairable', 'scrap', 'parts']
               && priceId == request.resource.data.locationId + '__'
                 + request.resource.data.productId + '__' + request.resource.data.condition))
           && roleAt(wid, request.resource.data.locationId) in ['admin', 'ventas']
@@ -913,12 +917,21 @@ service cloud.firestore {
     }
 
     // Vínculo de un cliente con una ubicación (séptima tanda).
+    // Mayoreo (Fase 27): precio y desde cuántas piezas van juntos, o ninguno.
+    function isValidWholesale(data) {
+      let price = data.get('wholesalePriceCents', null);
+      let minQty = data.get('wholesaleMinQty', null);
+      return (price == null && minQty == null)
+        || (price is int && price >= 0
+          && minQty is int && minQty >= 2 && minQty <= 100000);
+    }
+
     function isValidCustomerLink() {
       let data = request.resource.data;
       return data.keys().hasOnly([
           'personId', 'locationId', 'name', 'phone', 'email', 'address', 'location', 'notes',
-          'discountPct', 'discountReason', 'createdAt', 'createdBy', 'updatedAt', 'archivedAt',
-          'marketing'])
+          'discountPct', 'discountReason', 'preferred', 'createdAt', 'createdBy', 'updatedAt',
+          'archivedAt', 'marketing'])
         && data.keys().hasAll(['personId', 'locationId', 'name', 'createdAt'])
         && data.personId is string && data.personId.size() >= 1 && data.personId.size() <= 128
         && data.locationId is string && data.locationId.size() >= 1
@@ -932,6 +945,7 @@ service cloud.firestore {
         && (data.get('discountPct', null) == null
           || (data.discountPct is int && data.discountPct >= 0 && data.discountPct <= 100))
         && isNullableString(data.get('discountReason', null), 80)
+        && data.get('preferred', false) is bool
         && isNullableTimestamp(data.get('updatedAt', null))
         && isNullableTimestamp(data.get('archivedAt', null));
     }

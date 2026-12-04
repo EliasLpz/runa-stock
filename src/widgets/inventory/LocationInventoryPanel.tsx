@@ -80,8 +80,8 @@ export function LocationInventoryPanel() {
   const { prices } = useLocationPrices(wid, loc);
   const { storefront } = useStorefront(wid, loc);
   const { settings: alertSettings } = useStockAlertSettings(wid, loc);
-  // En la principal: el directo del catálogo es el respaldo y el costo promedio la referencia
-  // (sólo su admin lo lee).
+  // En la principal: el preferente del catálogo es el respaldo si no hay público (Fase 27) y el
+  // costo promedio la referencia (sólo su admin lo lee).
   const { pricing } = usePricingMap(atMain && canPrice ? wid : null);
   const { costs } = useProductCostMap(atMain && role === "admin" ? wid : null);
   const showCost = atBranch || role === "admin";
@@ -124,6 +124,10 @@ export function LocationInventoryPanel() {
         ) || CONDITIONS.indexOf(a.condition) - CONDITIONS.indexOf(b.condition),
     );
   const totalPieces = rows.reduce((sum, entry) => sum + entry.qty, 0);
+  // El mínimo de existencia va en el renglón nuevo del producto si lo hay; si no, en el bueno.
+  const withNew = new Set(
+    rows.filter((entry) => entry.condition === "new").map((entry) => entry.productId),
+  );
   const paid = lastReceivedPrices(transfers);
   const costOf = (productId: string, condition: (typeof rows)[number]["condition"]) =>
     atMain ? (costs[productId] ?? null) : receivedPriceFor(paid, productId, condition);
@@ -369,8 +373,8 @@ export function LocationInventoryPanel() {
                           : null;
                         const isGood = entry.condition === "good";
                         // Sin precio propio, una calidad distinta de la buena sale al de la buena;
-                        // la buena, al directo (principal) o al público.
-                        const base = direct ?? publicCents;
+                        // la buena, al público (en la principal, sin público, al preferente).
+                        const base = publicCents ?? direct;
                         const fallback = isGood ? base : (goodOwn ?? base);
                         const paidCents = costOf(entry.productId, entry.condition);
                         const storeCondition = forStore(entry.condition);
@@ -407,8 +411,9 @@ export function LocationInventoryPanel() {
                             <TableCell label="Piezas" className="text-right">
                               <div className="flex flex-col items-end gap-0.5">
                                 <span className="font-mono">{entry.qty}</span>
-                                {/* El mínimo es del producto (Fase 24): va en su renglón bueno. */}
-                                {isGood && (
+                                {/* El mínimo es del producto (Fase 24): va en su renglón nuevo o bueno. */}
+                                {entry.condition ===
+                                  (withNew.has(entry.productId) ? "new" : "good") && (
                                   <LowStockMinimumEditor
                                     workspaceId={workspaceId}
                                     locationId={loc}
@@ -444,8 +449,8 @@ export function LocationInventoryPanel() {
                                 fallbackLabel={
                                   !isGood && goodOwn !== null
                                     ? "el precio de la buena"
-                                    : direct !== null
-                                      ? "el precio directo del catálogo"
+                                    : publicCents === null && direct !== null
+                                      ? "el precio preferente del catálogo"
                                       : "el precio público"
                                 }
                                 paidCents={paidCents}
@@ -489,9 +494,9 @@ export function LocationInventoryPanel() {
               <p className="text-xs text-muted-foreground">
                 Cada calidad tiene su precio: es el que sale por defecto al vender y en tu tienda en
                 línea, donde cada calidad es un artículo aparte. Sin precio, una pieza buena sale{" "}
-                {atMain ? "al directo del catálogo (o al público)" : "al público"} y las demás al de
-                la buena. Con «En línea» decides qué sale en tu tienda; sin tocarlo, sale lo de las
-                calidades que tu tienda ofrece (Ajustes → Tienda en línea).{" "}
+                {atMain ? "al público (o, sin él, al preferente del catálogo)" : "al público"} y las
+                demás al de la buena. Con «En línea» decides qué sale en tu tienda; sin tocarlo,
+                sale lo de las calidades que tu tienda ofrece (Ajustes → Tienda en línea).{" "}
                 {atMain
                   ? "La ganancia se calcula contra el costo promedio."
                   : "La ganancia se calcula contra lo que pagaste en tu última asignación de esa calidad."}

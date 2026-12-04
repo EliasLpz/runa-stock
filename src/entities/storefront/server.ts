@@ -88,8 +88,8 @@ function buildListing(
     detailQty: condition === "detail" ? qty : 0,
     conditionQty: { [condition]: qty },
     priceCents,
-    // El público tachado sólo tiene sentido junto a la buena.
-    publicPriceCents: condition === "good" ? publicPrice : null,
+    // El público tachado sólo tiene sentido junto a lo nuevo y lo bueno (Fase 26).
+    publicPriceCents: condition === "good" || condition === "new" ? publicPrice : null,
     published,
     updatedAt: Date.now(),
   };
@@ -97,8 +97,9 @@ function buildListing(
 
 /**
  * Precios de la ubicación por producto y calidad (Ajustes 9): los de Existencias
- * (`locationPrices`, también en la principal) y, en la principal, el directo del catálogo.
- * `priceOf` resuelve la cadena: el de esa calidad → el de la buena → el directo → el público.
+ * (`locationPrices`, también en la principal) y, en la principal, el preferente del catálogo.
+ * `priceOf` resuelve la cadena: el de esa calidad → el de la buena → el público → el preferente
+ * (Fase 27: la tienda vende al público; el preferente sólo respalda a un producto sin público).
  */
 async function locationPrices(
   db: Firestore,
@@ -135,8 +136,11 @@ async function locationPrices(
   return (productId, condition, publicCents) =>
     (condition === "good" ? undefined : prices.get(`${productId}__${condition}`)) ??
     prices.get(productId) ??
+    // Fase 27: la tienda vende al público; el preferente es de los clientes marcados y sólo
+    // respalda a un producto sin precio público.
+    publicCents ??
     directs.get(productId) ??
-    publicCents;
+    null;
 }
 
 /**

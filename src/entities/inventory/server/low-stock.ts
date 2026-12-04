@@ -1,6 +1,7 @@
 import "server-only";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { notifyLowStock } from "@/entities/push/server";
+import { renderEmail, type EmailBrand } from "@/shared/api/email/layout";
 import { logger } from "@/shared/lib/logger";
 import {
   crossedLow,
@@ -12,6 +13,39 @@ import {
 import { isStockLocation, stockDocId } from "../model/schema";
 import { num, text } from "./refs";
 import type { SellableChange, StockBook } from "./stock";
+
+/**
+ * El correo de la mañana de una ubicación (D-24.5). Lo usan el cron y la prueba de Super admin, para
+ * que la prueba sea idéntica al de verdad.
+ */
+export function lowStockDigestEmail(input: {
+  brand: EmailBrand;
+  where: string;
+  rows: Array<{ productName: string; qty: number; min: number }>;
+  url: string;
+}) {
+  const count = input.rows.length;
+  return {
+    subject: `Se está acabando en ${input.where}`,
+    ...renderEmail({
+      brand: input.brand,
+      preheader: `${count} producto${count === 1 ? "" : "s"} en su mínimo en ${input.where}`,
+      title: `Se está acabando en ${input.where}`,
+      paragraphs: [
+        count === 1
+          ? "Este producto llegó a su mínimo y no se ha resurtido:"
+          : `Estos ${count} productos llegaron a su mínimo y no se han resurtido:`,
+      ],
+      rows: input.rows.map((row) => ({
+        label: row.productName,
+        value: row.qty <= 0 ? `Agotado (mín. ${row.min})` : `Quedan ${row.qty} (mín. ${row.min})`,
+      })),
+      cta: { label: "Ver existencias", url: input.url },
+      footnote:
+        "Te llegó porque eres admin de esta ubicación. El mínimo de cada producto se cambia en Existencias y este correo se apaga en Inicio → Se está acabando.",
+    }),
+  };
+}
 
 /** `lowStockAlerts/{wid}__{loc}__{producto}`: lo que cruzó y espera el correo del día (D-24.5). */
 export function lowStockAlertId(workspaceId: string, locationId: string, productId: string) {

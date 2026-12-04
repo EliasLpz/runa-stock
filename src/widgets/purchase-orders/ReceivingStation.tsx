@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, type ReceiveCondition } from "@/entities/inventory";
+import { CONDITION_LABELS, useReceiveDefault, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
 import {
   pendingQty,
@@ -27,6 +27,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { useSuppliers } from "@/entities/supplier";
 import { useCatalogAccess, usePurchaseAccess } from "@/entities/team";
 import { ProductFormDialog } from "@/features/products";
+import { LineCostEditor } from "@/features/purchase-orders";
 import { ClassifyDialog, countPending, unclassifyPieces } from "@/features/receiving";
 import {
   CameraScanner,
@@ -179,6 +180,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const access = usePurchaseAccess();
   const catalog = useCatalogAccess();
   const { isOffline } = useNetworkStatus();
+  const house = useReceiveDefault(workspaceId);
   const { order, isLoading } = usePurchaseOrder(workspaceId, orderId, access.seesCosts);
   const { products } = useProducts(workspaceId);
   const { suppliers } = useSuppliers(catalog.canSeeSuppliers ? workspaceId : null);
@@ -410,6 +412,15 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
                 ? "Lote surtido: escanea cada pieza o agrega los productos sin código; trae lo que sea, también de los que se rastrean por unidad (la serie se pide al clasificar)."
                 : `Esperadas: ${line.qty ?? "—"}. Cada escaneo suma una.`}
             </p>
+            {line.kind === "item" && access.seesCosts && (
+              <LineCostEditor
+                key={line.lineId}
+                workspaceId={workspaceId}
+                orderId={order.id}
+                line={line}
+                disabled={disabled}
+              />
+            )}
           </header>
 
           <div className="flex flex-col gap-2">
@@ -556,6 +567,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
           lineId={line.lineId}
           product={classifyingProduct}
           pending={classifyingPending}
+          house={house}
           open
           onOpenChange={(open) => {
             if (!open) {

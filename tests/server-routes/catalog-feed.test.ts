@@ -72,7 +72,7 @@ beforeEach(() => {
     conditions: ["good", "detail"],
     items: {},
     listingsBuiltAt: NOW,
-    listingsVersion: 2,
+    listingsVersion: 4,
   });
   db.seed(`publicListings/${WID}__main__cargador__good`, listing("cargador"));
   db.seed(`publicListings/${WID}__main__funda__good`, listing("funda", { priceCents: null }));

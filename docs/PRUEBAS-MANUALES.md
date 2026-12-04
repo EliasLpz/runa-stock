@@ -1309,6 +1309,14 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
       para WhatsApp» deja `*título*` y viñetas en el portapapeles.
 - [ ] «A quién» dice cuántos correos van (dueños de bodegas activas; dueños y admins). «Enviar por
       correo» pide confirmar; llega con la marca de Runa Stock y queda en «Enviadas» con `N/N`.
+- [ ] «Mandarme una prueba» llega sólo a tu correo con «[Prueba]» en el asunto y no aparece en
+      «Enviadas».
+- [ ] **Super admin → Pruebas**: plantillas «Se está acabando (correo de la mañana)» y «Campaña a
+      clientes (desde el subdominio)» llegan a tu correo; la de campaña sale de
+      `promos@correo.runaforge.app` (sin `CAMPAIGN_FROM_ADDRESS`, dice que falta). «Aviso push «Se
+      está acabando»» llega a tus dispositivos con los avisos activados.
+- [ ] Al mandar, el aviso trae «Copiar para WhatsApp» (aunque el formulario ya se vació), y cada
+      renglón de «Enviadas» tiene su botón para copiarla otra vez.
 - [ ] **Super admin → Bodegas**: el megáfono dice «Off». Ponerle 50 a la bodega de prueba.
 - [ ] **Tienda**: escribir correo y aparece «Quiero recibir promociones por correo» (sin marcar).
       Pedir con la casilla marcada: el cliente sale en Clientes de esa ubicación con «Acepta».
@@ -1325,3 +1333,62 @@ vuelven a aceptar Términos y Aviso de privacidad (versión nueva).
 - [ ] Con la bodega en 0, «Escribir a mis clientes» dice que las campañas no están activas.
 - [ ] Un correo inexistente en una campaña: al rebotar (webhook), ese cliente sale «Su correo
       rebotó».
+
+## Ajustes 1.9.x · Costo al recibir (3-dic-2026)
+
+- [ ] **Nueva orden de compra**: cada caja de la línea tiene su título («Producto», «Piezas», «¿Cuánto
+      te costó cada una?»; en lote surtido, «Nombre del lote» y «¿Cuánto pagaste por todo el lote?»).
+- [ ] **Contar y revisar** (admin de la principal): bajo el producto sale «Costo c/u» con
+      «Cambiar» (o «Poner costo» si la orden no lo trae). Corregirlo y clasificar: el costo
+      promedio usa el nuevo. Lo ya clasificado conserva el anterior (el aviso lo dice). Operaciones
+      no ve el costo.
+- [ ] Alta de producto: bajo «Precio público» dice que lo que te costó se pone al darle entrada.
+
+## Fase 26 · Nuevo o usado (4-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore:rules`: precio de Nuevo en Existencias).
+
+- [ ] **Ajustes → Marca**: la tarjeta «Lo que recibes entra como» dice Bueno. Cambiarla a Nuevo
+      (aviso verde). Con ventas o con admin de un punto no se puede (el panel no la enseña).
+- [ ] **Compras → recibir → Clasificar** (por cantidad): sale «Nuevo · Sin uso, en su empaque»
+      arriba de Bueno y el botón dice «Todo nuevo». Por unidad, la primera pieza ya viene en Nuevo.
+- [ ] **Entrada directa** (Inventario): lo que agregas viene en Nuevo. Regresar el ajuste a Bueno y
+      ver que lo nuevo que se agrega viene en Bueno.
+- [ ] **Existencias**: la fila Nuevo sale con su etiqueta azul, antes de la buena. «Tu precio» en
+      Nuevo se guarda aparte del de lo bueno. El «Mín.» sale en la fila nueva.
+- [ ] **Reparación**: al regresar una pieza, Nuevo sale apagado. **Reclasificar** sí deja Nuevo.
+- [ ] **Vender**: escanear un producto con nuevo y bueno agrega primero el nuevo; el carrito dice
+      la calidad.
+- [ ] **Cotización**: lo que agregas viene en la calidad de la bodega; el PDF dice «Nuevo, sin uso.»
+- [ ] **Tienda**: el artículo nuevo dice «Nuevo», con el público tachado si es mayor; el filtro de
+      calidad tiene Nuevo. En «Qué calidades ofrece» no aparece Nuevo (siempre se ofrece). Apagar el
+      Nuevo de un producto en Existencias lo quita de la tienda.
+- [ ] **Catálogo para Meta y Google** (`/catalogo.xml` en el dominio propio): lo nuevo dice
+      `<g:condition>new</g:condition>`; lo bueno, `used`.
+- [ ] **Punto → Inicio → Pedir surtido**: la solicitud sale en la calidad de la bodega.
+- [ ] `seed:presentacion`: el lote surtido de accesorios trae audífonos y fundas nuevas.
+
+## Fase 27 · Tres precios y costo al dar de alta (4-dic-2026)
+
+Reglas nuevas (`firebase deploy --only firestore:rules`: mayoreo en `productPricing` y cliente
+preferente).
+
+- [ ] Inventario → Entrada de inventario → buscar algo que no existe → "Nuevo producto": al final
+      aparece "Si ya lo tienes en la mano (opcional)" con "¿Cuánto te costó cada una?" y "Piezas".
+      Al crear, el producto cae a la entrada con ese costo y esas piezas. Si va por unidad, sólo
+      pide el costo (las piezas salen de las series). Vacío también funciona.
+- [ ] Orden de compra → línea → "Nuevo producto" con costo y piezas: la línea queda llenada. Desde
+      Catálogo → Nuevo producto esas cajas no aparecen.
+- [ ] **Catálogo → Nuevo/Editar producto** (admin de la principal): Precio público, Precio
+      preferente, Precio mayoreo y "Mayoreo desde (piezas)". Mayoreo sin piezas (o piezas sin
+      precio) no deja guardar; desde 1 tampoco. La tabla tiene columnas Preferente y Mayoreo.
+- [ ] **Catálogo → ficha** con ventas de la principal: botón "Preferente y mayoreo" guarda los tres.
+- [ ] **Clientes → editar** en la principal: "Cliente preferente". En un punto no aparece.
+- [ ] **Venta rápida** en la principal: agregar un producto sale al público. Subir piezas hasta el
+      mayoreo: el precio baja solo y dice "Precio de mayoreo"; bajar piezas regresa al público.
+      Elegir un cliente preferente: sale su precio y dice "Precio preferente". Escribir un precio a
+      mano y cambiar piezas: ya no se mueve.
+- [ ] **Venta normal** y **Cotización**: lo mismo con el cliente y las piezas.
+- [ ] **Tienda** de la principal: el precio es el público (o el de Existencias), ya no el preferente.
+- [ ] **Asignar a un punto**: el precio propuesto sigue siendo el preferente (o el público).
+- [ ] **Punto**: su venta no cambia (su precio de Existencias o el público).

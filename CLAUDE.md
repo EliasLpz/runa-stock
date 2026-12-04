@@ -115,12 +115,14 @@ reglas). Cero errores.
 
 ## 7. Fases, historial y fixes
 
-- `docs/phases/`: la línea de trabajo abierta (`PHASE-0` a `PHASE-25`) + `TEMPLATE-PHASE.md`. Las
+- `docs/phases/`: la línea de trabajo abierta (`PHASE-0` a `PHASE-27`) + `TEMPLATE-PHASE.md`. Las
   17 y 18 son el cobro en la tienda (datos de pago y Mercado Pago, `docs/ANALISIS-PASARELA-PAGOS.md`),
   la 19 los módulos por cuenta, la 20 WhatsApp pulido, la 21 el cobro con terminal Point Smart
   y el QR de cobro, la 22 reembolsar desde Runa y cuadrar contra lo que deposita Mercado Pago y
   la 23 el catálogo para Meta y Google y la 24 las alertas de existencia baja y el reporte para el
-  contador y la 25 las campañas de correo y las novedades desde Super admin.
+  contador y la 25 las campañas de correo y las novedades desde Super admin. La 26 agrega Nuevo
+  como calidad, arriba de Bueno (usado que funciona). La 27 deja tres precios: público,
+  preferente (por cliente) y mayoreo desde N piezas.
   `docs/NOVEDADES.md`: el texto de cada versión para mandarlo por WhatsApp.
 - `docs/historial/`: fases cerradas al cerrar un plan con tag. Se consultan, no se editan.
 - `docs/fixes/`: un `FIX-*.md` por cada `/fix`.

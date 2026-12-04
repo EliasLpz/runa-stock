@@ -25,7 +25,13 @@ import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { createSale } from "../api/sales";
 import { useSellData } from "../lib/useSellData";
-import { addProduct, cartToLines, cartTotalCents, type CartLine } from "../model/cart";
+import {
+  addProduct,
+  cartToLines,
+  cartTotalCents,
+  repriceLines,
+  type CartLine,
+} from "../model/cart";
 import { CartEditor } from "./CartEditor";
 
 /**
@@ -47,6 +53,14 @@ export function SaleForm({
   const { workspaceId, access, context, customers, isLoading } = useSellData(true);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // Cliente preferente (Fase 27): en la principal se le sugiere el precio preferente.
+  const preferredOf = (id: string | null) =>
+    access.atMain && Boolean(customers.find((customer) => customer.id === id)?.preferred);
+  const preferred = preferredOf(customerId);
+  function chooseCustomer(id: string | null) {
+    setCustomerId(id);
+    setLines((current) => repriceLines(current, context, preferredOf(id)));
+  }
   const [method, setMethod] = useState<ManualPaymentMethod>("cash");
   const [paid, setPaid] = useState("");
   const [reference, setReference] = useState("");
@@ -192,11 +206,17 @@ export function SaleForm({
           locationName={access.locationName}
           customers={customers}
           value={customerId}
-          onChange={setCustomerId}
+          onChange={chooseCustomer}
           allowNone={false}
         />
       </div>
-      <CartEditor context={context} lines={lines} onChange={setLines} atMain={access.atMain} />
+      <CartEditor
+        context={context}
+        lines={lines}
+        onChange={setLines}
+        atMain={access.atMain}
+        preferred={preferred}
+      />
       {delivery && (
         <div className="flex max-w-xs flex-col gap-1.5">
           <Label htmlFor="sale-shipping">Envío</Label>

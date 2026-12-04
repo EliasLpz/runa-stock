@@ -3,7 +3,13 @@
 import { Camera, Loader2, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, RECEIVE_CONDITIONS, type ReceiveCondition } from "@/entities/inventory";
+import {
+  CONDITION_LABELS,
+  RECEIVE_CONDITIONS,
+  type ReceiveCondition,
+  useReceiveDefault,
+  type ReceiveDefault,
+} from "@/entities/inventory";
 import { productDisplayName, type Product } from "@/entities/product";
 import { CameraScanner } from "@/features/scanner";
 import { useNetworkStatus } from "@/shared/hooks/useNetworkStatus";
@@ -41,9 +47,16 @@ type InventoryEntryDialogProps = {
    */
   onCreateProduct?: (
     name: string,
-    onCreated: (productId: string, saved: { name: string; serialized: boolean }) => void,
+    onCreated: (productId: string, saved: CreatedProduct) => void,
   ) => void;
   trigger: React.ReactNode;
+};
+
+/** Lo que avisa el alta en el momento; `entry` trae el costo y las piezas si se escribieron. */
+export type CreatedProduct = {
+  name: string;
+  serialized: boolean;
+  entry?: { unitCostCents: number | null; qty: number | null };
 };
 
 let nextKey = 0;
@@ -51,13 +64,14 @@ let nextKey = 0;
 function draftFor(
   product: Pick<Product, "id" | "serialized">,
   avgCostCents: number | null | undefined,
+  condition: ReceiveDefault,
 ): EntryDraft {
   nextKey += 1;
   return {
     key: `d${nextKey}`,
     productId: product.id,
     serialized: product.serialized,
-    condition: "good",
+    condition,
     qty: "1",
     serials: "",
     cost: avgCostCents ? centsToInput(avgCostCents) : "",
@@ -79,6 +93,7 @@ export function InventoryEntryDialog({
   trigger,
 }: InventoryEntryDialogProps) {
   const { isOffline } = useNetworkStatus();
+  const house = useReceiveDefault(workspaceId);
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState<EntryDraft[]>([]);
   const [search, setSearch] = useState("");
@@ -105,7 +120,7 @@ export function InventoryEntryDialog({
   function handleOpenChange(next: boolean) {
     if (next) {
       const initial = initialProductId ? byId.get(initialProductId) : undefined;
-      setDrafts(initial ? [draftFor(initial, avgCostCents[initial.id])] : []);
+      setDrafts(initial ? [draftFor(initial, avgCostCents[initial.id], house)] : []);
       setSearch("");
       setNotes("");
     }
@@ -113,12 +128,19 @@ export function InventoryEntryDialog({
     setOpen(next);
   }
 
-  function add(product: Pick<Product, "id" | "serialized">) {
-    setDrafts((current) =>
-      current.some((draft) => draft.productId === product.id && !product.serialized)
-        ? current
-        : [...current, draftFor(product, avgCostCents[product.id])],
-    );
+  function add(product: Pick<Product, "id" | "serialized">, entry?: CreatedProduct["entry"]) {
+    setDrafts((current) => {
+      if (current.some((draft) => draft.productId === product.id && !product.serialized)) {
+        return current;
+      }
+      const draft = draftFor(product, avgCostCents[product.id], house);
+      // Lo que se escribió al darlo de alta (pedido de Charly): cae ya con costo y piezas.
+      if (entry?.unitCostCents !== null && entry?.unitCostCents !== undefined) {
+        draft.cost = centsToInput(entry.unitCostCents);
+      }
+      if (entry?.qty) draft.qty = String(entry.qty);
+      return [...current, draft];
+    });
     setSearch("");
   }
 
@@ -140,7 +162,7 @@ export function InventoryEntryDialog({
       const existing = product.serialized
         ? undefined
         : current.find((draft) => draft.productId === product.id);
-      if (!existing) return [...current, draftFor(product, avgCostCents[product.id])];
+      if (!existing) return [...current, draftFor(product, avgCostCents[product.id], house)];
       return current.map((draft) =>
         draft.key === existing.key
           ? { ...draft, qty: String((Number(draft.qty) || 0) + 1) }
@@ -153,7 +175,7 @@ export function InventoryEntryDialog({
   function createProduct() {
     onCreateProduct?.(query, (productId, saved) => {
       setCreatedNames((current) => ({ ...current, [productId]: saved.name }));
-      add({ id: productId, serialized: saved.serialized });
+      add({ id: productId, serialized: saved.serialized }, saved.entry);
     });
   }
 

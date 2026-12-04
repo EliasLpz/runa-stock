@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { RECLASSIFY_CONDITIONS } from "@/entities/inventory/model/schema";
+import { REPAIR_RETURN_CONDITIONS } from "@/entities/inventory/model/schema";
 import { returnFromRepair } from "@/entities/inventory/server";
 import { roleAtLocation } from "@/entities/member/server";
 import { guardInventory, inventoryErrorResponse } from "../../../_lib/guard";
@@ -9,7 +9,7 @@ import { INVENTORY_DENIED, INVENTORY_ROLES, optionalNotes } from "../../../_lib/
 const bodySchema = z.object({
   workspaceId: z.string().min(1),
   outcome: z.enum(["back", "lost"]),
-  resultCondition: z.enum(RECLASSIFY_CONDITIONS).nullable().default(null),
+  resultCondition: z.enum(REPAIR_RETURN_CONDITIONS).nullable().default(null),
   costCents: z.number().int().min(0).max(100_000_000).nullable().default(null),
   notes: optionalNotes,
 });

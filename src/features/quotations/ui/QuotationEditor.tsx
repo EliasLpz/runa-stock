@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, type Condition } from "@/entities/inventory";
+import { CONDITION_LABELS, useReceiveDefault, type Condition } from "@/entities/inventory";
 import { hasCustomerDiscount } from "@/entities/customer";
 import {
   DEFAULT_VALID_DAYS,
@@ -67,6 +67,7 @@ import {
   lineQty,
   linePrice,
   newKey,
+  repriceEditorLines,
   type EditorLine,
 } from "../model/editor";
 import { StockShortageNotice } from "./StockShortageNotice";
@@ -117,6 +118,8 @@ export function QuotationEditor({
   const [terms, setTerms] = useState(quotation?.terms ?? "");
   const [notes, setNotes] = useState(quotation?.notes ?? "");
   const { settings: pdfSettings, isLoading: settingsLoading } = usePdfSettings(workspaceId);
+  // Lo que se agrega se propone en la calidad con la que trabaja la bodega (Fase 26).
+  const house = useReceiveDefault(workspaceId);
   const { conditions, isLoading: conditionsLoading } = usePdfConditions(workspaceId);
   const savedConditions = conditions.filter((condition) => !condition.archivedAt);
   // Una cotización nueva arranca con la vigencia y las condiciones de "Documentos PDF" en cuanto
@@ -139,6 +142,16 @@ export function QuotationEditor({
   // El trato que este cliente ya tiene (FIX-1204 de Runa Forge): se enseña y se ofrece, no se
   // aplica solo — un descuento que nadie decidió es un descuento regalado.
   const customer = customers.find((candidate) => candidate.id === customerId) ?? null;
+  // Cliente preferente (Fase 27): en la principal se le sugiere el precio preferente.
+  const preferredOf = (id: string | null) =>
+    access.atMain && Boolean(customers.find((candidate) => candidate.id === id)?.preferred);
+  const preferred = preferredOf(customerId);
+  const reprice = (next: EditorLine[], forPreferred = preferred) =>
+    repriceEditorLines(next, context.price, forPreferred);
+  function chooseCustomer(id: string | null) {
+    setCustomerId(id);
+    setLines((current) => reprice(current, preferredOf(id)));
+  }
   const recommended = customer && hasCustomerDiscount(customer) ? customer : null;
   // Costo de lo cotizado (sólo quien lo puede ver): el de hoy, porque la cotización no lo congela.
   const cost = (() => {
@@ -182,7 +195,7 @@ export function QuotationEditor({
 
   const productOptions = Object.values(context.productsById).flatMap((product) => {
     if (!product) return [];
-    const suggested = context.price(product.id, "good").suggestedCents;
+    const suggested = context.price(product.id, house).suggestedCents;
     return [
       {
         value: product.id,
@@ -202,15 +215,18 @@ export function QuotationEditor({
   }
 
   function patch(key: string, fields: Partial<EditorLine>) {
+    // Cada cambio vuelve a sugerir el precio de lo que nadie tocó (mayoreo por piezas, Fase 27).
     setLines((current) =>
-      current.map((line) => (line.key === key ? ({ ...line, ...fields } as EditorLine) : line)),
+      reprice(
+        current.map((line) => (line.key === key ? ({ ...line, ...fields } as EditorLine) : line)),
+      ),
     );
   }
 
   function addProduct(productId: string) {
     const product = context.productsById[productId];
     if (!product) return;
-    const condition: Condition = "good";
+    const condition: Condition = house;
     if (
       lines.some(
         (line) =>
@@ -220,7 +236,11 @@ export function QuotationEditor({
       toast.error(`“${product.name}” ya está; cambia su cantidad o su condición`);
       return;
     }
-    const { suggestedCents, refCents } = context.price(productId, condition);
+    const { suggestedCents, refCents, tier } = context.price(productId, condition, {
+      qty: 1,
+      preferred,
+    });
+    const price = centsToInput(suggestedCents);
     setLines((current) => [
       ...current,
       {
@@ -230,7 +250,9 @@ export function QuotationEditor({
         name: product.name,
         condition,
         qty: "1",
-        price: centsToInput(suggestedCents),
+        price,
+        autoPrice: price,
+        tier,
         refPriceCents: refCents,
       },
     ]);
@@ -286,7 +308,9 @@ export function QuotationEditor({
     }
   }
 
-  const refLabel = access.atMain ? "precio directo" : "precio a punto";
+  const refLabel = access.atMain
+    ? "precio más bajo que pusiste (preferente o mayoreo)"
+    : "precio a punto";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -299,7 +323,7 @@ export function QuotationEditor({
             locationName={access.locationName}
             customers={customers}
             value={customerId}
-            onChange={setCustomerId}
+            onChange={chooseCustomer}
             allowNone={false}
             hideDiscount
           />
@@ -409,15 +433,18 @@ export function QuotationEditor({
                         onValueChange={(next) => {
                           const condition = next as Condition;
                           // Si el precio era el sugerido, sigue a la condición nueva (cada una
-                          // tiene el suyo); si alguien lo escribió a mano, se respeta.
-                          const before = context.price(line.productId, line.condition);
-                          const after = context.price(line.productId, condition);
-                          patch(line.key, {
-                            condition,
-                            ...(line.price === centsToInput(before.suggestedCents)
-                              ? { price: centsToInput(after.suggestedCents) }
-                              : {}),
+                          // tiene el suyo); si alguien lo escribió a mano, se respeta. Un borrador
+                          // de antes no sabe cuál fue el sugerido: se compara con el de hoy.
+                          const before = context.price(line.productId, line.condition, {
+                            qty: lineQty(line) ?? 1,
+                            preferred,
                           });
+                          const auto =
+                            line.autoPrice ??
+                            (line.price === centsToInput(before.suggestedCents)
+                              ? line.price
+                              : undefined);
+                          patch(line.key, { condition, autoPrice: auto });
                         }}
                       >
                         <SelectTrigger className="w-full" aria-label={`Condición de ${line.name}`}>
@@ -456,6 +483,14 @@ export function QuotationEditor({
                     <span className="pb-2 text-right font-mono text-foreground">
                       {formatCents((qty ?? 0) * (price ?? 0))}
                     </span>
+                    {line.kind === "product" &&
+                      line.price === line.autoPrice &&
+                      line.tier &&
+                      line.tier !== "base" && (
+                        <p className="col-span-full text-xs text-primary-text">
+                          {line.tier === "wholesale" ? "Precio de mayoreo" : "Precio preferente"}
+                        </p>
+                      )}
                   </div>
                   {ref !== null &&
                     belowReference({ ...line, refPriceCents: ref } as EditorLine) && (

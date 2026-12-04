@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { productDisplayName, setProductArchived } from "@/entities/product";
-import { useProductCost } from "@/entities/product-pricing";
+import { priceTiersOf, useProductCost } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { SUPPLIER_TYPE_LABELS } from "@/entities/supplier";
-import { DirectPriceDialog, ProductFormDialog } from "@/features/products";
+import { PriceTiersDialog, ProductFormDialog } from "@/features/products";
 import { InventoryEntryDialog } from "@/features/receiving";
 import { formatCents } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -66,7 +66,7 @@ export function ProductSheet({ productId }: { productId: string }) {
     );
   }
 
-  const directPriceCents = pricing[product.id]?.directPriceCents ?? null;
+  const tiers = priceTiersOf(pricing[product.id]);
   const supplier = product.supplierId ? suppliersById[product.supplierId] : undefined;
   const cover = product.images[Math.min(imageIndex, product.images.length - 1)];
 
@@ -81,11 +81,7 @@ export function ProductSheet({ productId }: { productId: string }) {
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           {access.canSetDirectPrice && !access.canEdit && (
-            <DirectPriceDialog
-              workspaceId={workspaceId}
-              productId={product.id}
-              currentCents={directPriceCents}
-            />
+            <PriceTiersDialog workspaceId={workspaceId} productId={product.id} current={tiers} />
           )}
           {/* Mismo permiso que la ruta: admin de la principal (la entrada lleva costo). */}
           {access.canSeeCost && !product.archivedAt && (
@@ -106,7 +102,7 @@ export function ProductSheet({ productId }: { productId: string }) {
             <>
               <ProductFormDialog
                 workspaceId={workspaceId}
-                mode={{ kind: "duplicate", source: product, directPriceCents }}
+                mode={{ kind: "duplicate", source: product, tiers }}
                 canSetDirectPrice={access.canSetDirectPrice}
                 suppliers={suppliers}
                 categories={categories}
@@ -121,7 +117,7 @@ export function ProductSheet({ productId }: { productId: string }) {
               {!product.archivedAt && (
                 <ProductFormDialog
                   workspaceId={workspaceId}
-                  mode={{ kind: "edit", product, directPriceCents }}
+                  mode={{ kind: "edit", product, tiers }}
                   canSetDirectPrice={access.canSetDirectPrice}
                   suppliers={suppliers}
                   categories={categories}
@@ -201,11 +197,22 @@ export function ProductSheet({ productId }: { productId: string }) {
               hint="Lo que vale en el mercado"
             />
             {access.canSeeDirectPrice && (
-              <PriceRow
-                label="Venta directa"
-                cents={directPriceCents}
-                hint="En cuánto lo vende la bodega"
-              />
+              <>
+                <PriceRow
+                  label="Precio preferente"
+                  cents={tiers.preferredCents}
+                  hint="Para los clientes marcados como preferentes"
+                />
+                <PriceRow
+                  label="Precio mayoreo"
+                  cents={tiers.wholesaleCents}
+                  hint={
+                    tiers.wholesaleMinQty === null
+                      ? "Sin mayoreo"
+                      : `Desde ${tiers.wholesaleMinQty} piezas, se pone solo`
+                  }
+                />
+              </>
             )}
             {access.canSeeCost && (
               <PriceRow

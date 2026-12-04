@@ -60,6 +60,8 @@ describe("producto", () => {
       category: "",
       supplierId: "",
       directPrice: "",
+      wholesalePrice: "",
+      wholesaleMinQty: "",
       serialized: false,
       notes: "",
       onlineVisible: true,
@@ -67,6 +69,29 @@ describe("producto", () => {
     };
     expect(productInputSchema.safeParse({ ...base, publicPrice: "1,250.50" }).success).toBe(true);
     expect(productInputSchema.safeParse({ ...base, publicPrice: "12.345" }).success).toBe(false);
+  });
+
+  it("el mayoreo va con precio y piezas, desde 2", () => {
+    const base = {
+      name: "Cable",
+      brand: "",
+      model: "",
+      category: "",
+      supplierId: "",
+      publicPrice: "100",
+      directPrice: "90",
+      serialized: false,
+      notes: "",
+      onlineVisible: true,
+      barcodes: [],
+    };
+    const parse = (wholesalePrice: string, wholesaleMinQty: string) =>
+      productInputSchema.safeParse({ ...base, wholesalePrice, wholesaleMinQty }).success;
+    expect(parse("", "")).toBe(true);
+    expect(parse("80", "5")).toBe(true);
+    expect(parse("80", "")).toBe(false);
+    expect(parse("", "5")).toBe(false);
+    expect(parse("80", "1")).toBe(false);
   });
 
   it("nombre para mostrar", () => {

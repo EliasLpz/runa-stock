@@ -1,6 +1,6 @@
 "use client";
 
-import { Bug, Database, Mail, type LucideIcon } from "lucide-react";
+import { Bell, Bug, Database, Mail, type LucideIcon } from "lucide-react";
 import { authedFetch } from "@/shared/api/authed-fetch";
 import { flushClientErrors } from "@/shared/lib/client-error-sink";
 import { logger } from "@/shared/lib/logger";
@@ -26,9 +26,9 @@ export type HealthCheck = {
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
-type DiagnosticsResponse = { marker: string; ms?: number; id?: string };
+type DiagnosticsResponse = { marker: string; ms?: number; id?: string; devices?: number };
 
-function callServer(check: "log" | "email" | "firestore", template?: string) {
+function callServer(check: "log" | "email" | "firestore" | "push-existencia", template?: string) {
   return authedFetch<DiagnosticsResponse>("/api/admin/diagnostics", {
     method: "POST",
     body: JSON.stringify({ check, ...(template ? { template } : {}) }),
@@ -43,6 +43,8 @@ const EMAIL_TEMPLATES = [
   { value: "ticket-recibido", label: "Pedido de la tienda: recibido" },
   { value: "ticket-listo", label: "Pedido de la tienda: listo" },
   { value: "ticket-cancelado", label: "Pedido de la tienda: cancelado" },
+  { value: "existencia-baja", label: "Se está acabando (correo de la mañana)" },
+  { value: "campana", label: "Campaña a clientes (desde el subdominio)" },
 ];
 
 export const HEALTH_CHECKS: HealthCheck[] = [
@@ -97,6 +99,24 @@ export const HEALTH_CHECKS: HealthCheck[] = [
     run: async () => {
       const { ms } = await callServer("firestore");
       return { ok: true, summary: `Respondió en ${ms ?? "?"} ms.` };
+    },
+  },
+  {
+    id: "push-existencia",
+    title: "Aviso push «Se está acabando»",
+    description:
+      "Manda el aviso al teléfono de un producto de ejemplo a quien lo recibiría en tu bodega (admin y ventas de la principal), sin vender nada ni esperar al correo de la mañana.",
+    actionLabel: "Mandar aviso de prueba",
+    icon: Bell,
+    run: async () => {
+      const { devices, marker } = await callServer("push-existencia");
+      return devices
+        ? { ok: true, summary: `Se mandó a ${devices} dispositivo(s): ${marker}` }
+        : {
+            ok: false,
+            summary:
+              "No salió a ningún dispositivo. Activa los avisos en este teléfono o navegador (la campana de arriba) y revisa que «Al momento (push)» esté prendido en Inicio → Se está acabando.",
+          };
     },
   },
 ];

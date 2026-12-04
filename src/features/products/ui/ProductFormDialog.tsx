@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
   duplicateProductInput,
@@ -12,6 +12,7 @@ import {
   type Product,
   type ProductInput,
 } from "@/entities/product";
+import { EMPTY_PRICE_TIERS, type PriceTiers } from "@/entities/product-pricing";
 import { useCurrentUserId } from "@/entities/session";
 import type { Supplier } from "@/entities/supplier";
 import { logger } from "@/shared/lib/logger";
@@ -33,18 +34,19 @@ import { ImageGalleryField } from "@/shared/ui/image-gallery-field";
 import { SupplierPicker } from "@/features/suppliers";
 import { Textarea } from "@/shared/ui/textarea";
 import { saveProduct } from "../api/save-product";
+import { parseEntryFields, type EntryFields, type EntryFieldsMode } from "../model/entry-fields";
 import { urlsToGallery, type GalleryItem } from "../model/gallery";
 import { BarcodeListField } from "./BarcodeListField";
 
 export type ProductFormMode =
   | { kind: "create"; barcodes?: string[]; name?: string }
-  | { kind: "edit"; product: Product; directPriceCents: number | null }
-  | { kind: "duplicate"; source: Product; directPriceCents: number | null };
+  | { kind: "edit"; product: Product; tiers: PriceTiers }
+  | { kind: "duplicate"; source: Product; tiers: PriceTiers };
 
 type ProductFormDialogProps = {
   workspaceId: string;
   mode: ProductFormMode;
-  /** Admin/ventas de la principal: muestra y guarda el precio de venta directa. */
+  /** Admin/ventas de la principal: muestra y guarda el precio preferente y el de mayoreo. */
   canSetDirectPrice: boolean;
   suppliers: Supplier[];
   categories: string[];
@@ -55,9 +57,29 @@ type ProductFormDialogProps = {
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Alta desde una entrada o una orden de compra (pedido de Charly, 3-dic-2026): agrega al final
+   * "¿Cuánto te costó cada una?" y "Piezas", opcionales, para que lo recién creado caiga a su
+   * renglón ya con costo y cantidad. No se guardan en el producto: el costo vive en la pieza.
+   */
+  withEntry?: EntryFieldsMode;
   /** El segundo argumento sirve a quien da de alta en el momento (sabe ya si va por unidad). */
-  onSaved?: (productId: string, saved: { name: string; serialized: boolean }) => void;
+  onSaved?: (productId: string, saved: SavedProduct) => void;
 };
+
+export type SavedProduct = {
+  name: string;
+  serialized: boolean;
+  /** Sólo con `withEntry`: lo que se escribió en costo y piezas (null si quedó vacío). */
+  entry?: EntryFields;
+};
+
+function wholesaleInputs(tiers: PriceTiers) {
+  return {
+    wholesalePrice: centsToInput(tiers.wholesaleCents),
+    wholesaleMinQty: tiers.wholesaleMinQty === null ? "" : String(tiers.wholesaleMinQty),
+  };
+}
 
 function defaultsFor(mode: ProductFormMode): ProductInput {
   if (mode.kind === "create") {
@@ -70,6 +92,8 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
       supplierId: "",
       publicPrice: "",
       directPrice: "",
+      wholesalePrice: "",
+      wholesaleMinQty: "",
       serialized: false,
       notes: "",
       onlineVisible: true,
@@ -81,12 +105,13 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
     // Duplicar no hereda códigos (D-3.3).
     const { publicPriceCents, directPriceCents, ...copy } = duplicateProductInput(
       mode.source,
-      mode.directPriceCents,
+      mode.tiers.preferredCents,
     );
     return {
       ...copy,
       publicPrice: centsToInput(publicPriceCents),
       directPrice: centsToInput(directPriceCents),
+      ...wholesaleInputs(mode.tiers),
     };
   }
   const { product } = mode;
@@ -97,7 +122,8 @@ function defaultsFor(mode: ProductFormMode): ProductInput {
     category: product.category ?? "",
     supplierId: product.supplierId ?? "",
     publicPrice: centsToInput(product.publicPriceCents),
-    directPrice: centsToInput(mode.directPriceCents),
+    directPrice: centsToInput(mode.tiers.preferredCents),
+    ...wholesaleInputs(mode.tiers),
     serialized: product.serialized,
     notes: product.notes ?? "",
     onlineVisible: product.onlineVisible,
@@ -121,6 +147,7 @@ export function ProductFormDialog({
   trigger,
   open: controlledOpen,
   onOpenChange,
+  withEntry,
   onSaved,
 }: ProductFormDialogProps) {
   const uid = useCurrentUserId();
@@ -146,9 +173,20 @@ export function ProductFormDialog({
     resolver: zodResolver(productInputSchema),
     defaultValues: defaultsFor(mode),
   });
+  const showEntry = Boolean(withEntry) && mode.kind === "create";
+  // En una entrada, lo que va por unidad cuenta sus piezas por las series; en una orden de compra
+  // las piezas se piden igual.
+  const qtyFromSerials = withEntry === "entry";
+  const [entryCost, setEntryCost] = useState("");
+  const [entryQty, setEntryQty] = useState("");
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const serializedValue = useWatch({ control, name: "serialized" });
 
   function prepare() {
     reset(defaultsFor(mode));
+    setEntryCost("");
+    setEntryQty("");
+    setEntryError(null);
     // Duplicar no copia las fotos: viven en la carpeta del original.
     setGallery(editing ? urlsToGallery(editing.images) : []);
   }
@@ -159,6 +197,14 @@ export function ProductFormDialog({
   }
 
   async function onSubmit(values: ProductInput) {
+    const parsedEntry = showEntry
+      ? parseEntryFields(entryCost, entryQty, qtyFromSerials && values.serialized)
+      : null;
+    if (parsedEntry?.error) {
+      setEntryError(parsedEntry.error);
+      return;
+    }
+    setEntryError(null);
     try {
       const result = await saveProduct({
         workspaceId,
@@ -167,7 +213,7 @@ export function ProductFormDialog({
         values,
         gallery,
         canSetDirectPrice,
-        previousDirectPriceCents: mode.kind === "edit" ? mode.directPriceCents : null,
+        previousTiers: mode.kind === "edit" ? mode.tiers : EMPTY_PRICE_TIERS,
       });
       if (result.barcodeErrors.length > 0) {
         toast.warning("Producto guardado, pero hubo códigos que no entraron", {
@@ -177,7 +223,11 @@ export function ProductFormDialog({
         toast.success(editing ? "Producto actualizado" : "Producto creado");
       }
       setOpen(false);
-      onSaved?.(result.productId, { name: values.name, serialized: values.serialized });
+      onSaved?.(result.productId, {
+        name: values.name,
+        serialized: values.serialized,
+        ...(parsedEntry ? { entry: parsedEntry.entry } : {}),
+      });
     } catch (error) {
       logger.firestoreError("ProductFormDialog.onSubmit", error, {
         path: `workspaces/${workspaceId}/products`,
@@ -249,32 +299,34 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-public-price">Precio público</Label>
-              <Input
-                id="product-public-price"
-                inputMode="decimal"
-                placeholder="0.00"
-                className="font-mono"
-                aria-invalid={Boolean(errors.publicPrice)}
-                {...register("publicPrice")}
-              />
-              {errors.publicPrice ? (
-                <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Lo que vale en el mercado. Lo ve todo el equipo y la tienda.
-                </p>
-              )}
-            </div>
-            {canSetDirectPrice && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="product-public-price">Precio público</Label>
+            <Input
+              id="product-public-price"
+              inputMode="decimal"
+              placeholder="0.00"
+              className="font-mono sm:max-w-[50%]"
+              aria-invalid={Boolean(errors.publicPrice)}
+              {...register("publicPrice")}
+            />
+            {errors.publicPrice ? (
+              <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                El de siempre: lo ve todo el equipo y la tienda. Lo que te costó se pone al darle
+                entrada.
+              </p>
+            )}
+          </div>
+
+          {canSetDirectPrice && (
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="product-direct-price">Precio de venta directa</Label>
+                <Label htmlFor="product-direct-price">Precio preferente</Label>
                 <Input
                   id="product-direct-price"
                   inputMode="decimal"
-                  placeholder="0.00"
+                  placeholder="Opcional"
                   className="font-mono"
                   aria-invalid={Boolean(errors.directPrice)}
                   {...register("directPrice")}
@@ -283,12 +335,47 @@ export function ProductFormDialog({
                   <p className="text-xs text-destructive">{errors.directPrice.message}</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    En cuánto lo vendes tú. Sólo lo ve la bodega principal.
+                    Para los clientes que marques como preferentes.
                   </p>
                 )}
               </div>
-            )}
-          </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-wholesale-price">Precio mayoreo</Label>
+                <Input
+                  id="product-wholesale-price"
+                  inputMode="decimal"
+                  placeholder="Opcional"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.wholesalePrice)}
+                  {...register("wholesalePrice")}
+                />
+                {errors.wholesalePrice && (
+                  <p className="text-xs text-destructive">{errors.wholesalePrice.message}</p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-wholesale-qty">Mayoreo desde (piezas)</Label>
+                <Input
+                  id="product-wholesale-qty"
+                  inputMode="numeric"
+                  placeholder="Ej. 3"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.wholesaleMinQty)}
+                  {...register("wholesaleMinQty")}
+                />
+                {errors.wholesaleMinQty ? (
+                  <p className="text-xs text-destructive">{errors.wholesaleMinQty.message}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Al vender esas piezas o más, se pone solo.
+                  </p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground sm:col-span-3">
+                Preferente y mayoreo sólo los ve la bodega principal. No son lo que te costó.
+              </p>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
@@ -350,6 +437,52 @@ export function ProductFormDialog({
             <Label htmlFor="product-notes">Notas</Label>
             <Textarea id="product-notes" rows={3} {...register("notes")} />
           </div>
+
+          {showEntry && (
+            <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <legend className="px-1 text-sm font-medium text-foreground">
+                Si ya lo tienes en la mano (opcional)
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Llega a su renglón con esto ya puesto. Si lo dejas vacío, lo llenas después.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="product-entry-cost">¿Cuánto te costó cada una?</Label>
+                  <Input
+                    id="product-entry-cost"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className="font-mono"
+                    value={entryCost}
+                    onChange={(event) => setEntryCost(event.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Sólo lo ven quienes ven costos. No es el precio de venta.
+                  </p>
+                </div>
+                {!(qtyFromSerials && serializedValue) && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-entry-qty">Piezas</Label>
+                    <Input
+                      id="product-entry-qty"
+                      inputMode="numeric"
+                      placeholder="1"
+                      className="font-mono"
+                      value={entryQty}
+                      onChange={(event) => setEntryQty(event.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+              {qtyFromSerials && serializedValue && (
+                <p className="text-xs text-muted-foreground">
+                  Va por unidad: las piezas salen de las series que captures en la entrada.
+                </p>
+              )}
+              {entryError && <p className="text-xs text-destructive">{entryError}</p>}
+            </fieldset>
+          )}
 
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

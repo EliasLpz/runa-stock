@@ -12,7 +12,7 @@ import {
   PUBLISH_MODE_LABELS,
   PUBLISH_MODES,
   RESERVED_DOMAIN_PATHS,
-  STOREFRONT_CONDITIONS,
+  SELECTABLE_STOREFRONT_CONDITIONS,
   type PublishMode,
   type Storefront,
   type StorefrontCondition,
@@ -97,7 +97,7 @@ export function StorefrontSettingsForm({
 
   function toggleCondition(condition: StorefrontCondition, on: boolean) {
     setConditions((current) =>
-      STOREFRONT_CONDITIONS.filter((option) =>
+      SELECTABLE_STOREFRONT_CONDITIONS.filter((option) =>
         option === condition ? on : current.includes(option),
       ),
     );
@@ -261,7 +261,7 @@ export function StorefrontSettingsForm({
             Qué calidades ofrece
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {STOREFRONT_CONDITIONS.map((condition) => (
+            {SELECTABLE_STOREFRONT_CONDITIONS.map((condition) => (
               <label key={condition} className="flex items-center gap-2 text-sm text-foreground">
                 <Checkbox
                   checked={conditions.includes(condition)}
@@ -274,7 +274,7 @@ export function StorefrontSettingsForm({
           <p className="text-xs text-muted-foreground">
             {conditions.length === 0
               ? "Elige al menos una."
-              : "Cada calidad sale como un artículo aparte, con su precio. Es lo de por defecto: lo que prendas o apagues en Existencias manda. Lo que está en reparación nunca sale."}
+              : "Cada calidad sale como un artículo aparte, con su precio. Es lo de por defecto: lo que prendas o apagues en Existencias manda. Lo nuevo siempre se ofrece y lo que está en reparación nunca sale."}
           </p>
         </fieldset>
         <div className="flex flex-col gap-1.5">

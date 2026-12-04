@@ -34,6 +34,8 @@ export const customerLinkSchema = z.object({
   notes: z.string().max(1000).nullable().default(null),
   discountPct: z.number().int().min(0).max(100).nullable().default(null),
   discountReason: z.string().max(80).nullable().default(null),
+  /** Fase 27: en la principal se le sugiere el precio preferente del catálogo. */
+  preferred: z.boolean().default(false),
   createdAt: z.number(),
   createdBy: z.string().nullable().optional(),
   updatedAt: z.number().nullable().optional(),
@@ -61,6 +63,11 @@ export type Customer = {
   discountPct: number | null;
   /** Por qué lo tiene ("cliente frecuente", "familia"): quien vende sabe si sigue vigente. */
   discountReason: string | null;
+  /**
+   * Cliente preferente (Fase 27): al venderle o cotizarle en la principal, el precio sugerido es
+   * el preferente del catálogo (si es más bajo). Se puede cambiar a mano, como cualquier precio.
+   */
+  preferred: boolean;
   notes: string | null;
   locationId: string;
   createdAt: number;
@@ -85,6 +92,7 @@ export function parseCustomerLink(id: string, data: Record<string, unknown>): Cu
     location: link.location,
     discountPct: link.discountPct,
     discountReason: link.discountReason,
+    preferred: link.preferred,
     notes: link.notes,
     locationId: link.locationId,
     createdAt: link.createdAt,
@@ -98,6 +106,7 @@ export function parseCustomerLink(id: string, data: Record<string, unknown>): Cu
 export const customerInputSchema = personBaseInputSchema.extend({
   discountPct: discountPctInputSchema,
   discountReason: z.string().trim().max(80, "Máximo 80 caracteres"),
+  preferred: z.boolean(),
 });
 export type CustomerInput = z.infer<typeof customerInputSchema>;
 

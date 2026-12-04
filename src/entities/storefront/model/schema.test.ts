@@ -77,4 +77,18 @@ describe("isOfferedIn (Ajustes 9)", () => {
     expect(isOfferedIn(store, "mouse", {}, "main", "detail")).toBe(false);
     expect(isOfferedIn(store, "mouse", {}, "main", "good")).toBe(true);
   });
+
+  it("Fase 26: lo nuevo siempre se ofrece y se apaga por producto en Existencias", () => {
+    const store = {
+      publishMode: "all" as const,
+      locationId: "main",
+      conditions: ["detail" as const],
+      items: { funda__new: { published: false, priceCents: null } },
+    };
+    expect(isOfferedIn(store, "mouse", {}, "main", "new")).toBe(true);
+    expect(isOfferedIn(store, "funda", {}, "main", "new")).toBe(false);
+    expect(isOfferedIn({ ...store, publishMode: "selected" }, "mouse", {}, "main", "new")).toBe(
+      false,
+    );
+  });
 });

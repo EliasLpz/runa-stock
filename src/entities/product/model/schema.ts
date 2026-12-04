@@ -51,19 +51,48 @@ const priceField = z
   .refine((value) => !Number.isNaN(parsePesosInput(value)), "Precio inválido (ej. 1250.50)");
 
 /** Captura del formulario: precios en pesos como texto, se guardan en centavos. */
-export const productInputSchema = z.object({
-  name: z.string().trim().min(1, "Ponle un nombre").max(120, "Máximo 120 caracteres"),
-  brand: z.string().trim().max(60, "Máximo 60 caracteres"),
-  model: z.string().trim().max(80, "Máximo 80 caracteres"),
-  category: z.string().trim().max(60, "Máximo 60 caracteres"),
-  supplierId: z.string(),
-  publicPrice: priceField,
-  directPrice: priceField,
-  serialized: z.boolean(),
-  notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
-  onlineVisible: z.boolean(),
-  barcodes: z.array(z.string()).max(MAX_BARCODES_PER_PRODUCT, "Máximo 20 códigos"),
-});
+export const productInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "Ponle un nombre").max(120, "Máximo 120 caracteres"),
+    brand: z.string().trim().max(60, "Máximo 60 caracteres"),
+    model: z.string().trim().max(80, "Máximo 80 caracteres"),
+    category: z.string().trim().max(60, "Máximo 60 caracteres"),
+    supplierId: z.string(),
+    publicPrice: priceField,
+    /** Precio preferente (Fase 27; antes "venta directa"). */
+    directPrice: priceField,
+    /** Precio de mayoreo y desde cuántas piezas (Fase 27): los dos o ninguno. */
+    wholesalePrice: priceField,
+    wholesaleMinQty: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || (/^\d+$/.test(value) && Number(value) >= 2),
+        "Desde 2 piezas o más",
+      ),
+    serialized: z.boolean(),
+    notes: z.string().trim().max(1000, "Máximo 1000 caracteres"),
+    onlineVisible: z.boolean(),
+    barcodes: z.array(z.string()).max(MAX_BARCODES_PER_PRODUCT, "Máximo 20 códigos"),
+  })
+  .superRefine((input, ctx) => {
+    const hasPrice = input.wholesalePrice !== "";
+    const hasQty = input.wholesaleMinQty !== "";
+    if (hasPrice && !hasQty) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wholesaleMinQty"],
+        message: "¿Desde cuántas piezas?",
+      });
+    }
+    if (hasQty && !hasPrice) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wholesalePrice"],
+        message: "Pon el precio de mayoreo",
+      });
+    }
+  });
 export type ProductInput = z.infer<typeof productInputSchema>;
 
 /** Datos que se copian al duplicar (D-3.3: los códigos no se heredan; las fotos tampoco, porque
@@ -72,7 +101,7 @@ export function duplicateProductInput(
   product: Product,
   directPriceCents: number | null,
   name: string = copyName(product.name, []),
-): Omit<ProductInput, "publicPrice" | "directPrice"> & {
+): Omit<ProductInput, "publicPrice" | "directPrice" | "wholesalePrice" | "wholesaleMinQty"> & {
   publicPriceCents: number | null;
   directPriceCents: number | null;
 } {

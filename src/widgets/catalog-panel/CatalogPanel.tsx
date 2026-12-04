@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { productDisplayName, setProductArchived, type Product } from "@/entities/product";
+import { priceTiersOf } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { DuplicateProductAction, ProductFormDialog } from "@/features/products";
 import { CameraScanner } from "@/features/scanner";
@@ -208,14 +209,17 @@ export function CatalogPanel() {
               <TableHead>Rastreo</TableHead>
               <TableHead className="text-right">Precio público</TableHead>
               {access.canSeeDirectPrice && (
-                <TableHead className="text-right">Venta directa</TableHead>
+                <>
+                  <TableHead className="text-right">Preferente</TableHead>
+                  <TableHead className="text-right">Mayoreo</TableHead>
+                </>
               )}
               {access.canEdit && <TableHead className="w-0 text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {pagination.pageItems.map((product) => {
-              const direct = pricing[product.id]?.directPriceCents ?? null;
+              const tiers = priceTiersOf(pricing[product.id]);
               return (
                 <TableRow key={product.id}>
                   <TableCell>
@@ -262,9 +266,23 @@ export function CatalogPanel() {
                       : formatCents(product.publicPriceCents)}
                   </TableCell>
                   {access.canSeeDirectPrice && (
-                    <TableCell label="Venta directa" className="text-right font-mono">
-                      {direct === null ? "—" : formatCents(direct)}
-                    </TableCell>
+                    <>
+                      <TableCell label="Preferente" className="text-right font-mono">
+                        {tiers.preferredCents === null ? "—" : formatCents(tiers.preferredCents)}
+                      </TableCell>
+                      <TableCell label="Mayoreo" className="text-right font-mono">
+                        {tiers.wholesaleCents === null ? (
+                          "—"
+                        ) : (
+                          <>
+                            {formatCents(tiers.wholesaleCents)}
+                            <span className="block text-xs text-muted-foreground">
+                              desde {tiers.wholesaleMinQty} pzas
+                            </span>
+                          </>
+                        )}
+                      </TableCell>
+                    </>
                   )}
                   {access.canEdit && (
                     <TableCell label="Acciones" className="text-right">
@@ -284,7 +302,7 @@ export function CatalogPanel() {
                         <DuplicateProductAction
                           workspaceId={workspaceId}
                           product={product}
-                          directPriceCents={direct}
+                          tiers={tiers}
                           canSetDirectPrice={access.canSetDirectPrice}
                           existingNames={productNames}
                         />
@@ -315,7 +333,7 @@ export function CatalogPanel() {
           mode={{
             kind: "edit",
             product: editing,
-            directPriceCents: pricing[editing.id]?.directPriceCents ?? null,
+            tiers: priceTiersOf(pricing[editing.id]),
           }}
           canSetDirectPrice={access.canSetDirectPrice}
           suppliers={suppliers}

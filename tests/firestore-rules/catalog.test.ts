@@ -182,6 +182,32 @@ describe("Fase 3 · catálogo", () => {
       );
     });
 
+    it("precio preferente y mayoreo (Fase 27): el mayoreo lleva precio y desde cuántas piezas", async () => {
+      const db = asUser(env, "vendedor");
+      const tiers = (extra: Record<string, unknown>) =>
+        setDoc(doc(db, PRICING), {
+          directPriceCents: 9000,
+          updatedAt: 3,
+          updatedBy: "vendedor",
+          ...extra,
+        });
+      await assertSucceeds(tiers({ wholesalePriceCents: 8000, wholesaleMinQty: 5 }));
+      await assertSucceeds(tiers({ wholesalePriceCents: null, wholesaleMinQty: null }));
+      await assertFails(tiers({ wholesalePriceCents: 8000, wholesaleMinQty: null }));
+      await assertFails(tiers({ wholesalePriceCents: null, wholesaleMinQty: 5 }));
+      await assertFails(tiers({ wholesalePriceCents: 8000, wholesaleMinQty: 1 }));
+      await assertFails(tiers({ wholesalePriceCents: 80.5, wholesaleMinQty: 5 }));
+      await assertFails(
+        setDoc(doc(asUser(env, "ops"), PRICING), {
+          directPriceCents: null,
+          wholesalePriceCents: 8000,
+          wholesaleMinQty: 5,
+          updatedAt: 3,
+          updatedBy: "ops",
+        }),
+      );
+    });
+
     it("el índice de códigos es sólo de servidor", async () => {
       await seedDoc(env, `workspaces/${WID}/barcodeIndex/7501`, { productId: "p1" });
       await assertFails(getDoc(doc(asUser(env, WID), `workspaces/${WID}/barcodeIndex/7501`)));

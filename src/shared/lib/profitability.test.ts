@@ -107,7 +107,7 @@ describe("rentabilidad por producto", () => {
     expect(laptop.soldQty).toBe(2);
     expect(laptop.marginCents).toBe(40_000);
     expect(laptop.directMarginRate).toBeCloseTo(5_000 / 105_000);
-    expect(laptop.suggestion).toContain("precio directo");
+    expect(laptop.suggestion).toContain("precio preferente");
     const cable = rows.find((row) => row.productId === "cable")!;
     expect(cable.marginRate).toBeCloseTo(0.5);
     expect(cable.suggestion).toBeNull();

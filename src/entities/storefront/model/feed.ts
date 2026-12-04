@@ -61,9 +61,12 @@ export function isValidGtin(code: string): boolean {
   return (10 - (sum % 10)) % 10 === Number(digits.slice(-1));
 }
 
-/** Calidad de Runa → `condition` de Meta y Google (D-23.5). */
+/**
+ * Calidad de Runa → `condition` de Meta y Google (D-23.5, corregida en la Fase 26): sólo Nuevo sale
+ * como `new`. "Bueno" es usado en buen estado; declararlo nuevo es dato engañoso para Google.
+ */
 export function feedCondition(condition: StorefrontCondition): "new" | "used" {
-  return condition === "good" ? "new" : "used";
+  return condition === "new" ? "new" : "used";
 }
 
 export function feedItemId(productId: string, condition: StorefrontCondition): string {

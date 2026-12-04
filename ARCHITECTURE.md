@@ -101,14 +101,17 @@ Todo lo que no se abre explícitamente queda cerrado (`match /{document=**}` con
     edita sus datos y lo archiva, nunca `name`, `personId` ni `locationId`. Lo crea
     `POST /api/customers` (reconoce un teléfono que ya existe y suma la ubicación a esa ficha) o el
     admin de la principal desde el Directorio. Ventas y cotizaciones leen el vínculo de su
-    ubicación: un punto sólo vende a sus clientes.
-  - `productPricing/{productId}`: `directPriceCents`, lectura y escritura `canPriceCatalog`.
+    ubicación: un punto sólo vende a sus clientes. `preferred` (Fase 27, sí/no) marca al cliente
+    preferente; lo edita quien edita el descuento.
+  - `productPricing/{productId}`: `directPriceCents` (precio preferente desde la Fase 27) y el
+    mayoreo `wholesalePriceCents` + `wholesaleMinQty` (los dos o ninguno, desde 2 piezas,
+    `isValidWholesale`), lectura y escritura `canPriceCatalog` (`catalog.test.ts`).
   - `locationPrices/{locationId}__{productId}` (Ajustes 5): precio de venta del punto. Lo leen la
     gente del punto y la principal; lo escriben admin y ventas de ese punto (nunca `main`), entero
     entre 0 y 100,000,000 y con la llave que coincide con sus campos. La vitrina lo usa como precio.
-    Desde la sexta tanda es por condición: la buena conserva ese id y no lleva `condition`; con
-    detalle, reparable, merma y para piezas van en `…__{productId}__{condition}` con el campo, que
-    no cambia al actualizar. Lo que está en reparación no lleva precio.
+    Desde la sexta tanda es por condición: la buena conserva ese id y no lleva `condition`; nueva
+    (Fase 26), con detalle, reparable, merma y para piezas van en `…__{productId}__{condition}` con
+    el campo, que no cambia al actualizar. Lo que está en reparación no lleva precio.
   - `productCosts/{productId}`: `avgCostCents`, lectura sólo admin de la principal, escritura
     sólo servidor (Fase 4).
   - `barcodeIndex/{code}`: cerrado; lo mantiene `POST /api/catalog/barcodes` en transacción.

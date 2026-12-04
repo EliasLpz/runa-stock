@@ -10,6 +10,7 @@ import { renderEmail } from "@/shared/api/email/layout";
 import {
   emailBaseUrl,
   loadWorkspaceEmailBrand,
+  sendEmail,
   sendEmailBatch,
   type BatchEmail,
 } from "@/shared/api/email/server";
@@ -123,6 +124,29 @@ export async function sendAnnouncement(
     sentAt: Date.now(),
   });
   return { id: ref.id, recipients: recipients.length, sent, failed: failed.length };
+}
+
+/**
+ * Una novedad de prueba sólo a `to` (el correo de quien la pide), tal como saldría, con «[Prueba]»
+ * en el asunto. No deja bitácora ni cuenta como enviada.
+ */
+export async function sendAnnouncementTest(
+  input: AnnouncementInput,
+  to: string,
+): Promise<{ to: string; id: string }> {
+  const email = renderEmail(announcementEmailContent(input));
+  const result = await sendEmail({
+    to,
+    subject: `[Prueba] ${input.title}`,
+    html: email.html,
+    text: email.text,
+    tags: { kind: "novedades-prueba" },
+  });
+  if (result.status === "sent") return { to, id: result.id };
+  if (result.status === "skipped") {
+    throw new InventoryError(503, "Falta RESEND_API_KEY: no se puede mandar correo");
+  }
+  throw new InventoryError(502, `Resend no lo aceptó: ${result.error}`);
 }
 
 /* ---------------------------------------------------------------------------------------------- *
@@ -292,7 +316,8 @@ export async function sendCampaign(
   const productName = str(productData?.name);
   const buttonUrl =
     storeUrl && content.productId && productData
-      ? `${storeUrl}?producto=${encodeURIComponent(`${content.productId}__good`)}`
+      ? // Sin calidad: la tienda abre el primer artículo del producto, sea nuevo o bueno (Fase 26).
+        `${storeUrl}?producto=${encodeURIComponent(content.productId)}`
       : storeUrl;
   const base = emailBaseUrl();
 

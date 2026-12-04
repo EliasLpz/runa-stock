@@ -9,7 +9,8 @@ const bodySchema = z.object({
   workspaceId: z.string().min(1),
   locationId: z.string().min(1).max(128),
   personId: z.string().min(1).max(128).nullable().default(null),
-  input: customerInputSchema,
+  // `preferred` (Fase 27) es opcional para quien da de alta sin él (la tienda, versiones de antes).
+  input: customerInputSchema.extend({ preferred: z.boolean().default(false) }),
 });
 
 const DENIED = "Sólo admin o ventas de esta ubicación dan de alta clientes";

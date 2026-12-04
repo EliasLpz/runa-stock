@@ -9,6 +9,7 @@ import {
 } from "@/entities/session";
 import { parseTheme, useWorkspace, workspaceLabelsSchema } from "@/entities/workspace";
 import { BrandingForm } from "@/features/branding";
+import { ReceiveDefaultCard } from "@/features/receiving";
 import { ExportWorkspaceButton } from "@/features/workspace-export";
 import { IdentityCard } from "@/features/workspace-identity";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -73,6 +74,7 @@ export function BrandingPanel() {
           hasDomain={hasDomain}
         />
       )}
+      <ReceiveDefaultCard workspaceId={workspaceId} />
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="text-sm font-semibold text-foreground">Tus datos</h2>

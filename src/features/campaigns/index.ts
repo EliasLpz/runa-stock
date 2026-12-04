@@ -2,6 +2,7 @@ export {
   countAnnouncementRecipients,
   previewCampaign,
   sendAnnouncement,
+  sendAnnouncementTest,
   sendCampaign,
   setCampaignLimit,
   setCustomerMarketing,

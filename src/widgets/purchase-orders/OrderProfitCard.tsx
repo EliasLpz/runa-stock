@@ -34,7 +34,7 @@ export function OrderProfitCard({
         Rentabilidad
         <span className="text-xs font-normal text-muted-foreground">
           {row.open
-            ? `abierta · quedan ${row.remainingQty} piezas${row.unpricedQty > 0 ? ` (${row.unpricedQty} sin precio directo)` : ""}`
+            ? `abierta · quedan ${row.remainingQty} piezas${row.unpricedQty > 0 ? ` (${row.unpricedQty} sin precio preferente)` : ""}`
             : "cerrada · ya no queda stock"}
         </span>
       </h2>

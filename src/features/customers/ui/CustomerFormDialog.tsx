@@ -12,6 +12,7 @@ import {
   type Customer,
   type CustomerInput,
 } from "@/entities/customer";
+import { MAIN_LOCATION_ID } from "@/entities/location";
 import { DirectoryPersonPicker, type Person } from "@/entities/person";
 import { useDirectoryAccess } from "@/entities/team";
 import { ApiError } from "@/shared/api/authed-fetch";
@@ -29,6 +30,7 @@ import {
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
 
 type CustomerFormDialogProps = {
@@ -99,6 +101,7 @@ export function CustomerFormDialog({
         location: person.location,
         discountPct: "",
         discountReason: "",
+        preferred: false,
         notes: "",
       };
     }
@@ -110,6 +113,7 @@ export function CustomerFormDialog({
       location: customer?.location ?? null,
       discountPct: customer?.discountPct ? String(customer.discountPct) : "",
       discountReason: customer?.discountReason ?? "",
+      preferred: customer?.preferred ?? false,
       notes: customer?.notes ?? "",
     };
   }
@@ -293,6 +297,28 @@ export function CustomerFormDialog({
               <p className="text-xs text-destructive">{errors.discountPct.message}</p>
             )}
           </fieldset>
+          {(customer?.locationId ?? locationId) === MAIN_LOCATION_ID && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="customer-preferred">Cliente preferente</Label>
+                <p className="text-xs text-muted-foreground">
+                  Al venderle o cotizarle se pone solo el precio preferente de cada producto. Lo
+                  puedes cambiar a mano.
+                </p>
+              </div>
+              <Controller
+                control={control}
+                name="preferred"
+                render={({ field }) => (
+                  <Switch
+                    id="customer-preferred"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                )}
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="customer-notes">Notas</Label>
             <Textarea id="customer-notes" rows={3} {...register("notes")} />

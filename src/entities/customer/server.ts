@@ -42,6 +42,7 @@ function linkData(input: CustomerInput) {
     notes: toNullableText(input.notes),
     discountPct: pct === "" ? null : Number(pct),
     discountReason: pct === "" ? null : toNullableText(input.discountReason),
+    preferred: input.preferred,
   };
 }
 
@@ -245,6 +246,7 @@ export async function recordStoreMarketingConsent(
         notes: "",
         discountPct: "",
         discountReason: "",
+        preferred: false,
       },
       actorUid: "tienda",
     });

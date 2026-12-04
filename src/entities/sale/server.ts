@@ -418,8 +418,12 @@ export async function createSale(
       const refPriceCents = atBranch
         ? (consumption[0]?.branchPriceCents ?? null)
         : (() => {
-            const direct = pricing.get(line.productId)?.directPriceCents;
-            return typeof direct === "number" ? direct : null;
+            // El piso que puso la principal: el más bajo de preferente y mayoreo (Fase 27).
+            const data = pricing.get(line.productId);
+            const floor = [data?.directPriceCents, data?.wholesalePriceCents].filter(
+              (value): value is number => typeof value === "number",
+            );
+            return floor.length > 0 ? Math.min(...floor) : null;
           })();
 
       // Avisa y no bloquea.

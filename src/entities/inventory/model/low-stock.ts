@@ -6,8 +6,8 @@ import type { Condition } from "./schema";
  * ubicación y cuándo una operación lo cruzó.
  */
 
-/** Lo que se puede vender sin arreglarlo antes (D-24.2). */
-export const SELLABLE_CONDITIONS: readonly Condition[] = ["good", "detail"];
+/** Lo que se puede vender sin arreglarlo antes (D-24.2; Nuevo desde la Fase 26). */
+export const SELLABLE_CONDITIONS: readonly Condition[] = ["new", "good", "detail"];
 
 /** Sin mínimo propio, un producto "se está acabando" con esto o menos (lo de antes de la 1.8). */
 export const DEFAULT_LOW_STOCK_MIN = 3;

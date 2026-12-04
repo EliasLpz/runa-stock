@@ -106,7 +106,13 @@ async function openStore() {
       qty: 5,
     }),
   );
-  firestore.seed(`${W}/productPricing/cable`, { directPriceCents: 12_000, updatedAt: 1 });
+  // Precio de la vitrina: el de Existencias de la principal (Fase 27: el preferente no sale aquí).
+  firestore.seed(`${W}/locationPrices/main__cable`, {
+    locationId: "main",
+    productId: "cable",
+    priceCents: 12_000,
+    updatedAt: 1,
+  });
   const store = await saveStorefront(
     post("/api/storefront", "primo", {
       storefront: {

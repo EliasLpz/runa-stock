@@ -95,7 +95,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Los costos son del admin de la principal",
-        body: "Lo que te costó cada pieza (el costo promedio) sólo lo ve el admin de la bodega principal. Ventas de la principal ve el precio directo pero no el costo. En un punto, su gente ve lo que el punto pagó a la bodega, nunca tu costo.",
+        body: "Lo que te costó cada pieza (el costo promedio) sólo lo ve el admin de la bodega principal. Ventas de la principal ve los precios preferente y de mayoreo pero no el costo. En un punto, su gente ve lo que el punto pagó a la bodega, nunca tu costo.",
       },
     ],
     tips: [
@@ -109,15 +109,15 @@ export const GUIDE_MODULES: GuideModule[] = [
     title: "Catálogo y proveedores",
     who: "Admin y operaciones de la principal",
     summary:
-      "El diccionario de tus productos: cada uno una sola vez, con su precio público, su precio directo y sus códigos de barras. Es lo primero: sin producto no hay compra, ni inventario, ni venta.",
+      "El diccionario de tus productos: cada uno una sola vez, con sus precios (público, preferente y mayoreo) y sus códigos de barras. Es lo primero: sin producto no hay compra, ni inventario, ni venta.",
     steps: [
       {
         title: "Da de alta el producto",
         body: 'Nombre, marca, categoría, fotos y precio público. Marca "por unidad" si cada pieza lleva su propio número de serie y quieres seguirla una por una; si las piezas son iguales, se maneja por cantidad.',
       },
       {
-        title: "Ponle su precio directo",
-        body: "Es lo que cobras en la bodega principal cuando no pusiste un precio propio en su Existencias. El precio a cada punto se decide al asignar.",
+        title: "Ponle sus precios",
+        body: "El público es el de siempre: lo ve todo el equipo y la tienda. El preferente es para los clientes que marques como preferentes en Clientes. El mayoreo se pone solo al vender desde las piezas que digas (por ejemplo, desde 3). Preferente y mayoreo sólo los ve la principal. Ninguno es lo que te costó: eso se pone al darle entrada.",
       },
       {
         title: "Liga sus códigos",
@@ -153,7 +153,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Clasifica a tu ritmo",
-        body: 'Cuando pruebes, toca "Clasificar" y reparte entre bueno, con detalle, reparable, merma o para piezas (lo que va por unidad pide su serie). Eso entra al inventario y ya se vende; lo demás espera, aunque tardes semanas.',
+        body: 'Cuando pruebes, toca "Clasificar" y reparte entre nuevo, bueno (usado que funciona), con detalle, reparable, merma o para piezas (lo que va por unidad pide su serie). Si vendes mercancía nueva, en Ajustes → Marca elige que lo recibido entre como Nuevo. Eso entra al inventario y ya se vende; lo demás espera, aunque tardes semanas.',
       },
       {
         title: "Prorratea y cierra",
@@ -246,7 +246,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Una fila por calidad",
-        body: "Lo bueno, lo que trae detalle, lo reparable y lo que es para piezas no se venden igual, así que cada uno es su propia fila con su etiqueta de color.",
+        body: "Lo nuevo, lo bueno (usado que funciona), lo que trae detalle, lo reparable y lo que es para piezas no se venden igual, así que cada uno es su propia fila con su etiqueta de color. En la tienda y en el catálogo de Meta y Google sólo lo nuevo sale como nuevo.",
       },
       {
         title: "Lo que costó",
@@ -254,7 +254,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Pon tu precio",
-        body: 'Escribe "Tu precio" y ves en vivo cuánto ganas por pieza y por todas; con "Aplicar" queda como el precio de la venta y de la tienda. Sin precio propio, lo bueno sale al público (en la principal, al directo del catálogo) y lo demás al de lo bueno.',
+        body: 'Escribe "Tu precio" y ves en vivo cuánto ganas por pieza y por todas; con "Aplicar" queda como el precio de la venta y de la tienda. Sin precio propio, lo bueno sale al público y lo demás al de lo bueno.',
       },
       {
         title: "Decide qué sale en línea",
@@ -262,7 +262,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Pon el mínimo de cada producto",
-        body: "En la fila de buen estado, «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
+        body: "En la fila nueva (o en la de buen estado si no hay nueva), «Mín.» es con cuántas piezas quieres que te avise (sin mínimo son 3; 0 = no avisar). Cuenta lo nuevo, lo bueno y lo que trae detalle. Cuando una venta, una asignación, una merma o una reparación lo deja en su mínimo o abajo, llega un aviso al teléfono de admin y ventas de ese lugar, y al día siguiente a las 8 un correo con la lista al admin.",
       },
       {
         title: "Recibe lo que te mandan",
@@ -307,6 +307,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "Vender por debajo del costo avisa y no bloquea.",
+      "En la principal, el precio se pone solo: el público; a un cliente preferente, su precio preferente; y desde las piezas del mayoreo, el de mayoreo (gana el más bajo). Si escribes otro precio, se respeta.",
       "Cada pieza dice en vivo cuánto ganas: en un punto contra lo que te costó; en la principal, su admin la ve contra el costo promedio.",
       "En un punto, lo que vendes de consignación se le carga al punto en ese momento.",
       "Un pedido de la tienda en línea se vuelve venta desde su ticket con «Vender».",
@@ -493,7 +494,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Rentabilidad por compra",
-        body: "Lo pagado, lo recuperado, lo que falta y la proyección si vendes lo que queda a precio directo.",
+        body: "Lo pagado, lo recuperado, lo que falta y la proyección si vendes lo que queda a precio preferente.",
       },
       {
         title: "Por producto y proveedor",
@@ -555,7 +556,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Rentabilidad de una compra",
-        body: "Lo recuperado (lo que han dejado sus piezas vendidas) menos lo que pagaste y menos sus reparaciones. Si es negativo, es lo que falta por recuperar. La proyección suma lo que queda a precio directo.",
+        body: "Lo recuperado (lo que han dejado sus piezas vendidas) menos lo que pagaste y menos sus reparaciones. Si es negativo, es lo que falta por recuperar. La proyección suma lo que queda a precio preferente.",
       },
     ],
     tips: [
@@ -615,7 +616,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Tus clientes buscan, filtran por calidad (con los mismos colores del panel), ordenan por nombre, precio o disponibilidad, y tocan la foto para verla en grande con su precio y «Agregar al pedido». Se ven 10 artículos por página.",
       "Tu gente entra al panel desde la tienda con «Iniciar sesión», arriba a la derecha.",
       "Con dominio propio: si la tienda está cerrada, tu dominio abre directo en el inicio de sesión. Si le pones una ruta (por ejemplo /tienda), la tienda vive ahí y tu dominio sin ruta siempre abre el inicio de sesión.",
-      "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias; en la principal, sin él, el directo del catálogo.",
+      "El precio de la tienda es el mismo que el de la venta: el de esa calidad en Existencias o, sin él, el público.",
       "Si la tienda de la bodega principal no se ha guardado, su enlace muestra la tienda cerrada.",
     ],
     screenshot: { name: "tienda", alt: "Tienda en línea de la bodega" },

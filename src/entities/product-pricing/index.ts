@@ -1,5 +1,5 @@
 export {
-  setDirectPrice,
+  setPriceTiers,
   setLocationPrice,
   subscribeLocationPrices,
   subscribePricingMap,
@@ -20,5 +20,18 @@ export {
   MAX_LOCATION_PRICE_CENTS,
   productCostSchema,
   productPricingSchema,
+  EMPTY_PRICE_TIERS,
+  MAX_WHOLESALE_QTY,
+  MIN_WHOLESALE_QTY,
+  priceTiersOf,
+  sameTiers,
+  tieredPrice,
+  tiersFloor,
 } from "./model/schema";
-export type { LocationPrice, ProductCost, ProductPricing } from "./model/schema";
+export type {
+  LocationPrice,
+  PriceTier,
+  PriceTiers,
+  ProductCost,
+  ProductPricing,
+} from "./model/schema";

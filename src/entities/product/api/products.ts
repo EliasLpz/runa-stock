@@ -59,7 +59,10 @@ export function newProductId(workspaceId: string): string {
   return doc(collection(firestore, "workspaces", workspaceId, "products")).id;
 }
 
-type ProductFields = Omit<ProductInput, "publicPrice" | "directPrice" | "barcodes"> & {
+type ProductFields = Omit<
+  ProductInput,
+  "publicPrice" | "directPrice" | "wholesalePrice" | "wholesaleMinQty" | "barcodes"
+> & {
   publicPriceCents: number | null;
 };
 
