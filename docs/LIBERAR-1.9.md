@@ -14,11 +14,11 @@ Tres nuevas, todas RUNTIME, en la consola de App Hosting (nunca en `apphosting.y
 Mercado Pago (`MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `PAYMENTS_TOKEN_KEY`) ya
 están desde la 1.3.0 y no cambian.
 
-| Variable                | Tipo    | Valor                                                      |
-| ----------------------- | ------- | ---------------------------------------------------------- |
-| `CRON_SECRET`           | secreto | `openssl rand -base64 32` (guárdalo: va también en 1.4)    |
-| `CAMPAIGN_FROM_ADDRESS` | texto   | `promos@correo.runaforge.app` (cuando Resend lo verifique) |
-| `RESEND_WEBHOOK_SECRET` | secreto | el `whsec_…` del webhook de Resend (1.3)                   |
+| Variable                | Tipo    | Valor                                                                                                       |
+| ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `CRON_SECRET`           | secreto | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` (guárdalo: va también en 1.4) |
+| `CAMPAIGN_FROM_ADDRESS` | texto   | `promos@correo.runaforge.app` (cuando Resend lo verifique)                                                  |
+| `RESEND_WEBHOOK_SECRET` | secreto | el `whsec_…` del webhook de Resend (1.3)                                                                    |
 
 Los dos secretos se crean en Secret Manager con el mismo nombre y luego, en PowerShell, uno por
 línea:
