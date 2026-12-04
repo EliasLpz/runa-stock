@@ -9,6 +9,7 @@ import {
   cartToLines,
   cartTotalCents,
   changeLineCondition,
+  addManyToCart,
   addToCart,
   cartDraftTotalCents,
   cartPieces,
@@ -254,5 +255,26 @@ describe("armar el carrito desde Existencias (4-dic-2026)", () => {
     expect(auto[0]).toMatchObject({ price: "350.00", autoPrice: "350.00", choice: undefined });
     expect(lineChoice(auto[0]!)).toBe("auto");
     expect(lineChoice({ ...auto[0]!, price: "333.00" })).toBe("manual");
+  });
+});
+
+describe("varios al carrito a la vez (1.9.6)", () => {
+  it("una pieza de cada uno con su precio sugerido; salta lo que ya no tiene libres", () => {
+    const first = addManyToCart([], context, [
+      { productId: "cable", condition: "detail" },
+      { productId: "laptop", condition: "good" },
+    ]);
+    expect(first.added).toBe(2);
+    expect(first.lines.map((line) => [line.key, line.qty, line.unitIds])).toEqual([
+      ["cable|detail", "1", []],
+      ["laptop|good", "", ["u1"]],
+    ]);
+    expect(first.lines[0]).toMatchObject({ price: "350.00", autoPrice: "350.00" });
+    // El cable merma sólo tenía 1: ya está en el carrito.
+    const again = addManyToCart(first.lines, context, [
+      { productId: "cable", condition: "detail" },
+    ]);
+    expect(again).toMatchObject({ added: 0, skipped: ["Cable"] });
+    expect(again.lines).toBe(first.lines);
   });
 });

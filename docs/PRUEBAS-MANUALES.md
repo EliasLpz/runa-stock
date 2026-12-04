@@ -1433,3 +1433,17 @@ preferente).
 - [ ] Recargar la app con cosas en el carrito: siguen ahí. Cambiar de ubicación: carrito vacío (el
       de la otra regresa al volver). "Vaciar carrito" pide confirmación.
 - [ ] Ayudante (sin vender) o Ventas apagado para la cuenta: no sale "Al carrito".
+
+## 1.9.6 · Varios al carrito a la vez (4-dic-2026)
+
+- [ ] Inventario: marcar 3 renglones abre abajo la barra "3 marcados · N pza" con **Al carrito 3**
+      y **Asignar N**. Al carrito: aviso "3 al carrito. Llevas … · $…", la barra se va y el botón
+      flotante suma. Cada uno entra con 1 pieza y su precio sugerido.
+- [ ] Marcar algo de otra ubicación o en reparación: la barra dice cuántos no van al carrito (o no
+      se asignan) y por qué.
+- [ ] Existencias (principal y punto): marcar varios abre la misma barra con **Al carrito**, **En
+      línea** y **Ocultar**. La X quita lo marcado.
+- [ ] Volver a mandar algo que ya está completo en el carrito: avisa que no quedan piezas libres.
+- [ ] En el teléfono la barra no tapa el botón de venta rápida ni la barra de abajo; en la
+      computadora va en un renglón. En Inventario de computadora caben Al carrito, Reclasificar,
+      Reparar y Baja; el ícono ⓘ junto al nombre abre el detalle.

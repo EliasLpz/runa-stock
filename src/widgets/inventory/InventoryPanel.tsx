@@ -3,13 +3,14 @@
 import {
   Camera,
   Info,
+  ListChecks,
+  Loader2,
   PackagePlus,
   Search,
   Send,
   ShoppingCart,
   Warehouse,
   Wrench,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,13 +44,17 @@ import {
   type ScannerMode,
 } from "@/features/scanner";
 import { ProductFormDialog } from "@/features/products";
-import { AddToCartDialog, useCanQuickSell, type AddToCartTarget } from "@/features/sales";
+import {
+  AddToCartDialog,
+  useBulkAddToCart,
+  useCanQuickSell,
+  type AddToCartTarget,
+} from "@/features/sales";
 import { InventoryEntryDialog, type CreatedProduct } from "@/features/receiving";
 import { PendingReviewBanner } from "./PendingReviewBanner";
 import { buildDraftLines, TransferDialog, type DraftLine } from "@/features/transfers";
 import { usePagination } from "@/shared/hooks/usePagination";
 import { matchesSearch } from "@/shared/lib/text";
-import { cn } from "@/shared/lib/utils";
 
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -66,6 +71,7 @@ import {
   TableRow,
 } from "@/shared/ui/table";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { SelectionBar } from "@/shared/ui/selection-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import type { ActionRequest, PieceAction } from "./actions";
 import { PieceActionsMenu } from "./PieceActionsMenu";
@@ -90,7 +96,9 @@ export function InventoryPanel() {
   const [assignSeeds, setAssignSeeds] = useState<DraftLine[] | null>(null);
   // Armar la venta rápida desde aquí (4-dic-2026, pedido de Charly). Cada ubicación vende lo
   // suyo: sólo lo de la ubicación activa va al carrito.
-  const saleLocationId = useSaleAccess().locationId;
+  const saleAccess = useSaleAccess();
+  const saleLocationId = saleAccess.locationId;
+  const saleLocationName = saleAccess.locationName;
   const canQuickSell = useCanQuickSell();
   const [cartTarget, setCartTarget] = useState<AddToCartTarget | null>(null);
   const sellsHere = (entry: { locationId: string; condition: string }) =>
@@ -182,6 +190,25 @@ export function InventoryPanel() {
     (row) => row.locationId === MAIN_LOCATION_ID && row.condition !== "in_repair",
   );
   const assignablePieces = assignable.reduce((sum, row) => sum + row.qty, 0);
+  // Varios al carrito (1.9.6): sólo lo de la ubicación activa y fuera de reparación.
+  const cartable = selectedRows.filter(sellsHere);
+  const bulkCart = useBulkAddToCart(canQuickSell && cartable.length > 0);
+  const notes = [
+    canQuickSell && cartable.length < selectedRows.length
+      ? `${selectedRows.length - cartable.length} no van al carrito: sólo lo de ${saleLocationName} y no en reparación.`
+      : null,
+    transferAccess.canAssign && assignable.length < selectedRows.length
+      ? `${selectedRows.length - assignable.length} no se asignan: sólo sale lo de la principal y no en reparación.`
+      : null,
+  ].filter(Boolean);
+  const selectionNote = notes.length > 0 ? notes.join(" ") : undefined;
+
+  function addSelectedToCart() {
+    const added = bulkCart.add(
+      cartable.map((row) => ({ productId: row.productId, condition: row.condition })),
+    );
+    if (added > 0) setSelected(new Set());
+  }
 
   function openAssign() {
     setRequestKey((key) => key + 1);
@@ -392,60 +419,18 @@ export function InventoryPanel() {
         </TabsList>
 
         <TabsContent value="stock" className="flex flex-col gap-3">
-          {/* Ajustes 4: la barra está siempre, para que se entienda que asignar empieza por
-              marcar casillas (antes sólo aparecía al marcar una). */}
-          {(selected.size > 0 || (transferAccess.canAssign && rows.length > 0)) && (
-            <div
-              className={cn(
-                "sticky top-16 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm",
-                selected.size > 0
-                  ? "border-primary/50 bg-card shadow-sm"
-                  : "border-dashed border-border bg-card",
-              )}
-              aria-live="polite"
-            >
-              {selected.size === 0 ? (
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <Send className="size-4 shrink-0 text-primary-text" aria-hidden />
-                  Para asignar a un punto, marca las casillas de lo que va (la de arriba marca todo
-                  lo que ves).
-                  {canQuickSell && " Con «Al carrito» vas armando la venta rápida."}
-                </span>
-              ) : (
-                <span className="flex flex-col text-foreground">
-                  <span>
-                    <span className="font-mono">{selectedRows.length}</span> fila(s) ·{" "}
-                    <span className="font-mono">{selectedPieces}</span> pieza(s) marcadas
-                  </span>
-                  {assignable.length < selectedRows.length && (
-                    <span className="text-xs text-muted-foreground">
-                      <span className="font-mono">{selectedRows.length - assignable.length}</span>{" "}
-                      no se asignan: sólo sale lo que está en la principal y no en reparación.
-                    </span>
-                  )}
-                </span>
-              )}
-              <div className="flex gap-2">
-                {transferAccess.canAssign && (
-                  <Button size="sm" disabled={assignable.length === 0} onClick={openAssign}>
-                    <Send />
-                    {assignable.length > 0 ? (
-                      <>
-                        Asignar <span className="font-mono">{assignablePieces}</span> a un punto
-                      </>
-                    ) : (
-                      "Asignar a un punto"
-                    )}
-                  </Button>
-                )}
-                {selected.size > 0 && (
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                    <X />
-                    Limpiar
-                  </Button>
-                )}
-              </div>
-            </div>
+          {/* Ajustes 4: el aviso está siempre, para que se entienda que asignar (y desde 1.9.6
+              mandar varios al carrito) empieza por marcar casillas. Lo marcado se trabaja en la
+              barra de abajo, a la mano del pulgar. */}
+          {selected.size === 0 && (transferAccess.canAssign || canQuickSell) && rows.length > 0 && (
+            <p className="flex items-center gap-2 rounded-xl border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+              <ListChecks className="size-4 shrink-0 text-primary-text" aria-hidden />
+              {transferAccess.canAssign && canQuickSell
+                ? "Marca las casillas para asignar a un punto o mandar varios al carrito (la de arriba marca todo lo que ves)."
+                : transferAccess.canAssign
+                  ? "Para asignar a un punto, marca las casillas de lo que va (la de arriba marca todo lo que ves)."
+                  : "Marca las casillas para mandar varios al carrito (la de arriba marca todo lo que ves)."}
+            </p>
           )}
           {isLoading && <Skeleton className="h-48 w-full" />}
           {!isLoading && rows.length === 0 && (
@@ -518,6 +503,10 @@ export function InventoryPanel() {
                           className="text-left font-medium text-foreground hover:underline"
                         >
                           {product ? productDisplayName(product) : "Producto"}
+                          <Info
+                            className="ml-1.5 hidden size-3.5 align-[-2px] text-muted-foreground md:inline"
+                            aria-hidden
+                          />
                         </button>
                         {product?.serialized && (
                           <span className="ml-2 text-xs text-muted-foreground">por serie</span>
@@ -533,9 +522,12 @@ export function InventoryPanel() {
                         {row.qty}
                       </TableCell>
                       <TableActionsCell>
+                        {/* En la computadora el nombre ya abre el detalle; en el teléfono no se
+                            notaba, por eso el botón (y así caben las acciones en la tabla). */}
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="md:hidden"
                           onClick={() => setSheetProductId(row.productId)}
                         >
                           <Info />
@@ -567,6 +559,44 @@ export function InventoryPanel() {
               </TableBody>
             </Table>
           )}
+          <SelectionBar
+            count={selected.size}
+            summary={
+              <>
+                <span className="font-mono">{selectedRows.length}</span>{" "}
+                {selectedRows.length === 1 ? "marcado" : "marcados"} ·{" "}
+                <span className="font-mono">{selectedPieces}</span> pza
+              </>
+            }
+            note={selectionNote}
+            onClear={() => setSelected(new Set())}
+          >
+            {canQuickSell && (
+              <Button
+                disabled={cartable.length === 0 || !bulkCart.ready}
+                onClick={addSelectedToCart}
+              >
+                {cartable.length > 0 && !bulkCart.ready ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <ShoppingCart />
+                )}
+                Al carrito
+                {cartable.length > 0 && <span className="font-mono">{cartable.length}</span>}
+              </Button>
+            )}
+            {transferAccess.canAssign && (
+              <Button
+                variant={canQuickSell ? "outline" : "default"}
+                disabled={assignable.length === 0}
+                onClick={openAssign}
+              >
+                <Send />
+                Asignar
+                {assignable.length > 0 && <span className="font-mono">{assignablePieces}</span>}
+              </Button>
+            )}
+          </SelectionBar>
           <PaginationBar {...rowPages} onPageChange={rowPages.setPage} />
         </TabsContent>
 
