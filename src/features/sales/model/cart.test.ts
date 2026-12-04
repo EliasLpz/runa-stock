@@ -8,7 +8,9 @@ import {
   cartProfit,
   cartToLines,
   cartTotalCents,
+  changeLineCondition,
   repriceLines,
+  sellableConditions,
   type SellContext,
 } from "./cart";
 
@@ -140,5 +142,37 @@ describe("tres precios (Fase 27)", () => {
     const { lines } = addProduct([], tiered, "cable");
     const manual = [{ ...lines[0]!, price: "320.00", qty: "5" }];
     expect(repriceLines(manual, tiered, true)).toBe(manual);
+  });
+});
+
+describe("escoger la calidad en el renglón", () => {
+  it("el código agrega la mejor calidad y se puede cambiar a otra que haya", () => {
+    expect(sellableConditions(context, "cable")).toEqual(["good", "detail"]);
+    const { lines } = addProduct([], context, "cable");
+    expect(lines[0]?.condition).toBe("good");
+    const moved = changeLineCondition(lines, context, lines[0]!.key, "detail");
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toMatchObject({ condition: "detail", key: "cable|detail", qty: "1" });
+  });
+
+  it("las piezas no pasan de lo que hay en la nueva calidad", () => {
+    const { lines } = addProduct([], context, "cable");
+    const two = [{ ...lines[0]!, qty: "2" }];
+    expect(changeLineCondition(two, context, two[0]!.key, "detail")[0]?.qty).toBe("1");
+  });
+
+  it("si ya había un renglón de esa calidad, se suman", () => {
+    let lines = addProduct([], context, "cable").lines;
+    lines = addProduct(lines, context, "cable").lines;
+    lines = addProduct(lines, context, "cable").lines;
+    expect(lines.map((line) => line.condition)).toEqual(["good", "detail"]);
+    const merged = changeLineCondition(lines, context, "cable|good", "detail");
+    expect(merged).toEqual([expect.objectContaining({ key: "cable|detail", qty: "3" })]);
+  });
+
+  it("un precio escrito a mano se queda al cambiar de calidad", () => {
+    const { lines } = addProduct([], context, "cable");
+    const manual = [{ ...lines[0]!, price: "100.00" }];
+    expect(changeLineCondition(manual, context, manual[0]!.key, "detail")[0]?.price).toBe("100.00");
   });
 });

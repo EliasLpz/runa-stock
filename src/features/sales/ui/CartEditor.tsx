@@ -3,7 +3,7 @@
 import { AlertTriangle, Camera, Minus, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ConditionBadge } from "@/entities/inventory";
+import { CONDITION_LABELS, ConditionBadge, type Condition } from "@/entities/inventory";
 import { normalizeBarcode } from "@/entities/product";
 import {
   CameraScanner,
@@ -17,6 +17,7 @@ import { Button } from "@/shared/ui/button";
 import { Combobox } from "@/shared/ui/combobox";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import {
   addProduct,
   addScanned,
@@ -27,7 +28,9 @@ import {
   cartProfit,
   cartLinePrice,
   cartLineQty,
+  changeLineCondition,
   lineAvailable,
+  sellableConditions,
   repriceLines,
   type AddResult,
   type CartLine,
@@ -170,6 +173,7 @@ export function CartEditor({
             const stockQty = availableQty(context, line.productId, line.condition);
             const publicCents = context.productsById[line.productId]?.publicPriceCents;
             const profit = cartLineProfit(line, qty);
+            const conditions = sellableConditions(context, line.productId, line.condition);
             return (
               <li
                 key={line.key}
@@ -179,8 +183,39 @@ export function CartEditor({
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate font-medium text-foreground">{line.productName}</span>
                     <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                      <ConditionBadge condition={line.condition} /> hay{" "}
-                      <span className="font-mono">{available}</span>
+                      {conditions.length > 1 ? (
+                        <Select
+                          value={line.condition}
+                          onValueChange={(next) =>
+                            onChange(
+                              changeLineCondition(lines, context, line.key, next as Condition),
+                            )
+                          }
+                        >
+                          <SelectTrigger
+                            size="sm"
+                            className="h-7 text-xs"
+                            aria-label={`Calidad de ${line.productName}`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {conditions.map((condition) => (
+                              <SelectItem key={condition} value={condition}>
+                                {CONDITION_LABELS[condition]} ·{" "}
+                                <span className="font-mono">
+                                  {line.serialized
+                                    ? availableUnits(context, line.productId, condition).length
+                                    : availableQty(context, line.productId, condition)}
+                                </span>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <ConditionBadge condition={line.condition} />
+                      )}{" "}
+                      hay <span className="font-mono">{available}</span>
                       {publicCents != null && (
                         <>
                           {" "}

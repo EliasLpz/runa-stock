@@ -4,6 +4,14 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
+## 1.9.2 · Escoger la calidad al vender
+
+### Versión corta para WhatsApp
+
+```
+*Runa Stock 1.9.2* ✨ Al vender, si un producto tiene piezas de distintas calidades (por ejemplo Bueno y Merma), en su renglón escoges cuál se lleva. Por omisión sale la mejor que haya.
+```
+
 ## 1.9.1 · Nuevo o usado, tres precios y costo al dar de alta
 
 ### Para Super admin → Novedades (correo y "Copiar para WhatsApp")

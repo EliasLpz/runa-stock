@@ -215,6 +215,65 @@ export function repriceLines(
   return changed ? next : lines;
 }
 
+/**
+ * Calidades de un producto que hay para vender aquí (de la mejor a la peor), para escoger en el
+ * renglón del carrito. Siempre incluye `current` aunque ya no quede.
+ */
+export function sellableConditions(
+  context: SellContext,
+  productId: string,
+  current?: Condition,
+): Condition[] {
+  const serialized = context.productsById[productId]?.serialized ?? false;
+  return SELLABLE.filter(
+    (condition) =>
+      condition === current ||
+      (serialized
+        ? availableUnits(context, productId, condition).length > 0
+        : availableQty(context, productId, condition) > 0),
+  );
+}
+
+/**
+ * Cambia la calidad de un renglón (4-dic-2026, pedido de Charly: el código de barras agrega la mejor que haya y quien
+ * vende escoge otra, p. ej. la merma). Por cantidad conserva las piezas (hasta lo que haya de la
+ * nueva) y, si ya había un renglón de esa calidad, se suman. Por unidad, las series son de cada
+ * calidad: el renglón nuevo empieza sin series para escogerlas. El precio sigue a la calidad si
+ * nadie lo tocó; escrito a mano, se respeta.
+ */
+export function changeLineCondition(
+  lines: CartLine[],
+  context: SellContext,
+  key: string,
+  condition: Condition,
+): CartLine[] {
+  const line = lines.find((candidate) => candidate.key === key);
+  const product = line ? context.productsById[line.productId] : undefined;
+  if (!line || !product || line.condition === condition) return lines;
+  const targetKey = lineKey(line.productId, condition);
+  const rest = lines.filter((candidate) => candidate.key !== key);
+  const existing = rest.find((candidate) => candidate.key === targetKey);
+  if (existing) {
+    if (product.serialized) return rest;
+    const qty = (Number(existing.qty) || 0) + (Number(line.qty) || 0);
+    return rest.map((candidate) =>
+      candidate.key === targetKey ? { ...candidate, qty: String(qty) } : candidate,
+    );
+  }
+  const fresh = newLine(context, product, condition);
+  const available = availableQty(context, line.productId, condition);
+  const qty = Math.max(1, Math.min(Number(line.qty) || 1, available));
+  const manual = line.autoPrice === undefined || line.price !== line.autoPrice;
+  const moved: CartLine = {
+    ...fresh,
+    qty: product.serialized ? "" : String(qty),
+    ...(manual ? { price: line.price, autoPrice: undefined, tier: undefined } : {}),
+  };
+  // En su mismo lugar de la lista, para que no brinque.
+  const index = lines.findIndex((candidate) => candidate.key === key);
+  return [...rest.slice(0, index), moved, ...rest.slice(index)];
+}
+
 export type AddResult = { lines: CartLine[]; error: string | null };
 
 /** Agrega una pieza de un producto: la primera condición con existencia (buena primero). */
