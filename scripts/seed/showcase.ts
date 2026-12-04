@@ -842,6 +842,8 @@ export async function seedShowcase(options: SeedOptions) {
     });
     const lineId = box.lineIds[0]!;
     const pieces: Array<[string, SeedCondition, number]> = [
+      // Fase 26: lo que viene sellado en el lote entra como Nuevo.
+      ["audifonos-inalambricos-negro", "new", 5],
       ["audifonos-inalambricos-negro", "good", 12],
       ["audifonos-inalambricos-negro", "detail", 4],
       ["audifonos-inalambricos-negro", "parts", 2],
@@ -851,6 +853,7 @@ export async function seedShowcase(options: SeedOptions) {
       ["cable-usb-c-1-m", "detail", 6],
       ["cable-usb-c-1-m", "parts", 5],
       ["cable-usb-c-1-m", "scrap", 3],
+      ["funda-galaxy-a15-transparente", "new", 10],
       ["funda-galaxy-a15-transparente", "good", 15],
     ];
     for (const [productId, condition, qty] of pieces) {

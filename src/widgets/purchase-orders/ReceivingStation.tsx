@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CONDITION_LABELS, type ReceiveCondition } from "@/entities/inventory";
+import { CONDITION_LABELS, useReceiveDefault, type ReceiveCondition } from "@/entities/inventory";
 import { productDisplayName, useProducts, type Product } from "@/entities/product";
 import {
   pendingQty,
@@ -179,6 +179,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
   const access = usePurchaseAccess();
   const catalog = useCatalogAccess();
   const { isOffline } = useNetworkStatus();
+  const house = useReceiveDefault(workspaceId);
   const { order, isLoading } = usePurchaseOrder(workspaceId, orderId, access.seesCosts);
   const { products } = useProducts(workspaceId);
   const { suppliers } = useSuppliers(catalog.canSeeSuppliers ? workspaceId : null);
@@ -556,6 +557,7 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
           lineId={line.lineId}
           product={classifyingProduct}
           pending={classifyingPending}
+          house={house}
           open
           onOpenChange={(open) => {
             if (!open) {

@@ -292,7 +292,8 @@ export async function sendCampaign(
   const productName = str(productData?.name);
   const buttonUrl =
     storeUrl && content.productId && productData
-      ? `${storeUrl}?producto=${encodeURIComponent(`${content.productId}__good`)}`
+      ? // Sin calidad: la tienda abre el primer artículo del producto, sea nuevo o bueno (Fase 26).
+        `${storeUrl}?producto=${encodeURIComponent(content.productId)}`
       : storeUrl;
   const base = emailBaseUrl();
 

@@ -295,6 +295,15 @@ describe("Fase 12 · tiendas y tickets", () => {
       ),
     );
     await assertSucceeds(deleteDoc(doc(asUser(env, "tia"), detail)));
+
+    // Fase 26: Nuevo tiene su propio precio, con el mismo formato.
+    const nuevo = `${W}/locationPrices/tia__cable__new`;
+    await assertSucceeds(
+      setDoc(doc(asUser(env, "tia"), nuevo), price("tia", { condition: "new" })),
+    );
+    await assertFails(
+      setDoc(doc(asUser(env, "tia"), nuevo), price("tia", { condition: "detail" })),
+    );
   });
 
   it("quien vende mueve el ticket; lo terminal y los campos del servidor no se tocan", async () => {

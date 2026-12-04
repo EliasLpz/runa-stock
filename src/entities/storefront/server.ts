@@ -88,8 +88,8 @@ function buildListing(
     detailQty: condition === "detail" ? qty : 0,
     conditionQty: { [condition]: qty },
     priceCents,
-    // El público tachado sólo tiene sentido junto a la buena.
-    publicPriceCents: condition === "good" ? publicPrice : null,
+    // El público tachado sólo tiene sentido junto a lo nuevo y lo bueno (Fase 26).
+    publicPriceCents: condition === "good" || condition === "new" ? publicPrice : null,
     published,
     updatedAt: Date.now(),
   };

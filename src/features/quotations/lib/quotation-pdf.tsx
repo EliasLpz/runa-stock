@@ -23,6 +23,7 @@ import { formatCents } from "@/shared/lib/format";
  * módulo se carga con `import()` sólo al descargar.
  */
 const GROUP_NOTES: Record<Exclude<Condition, "in_repair">, string> = {
+  new: "Nuevo, sin uso.",
   good: "En buen estado, listo para usarse.",
   detail: "Funciona bien; tiene detalles estéticos.",
   repairable: "Requiere reparación: se entrega como está.",

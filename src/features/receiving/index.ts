@@ -4,3 +4,4 @@ export { createInventoryEntry } from "./api/entry";
 export { InventoryEntryDialog } from "./ui/InventoryEntryDialog";
 export { classifyPending, countPending, unclassifyPieces } from "./api/count";
 export { ClassifyDialog } from "./ui/ClassifyDialog";
+export { ReceiveDefaultCard } from "./ui/ReceiveDefaultCard";

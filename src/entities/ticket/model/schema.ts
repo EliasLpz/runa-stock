@@ -34,7 +34,7 @@ export const TERMINAL_TICKET_STATUSES: TicketStatus[] = ["delivered", "cancelled
 export const MAX_TICKET_LINES = 30;
 
 /** Las calidades que una tienda puede ofrecer (lo que está en reparación nunca). */
-const TICKET_LINE_CONDITIONS = ["good", "detail", "repairable", "scrap", "parts"] as const;
+const TICKET_LINE_CONDITIONS = ["new", "good", "detail", "repairable", "scrap", "parts"] as const;
 
 export const ticketLineSchema = z.object({
   productId: z.string(),

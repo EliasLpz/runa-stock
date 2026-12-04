@@ -8,6 +8,7 @@ import { CONDITION_LABELS, type Condition } from "../model/schema";
  * lee en claro y en oscuro (texto oscuro sobre tinte en claro, claro sobre tinte en oscuro).
  */
 export const CONDITION_TONES: Record<Condition, string> = {
+  new: "border-blue-500/35 bg-blue-500/10 text-blue-800 dark:text-blue-300",
   good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   detail: "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300",
   repairable: "border-orange-500/35 bg-orange-500/10 text-orange-800 dark:text-orange-300",

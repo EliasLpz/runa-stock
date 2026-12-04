@@ -21,7 +21,7 @@ export const orderLineSchema = z.object({
   name: z.string(),
   qty: z.number().int().positive(),
   priceCents: z.number().int().min(0),
-  condition: z.enum(["good", "detail", "repairable", "scrap", "parts"]),
+  condition: z.enum(["new", "good", "detail", "repairable", "scrap", "parts"]),
 });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 

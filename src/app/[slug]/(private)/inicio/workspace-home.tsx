@@ -19,6 +19,7 @@ import { isPending, MAX_REQUEST_LINES, useBranchRequests } from "@/entities/bran
 import {
   isStockLocation,
   lowStockMinimum,
+  receiveDefaultFrom,
   restockQty,
   useRepairs,
   useStock,
@@ -167,7 +168,8 @@ export function WorkspaceHome() {
   const restockLines = low.slice(0, MAX_REQUEST_LINES).map((row) => ({
     productId: row.productId,
     productName: productName(row.productId),
-    condition: "good" as const,
+    // Se pide en la calidad con la que trabaja la bodega (Fase 26).
+    condition: receiveDefaultFrom(workspace?.settings),
     qty: restockQty(row.qty, row.min),
   }));
   const openQuotations = pendingQuotations(quotations);
