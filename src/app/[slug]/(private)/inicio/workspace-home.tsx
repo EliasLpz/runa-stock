@@ -49,6 +49,7 @@ import { periodRange } from "@/shared/lib/periods";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HomeQuickActions } from "@/widgets/app-layout";
 import { warehouseProfit } from "@/widgets/reports";
 import {
   LOW_STOCK_UNITS,
@@ -239,6 +240,8 @@ export function WorkspaceHome() {
         </p>
       </div>
 
+      <HomeQuickActions />
+
       {restockOpen && uid && locationId && (
         <NewRequestDialog
           workspaceId={workspaceId}
@@ -271,7 +274,7 @@ export function WorkspaceHome() {
             title="Se está acabando"
             description={`En su mínimo o abajo. El mínimo de cada producto se pone en Existencias (sin él, ${LOW_STOCK_UNITS}).`}
             icon={PackageMinus}
-            href={href(atMain ? "/inventario" : "/existencias")}
+            href={href("/existencias")}
             count={low.length}
             empty="Nada por agotarse. Todo lo que has recibido tiene existencias."
             footer={

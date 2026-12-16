@@ -8,10 +8,11 @@ import { cn } from "@/shared/lib/utils";
 import { signOutUser } from "../api/auth";
 import { logger } from "@/shared/lib/logger";
 
-export function LogoutButton({ collapsed = false }: { collapsed?: boolean }) {
+/** Cerrar sesión (botón del menú lateral y del menú de cuenta del topbar, Fase 28). */
+export function useLogout(): { logout: () => Promise<void>; isLoading: boolean } {
   const [isLoading, setIsLoading] = useState(false);
 
-  async function handleLogout() {
+  async function logout() {
     setIsLoading(true);
     try {
       await signOutUser();
@@ -26,6 +27,12 @@ export function LogoutButton({ collapsed = false }: { collapsed?: boolean }) {
       setIsLoading(false);
     }
   }
+
+  return { logout, isLoading };
+}
+
+export function LogoutButton({ collapsed = false }: { collapsed?: boolean }) {
+  const { logout: handleLogout, isLoading } = useLogout();
 
   return (
     <Button

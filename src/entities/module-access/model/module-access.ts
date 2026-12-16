@@ -30,11 +30,11 @@ export const MODULE_FLAG: Partial<Record<AppModule, FeatureFlagKey>> = {
   ledger: "enableBranchLedger",
 };
 
-/** Módulos que el super admin puede apagar a una cuenta, agrupados como el menú. `payments` no
+/** Módulos que el super admin puede apagar a una cuenta, agrupados como el menú (Fase 28). `payments` no
  * tiene pantalla propia (los abonos viven en Cuentas y en cada venta), así que no se ofrece. */
 export const MODULE_GROUPS: { title: string; modules: AppModule[] }[] = [
   { title: "Inicio", modules: ["dashboard"] },
-  { title: "Ventas", modules: ["sales", "quotations", "tickets"] },
+  { title: "Vender", modules: ["sales", "quotations", "tickets"] },
   {
     title: "Mercancía",
     modules: [
@@ -47,10 +47,8 @@ export const MODULE_GROUPS: { title: string; modules: AppModule[] }[] = [
       "requests",
     ],
   },
-  { title: "Dinero", modules: ["ledger", "reports"] },
-  { title: "Contactos", modules: ["customers", "suppliers"] },
-  { title: "Organización", modules: ["branches", "team"] },
-  { title: "Ajustes", modules: ["storefront", "settings"] },
+  { title: "Dinero", modules: ["customers", "ledger", "reports"] },
+  { title: "Configuración", modules: ["branches", "team", "suppliers", "storefront", "settings"] },
 ];
 
 /** Los que no se ofrecen en el panel, a propósito. Una prueba fija que todo `AppModule` esté en un
@@ -65,15 +63,15 @@ export const MODULE_LABELS: Record<AppModule, string> = {
   dashboard: "Inicio",
   sales: "Ventas",
   quotations: "Cotizaciones",
-  tickets: "Tickets",
-  catalog: "Catálogo",
-  purchaseOrders: "Órdenes de compra",
-  inventoryGlobal: "Inventario",
+  tickets: "Pedidos en línea",
+  catalog: "Productos",
+  purchaseOrders: "Compras",
+  inventoryGlobal: "Existencias de toda la bodega",
   repairs: "Reparaciones",
-  assignments: "Asignaciones",
+  assignments: "Envíos a puntos",
   locationInventory: "Existencias",
-  requests: "Solicitudes",
-  ledger: "Cuentas",
+  requests: "Surtido de puntos",
+  ledger: "Cobranza",
   payments: "Abonos",
   reports: "Reportes",
   customers: "Clientes",

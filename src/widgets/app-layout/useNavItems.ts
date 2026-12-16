@@ -12,8 +12,8 @@ import { useSettingsTabs } from "./SettingsTabs";
 
 /** Navegación visible: módulos abiertos en la ubicación activa (bandera, cuenta y rol, con la misma
  * función que `ModuleGuard`, Fase 19), más `/admin` al super admin. "Puntos" lleva el nombre que les
- * dé la bodega (D-13.4) y, en la principal, "Solicitudes" cuenta las pendientes (Fase 11) y
- * "Tickets" los nuevos (Ajustes 9).
+ * dé la bodega (D-13.4), "Cobranza" se llama "Mi saldo" en un punto y, en la principal, "Surtido de
+ * puntos" cuenta las pendientes (Fase 11) y "Pedidos en línea" los nuevos (Ajustes 9).
  *
  * Mientras llegan el perfil y las banderas sólo se pinta `/admin`: los defaults son "todo
  * encendido" y un módulo apagado asomaría en un parpadeo. */
@@ -43,9 +43,20 @@ export function useNavState(): { items: NavItem[]; isLoading: boolean } {
     if (item.branchOnly && locationId === MAIN_LOCATION_ID) return false;
     if (item.mainOnly && locationId !== MAIN_LOCATION_ID) return false;
     if (!item.module) return true;
+    // Existencias en la principal: la abre su módulo o el de toda la bodega (D-28.5).
+    if (item.altModule && locationId === MAIN_LOCATION_ID && access.isOpen(item.altModule)) {
+      return true;
+    }
     return access.isOpen(item.module);
   }).map((item) => {
     if (item.key === "puntos") return { ...item, label: branchesLabel };
+    // En un punto, la cuenta corriente es lo que él debe a la bodega (D-28.2).
+    if (item.key === "cuentas" && locationId !== MAIN_LOCATION_ID) {
+      return { ...item, label: "Mi saldo" };
+    }
+    if (item.key === "solicitudes" && locationId !== MAIN_LOCATION_ID) {
+      return { ...item, label: "Pedir surtido" };
+    }
     if (item.key === "solicitudes" && pending > 0) return { ...item, badge: pending };
     if (item.key === "tickets" && newTickets > 0) return { ...item, badge: newTickets };
     return item;

@@ -26,7 +26,7 @@ import {
   ConditionBadge,
 } from "@/entities/inventory";
 import { MAIN_LOCATION_ID } from "@/entities/location";
-import { normalizeBarcode, productDisplayName } from "@/entities/product";
+import { newProductFromQuery, normalizeBarcode, productDisplayName } from "@/entities/product";
 import { usePricingMap, useProductCostMap } from "@/entities/product-pricing";
 import { useCurrentWorkspaceSlug } from "@/entities/session";
 import { useCatalogAccess, useSaleAccess, useTransferAccess } from "@/entities/team";
@@ -73,6 +73,8 @@ import {
 import { PaginationBar } from "@/shared/ui/pagination-bar";
 import { SelectionBar } from "@/shared/ui/selection-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { useUrlAction } from "@/shared/hooks/useUrlAction";
+import { cn } from "@/shared/lib/utils";
 import type { ActionRequest, PieceAction } from "./actions";
 import { PieceActionsMenu } from "./PieceActionsMenu";
 import { ProductInventorySheet } from "./ProductInventorySheet";
@@ -84,8 +86,10 @@ const ALL = FILTER_ALL;
  * Inventario global (D-5.1): matriz producto × ubicación × condición de toda la bodega, con
  * filtros, escáner (código → producto, serie → su ficha) y selección múltiple (base de la Fase 6).
  */
-export function InventoryPanel() {
+export function InventoryPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const slug = useCurrentWorkspaceSlug();
+  // "Meter mercancía" desde Inicio o "Ir a…" (Fase 28): `?accion=entrada` abre la entrada.
+  const entryAction = useUrlAction("entrada");
   const router = useRouter();
   const data = useInventoryData();
   const { access, productsById, isLoading, error } = data;
@@ -296,10 +300,14 @@ export function InventoryPanel() {
       onCreateProduct={
         catalog.canEdit ? (name, onCreated) => setQuickCreate({ name, onCreated }) : undefined
       }
+      open={entryAction.requested}
+      onOpenChange={(next) => {
+        if (!next && entryAction.requested) entryAction.clear();
+      }}
       trigger={
         <Button>
           <PackagePlus />
-          Entrada de inventario
+          Meter mercancía
         </Button>
       }
     />
@@ -309,13 +317,21 @@ export function InventoryPanel() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inventario</h1>
-          <p className="text-sm text-muted-foreground">
-            Todo lo que hay, dónde está y en qué estado.
-          </p>
-        </div>
+      <div
+        className={cn(
+          "flex flex-wrap items-end justify-between gap-3",
+          // Dentro de Existencias (D-28.5) el título lo pone la pantalla: sólo quedan las acciones.
+          embedded && "justify-end",
+        )}
+      >
+        {!embedded && (
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inventario</h1>
+            <p className="text-sm text-muted-foreground">
+              Todo lo que hay, dónde está y en qué estado.
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {access.canMove && (
             <Button asChild variant="outline">
@@ -704,7 +720,7 @@ export function InventoryPanel() {
       {quickCreate && (
         <ProductFormDialog
           workspaceId={data.workspaceId}
-          mode={{ kind: "create", barcodes: [], name: quickCreate.name }}
+          mode={{ kind: "create", ...newProductFromQuery(quickCreate.name) }}
           canSetDirectPrice={catalog.canSetDirectPrice}
           suppliers={data.suppliers}
           categories={[]}

@@ -23,7 +23,9 @@ import { Switch } from "@/shared/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { useCatalogData } from "./useCatalogData";
 import { usePagination } from "@/shared/hooks/usePagination";
+import { useUrlAction } from "@/shared/hooks/useUrlAction";
 import { PaginationBar } from "@/shared/ui/pagination-bar";
+import { HelpHint } from "@/shared/ui/help-hint";
 
 const ALL = FILTER_ALL;
 type TrackingFilter = typeof ALL | "serialized" | "quantity";
@@ -37,6 +39,8 @@ type TrackingFilter = typeof ALL | "serialized" | "quantity";
  */
 export function CatalogPanel() {
   const slug = useCurrentWorkspaceSlug();
+  // "Nuevo producto" desde Inicio o "Ir a…" (Fase 28).
+  const newAction = useUrlAction("nuevo");
   const {
     workspaceId,
     access,
@@ -83,10 +87,13 @@ export function CatalogPanel() {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Catálogo</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Productos</h1>
           <p className="text-sm text-muted-foreground">
-            Lo que manejas: qué es, cuánto vale y cómo se rastrea. Lo que sale en tu tienda en línea
-            se decide en Existencias, por calidad.
+            Lo que manejas: qué es y cuánto vale.{" "}
+            <HelpHint label="Productos y tienda en línea">
+              Aquí das de alta cada producto una vez. Lo que sale en tu tienda en línea se decide en
+              Existencias, por calidad.
+            </HelpHint>
           </p>
         </div>
         {access.canEdit && (
@@ -96,6 +103,10 @@ export function CatalogPanel() {
             canSetDirectPrice={access.canSetDirectPrice}
             suppliers={suppliers}
             categories={categories}
+            open={newAction.requested || undefined}
+            onOpenChange={(next) => {
+              if (!next && newAction.requested) newAction.clear();
+            }}
             trigger={
               <Button>
                 <Plus />

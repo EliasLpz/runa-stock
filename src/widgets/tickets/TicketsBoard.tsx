@@ -669,7 +669,7 @@ export function TicketsBoard() {
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tickets</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Pedidos en línea</h1>
         <p className="text-sm text-muted-foreground">
           {access.locationName} · lo que piden en su tienda en línea
         </p>

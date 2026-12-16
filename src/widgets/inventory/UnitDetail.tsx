@@ -94,9 +94,9 @@ export function UnitDetail({ unitId }: { unitId: string }) {
   return (
     <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
-        <Link href={`/${slug}/inventario`}>
+        <Link href={`/${slug}/existencias`}>
           <ArrowLeft />
-          Inventario
+          Existencias
         </Link>
       </Button>
 

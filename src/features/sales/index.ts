@@ -5,6 +5,7 @@ export type { SellData } from "./lib/useSellData";
 export { saleMessageValues, saleNoteText, saleWhatsAppHref } from "./model/note";
 export { AddToCartDialog } from "./ui/AddToCartDialog";
 export type { AddToCartTarget } from "./ui/AddToCartDialog";
+export { openQuickSale } from "./model/quick-cart-store";
 export { QuickSaleButton, useCanQuickSell } from "./ui/QuickSaleButton";
 export { QuickSaleDialog } from "./ui/QuickSaleDialog";
 export { CancelSaleDialog } from "./ui/SaleActionDialogs";

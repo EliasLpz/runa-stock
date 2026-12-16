@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -17,6 +18,8 @@ import { useCurrentUserId } from "@/entities/session";
 import type { Supplier } from "@/entities/supplier";
 import { logger } from "@/shared/lib/logger";
 import { centsToInput } from "@/shared/lib/money";
+import { cn } from "@/shared/lib/utils";
+import { HelpHint } from "@/shared/ui/help-hint";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -80,6 +83,8 @@ function wholesaleInputs(tiers: PriceTiers) {
     wholesaleMinQty: tiers.wholesaleMinQty === null ? "" : String(tiers.wholesaleMinQty),
   };
 }
+
+const SPRING = { type: "spring", bounce: 0.15, duration: 0.35 } as const;
 
 function defaultsFor(mode: ProductFormMode): ProductInput {
   if (mode.kind === "create") {
@@ -181,9 +186,17 @@ export function ProductFormDialog({
   const [entryQty, setEntryQty] = useState("");
   const [entryError, setEntryError] = useState<string | null>(null);
   const serializedValue = useWatch({ control, name: "serialized" });
+  // "Más datos" (Fase 28): plegado al dar de alta, abierto al editar o duplicar. Un error ahí
+  // adentro lo abre (y no deja cerrarlo) para que no quede escondido.
+  const [moreOpen, setMoreOpen] = useState(mode.kind !== "create");
+  const moreHasErrors = Boolean(
+    errors.directPrice || errors.wholesalePrice || errors.wholesaleMinQty || errors.brand,
+  );
+  const detailsOpen = moreOpen || moreHasErrors;
 
   function prepare() {
     reset(defaultsFor(mode));
+    setMoreOpen(mode.kind !== "create");
     setEntryCost("");
     setEntryQty("");
     setEntryError(null);
@@ -249,7 +262,9 @@ export function ProductFormDialog({
           <DialogDescription>
             {mode.kind === "duplicate"
               ? "Se copian los datos y precios; los códigos y las fotos no. Nace oculto de la tienda en línea."
-              : "Qué es, cuánto vale en el mercado y cómo se rastrea."}
+              : mode.kind === "create"
+                ? "Con nombre y precio basta; lo demás, cuando quieras."
+                : "Qué es, cuánto vale y cómo se rastrea."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -261,164 +276,84 @@ export function ProductFormDialog({
           className="flex flex-col gap-4"
           noValidate
         >
-          <ImageGalleryField value={gallery} onChange={setGallery} max={MAX_PRODUCT_IMAGES} />
-
+          {/* Alta rápida (Fase 28): lo mínimo a la vista (nombre, precio, código y, desde una
+              entrada, costo y piezas); lo demás en "Más datos". */}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="product-name">Nombre</Label>
             <Input
               id="product-name"
               placeholder="Nombre del producto"
+              autoFocus={mode.kind === "create"}
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
             />
             {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className={cn("grid gap-4", showEntry ? "grid-cols-3" : "sm:grid-cols-2")}>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-brand">Marca</Label>
-              <Input id="product-brand" placeholder="Opcional" {...register("brand")} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-model">Modelo</Label>
-              <Input id="product-model" placeholder="Opcional" {...register("model")} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-category">Categoría</Label>
+              <Label htmlFor="product-public-price" className="flex items-center gap-1">
+                {showEntry ? "Precio" : "Precio público"}
+                <HelpHint label="Qué es el precio público">
+                  El de siempre: lo ve todo el equipo y la tienda en línea. Lo que te costó no va
+                  aquí: se pone al meter la mercancía.
+                </HelpHint>
+              </Label>
               <Input
-                id="product-category"
-                list="product-categories"
-                placeholder="Escribe o elige una"
-                {...register("category")}
+                id="product-public-price"
+                inputMode="decimal"
+                placeholder="0.00"
+                className="font-mono"
+                aria-invalid={Boolean(errors.publicPrice)}
+                {...register("publicPrice")}
               />
-              <datalist id="product-categories">
-                {categories.map((category) => (
-                  <option key={category} value={category} />
-                ))}
-              </datalist>
+              {errors.publicPrice && (
+                <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
+              )}
             </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="product-public-price">Precio público</Label>
-            <Input
-              id="product-public-price"
-              inputMode="decimal"
-              placeholder="0.00"
-              className="font-mono sm:max-w-[50%]"
-              aria-invalid={Boolean(errors.publicPrice)}
-              {...register("publicPrice")}
-            />
-            {errors.publicPrice ? (
-              <p className="text-xs text-destructive">{errors.publicPrice.message}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                El de siempre: lo ve todo el equipo y la tienda. Lo que te costó se pone al darle
-                entrada.
-              </p>
+            {showEntry && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="product-entry-cost" className="flex items-center gap-1">
+                    Te costó
+                    <HelpHint label="Qué es el costo">
+                      Lo que pagaste por cada pieza. Sólo lo ven quienes ven costos. Opcional: si lo
+                      dejas vacío lo llenas en su renglón.
+                    </HelpHint>
+                  </Label>
+                  <Input
+                    id="product-entry-cost"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className="font-mono"
+                    value={entryCost}
+                    onChange={(event) => setEntryCost(event.target.value)}
+                  />
+                </div>
+                {qtyFromSerials && serializedValue ? (
+                  <p className="self-end pb-2 text-xs text-muted-foreground">
+                    Piezas: las series que captures.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-entry-qty">Piezas</Label>
+                    <Input
+                      id="product-entry-qty"
+                      inputMode="numeric"
+                      placeholder="1"
+                      className="font-mono"
+                      value={entryQty}
+                      onChange={(event) => setEntryQty(event.target.value)}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
-
-          {canSetDirectPrice && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="product-direct-price">Precio preferente</Label>
-                <Input
-                  id="product-direct-price"
-                  inputMode="decimal"
-                  placeholder="Opcional"
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.directPrice)}
-                  {...register("directPrice")}
-                />
-                {errors.directPrice ? (
-                  <p className="text-xs text-destructive">{errors.directPrice.message}</p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Para los clientes que marques como preferentes.
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="product-wholesale-price">Precio mayoreo</Label>
-                <Input
-                  id="product-wholesale-price"
-                  inputMode="decimal"
-                  placeholder="Opcional"
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.wholesalePrice)}
-                  {...register("wholesalePrice")}
-                />
-                {errors.wholesalePrice && (
-                  <p className="text-xs text-destructive">{errors.wholesalePrice.message}</p>
-                )}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="product-wholesale-qty">Mayoreo desde (piezas)</Label>
-                <Input
-                  id="product-wholesale-qty"
-                  inputMode="numeric"
-                  placeholder="Ej. 3"
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.wholesaleMinQty)}
-                  {...register("wholesaleMinQty")}
-                />
-                {errors.wholesaleMinQty ? (
-                  <p className="text-xs text-destructive">{errors.wholesaleMinQty.message}</p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Al vender esas piezas o más, se pone solo.
-                  </p>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground sm:col-span-3">
-                Preferente y mayoreo sólo los ve la bodega principal. No son lo que te costó.
-              </p>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="product-supplier">Proveedor habitual</Label>
-              <Controller
-                control={control}
-                name="supplierId"
-                render={({ field }) => (
-                  <SupplierPicker
-                    id="product-supplier"
-                    workspaceId={workspaceId}
-                    suppliers={activeSuppliers}
-                    value={field.value || null}
-                    onChange={(next) => field.onChange(next ?? "")}
-                    noneLabel="Sin proveedor"
-                  />
-                )}
-              />
-            </div>
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
-              <div className="flex flex-col gap-0.5">
-                <Label htmlFor="product-serialized">Se rastrea por unidad</Label>
-                <p className="text-xs text-muted-foreground">
-                  Cada pieza lleva su propio número de serie y se sigue una por una. Apágalo si las
-                  piezas son iguales y sólo cuentas cuántas hay.
-                </p>
-              </div>
-              <Controller
-                control={control}
-                name="serialized"
-                render={({ field }) => (
-                  <Switch
-                    id="product-serialized"
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                )}
-              />
-            </div>
-          </div>
+          {entryError && <p className="text-xs text-destructive">{entryError}</p>}
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="product-barcode">Códigos de barras</Label>
+            <Label htmlFor="product-barcode">Código de barras</Label>
             <Controller
               control={control}
               name="barcodes"
@@ -433,56 +368,168 @@ export function ProductFormDialog({
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="product-notes">Notas</Label>
-            <Textarea id="product-notes" rows={3} {...register("notes")} />
-          </div>
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="product-more"
+            onClick={() => setMoreOpen(!detailsOpen)}
+            disabled={moreHasErrors}
+            className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-left text-sm text-foreground hover:bg-muted/50 disabled:cursor-default"
+          >
+            <span className="flex flex-col">
+              <span className="font-medium">Más datos</span>
+              <span className="text-xs text-muted-foreground">
+                Fotos, marca, categoría, otros precios, proveedor y notas
+              </span>
+            </span>
+            <motion.span animate={{ rotate: detailsOpen ? 180 : 0 }} transition={SPRING}>
+              <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+            </motion.span>
+          </button>
 
-          {showEntry && (
-            <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3">
-              <legend className="px-1 text-sm font-medium text-foreground">
-                Si ya lo tienes en la mano (opcional)
-              </legend>
-              <p className="text-xs text-muted-foreground">
-                Llega a su renglón con esto ya puesto. Si lo dejas vacío, lo llenas después.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="product-entry-cost">¿Cuánto te costó cada una?</Label>
-                  <Input
-                    id="product-entry-cost"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    className="font-mono"
-                    value={entryCost}
-                    onChange={(event) => setEntryCost(event.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Sólo lo ven quienes ven costos. No es el precio de venta.
-                  </p>
-                </div>
-                {!(qtyFromSerials && serializedValue) && (
+          <AnimatePresence initial={false}>
+            {detailsOpen && (
+              <motion.div
+                id="product-more"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={SPRING}
+                className="-mx-1 flex flex-col gap-4 overflow-hidden px-1"
+              >
+                <ImageGalleryField value={gallery} onChange={setGallery} max={MAX_PRODUCT_IMAGES} />
+
+                <div className="grid gap-4 sm:grid-cols-3">
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="product-entry-qty">Piezas</Label>
+                    <Label htmlFor="product-brand">Marca</Label>
+                    <Input id="product-brand" placeholder="Opcional" {...register("brand")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-model">Modelo</Label>
+                    <Input id="product-model" placeholder="Opcional" {...register("model")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-category">Categoría</Label>
                     <Input
-                      id="product-entry-qty"
-                      inputMode="numeric"
-                      placeholder="1"
-                      className="font-mono"
-                      value={entryQty}
-                      onChange={(event) => setEntryQty(event.target.value)}
+                      id="product-category"
+                      list="product-categories"
+                      placeholder="Escribe o elige una"
+                      {...register("category")}
                     />
+                    <datalist id="product-categories">
+                      {categories.map((category) => (
+                        <option key={category} value={category} />
+                      ))}
+                    </datalist>
+                  </div>
+                </div>
+
+                {canSetDirectPrice && (
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="product-direct-price" className="flex items-center gap-1">
+                        Precio preferente
+                        <HelpHint label="Qué es el precio preferente">
+                          Para los clientes que marques como preferentes. Sólo lo ve la bodega
+                          principal; no es lo que te costó.
+                        </HelpHint>
+                      </Label>
+                      <Input
+                        id="product-direct-price"
+                        inputMode="decimal"
+                        placeholder="Opcional"
+                        className="font-mono"
+                        aria-invalid={Boolean(errors.directPrice)}
+                        {...register("directPrice")}
+                      />
+                      {errors.directPrice && (
+                        <p className="text-xs text-destructive">{errors.directPrice.message}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="product-wholesale-price">Precio mayoreo</Label>
+                      <Input
+                        id="product-wholesale-price"
+                        inputMode="decimal"
+                        placeholder="Opcional"
+                        className="font-mono"
+                        aria-invalid={Boolean(errors.wholesalePrice)}
+                        {...register("wholesalePrice")}
+                      />
+                      {errors.wholesalePrice && (
+                        <p className="text-xs text-destructive">{errors.wholesalePrice.message}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="product-wholesale-qty" className="flex items-center gap-1">
+                        Mayoreo desde
+                        <HelpHint label="Cómo funciona el mayoreo">
+                          Al vender esas piezas o más se pone solo el precio de mayoreo. Sólo lo ve
+                          la bodega principal.
+                        </HelpHint>
+                      </Label>
+                      <Input
+                        id="product-wholesale-qty"
+                        inputMode="numeric"
+                        placeholder="Piezas, ej. 3"
+                        className="font-mono"
+                        aria-invalid={Boolean(errors.wholesaleMinQty)}
+                        {...register("wholesaleMinQty")}
+                      />
+                      {errors.wholesaleMinQty && (
+                        <p className="text-xs text-destructive">{errors.wholesaleMinQty.message}</p>
+                      )}
+                    </div>
                   </div>
                 )}
-              </div>
-              {qtyFromSerials && serializedValue && (
-                <p className="text-xs text-muted-foreground">
-                  Va por unidad: las piezas salen de las series que captures en la entrada.
-                </p>
-              )}
-              {entryError && <p className="text-xs text-destructive">{entryError}</p>}
-            </fieldset>
-          )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="product-supplier">Proveedor habitual</Label>
+                    <Controller
+                      control={control}
+                      name="supplierId"
+                      render={({ field }) => (
+                        <SupplierPicker
+                          id="product-supplier"
+                          workspaceId={workspaceId}
+                          suppliers={activeSuppliers}
+                          value={field.value || null}
+                          onChange={(next) => field.onChange(next ?? "")}
+                          noneLabel="Sin proveedor"
+                        />
+                      )}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                    <Label htmlFor="product-serialized" className="flex items-center gap-1">
+                      Lleva número de serie
+                      <HelpHint label="Qué es rastrear por unidad">
+                        Cada pieza lleva su propio número de serie y se sigue una por una. Déjalo
+                        apagado si las piezas son iguales y sólo cuentas cuántas hay.
+                      </HelpHint>
+                    </Label>
+                    <Controller
+                      control={control}
+                      name="serialized"
+                      render={({ field }) => (
+                        <Switch
+                          id="product-serialized"
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="product-notes">Notas</Label>
+                  <Textarea id="product-notes" rows={3} {...register("notes")} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

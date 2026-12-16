@@ -6,31 +6,26 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
-import { isNavItemActive, navHref } from "./nav-items";
+import { isNavItemActive, navHref, splitMobileTabs } from "./nav-items";
 import { NavList } from "./NavList";
 import { useNavItems } from "./useNavItems";
 
-const MAX_TABS = 5;
 const TAB_CLASS =
   "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground";
 
 /**
- * Navegación inferior en móvil: el punto vende desde el teléfono. Con más de cinco módulos, los
- * cuatro primeros quedan como pestañas y el resto va en "Más" (hoja inferior con la lista).
+ * Navegación inferior en móvil: el punto vende desde el teléfono. Las pestañas salen por tarea y
+ * rol (`MOBILE_TAB_PRIORITY`, D-28.3); con más de cinco módulos, cuatro pestañas y el resto en
+ * "Más", una hoja inferior que no repite las pestañas.
  */
 export function BottomNav({ slug }: { slug: string }) {
   const pathname = usePathname();
   const allItems = useNavItems();
   const [moreOpen, setMoreOpen] = useState(false);
-  const overflow = allItems.length > MAX_TABS;
-  const items = overflow ? allItems.slice(0, MAX_TABS - 1) : allItems;
-  const moreActive =
-    overflow &&
-    allItems.slice(MAX_TABS - 1).some((item) => {
-      return isNavItemActive(item, slug, pathname);
-    });
-
-  const moreBadge = overflow && allItems.slice(MAX_TABS - 1).some((item) => item.badge);
+  const { tabs: items, more } = splitMobileTabs(allItems);
+  const overflow = more.length > 0;
+  const moreActive = more.some((item) => isNavItemActive(item, slug, pathname));
+  const moreBadge = more.some((item) => item.badge);
 
   return (
     <nav
@@ -54,7 +49,7 @@ export function BottomNav({ slug }: { slug: string }) {
                 <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary" />
               ) : null}
             </span>
-            {item.label}
+            <span className="max-w-full truncate px-0.5">{item.short ?? item.label}</span>
             {item.badge ? <span className="sr-only"> ({item.badge} pendientes)</span> : null}
           </Link>
         );
@@ -77,9 +72,14 @@ export function BottomNav({ slug }: { slug: string }) {
             className="max-h-[85dvh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1rem)]"
           >
             <SheetHeader>
-              <SheetTitle>Módulos</SheetTitle>
+              <SheetTitle>Más</SheetTitle>
             </SheetHeader>
-            <NavList slug={slug} layoutId="more-active" onNavigate={() => setMoreOpen(false)} />
+            <NavList
+              slug={slug}
+              items={more}
+              layoutId="more-active"
+              onNavigate={() => setMoreOpen(false)}
+            />
           </SheetContent>
         </Sheet>
       )}

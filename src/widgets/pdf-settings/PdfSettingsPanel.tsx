@@ -7,6 +7,7 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { parseTheme, useWorkspace } from "@/entities/workspace";
 import { PdfConditionsManager, PdfSettingsForm } from "@/features/pdf-settings";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HelpHint } from "@/shared/ui/help-hint";
 import { PdfPreviewDialog } from "./PdfPreviewDialog";
 
 /**
@@ -41,9 +42,11 @@ export function PdfSettingsPanel() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documentos PDF</h1>
         <p className="text-sm text-muted-foreground">
-          Cómo salen la cotización, la nota de venta y la remisión que le mandas a tus clientes y
-          puntos. Cada punto puede poner sus propios datos de contacto (lo llena su admin en
-          Ajustes, estando en el punto); lo que deje vacío sale de aquí.
+          Cómo salen tus cotizaciones, notas de venta y remisiones.{" "}
+          <HelpHint label="Datos de cada punto">
+            Cada punto puede poner sus propios datos de contacto (lo llena su admin en Ajustes,
+            estando en el punto); lo que deje vacío sale de aquí.
+          </HelpHint>
         </p>
       </div>
       {isLoading ? (

@@ -93,7 +93,7 @@ export function ProductSheet({ productId }: { productId: string }) {
               trigger={
                 <Button size="sm" variant="outline">
                   <PackagePlus />
-                  Dar entrada
+                  Meter mercancía
                 </Button>
               }
             />

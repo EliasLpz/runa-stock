@@ -5,6 +5,6 @@ export type { EnsuredAccount } from "./api/ensure-account";
 export { AuthGuard } from "./ui/AuthGuard";
 export { LoginForm, type LoginScope } from "./ui/LoginForm";
 export { LoginSessionGate, type LoginTarget } from "./ui/LoginSessionGate";
-export { LogoutButton } from "./ui/LogoutButton";
+export { LogoutButton, useLogout } from "./ui/LogoutButton";
 export { ResetPasswordForm } from "./ui/ResetPasswordForm";
 export { VerifyInviteScreen } from "./ui/VerifyInviteScreen";

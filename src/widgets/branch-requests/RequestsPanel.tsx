@@ -3,6 +3,7 @@
 import { Inbox, MessageSquare, PackagePlus, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useUrlAction } from "@/shared/hooks/useUrlAction";
 import { useBranches } from "@/entities/branch";
 import {
   canFulfill,
@@ -150,6 +151,8 @@ export function RequestsPanel() {
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogKey, setDialogKey] = useState(0);
+  // "Pedir surtido" desde Inicio o "Ir a…" (Fase 28): `?accion=nueva` abre el pedido.
+  const newAction = useUrlAction("nueva");
 
   // Para surtir hace falta lo que hay en la principal (sólo quien asigna en la principal).
   const assigner = atMain && canWrite ? workspaceId : null;
@@ -203,7 +206,9 @@ export function RequestsPanel() {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Solicitudes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {atMain ? "Surtido de puntos" : "Pedir surtido"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             {atMain
               ? "Lo que piden y preguntan los puntos."
@@ -294,18 +299,24 @@ export function RequestsPanel() {
         </Paginated>
       )}
 
-      {dialog?.kind === "new" && workspaceId && locationId && uid && (
-        <NewRequestDialog
-          key={`new-${dialogKey}`}
-          workspaceId={workspaceId}
-          branchId={locationId}
-          branchName={name ?? "Punto"}
-          uid={uid}
-          byName={byName}
-          open
-          onClose={() => setDialog(null)}
-        />
-      )}
+      {(dialog?.kind === "new" || (newAction.requested && !atMain && canWrite)) &&
+        workspaceId &&
+        locationId &&
+        uid && (
+          <NewRequestDialog
+            key={`new-${dialogKey}`}
+            workspaceId={workspaceId}
+            branchId={locationId}
+            branchName={name ?? "Punto"}
+            uid={uid}
+            byName={byName}
+            open
+            onClose={() => {
+              setDialog(null);
+              if (newAction.requested) newAction.clear();
+            }}
+          />
+        )}
       {(dialog?.kind === "answered" || dialog?.kind === "declined") && workspaceId && (
         <AnswerRequestDialog
           key={`answer-${dialogKey}`}

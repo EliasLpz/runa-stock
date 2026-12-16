@@ -22,3 +22,4 @@ export {
   productSchema,
 } from "./model/schema";
 export type { Product, ProductInput } from "./model/schema";
+export { newProductFromQuery } from "./model/scanned";
