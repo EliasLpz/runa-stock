@@ -428,7 +428,7 @@ export function InventoryPanel({ embedded = false }: { embedded?: boolean } = {}
 
       <Tabs defaultValue="stock">
         <TabsList>
-          <TabsTrigger value="stock">Existencias</TabsTrigger>
+          <TabsTrigger value="stock">Por producto</TabsTrigger>
           <TabsTrigger value="units">
             Series <span className="ml-1 font-mono text-muted-foreground">{units.length}</span>
           </TabsTrigger>

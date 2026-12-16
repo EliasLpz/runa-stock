@@ -35,14 +35,14 @@ export function MainStockTabs({ showAll, showOwn }: { showAll: boolean; showOwn:
       </div>
       {both ? (
         <Tabs value={view} onValueChange={(next) => setChosen(next as View)}>
-          <TabsList>
+          <TabsList className="w-fit">
             <TabsTrigger value="todas">Todas las ubicaciones</TabsTrigger>
             <TabsTrigger value="precios">Precios y tienda</TabsTrigger>
           </TabsList>
-          <TabsContent value="todas" className="pt-4">
+          <TabsContent value="todas" className="pt-2">
             <InventoryPanel embedded />
           </TabsContent>
-          <TabsContent value="precios" className="pt-4">
+          <TabsContent value="precios" className="pt-2">
             <LocationInventoryPanel embedded />
           </TabsContent>
         </Tabs>

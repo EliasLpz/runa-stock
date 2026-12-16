@@ -293,7 +293,7 @@ export function ProductFormDialog({
           <div className={cn("grid gap-4", showEntry ? "grid-cols-3" : "sm:grid-cols-2")}>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="product-public-price" className="flex items-center gap-1">
-                {showEntry ? "Precio" : "Precio público"}
+                {showEntry ? "Lo vendes en" : "Precio público"}
                 <HelpHint label="Qué es el precio público">
                   El de siempre: lo ve todo el equipo y la tienda en línea. Lo que te costó no va
                   aquí: se pone al meter la mercancía.
@@ -336,7 +336,9 @@ export function ProductFormDialog({
                   </p>
                 ) : (
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="product-entry-qty">Piezas</Label>
+                    <Label htmlFor="product-entry-qty" className="flex min-h-5 items-center">
+                      Piezas
+                    </Label>
                     <Input
                       id="product-entry-qty"
                       inputMode="numeric"

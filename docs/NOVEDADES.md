@@ -4,6 +4,14 @@ Texto para copiar y mandar por WhatsApp con cada versión (decisión de Elias, 3
 "Novedades" dentro de la app). Va de la más nueva a la más vieja. Desde la 1.9 también se puede
 mandar por correo desde Super admin → Novedades.
 
+## Fase 28 · Menú más sencillo (sin versión todavía; rama `claude/project-thread-kraxrm`)
+
+### Versión corta para WhatsApp
+
+```
+*Runa Stock* ✨ Ordenamos el menú por lo que haces: *Vender*, *Mercancía* y *Dinero*; lo de configurar queda guardado en *Configuración*. Inicio ahora abre con *¿Qué quieres hacer?*: vender, meter mercancía, dar de alta un producto o ver existencias a un toque. Arriba está *Buscar* (o Ctrl + K): escribe "stock", "abono" o "llegó" y te lleva. Dar de alta un producto ahora pide sólo nombre y precio (lo demás en *Más datos*), y si escaneas un código que no existe, lo das de alta ahí mismo con el código ya puesto.
+```
+
 ## 1.9.6 · Armar la venta desde Existencias (junta 1.9.5 y 1.9.6)
 
 ### Versión corta para WhatsApp

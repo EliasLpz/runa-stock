@@ -30,14 +30,14 @@ export function HomeQuickActions() {
               onClick={() => run(action)}
               whileTap={{ scale: 0.96 }}
               transition={SPRING}
-              className="flex min-h-20 flex-col items-start justify-between gap-2 rounded-xl border border-border bg-card p-3 text-left outline-none hover:border-primary/60 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-card p-2.5 text-left outline-none hover:border-primary/60 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-20 sm:flex-col sm:items-start sm:justify-between sm:gap-2 sm:p-3"
             >
-              <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary-text">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-text">
                 <Icon className="size-4" aria-hidden />
               </span>
-              <span className="flex flex-col">
-                <span className="text-sm font-medium text-foreground">{action.label}</span>
-                <span className="text-xs text-muted-foreground">{action.hint}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-medium text-foreground">{action.label}</span>
+                <span className="truncate text-xs text-muted-foreground">{action.hint}</span>
               </span>
             </motion.button>
           );
