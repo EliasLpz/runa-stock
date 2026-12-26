@@ -4,11 +4,10 @@ import { BookOpen, CircleHelp, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useCurrentWorkspaceId } from "@/entities/session";
+import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/session";
 import { useWorkspaceFeatureFlags } from "@/entities/workspace";
-import { guideForScreen } from "@/shared/config/guide-content";
+import { guideForScreen, type GuideModule } from "@/shared/config/guide-content";
 import { AppScreenshot } from "@/shared/ui/app-screenshot";
-import { ModuleAccessTable } from "@/widgets/guide";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -19,49 +18,59 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/ui/responsive-dialog";
+import { ModuleAccessTable } from "./AccessTable";
 
-/**
- * Ayuda de la pantalla (patrón `SectionHelpButton` de Runa Forge): abre la página de la guía que
- * explica este módulo, con su captura, sin salir de lo que estabas haciendo. Hace falta porque los
- * textos de los estados vacíos dejan de verse en cuanto la pantalla tiene datos.
- */
-export function ModuleHelpButton({ slug }: { slug: string }) {
+/** La página de la guía de la pantalla abierta (`/{slug}/{pantalla}`), o `null`. */
+export function useScreenGuide(): GuideModule | null {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const slug = useCurrentWorkspaceSlug();
   const { flags } = useWorkspaceFeatureFlags(useCurrentWorkspaceId());
   const screen = pathname.startsWith(`/${slug}/`) ? pathname.split("/")[2] : undefined;
-  const guide = guideForScreen(screen, flags);
-  // La guía ya no está en el menú lateral (Ajustes 9): este ícono es la puerta, así que en una
-  // pantalla sin página propia lleva al índice en vez de desaparecer.
-  if (!guide) {
-    return (
-      <Button
-        asChild
-        variant="ghost"
-        size="icon-sm"
-        title="Guía de uso"
-        className="text-muted-foreground hover:text-primary-text"
-      >
-        <Link href="/guia" aria-label="Guía de uso">
-          <CircleHelp />
-        </Link>
-      </Button>
-    );
-  }
+  return guideForScreen(screen, flags);
+}
+
+/**
+ * "¿Cómo funciona?" (Fase 28, D-28.7): la explicación larga de una pantalla vive aquí, con sus pasos
+ * y su captura, y no pintada siempre bajo el título. Va junto al título de la pantalla; el topbar
+ * tiene la misma ayuda en "Ayuda".
+ */
+export function ScreenHelp({
+  guide: given,
+  variant = "link",
+}: {
+  /** Por omisión, la de la pantalla abierta. */
+  guide?: GuideModule | null;
+  /** `link`: texto junto al título; `icon`: botón del topbar. */
+  variant?: "link" | "icon";
+}) {
+  const current = useScreenGuide();
+  const guide = given === undefined ? current : given;
+  const [open, setOpen] = useState(false);
+  if (!guide) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Ayuda: ${guide.title}`}
-          title="Ayuda de esta pantalla"
-          className="text-muted-foreground hover:text-primary-text"
-        >
-          <CircleHelp />
-        </Button>
+        {variant === "icon" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Ayuda: ${guide.title}`}
+            title="Ayuda de esta pantalla"
+            className="text-muted-foreground hover:text-primary-text"
+          >
+            <CircleHelp />
+          </Button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex w-fit items-center gap-1 text-sm text-primary-text underline-offset-4 hover:underline"
+          >
+            <CircleHelp className="size-3.5" aria-hidden />
+            ¿Cómo funciona?
+          </button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>

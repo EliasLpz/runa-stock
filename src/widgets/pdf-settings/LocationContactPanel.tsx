@@ -5,6 +5,7 @@ import { useLocationContact, usePdfSettings } from "@/entities/pdf-settings";
 import { useCurrentUserId, useCurrentWorkspaceId, useSessionStore } from "@/entities/session";
 import { LocationContactForm } from "@/features/pdf-settings";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HelpHint } from "@/shared/ui/help-hint";
 
 /**
  * Ajustes → Documentos PDF en un punto (1.1.6): sus datos de contacto. Salen en sus notas de venta y
@@ -42,10 +43,12 @@ export function LocationContactPanel() {
           Datos de contacto del punto
         </h1>
         <p className="text-sm text-muted-foreground">
-          {name ?? "Punto"}: lo que tus clientes ven para comunicarse contigo. Sale en tus notas de
-          venta y cotizaciones, en el seguimiento de los pedidos de tu tienda y, si llenas el
-          correo, ahí te llegan las respuestas a los correos de esos pedidos. Lo que dejes vacío se
-          toma de la bodega. El logo, los colores, el RFC y el pie de página son de la bodega.
+          {name ?? "Punto"}: cómo te contactan tus clientes.{" "}
+          <HelpHint label="Dónde salen estos datos">
+            Salen en tus notas de venta y cotizaciones y en el seguimiento de los pedidos de tu
+            tienda; si llenas el correo, ahí te llegan las respuestas. Lo que dejes vacío se toma de
+            la bodega. El logo, los colores, el RFC y el pie de página son de la bodega.
+          </HelpHint>
         </p>
         {readOnly && (
           <p className="text-sm text-muted-foreground">

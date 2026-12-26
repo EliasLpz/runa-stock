@@ -19,6 +19,7 @@ import { PaginationBar } from "@/shared/ui/pagination-bar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
+import { HelpHint } from "@/shared/ui/help-hint";
 import {
   Table,
   TableActionsCell,
@@ -80,8 +81,10 @@ export function DirectoryPanel() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Directorio</h1>
           <p className="text-sm text-muted-foreground">
-            Toda la gente y los negocios con quien tratas, en una sola ficha cada uno. Una misma
-            persona puede ser cliente, proveedor y encargado de un punto a la vez.
+            Toda la gente con quien tratas, una ficha por persona.{" "}
+            <HelpHint label="Qué es una ficha">
+              Una misma persona puede ser cliente, proveedor y encargado de un punto a la vez.
+            </HelpHint>
           </p>
         </div>
         <PersonFormDialog

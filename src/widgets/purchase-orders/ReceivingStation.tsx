@@ -54,6 +54,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/responsive-dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HelpHint } from "@/shared/ui/help-hint";
 
 type Line = PurchaseOrder["lines"][number];
 
@@ -320,10 +321,13 @@ export function ReceivingStation({ orderId }: { orderId: string }) {
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Contar y revisar</h1>
         <p className="text-sm text-muted-foreground">
-          Primero cuenta lo que llegó: queda <strong className="font-medium">por revisar</strong> y
-          todavía no está en el inventario, así que corregirlo es sólo cambiar el número. Después, a
-          tu ritmo, clasifica lo que pruebes: eso entra al inventario y ya se vende. Varias personas
-          pueden contar esta orden a la vez: cada quien suma al mismo conteo.
+          Cuenta lo que llegó; después clasifica lo que pruebes y entra al inventario.{" "}
+          <HelpHint label="Cómo se recibe">
+            Lo contado queda <strong className="font-medium">por revisar</strong> y todavía no está
+            en el inventario, así que corregirlo es sólo cambiar el número. Después, a tu ritmo,
+            clasifica lo que pruebes: eso entra al inventario y ya se vende. Varias personas pueden
+            contar esta orden a la vez: cada quien suma al mismo conteo.
+          </HelpHint>
           {totalPending > 0 && (
             <>
               {" "}

@@ -96,3 +96,9 @@ export function useQuickCart(locationId: string | null) {
     clear: state.clear,
   };
 }
+
+/** Abre la venta rápida desde otro lado (Inicio, "Ir a…"; Fase 28): el mismo cajón que el botón
+ * flotante. */
+export function openQuickSale() {
+  useQuickCartStore.getState().setOpen(true);
+}

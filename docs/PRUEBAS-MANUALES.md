@@ -1454,3 +1454,26 @@ preferente).
       rápida sube encima de ella, sin taparse; al quitar lo marcado, el botón regresa a su lugar.
 - [ ] Computadora: la barra va al pie de la tabla y "Venta rápida" queda arriba de ella, a la
       derecha.
+
+## 1.10.0 · Fase 28: navegación por tareas y alta rápida (16-dic-2026)
+
+- [ ] Dueño en computadora: menú con Inicio, Vender, Mercancía, Dinero y "Configuración" plegada.
+      Abrirla, recargar: sigue abierta. Entrar a Equipo: se abre sola y no se deja cerrar.
+- [ ] Inicio: "¿Qué quieres hacer?" con Vender, Meter mercancía, Recibir compra, Nuevo producto,
+      Ver existencias y Mandar a un punto. Vender abre la venta rápida; Meter mercancía abre la
+      entrada en Existencias; Nuevo producto abre el alta en Productos.
+- [ ] Buscar (lupa o Ctrl + K): "stock" → Existencias; "abono" → Cobranza; "llegó" → Meter
+      mercancía / Recibir compra. Flechas + Enter funcionan; Esc cierra.
+- [ ] Existencias en la principal: pestañas "Todas las ubicaciones" y "Precios y tienda". `/inventario`
+      abre la primera. Un punto ve sus Existencias como antes.
+- [ ] Meter mercancía: escanear un código que no existe y Enter → abre "Nuevo producto" con el
+      código puesto y el cursor en Nombre; al crear cae a la lista con costo y piezas.
+- [ ] Nuevo producto: sólo Nombre, Precio y Código a la vista; "Más datos" abre fotos, marca,
+      categoría, otros precios, proveedor, serie y notas. Un error en mayoreo abre "Más datos".
+- [ ] Teléfono (dueño): pestañas Inicio, Ventas, Existencias, Compras, Más; "Más" no repite
+      pestañas. Vendedor de punto: Inicio, Ventas, Existencias, Cotizar, Más.
+- [ ] Topbar: Buscar, Ayuda (?), Campana, Ubicación y la cuenta (Apariencia, Guía, Cerrar sesión).
+- [ ] iPhone instalado: topbar y barra de abajo respetan el área segura; nada tapa el botón de
+      venta rápida.
+- [ ] Super admin → Cuentas → Módulos: apagar Productos a una cuenta lo quita del menú, de Inicio y
+      del buscador.

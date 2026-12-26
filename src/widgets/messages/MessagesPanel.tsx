@@ -6,6 +6,7 @@ import { canEditMessages, useMessageSettings } from "@/entities/messaging";
 import { useCurrentUserId, useCurrentWorkspaceId } from "@/entities/session";
 import { MessageSettingsForm } from "@/features/whatsapp-share";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HelpHint } from "@/shared/ui/help-hint";
 
 function when(ms: number) {
   return new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
@@ -30,9 +31,11 @@ export function MessagesPanel() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Mensajes</h1>
         <p className="text-sm text-muted-foreground">
-          Lo que dice cada botón de WhatsApp de {placeName}. Al tocarlo se abre WhatsApp con el
-          mensaje listo; tú sólo le das enviar. La nota y la cotización llevan un enlace donde el
-          cliente las ve y descarga el PDF.
+          Lo que dice cada botón de WhatsApp de {placeName}.{" "}
+          <HelpHint label="Cómo funcionan los mensajes">
+            Al tocar el botón se abre WhatsApp con el mensaje listo; tú sólo le das enviar. La nota
+            y la cotización llevan un enlace donde el cliente las ve y descarga el PDF.
+          </HelpHint>
         </p>
       </div>
       {!canEdit && (

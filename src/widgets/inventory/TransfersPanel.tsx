@@ -47,7 +47,7 @@ export function TransfersPanel() {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Asignaciones</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Envíos a puntos</h1>
           <p className="text-sm text-muted-foreground">
             Lo que sale de la bodega principal a cada punto.{" "}
             {inTransit > 0 && (
@@ -59,9 +59,9 @@ export function TransfersPanel() {
         </div>
         {access.canAssign && (
           <Button asChild>
-            <Link href={`/${slug}/inventario`}>
+            <Link href={`/${slug}/existencias`}>
               <Send />
-              Asignar desde el inventario
+              Mandar desde Existencias
             </Link>
           </Button>
         )}

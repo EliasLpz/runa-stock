@@ -30,6 +30,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/responsive-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { HelpHint } from "@/shared/ui/help-hint";
 import { Textarea } from "@/shared/ui/textarea";
 import { createInventoryEntry } from "../api/entry";
 import { draftPieces, draftsToLines, type EntryDraft } from "../model/entry";
@@ -50,6 +51,10 @@ type InventoryEntryDialogProps = {
     onCreated: (productId: string, saved: CreatedProduct) => void,
   ) => void;
   trigger: React.ReactNode;
+  /** Abierto desde fuera (acceso directo `?accion=entrada`, Fase 28). Al cerrarse avisa por
+   * `onOpenChange` para que quien lo abrió limpie la URL. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** Lo que avisa el alta en el momento; `entry` trae el costo y las piezas si se escribieron. */
@@ -91,10 +96,17 @@ export function InventoryEntryDialog({
   initialProductId,
   onCreateProduct,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
 }: InventoryEntryDialogProps) {
   const { isOffline } = useNetworkStatus();
   const house = useReceiveDefault(workspaceId);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen || internalOpen;
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [drafts, setDrafts] = useState<EntryDraft[]>([]);
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
@@ -113,6 +125,8 @@ export function InventoryEntryDialog({
             product.barcodes.includes(query) ||
             matchesSearch(query, [productDisplayName(product), product.category]),
         )
+        // Lo escaneado (código exacto) primero: Enter lo agrega aunque el nombre de otro coincida.
+        .sort((a, b) => Number(b.barcodes.includes(query)) - Number(a.barcodes.includes(query)))
         .slice(0, 8)
     : [];
   const pieces = drafts.reduce((sum, draft) => sum + draftPieces(draft), 0);
@@ -124,7 +138,13 @@ export function InventoryEntryDialog({
       setSearch("");
       setNotes("");
     }
-    if (!next) setCameraOpen(false);
+    if (!next) {
+      setCameraOpen(false);
+      // Abierto por URL no pasa por la rama de arriba: que el siguiente empiece limpio.
+      setDrafts([]);
+      setSearch("");
+      setNotes("");
+    }
     setOpen(next);
   }
 
@@ -210,10 +230,9 @@ export function InventoryEntryDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Entrada de inventario</DialogTitle>
+          <DialogTitle>Meter mercancía</DialogTitle>
           <DialogDescription>
-            Para lo que ya tienes y no pasó por una orden de compra. Entra a la bodega principal,
-            listo para vender o asignar.
+            Lo que ya tienes, sin orden de compra. Entra a la principal, lista para vender.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
@@ -227,12 +246,14 @@ export function InventoryEntryDialog({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && matches[0]) {
-                    event.preventDefault();
-                    add(matches[0]);
-                  }
+                  if (event.key !== "Enter" || !query) return;
+                  event.preventDefault();
+                  // Escaneado y no existe: abre el alta con el código ya puesto (Fase 28).
+                  if (matches[0]) add(matches[0]);
+                  else if (onCreateProduct) createProduct();
                 }}
                 placeholder="Busca por nombre o escanea el código"
+                autoFocus
                 className="pl-9"
                 aria-label="Buscar producto"
               />
@@ -262,7 +283,9 @@ export function InventoryEntryDialog({
                         className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-primary-text hover:bg-muted"
                       >
                         <Plus className="size-4" aria-hidden />
-                        <span className="truncate">Dar de alta “{query}” en el catálogo</span>
+                        <span className="truncate">
+                          {matches.length === 0 ? "No existe: " : ""}dar de alta “{query}”
+                        </span>
                       </button>
                     </li>
                   )}
@@ -292,8 +315,7 @@ export function InventoryEntryDialog({
 
           {drafts.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Busca los productos que ya tienes o escanea su código. Si alguno no está en el
-              catálogo, escríbelo y dalo de alta desde aquí.
+              Escanea o escribe el producto. Si no existe, lo das de alta aquí mismo.
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
@@ -356,7 +378,14 @@ export function InventoryEntryDialog({
                         </div>
                       )}
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${draft.key}-cost`}>¿Cuánto te costó cada una?</Label>
+                        <Label htmlFor={`${draft.key}-cost`} className="flex items-center gap-1">
+                          Te costó c/u
+                          <HelpHint label="Para qué sirve el costo">
+                            Lo que pagaste por pieza; sirve para saber cuánto ganas al venderla. Una
+                            misma pieza puede costarte distinto en cada compra (se promedia). Si no
+                            lo sabes, pon un estimado: vacío cuenta como $0.
+                          </HelpHint>
+                        </Label>
                         <Input
                           id={`${draft.key}-cost`}
                           inputMode="decimal"
@@ -376,7 +405,7 @@ export function InventoryEntryDialog({
                               <span className="font-mono">{formatCents(average)}</span>
                             </>
                           ) : (
-                            "Lo que pagaste, no el precio de venta"
+                            "Lo que pagaste, no el de venta"
                           )}
                         </span>
                       </div>
@@ -407,12 +436,6 @@ export function InventoryEntryDialog({
 
           {drafts.length > 0 && (
             <>
-              <p className="text-xs text-muted-foreground">
-                El costo es lo que pagaste por la pieza y sirve para saber cuánto ganas al venderla.
-                No viene del catálogo porque el catálogo guarda precios de venta, y una misma pieza
-                puede costarte distinto en cada compra (se promedia). Si no lo sabes, pon un
-                estimado; vacío cuenta como $0 y la ganancia saldría completa.
-              </p>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="entry-notes">Nota (opcional)</Label>
                 <Input
@@ -433,7 +456,7 @@ export function InventoryEntryDialog({
             disabled={busy || isOffline || drafts.length === 0}
           >
             {busy ? <Loader2 className="animate-spin" /> : <PackagePlus />}
-            Dar entrada{pieces > 0 && <span className="font-mono">({pieces})</span>}
+            Meter al inventario{pieces > 0 && <span className="font-mono">({pieces})</span>}
           </Button>
         </DialogFooter>
       </DialogContent>

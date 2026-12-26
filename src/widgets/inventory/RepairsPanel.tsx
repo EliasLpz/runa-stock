@@ -100,9 +100,9 @@ export function RepairsPanel() {
   return (
     <div className="flex w-full flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="w-fit">
-        <Link href={`/${slug}/inventario`}>
+        <Link href={`/${slug}/existencias`}>
           <ArrowLeft />
-          Inventario
+          Existencias
         </Link>
       </Button>
       <div className="flex flex-col gap-1">

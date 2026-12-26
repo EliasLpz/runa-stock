@@ -69,6 +69,7 @@ import {
   TableRow,
 } from "@/shared/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { cn } from "@/shared/lib/utils";
 import { TransferTable } from "./TransferTable";
 
 function forStore(condition: string): StorefrontCondition | null {
@@ -84,7 +85,7 @@ function forStore(condition: string): StorefrontCondition | null {
  * es sólo el diccionario, y lo que se vende (precio y "en línea") se decide aquí, por calidad, en
  * cada lugar. En un punto, además, lo que viene en camino y su historial de asignaciones.
  */
-export function LocationInventoryPanel() {
+export function LocationInventoryPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const workspaceId = useCurrentWorkspaceId();
   const slug = useCurrentWorkspaceSlug();
   const { locationId, name, role } = useActiveLocation();
@@ -216,13 +217,16 @@ export function LocationInventoryPanel() {
   }
   return (
     <div className="flex w-full flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Existencias</h1>
-        <p className="text-sm text-muted-foreground">
-          Lo que hay en <span className="text-foreground">{name ?? "este punto"}</span>, por
-          calidad: su precio de venta y si sale en tu tienda en línea.
-        </p>
-      </div>
+      {/* Dentro de Existencias de la principal (D-28.5) el título lo pone la pantalla. */}
+      {!embedded && (
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Existencias</h1>
+          <p className="text-sm text-muted-foreground">
+            Lo que hay en <span className="text-foreground">{name ?? "este punto"}</span>, por
+            calidad, con su precio.
+          </p>
+        </div>
+      )}
 
       {atBranch && incoming.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -255,11 +259,12 @@ export function LocationInventoryPanel() {
       )}
 
       <Tabs defaultValue="stock">
-        <TabsList>
+        {/* Con una sola pestaña (la principal no recibe envíos) la barra sobra. */}
+        <TabsList className={cn(!atBranch && "hidden")}>
           <TabsTrigger value="stock">
             Piezas <span className="ml-1 font-mono text-muted-foreground">{totalPieces}</span>
           </TabsTrigger>
-          {atBranch && <TabsTrigger value="transfers">Asignaciones</TabsTrigger>}
+          {atBranch && <TabsTrigger value="transfers">Envíos</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="stock" className="flex flex-col gap-3">

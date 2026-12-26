@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Pencil, Plus, ScanLine } from "lucide-react";
+import { ClipboardList, PackagePlus, Pencil, Plus, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useProducts } from "@/entities/product";
@@ -14,12 +14,14 @@ import { useCurrentWorkspaceId, useCurrentWorkspaceSlug } from "@/entities/sessi
 import { useSuppliers } from "@/entities/supplier";
 import { usePurchaseAccess } from "@/entities/team";
 import { ClosePurchaseOrderButton, PurchaseOrderFormDialog } from "@/features/purchase-orders";
+import { ACTION_PARAM } from "@/shared/hooks/useUrlAction";
 import { formatCents } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { Paginated } from "@/shared/ui/pagination-bar";
+import { ScreenHelp } from "@/widgets/guide";
 
 /** Piezas ya en el inventario (clasificadas) contra las esperadas. */
 function progress(order: PurchaseOrder): string {
@@ -50,27 +52,36 @@ export function PurchaseOrdersPanel() {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Órdenes de compra
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Compras</h1>
           <p className="text-sm text-muted-foreground">
-            Cada compra, de una pieza suelta a un lote surtido. Al llegar se cuenta; lo que pruebes
-            se clasifica y entra al inventario.
+            De una pieza suelta a un lote surtido: al llegar se cuenta y entra al inventario.
           </p>
+          <ScreenHelp />
         </div>
-        {access.canManage && (
-          <PurchaseOrderFormDialog
-            workspaceId={workspaceId}
-            products={products}
-            suppliers={suppliers}
-            trigger={
-              <Button>
-                <Plus />
-                Nueva orden
-              </Button>
-            }
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Lo que llegó sin orden también se busca aquí (Fase 28): lleva a Existencias. */}
+          {access.seesCosts && (
+            <Button asChild variant="outline">
+              <Link href={`/${slug}/existencias?${ACTION_PARAM}=entrada`}>
+                <PackagePlus />
+                Meter sin orden
+              </Link>
+            </Button>
+          )}
+          {access.canManage && (
+            <PurchaseOrderFormDialog
+              workspaceId={workspaceId}
+              products={products}
+              suppliers={suppliers}
+              trigger={
+                <Button>
+                  <Plus />
+                  Nueva orden
+                </Button>
+              }
+            />
+          )}
+        </div>
       </div>
 
       {isLoading && <Skeleton className="h-40 w-full" />}

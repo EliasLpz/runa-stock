@@ -17,6 +17,7 @@ import { OnlinePaymentsCard } from "@/features/online-payments";
 import { PaymentDetailsForm } from "@/features/payment-details";
 import { Badge } from "@/shared/ui/badge";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { HelpHint } from "@/shared/ui/help-hint";
 
 /**
  * Ajustes → Cobro (Fase 17 y 18): "Datos de pago" y, con la bandera de cobro en línea encendida
@@ -59,9 +60,11 @@ export function PaymentDetailsPanel() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Cobro</h1>
         <p className="text-sm text-muted-foreground">
-          Los datos con los que tus clientes te pagan a ti, directo, por transferencia, depósito o
-          tu propio link. El cliente los ve en el seguimiento de su ticket cuando ya lo pasaste a
-          venta o cotización y tiene saldo. Tú registras el pago al verlo en tu banco.
+          Cómo te pagan tus clientes: transferencia, depósito o tu propio link.{" "}
+          <HelpHint label="Cuándo los ve el cliente">
+            El cliente los ve en el seguimiento de su pedido cuando ya lo pasaste a venta o
+            cotización y tiene saldo. Tú registras el pago al verlo en tu banco.
+          </HelpHint>
         </p>
       </div>
 

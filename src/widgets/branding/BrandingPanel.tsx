@@ -56,8 +56,7 @@ export function BrandingPanel() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Marca</h1>
         <p className="text-sm text-muted-foreground">
-          El nombre, el enlace, los colores y el logo de tu bodega en el panel y en la tienda en
-          línea. Los puntos la heredan.
+          Nombre, enlace, colores y logo de tu bodega. Los puntos la heredan.
         </p>
       </div>
       {workspace && isOwner && <IdentityCard workspace={workspace} />}

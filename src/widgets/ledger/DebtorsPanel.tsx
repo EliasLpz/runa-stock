@@ -143,7 +143,7 @@ export function DebtorsPanel() {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Quién me debe</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Cobranza</h1>
           <p className="text-sm text-muted-foreground">
             Te deben <span className="font-mono text-lg text-foreground">{formatCents(total)}</span>
             {owingCount > 0 && (
