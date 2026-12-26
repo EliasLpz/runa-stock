@@ -122,8 +122,8 @@ reglas). Cero errores.
   la 23 el catálogo para Meta y Google y la 24 las alertas de existencia baja y el reporte para el
   contador y la 25 las campañas de correo y las novedades desde Super admin. La 26 agrega Nuevo
   como calidad, arriba de Bueno (usado que funciona). La 27 deja tres precios: público,
-  preferente (por cliente) y mayoreo desde N piezas. La 28 (propuesta, espera VoBo) ordena el
-  menú por tareas y recorta el texto de ayuda (`docs/ANALISIS-NAVEGACION.md`).
+  preferente (por cliente) y mayoreo desde N piezas. La 28 (1.10.0) ordena el menú por tareas,
+  agrega el buscador "Ir a…" y el alta rápida (`docs/ANALISIS-NAVEGACION.md`).
   `docs/NOVEDADES.md`: el texto de cada versión para mandarlo por WhatsApp.
 - `docs/historial/`: fases cerradas al cerrar un plan con tag. Se consultan, no se editan.
 - `docs/fixes/`: un `FIX-*.md` por cada `/fix`.

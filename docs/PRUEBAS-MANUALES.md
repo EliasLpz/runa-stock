@@ -1455,7 +1455,7 @@ preferente).
 - [ ] Computadora: la barra va al pie de la tabla y "Venta rápida" queda arriba de ella, a la
       derecha.
 
-## Fase 28 · Navegación por tareas y alta rápida (16-dic-2026, rama `claude/project-thread-kraxrm`)
+## 1.10.0 · Fase 28: navegación por tareas y alta rápida (16-dic-2026)
 
 - [ ] Dueño en computadora: menú con Inicio, Vender, Mercancía, Dinero y "Configuración" plegada.
       Abrirla, recargar: sigue abierta. Entrar a Equipo: se abre sola y no se deja cerrar.

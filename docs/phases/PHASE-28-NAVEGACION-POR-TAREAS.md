@@ -1,8 +1,6 @@
 # Fase 28 · Navegación por tareas y menos texto
 
-> Estado: **hecha en la rama `claude/project-thread-kraxrm`** (VoBo de Elias 16-dic-2026, "Fase 28
-> completa"; sin merge a develop hasta que la pruebe) · Depende de: Fase 19 (módulos por cuenta) · Rama:
-> `claude/project-thread-kraxrm` · Análisis: `docs/ANALISIS-NAVEGACION.md` · Pedido de Charly (16-dic-2026) · Meta: antes
+> Estado: **hecha, sale en 1.10.0** (VoBo de Elias 16-dic-2026; release autorizado 26-dic-2026) · Depende de: Fase 19 (módulos por cuenta) · Rama: `develop` · Análisis: `docs/ANALISIS-NAVEGACION.md` · Pedido de Charly (16-dic-2026) · Meta: antes
 > de liberar en enero
 
 ## Por qué
