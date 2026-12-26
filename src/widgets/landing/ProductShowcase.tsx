@@ -13,9 +13,9 @@ type Shot = { name: string; label: string };
  */
 const SHOTS: Shot[] = [
   { name: "compra-lote", label: "Compra con lote surtido" },
-  { name: "catalogo", label: "Catálogo con precios y códigos" },
-  { name: "inventario", label: "Inventario por ubicación y condición" },
-  { name: "asignaciones", label: "Asignaciones a puntos" },
+  { name: "catalogo", label: "Productos con precios y códigos" },
+  { name: "inventario", label: "Existencias por ubicación y condición" },
+  { name: "asignaciones", label: "Envíos a puntos" },
   { name: "venta-rapida", label: "Venta rápida" },
   { name: "cuentas", label: "Cuenta corriente de los puntos" },
   { name: "rentabilidad", label: "Rentabilidad por compra" },

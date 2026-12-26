@@ -58,11 +58,11 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Recorre el menú en orden",
-        body: "Inicio va solo arriba. Ventas junta Ventas, Cotizaciones y Tickets. Mercancía sigue el camino de un producto: Catálogo (lo das de alta), Órdenes de compra (lo compras), Inventario (lo cuentas y lo cuidas), Asignaciones (lo mandas a un punto), Existencias (lo que hay en cada lugar, con su precio y si sale en línea) y Solicitudes (lo que piden los puntos).",
+        body: "El menú va por lo que haces. Inicio abre con «¿Qué quieres hacer?» (vender, meter mercancía, dar de alta un producto…). Vender junta Ventas, Cotizaciones y Pedidos en línea. Mercancía: Existencias (lo que hay en cada lugar, con su precio y si sale en línea), Productos (lo das de alta), Compras (lo compras), Envíos a puntos y Surtido de puntos (lo que piden). Dinero: Clientes, Cobranza y Reportes. Lo de una vez al mes vive en Configuración. Arriba, Buscar (o Ctrl + K) te lleva con tus palabras: «stock», «abono», «llegó».",
       },
       {
         title: "Carga el catálogo y lo que ya tienes",
-        body: "Da de alta tus productos y, si ya tienes la mercancía, usa Entrada de inventario (en Inventario o en la ficha del producto): buscas el producto (o lo das de alta ahí mismo si no está en el catálogo), pones cantidades o series y lo que te costó cada pieza. Lo que compres de aquí en adelante entra con una orden de compra.",
+        body: "Da de alta tus productos y, si ya tienes la mercancía, usa Meter mercancía (en Inicio, en Existencias o en la ficha del producto): escaneas o buscas el producto (si no existe, lo das de alta ahí mismo con su código ya puesto), pones cantidades o series y lo que te costó cada pieza. Lo que compres de aquí en adelante entra con una orden de compra.",
       },
       {
         title: "Activa los avisos",
@@ -106,7 +106,7 @@ export const GUIDE_MODULES: GuideModule[] = [
   },
   {
     slug: "catalogo",
-    title: "Catálogo y proveedores",
+    title: "Productos y proveedores",
     who: "Admin y operaciones de la principal",
     summary:
       "El diccionario de tus productos: cada uno una sola vez, con sus precios (público, preferente y mayoreo) y sus códigos de barras. Es lo primero: sin producto no hay compra, ni inventario, ni venta.",
@@ -133,12 +133,12 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Una vez que un producto tiene existencias ya no cambia entre por unidad y por cantidad.",
       "Lo que se vende en línea y el precio por calidad no se deciden aquí sino en Existencias de cada lugar.",
     ],
-    screenshot: { name: "catalogo", alt: "Catálogo de productos con precios y códigos" },
+    screenshot: { name: "catalogo", alt: "Productos con precios y códigos" },
     access: ["catalog", "suppliers"],
   },
   {
     slug: "compras",
-    title: "Órdenes de compra y recepción",
+    title: "Compras y recepción",
     who: "Admin de la principal (y operaciones para contar y clasificar)",
     summary:
       "Registra lo que compras, por pieza o en lote surtido. Al llegar se cuenta; lo que vas probando se clasifica y entra al inventario con su costo real.",
@@ -162,10 +162,10 @@ export const GUIDE_MODULES: GuideModule[] = [
     ],
     tips: [
       "¿Clasificaste algo mal? Mientras la orden siga abierta, regrésalo a por revisar con la flecha de su etiqueta.",
-      "Lo que está por revisar se ve arriba del Inventario para no olvidarlo.",
+      "Lo que está por revisar se ve arriba de Existencias (Todas las ubicaciones) para no olvidarlo.",
       "Arriba de cada orden abierta, «¿Cuándo entra al inventario?» te dice qué falta para cerrarla.",
       "Varias personas pueden contar la misma orden a la vez desde su teléfono: cada escaneo (o número escrito a mano) suma al mismo conteo sin pisar al otro, todos lo ven al momento y cada producto dice quién lo contó.",
-      "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Entrada de inventario.",
+      "¿Ya tenías la mercancía antes de empezar? No hace falta una orden: usa Meter mercancía.",
       "Las fotos de la nota o la factura se guardan en la orden.",
     ],
     screenshot: { name: "compra-lote", alt: "Orden de compra con un lote surtido recibido" },
@@ -173,7 +173,7 @@ export const GUIDE_MODULES: GuideModule[] = [
   },
   {
     slug: "inventario",
-    title: "Inventario, merma y reparaciones",
+    title: "Existencias, merma y reparaciones",
     who: "Gente de la principal",
     summary:
       "Todo lo que hay en la bodega y en los puntos, en qué estado está y qué pasó con cada pieza.",
@@ -199,12 +199,15 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Desde aquí seleccionas filas para asignarlas a un punto.",
       "Al regresar de reparación, lo que cobró el técnico se suma al costo de esa pieza.",
     ],
-    screenshot: { name: "inventario", alt: "Inventario por producto, ubicación y condición" },
+    screenshot: {
+      name: "inventario",
+      alt: "Existencias de todas las ubicaciones por producto y condición",
+    },
     access: ["inventoryGlobal", "repairs"],
   },
   {
     slug: "asignaciones",
-    title: "Asignaciones a puntos",
+    title: "Envíos a puntos",
     who: "Admin y ventas de la principal",
     summary:
       "Manda mercancía a un punto con su precio a punto y su forma de pago: crédito, consignación o pago por adelantado.",
@@ -234,7 +237,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       "Avisa si un precio a punto queda por debajo del costo, pero te deja seguir.",
       "Cada asignación tiene su remisión en PDF para imprimir o mandar.",
     ],
-    screenshot: { name: "asignaciones", alt: "Asignaciones a puntos con su forma de pago" },
+    screenshot: { name: "asignaciones", alt: "Envíos a puntos con su forma de pago" },
     access: ["assignments"],
   },
   {
@@ -266,7 +269,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Recibe lo que te mandan",
-        body: "En un punto, la pestaña Asignaciones muestra lo que viene en camino: revísalo y recíbelo, o recházalo si no llegó.",
+        body: "En un punto, la pestaña Envíos de Existencias muestra lo que viene en camino: revísalo y recíbelo, o recházalo si no llegó.",
       },
     ],
     tips: [
@@ -290,7 +293,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Venta rápida",
-        body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio. También puedes ir armándola desde Existencias o Inventario con "Al carrito": ahí ves sus precios y escoges cuál darle (público, preferente o mayoreo); el botón va diciendo cuánto llevas.',
+        body: 'El botón Vender abre la venta rápida: escanea o busca, ajusta piezas y precio, y cobra. Con "Paga con" te dice el cambio. También puedes ir armándola desde Existencias con "Al carrito": ahí ves sus precios y escoges cuál darle (público, preferente o mayoreo); el botón va diciendo cuánto llevas.',
       },
       {
         title: "Venta normal",
@@ -462,7 +465,7 @@ export const GUIDE_MODULES: GuideModule[] = [
     steps: [
       {
         title: "Revisa quién te debe",
-        body: "Cuentas muestra el saldo de cada punto y lo más viejo sin pagar. Por omisión sólo salen los que deben; cambia el filtro para ver los que no, busca por punto o encargado y ordena por saldo, por días sin pagar o por nombre. Cada fila trae sus acciones: Estado de cuenta y Registrar pago.",
+        body: "Cobranza muestra el saldo de cada punto y lo más viejo sin pagar. Por omisión sólo salen los que deben; cambia el filtro para ver los que no, busca por punto o encargado y ordena por saldo, por días sin pagar o por nombre. Cada fila trae sus acciones: Estado de cuenta y Registrar pago.",
       },
       {
         title: "Lee la antigüedad",
@@ -566,18 +569,18 @@ export const GUIDE_MODULES: GuideModule[] = [
   },
   {
     slug: "solicitudes",
-    title: "Solicitudes de los puntos",
+    title: "Surtido de puntos",
     who: "La gente de cada punto y la bodega",
     summary:
       "El punto pide mercancía viendo lo que hay en la bodega (sin precios) o pregunta algo; la bodega contesta o lo surte.",
     steps: [
       {
         title: "Pide desde el punto",
-        body: "Solicitudes → Pedir. Elige productos y cantidades de lo que hay en la principal, o manda una pregunta.",
+        body: "Pedir surtido → Pedir. Elige productos y cantidades de lo que hay en la principal, o manda una pregunta.",
       },
       {
         title: "La bodega contesta o surte",
-        body: 'En la principal, Solicitudes muestra las pendientes. Contesta, di que no con un motivo, o toca "Surtir con asignación": abre la asignación ya llena.',
+        body: 'En la principal, Surtido de puntos muestra las pendientes. Contesta, di que no con un motivo, o toca "Surtir con asignación": abre la asignación ya llena.',
       },
     ],
     tips: ["Al enviar la asignación, la solicitud queda Surtida sola."],
@@ -604,7 +607,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Atiende los tickets",
-        body: "En Tickets arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp. Su teléfono en el ticket abre WhatsApp con el aviso de Ajustes → Mensajes.",
+        body: "En Pedidos en línea arrastra cada pedido: nuevo, preparando, listo, entregado. El menú avisa cuántos nuevos esperan. El cliente ve cómo va en su página de seguimiento, puede bajar su PDF y mandarse el enlace por WhatsApp. Su teléfono en el ticket abre WhatsApp con el aviso de Ajustes → Mensajes.",
       },
       {
         title: "Vende o cotiza",
@@ -639,7 +642,7 @@ export const GUIDE_MODULES: GuideModule[] = [
       },
       {
         title: "Compártelos desde el ticket",
-        body: "En Tickets, cada pedido con venta o cotización dice «Por cobrar» y cuánto, o «Pagado». Con saldo, «Compartir datos de pago» le manda por WhatsApp el monto, tus datos y el enlace de seguimiento, o lo copia para pegarlo donde quieras.",
+        body: "En Pedidos en línea, cada pedido con venta o cotización dice «Por cobrar» y cuánto, o «Pagado». Con saldo, «Compartir datos de pago» le manda por WhatsApp el monto, tus datos y el enlace de seguimiento, o lo copia para pegarlo donde quieras.",
       },
       {
         title: "Registra el pago cuando lo veas en tu banco",

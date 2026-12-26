@@ -382,7 +382,7 @@ export function WorkspaceHome() {
         {(showTickets || showRequests) && (
           <Panel
             title="Por atender"
-            description="Pedidos de la tienda en línea y solicitudes de los puntos."
+            description="Pedidos de la tienda en línea y surtido que piden los puntos."
             icon={Inbox}
             count={(showTickets ? openTickets.length : 0) + pendingRequests}
             empty="No hay pedidos ni solicitudes esperando."
@@ -391,7 +391,7 @@ export function WorkspaceHome() {
               <Row
                 href={href("/tickets")}
                 icon={TicketIcon}
-                label="Tickets abiertos"
+                label="Pedidos en línea abiertos"
                 value={
                   newTickets > 0
                     ? `${openTickets.length} · ${newTickets} nuevos`
@@ -404,7 +404,7 @@ export function WorkspaceHome() {
               <Row
                 href={href("/solicitudes")}
                 icon={Inbox}
-                label="Solicitudes de los puntos"
+                label="Surtido de puntos"
                 value={String(pendingRequests)}
                 tone="warning"
               />

@@ -264,7 +264,7 @@ export function LocationInventoryPanel({ embedded = false }: { embedded?: boolea
           <TabsTrigger value="stock">
             Piezas <span className="ml-1 font-mono text-muted-foreground">{totalPieces}</span>
           </TabsTrigger>
-          {atBranch && <TabsTrigger value="transfers">Asignaciones</TabsTrigger>}
+          {atBranch && <TabsTrigger value="transfers">Envíos</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="stock" className="flex flex-col gap-3">
